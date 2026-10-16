@@ -16,6 +16,7 @@ from cetech_pim.tests.factories import (
 	make_group,
 	make_item,
 	make_model,
+	make_offer,
 	make_option,
 	make_sku,
 )
@@ -371,7 +372,8 @@ class TestPIMHealth(PIMTestCase):
 			manufacturer_model="READY-1",
 		)
 		item = make_item("PIM-READY-001", item_name="Ready Pump Item")
-		make_sku(model.name, item.name)
+		sku = make_sku(model.name, item.name)
+		make_offer("READY-EACH", sku.name, "Single", quantity=1)
 		model.reload()
 		self.assertEqual(model.completeness_state, "Complete")
 		self.assertEqual(model.open_quality_issue_count, 0)

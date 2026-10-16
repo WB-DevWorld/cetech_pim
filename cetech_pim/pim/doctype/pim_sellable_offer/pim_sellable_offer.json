@@ -1,0 +1,205 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "offer_code",
+  "display_label",
+  "sku",
+  "enabled",
+  "quantity",
+  "base_uom",
+  "mapping_section",
+  "offer_mapping",
+  "erp_uom",
+  "erp_conversion_factor",
+  "item_code",
+  "constraints_section",
+  "minimum_quantity",
+  "multiple_of"
+ ],
+ "fields": [
+  {
+   "fieldname": "offer_code",
+   "fieldtype": "Data",
+   "label": "Offer Code",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "Stable identifier such as MASK-2-ROLL-5. Not a WooCommerce id."
+  },
+  {
+   "fieldname": "display_label",
+   "fieldtype": "Data",
+   "label": "Display Label",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Customer-facing package name, such as Roll of 5. This is not a price or a discount."
+  },
+  {
+   "fieldname": "sku",
+   "fieldtype": "Link",
+   "label": "PIM SKU",
+   "options": "PIM SKU",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "The stock identity. The ERPNext Item is reached only through this SKU."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "quantity",
+   "fieldtype": "Float",
+   "label": "Quantity",
+   "reqd": 1,
+   "precision": "9",
+   "in_list_view": 1,
+   "description": "How many stock-UOM units one offer represents. 1 piece, 5 pieces, or 0.5 yard. Must be greater than zero. Not a discount tier."
+  },
+  {
+   "fieldname": "base_uom",
+   "fieldtype": "Link",
+   "label": "Base UOM",
+   "options": "UOM",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "description": "Copied from the ERPNext Item stock UOM. A value typed here is overwritten and is not written back to the Item."
+  },
+  {
+   "fieldname": "mapping_section",
+   "fieldtype": "Section Break",
+   "label": "ERP UOM Mapping"
+  },
+  {
+   "fieldname": "offer_mapping",
+   "fieldtype": "Select",
+   "label": "Offer Mapping",
+   "options": "PIM Package\nERP UOM",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "ERP UOM means the quantity matches an Item UOM Conversion Detail row. PIM Package means no operational conversion is claimed."
+  },
+  {
+   "fieldname": "erp_uom",
+   "fieldtype": "Link",
+   "label": "ERP UOM",
+   "options": "UOM",
+   "in_standard_filter": 1,
+   "description": "Optional. When set, the Item must already convert 1 of this UOM into Quantity stock units. Saving the offer does not create that row."
+  },
+  {
+   "fieldname": "erp_conversion_factor",
+   "fieldtype": "Float",
+   "label": "ERP Conversion Factor",
+   "read_only": 1,
+   "no_copy": 1,
+   "precision": "9",
+   "description": "The Item's conversion factor when ERP UOM is set. Zero means this offer does not claim an ERP conversion."
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Data",
+   "label": "Item Code",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Snapshot of the SKU's ERPNext Item code. Not a second item relationship."
+  },
+  {
+   "fieldname": "constraints_section",
+   "fieldtype": "Section Break",
+   "label": "Offer Constraints"
+  },
+  {
+   "fieldname": "minimum_quantity",
+   "fieldtype": "Float",
+   "label": "Minimum Quantity",
+   "precision": "9",
+   "description": "Optional minimum count of this offer, such as 1 box. Leave zero for no minimum. Not a price break."
+  },
+  {
+   "fieldname": "multiple_of",
+   "fieldtype": "Float",
+   "label": "Multiple Of",
+   "precision": "9",
+   "description": "Optional step for this offer, such as whole boxes. Leave zero for no step. Not a discount tier."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Sellable Offer",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "offer_code",
+ "sort_order": "ASC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "field:offer_code",
+ "naming_rule": "By fieldname",
+ "title_field": "display_label",
+ "search_fields": "display_label,sku",
+ "show_title_field_in_link": 1,
+ "description": "A package or unit in which one PIM SKU can be sold. Not a stock identity, variant, barcode, or price."
+}

@@ -99,12 +99,18 @@ def refresh_product(product_model, *, update_modified=True):
 		refreshing.discard(product_model)
 
 
-def refresh_family(family):
-	_refresh_pages({"product_family": family})
+def refresh_family(family, after_name=None):
+	return _refresh_keyset({"product_family": family}, after_name or "")
 
 
-def refresh_all():
-	_refresh_pages({})
+def refresh_all(after_name=None):
+	"""Recalculate products in name order.
+
+	Pass ``after_name`` to resume after the last successfully processed name.
+	The cursor is ``name > after_name``, so inserts and deletes during the run
+	do not skip or repeat a row the way an offset would.
+	"""
+	return _refresh_keyset({}, after_name or "")
 
 
 def schedule_family_health_refresh(family):
@@ -125,10 +131,22 @@ def schedule_family_health_refresh(family):
 
 
 def schedule_catalogue_health_refresh():
+	"""Rebuild after a rule change. Tests run it immediately."""
 	if frappe.flags.pim_skip_health_schedule:
 		return
 	if frappe.flags.in_test:
 		refresh_all()
+		return
+	enqueue_catalogue_health_refresh()
+
+
+def enqueue_catalogue_health_refresh():
+	"""Queue a catalogue rebuild without running it in this process.
+
+	Call this from a patch when a release changes completeness or quality
+	semantics. ``after_migrate`` does not call it.
+	"""
+	if frappe.flags.pim_skip_health_schedule:
 		return
 	frappe.enqueue(
 		"cetech_pim.services.health.refresh_all",
@@ -140,24 +158,29 @@ def schedule_catalogue_health_refresh():
 	)
 
 
-def _refresh_pages(filters):
-	start = 0
+def _refresh_keyset(filters, after_name):
+	processed = []
+	last_name = after_name or ""
 	while True:
+		query = dict(filters)
+		if last_name:
+			query["name"] = [">", last_name]
 		names = frappe.get_all(
 			"PIM Product Model",
-			filters=filters,
+			filters=query,
 			pluck="name",
 			order_by="name asc",
-			limit_start=start,
 			limit=HEALTH_BATCH_SIZE,
 		)
 		if not names:
-			return
+			break
 		for name in names:
 			refresh_product(name)
+			processed.append(name)
+		last_name = names[-1]
 		if len(names) < HEALTH_BATCH_SIZE:
-			return
-		start += HEALTH_BATCH_SIZE
+			break
+	return processed
 
 
 @frappe.whitelist()

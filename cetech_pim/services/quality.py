@@ -24,6 +24,7 @@ BUILT_IN_RULES = (
 	"required_family_attribute_missing",
 	"missing_manufacturer_model",
 	"missing_active_sku",
+	"missing_active_sellable_offer",
 )
 
 
@@ -214,6 +215,19 @@ def default_quality_rules():
 				"before an ERPNext Item is linked."
 			),
 		},
+		{
+			"rule_code": "missing_active_sellable_offer",
+			"rule_name": "Active Sellable Offer Missing",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "missing_active_sellable_offer",
+			"severity": "Warning",
+			"blocks_readiness": 0,
+			"sort_order": 40,
+			"description": (
+				"Warns when an enabled SKU has no enabled sellable offer. "
+				"It does not block base catalogue readiness."
+			),
+		},
 	)
 
 
@@ -317,6 +331,33 @@ def _finding_changed(current, finding):
 	)
 
 
+def evaluate_missing_active_sellable_offer(rule, product, context):
+	"""Warn only when a stock link exists and none of its offers are enabled.
+
+	A product with no SKU is already covered by missing_active_sku. Packaging
+	is not a technical-completeness requirement.
+	"""
+	del context
+	if not product.name:
+		return []
+	skus = frappe.get_all("PIM SKU", filters={"product_model": product.name, "enabled": 1}, pluck="name")
+	if not skus:
+		return []
+	if frappe.db.exists("PIM Sellable Offer", {"sku": ["in", skus], "enabled": 1}):
+		return []
+	return [
+		Finding(
+			rule=rule.name,
+			finding_key="sellable_offer",
+			message=_("No enabled sellable offer is configured for an active SKU."),
+			severity=rule.severity,
+			blocks_readiness=int(rule.blocks_readiness or 0),
+			fieldname="product_model",
+		)
+	]
+
+
 register_evaluator("required_family_attribute_missing", evaluate_required_family_attributes)
 register_evaluator("missing_manufacturer_model", evaluate_missing_manufacturer_model)
 register_evaluator("missing_active_sku", evaluate_missing_active_sku)
+register_evaluator("missing_active_sellable_offer", evaluate_missing_active_sellable_offer)

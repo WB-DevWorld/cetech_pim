@@ -1,0 +1,77 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+import ast
+import inspect
+
+import cetech_pim.install as install
+import cetech_pim.services.health as health
+from cetech_pim.tests.base import PIMTestCase
+from cetech_pim.tests.factories import make_family, make_model
+
+
+def _called_names(fn):
+	"""Names and attributes actually invoked, ignoring docs and comments."""
+	func = ast.parse(inspect.getsource(fn)).body[0]
+	names = []
+	for node in ast.walk(func):
+		if not isinstance(node, ast.Call):
+			continue
+		if isinstance(node.func, ast.Name):
+			names.append(node.func.id)
+		elif isinstance(node.func, ast.Attribute):
+			names.append(node.func.attr)
+	return names
+
+
+class TestCatalogueRebuild(PIMTestCase):
+	def test_after_migrate_does_not_rebuild_the_catalogue(self):
+		forbidden = {
+			"refresh_all",
+			"refresh_family",
+			"refresh_product",
+			"enqueue_catalogue_health_refresh",
+			"schedule_catalogue_health_refresh",
+		}
+		called = set(_called_names(install.after_migrate)) | set(_called_names(install.ensure_pim_setup))
+		self.assertFalse(called & forbidden)
+		self.assertIn("ensure_pim_setup", _called_names(install.after_migrate))
+
+		calls = {"refresh_all": 0, "enqueue": 0}
+
+		def fail_refresh(*args, **kwargs):
+			calls["refresh_all"] += 1
+			raise AssertionError("refresh_all must not run from migrate")
+
+		def fail_enqueue(*args, **kwargs):
+			calls["enqueue"] += 1
+			raise AssertionError("enqueue_catalogue_health_refresh must not run from migrate")
+
+		original_refresh = health.refresh_all
+		original_enqueue = health.enqueue_catalogue_health_refresh
+		health.refresh_all = fail_refresh
+		health.enqueue_catalogue_health_refresh = fail_enqueue
+		try:
+			install.after_migrate()
+		finally:
+			health.refresh_all = original_refresh
+			health.enqueue_catalogue_health_refresh = original_enqueue
+		self.assertEqual(calls, {"refresh_all": 0, "enqueue": 0})
+
+	def test_catalogue_rebuild_uses_keyset_batches(self):
+		family = make_family("page_family", "Page Family", [])
+		created = []
+		for code in ("page_a", "page_b", "page_c", "page_d", "page_e"):
+			created.append(make_model(code, code, family.name, []).name)
+		original_size = health.HEALTH_BATCH_SIZE
+		health.HEALTH_BATCH_SIZE = 2
+		try:
+			processed = health.refresh_all()
+			restarted = health.refresh_all(after_name="page_c")
+		finally:
+			health.HEALTH_BATCH_SIZE = original_size
+		self.assertEqual(processed, created)
+		self.assertEqual(len(processed), 5)
+		self.assertGreater(len(processed), 2)
+		self.assertEqual(restarted, ["page_d", "page_e"])
+		self.assertNotIn("limit_start", inspect.getsource(health._refresh_keyset))

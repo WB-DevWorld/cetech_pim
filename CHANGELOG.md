@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 — 2026-10-16
+
+Sellable offers, and a migrate path that does not resave the catalogue.
+
+- `bench migrate` ensures roles, permissions, indexes, and built-in rules. It does not recalculate every product.
+- Catalogue rebuilds page by `name > last_name`. `enqueue_catalogue_health_refresh` is the explicit request a future patch uses.
+- PIM Sellable Offer expresses a package of one PIM SKU. It reads ERPNext stock UOM and UOM Conversion Detail and does not write them.
+- A non-blocking warning notes an active SKU with no enabled offer. Base catalogue readiness does not require an offer.
+
+Not in this release: WooCommerce, listings, sales surfaces, variants, automatic Item creation, and pricing rules.
+
 ## 0.1.0 — 2026-10-16
 
 Completeness, quality, and base catalogue readiness.

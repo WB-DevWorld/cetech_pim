@@ -90,7 +90,13 @@
   }
  ],
  "index_web_pages_for_search": 0,
- "links": [],
+ "links": [
+  {
+   "group": "Offers",
+   "link_doctype": "PIM Sellable Offer",
+   "link_fieldname": "sku"
+  }
+ ],
  "modified": "2026-10-16 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",

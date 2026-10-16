@@ -139,6 +139,7 @@ ERPNext Item
 | PIM Product Model | Manufacturer/commercial product above stock SKUs. Brand links to ERPNext Brand |
 | PIM Product Attribute Value | Child row with a typed column for the attribute's data type |
 | PIM SKU | Enrichment link from a product model to one ERPNext Item |
+| PIM Sellable Offer | Package or unit of that SKU. Not a price, variant, or second stock identity |
 
 Attribute types: Text, Long Text, Integer, Decimal, Boolean, Date, Select, Multi Select, Measurement, Link, URL.
 
@@ -167,6 +168,10 @@ Frappe's field flag `search_index` creates a single column. Catalogue filters ne
 | `pim_qi_status_blocking` | PIM Quality Issue | `status`, `blocks_readiness` | Open blockers |
 | `pim_qi_severity_status` | PIM Quality Issue | `severity`, `status` | Filter open issues by severity |
 | `pim_qi_identity` (unique) | PIM Quality Issue | `entity_doctype`, `entity_name`, `quality_rule`, `finding_key` | One row per stable finding |
+| `pim_offer_sku_enabled` | PIM Sellable Offer | `sku`, `enabled` | Enabled packages for one SKU |
+| `pim_offer_sku_uom_enabled` | PIM Sellable Offer | `sku`, `erp_uom`, `enabled` | One active operational UOM mapping per SKU |
+
+`offer_code` is the document name and is unique, so it already has the primary lookup index.
 
 `completeness_state` and `base_publication_readiness` on PIM Product Model use Frappe single-column search indexes so product lists can filter cached health without recalculating the catalogue. `status`, `severity`, and `blocks_readiness` on PIM Quality Issue are indexed the same way for Desk filters. The composites above cover the multi-column paths.
 
@@ -219,6 +224,7 @@ Built-in rules, restored on migrate if deleted:
 | `required_family_attribute_missing` | Error | Yes, one issue per missing attribute |
 | `missing_manufacturer_model` | Warning | No |
 | `missing_active_sku` | Warning | No |
+| `missing_active_sellable_offer` | Warning | No |
 
 A finding's identity is the product, the rule, and a finding key (the attribute code, `manufacturer_model`, or `active_sku`). Running the engine again updates that PIM Quality Issue. `first_seen` stays, `last_seen` moves, and a resolved row is reopened if the same defect returns. A finding that disappears is marked Resolved with `resolved_on`. Rows are not deleted. A disabled rule produces no findings, and the next evaluation of the affected products resolves its open issues.
 
@@ -246,11 +252,59 @@ bench --site <site> execute cetech_pim.services.health.refresh_family --kwargs "
 bench --site <site> execute cetech_pim.services.health.refresh_all
 ```
 
-Each rebuild walks products in pages of 100. Migrate refreshes existing products so the new summary fields are not left stale. Health writes PIM summary fields and PIM Quality Issue rows only.
+Each rebuild walks products in name order, in pages of 100, using `name > last_processed_name`. Pass `after_name` to `refresh_all` or `refresh_family` to resume after the last completed name. Health writes PIM summary fields and PIM Quality Issue rows only.
+
+`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, and the built-in quality rules. A release that changes completeness or quality semantics adds a patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command.
+
+## Sellable offers
+
+```text
+PIM Product Model
+        │
+        ▼
+PIM SKU
+        │
+        ├── ERPNext Item  (stock identity, stock UOM, conversions, barcodes)
+        │
+        ▼
+PIM Sellable Offer
+```
+
+One SKU can have many offers. An offer answers how that stock identity is presented as a package. It is not a second item, not an item variant, and not a discount.
+
+| Business situation | Correct model |
+| --- | --- |
+| Same Item, fixed operational conversion, such as 1 Box = 50 Pieces | ERPNext UOM Conversion Detail on that Item |
+| Genuinely distinct stock SKU that fits ERPNext's variant model | ERPNext Item Variant. `variant_dimension` on a family attribute is still metadata only |
+| Separate purchasing, stock, valuation, barcode, serial, or accounting identity | Separate ERPNext Item |
+| Presentation or package of the same SKU, including a package that has no ERP UOM row yet | PIM Sellable Offer |
+| Buy X and receive a discount | ERPNext Pricing Rule or other commercial logic, not an offer |
+
+ERPNext v16 stores this on Item:
+
+- `stock_uom` is the default unit of measure.
+- `uoms` is the child table UOM Conversion Detail. `conversion_factor` is how many stock units equal one of that UOM. The stock UOM row is factor 1. Example from ERPNext's own help: 1 Box = 12 Nos is factor 12.
+- `barcodes` is the child table Item Barcode (`barcode`, `barcode_type`, `uom`).
+
+PIM reads those rows. Ordinary offer create, edit, enable, and disable do not write Item, UOM Conversion Detail, Item Barcode, stock, price, or the general ledger.
+
+`quantity` is a decimal count of the stock UOM. `0.5` yard is valid. When `erp_uom` is set, that quantity must equal the Item's conversion factor for that UOM. A mismatch is rejected. When `erp_uom` is empty, `offer_mapping` is `PIM Package`: the package is catalogue metadata and does not pretend ERPNext can sell that unit operationally. `base_uom` and `item_code` are overwritten from the Item.
+
+Enabled offers may share a quantity when they are PIM packages with different labels. Two enabled offers cannot claim the same ERP UOM on the same SKU. Disabled offers do not collide.
+
+`minimum_quantity` and `multiple_of` are optional counts of the offer itself. Zero means unset. They are not price breaks.
+
+B2C, B2B, and POS availability are not flags on the offer. A later PIM Listing and Sales Surface will decide where an offer is sold.
+
+Examples:
+
+- Masking tape `MASK-2`, stock UOM Piece. `MASK-2-EACH` is quantity 1 and can reference the Piece conversion. `MASK-2-ROLL-5` is quantity 5 with no ERP UOM, so it stays a PIM package. It does not create a second Item.
+- Fastener `SCREW-X`. Offers for 1, 10, and 50 pieces can share that SKU. If the box is purchased, barcoded, stocked, and valued on its own, that box is another ERPNext Item and another PIM SKU, not only an offer.
+- Cloth stocked in yards can be offered as `0.5` yard. A Half Yard ERP UOM is accepted only when the Item already says 1 Half Yard = 0.5 Yard.
 
 ## Permissions
 
-| Role | Catalogue records (models and SKUs) | Configuration (groups, attributes, options, families, quality rules) | Quality issues |
+| Role | Catalogue records (models, SKUs, and offers) | Configuration (groups, attributes, options, families, quality rules) | Quality issues |
 | --- | --- | --- | --- |
 | PIM Viewer | Read | Read | Read |
 | PIM Editor | Create and edit | Read | Read |
