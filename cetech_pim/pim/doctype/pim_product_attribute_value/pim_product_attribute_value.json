@@ -1,0 +1,145 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "attribute",
+  "attribute_data_type",
+  "display_value",
+  "value_text",
+  "value_long_text",
+  "value_integer",
+  "value_decimal",
+  "value_boolean",
+  "value_date",
+  "value_option",
+  "measurement_value",
+  "measurement_uom",
+  "value_link_doctype",
+  "value_link_name",
+  "value_url"
+ ],
+ "fields": [
+  {
+   "fieldname": "attribute",
+   "fieldtype": "Link",
+   "label": "Attribute",
+   "options": "PIM Attribute",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "attribute_data_type",
+   "fieldtype": "Data",
+   "label": "Data Type",
+   "fetch_from": "attribute.data_type",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "display_value",
+   "fieldtype": "Data",
+   "label": "Value",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "value_text",
+   "fieldtype": "Data",
+   "label": "Text",
+   "depends_on": "eval:doc.attribute_data_type==\"Text\""
+  },
+  {
+   "fieldname": "value_long_text",
+   "fieldtype": "Long Text",
+   "label": "Long Text",
+   "depends_on": "eval:doc.attribute_data_type==\"Long Text\""
+  },
+  {
+   "fieldname": "value_integer",
+   "fieldtype": "Int",
+   "label": "Integer",
+   "depends_on": "eval:doc.attribute_data_type==\"Integer\""
+  },
+  {
+   "fieldname": "value_decimal",
+   "fieldtype": "Float",
+   "label": "Decimal",
+   "precision": "6",
+   "depends_on": "eval:doc.attribute_data_type==\"Decimal\""
+  },
+  {
+   "fieldname": "value_boolean",
+   "fieldtype": "Check",
+   "label": "Boolean",
+   "depends_on": "eval:doc.attribute_data_type==\"Boolean\""
+  },
+  {
+   "fieldname": "value_date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "depends_on": "eval:doc.attribute_data_type==\"Date\""
+  },
+  {
+   "fieldname": "value_option",
+   "fieldtype": "Link",
+   "label": "Option",
+   "options": "PIM Attribute Option",
+   "depends_on": "eval:doc.attribute_data_type==\"Select\" || doc.attribute_data_type==\"Multi Select\""
+  },
+  {
+   "fieldname": "measurement_value",
+   "fieldtype": "Float",
+   "label": "Measurement Value",
+   "precision": "6",
+   "depends_on": "eval:doc.attribute_data_type==\"Measurement\""
+  },
+  {
+   "fieldname": "measurement_uom",
+   "fieldtype": "Link",
+   "label": "Measurement UOM",
+   "options": "UOM",
+   "depends_on": "eval:doc.attribute_data_type==\"Measurement\"",
+   "description": "ERPNext UOM. PIM does not create a second unit master."
+  },
+  {
+   "fieldname": "value_link_doctype",
+   "fieldtype": "Data",
+   "label": "Link DocType",
+   "fetch_from": "attribute.link_doctype",
+   "read_only": 1,
+   "depends_on": "eval:doc.attribute_data_type==\"Link\""
+  },
+  {
+   "fieldname": "value_link_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Link Value",
+   "options": "value_link_doctype",
+   "depends_on": "eval:doc.attribute_data_type==\"Link\""
+  },
+  {
+   "fieldname": "value_url",
+   "fieldtype": "Data",
+   "label": "URL",
+   "options": "URL",
+   "depends_on": "eval:doc.attribute_data_type==\"URL\""
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Product Attribute Value",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "istable": 1,
+ "editable_grid": 1,
+ "description": "Typed value for one attribute on a product model. Multi Select uses one row per option."
+}

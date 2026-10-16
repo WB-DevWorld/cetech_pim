@@ -1,0 +1,371 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+import re
+
+import frappe
+from frappe import _
+from frappe.utils import validate_url
+
+CODE_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
+OPTION_CODE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_]*$")
+
+DATA_TYPES = (
+	"Text",
+	"Long Text",
+	"Integer",
+	"Decimal",
+	"Boolean",
+	"Date",
+	"Select",
+	"Multi Select",
+	"Measurement",
+	"Link",
+	"URL",
+)
+
+SELECT_TYPES = frozenset({"Select", "Multi Select"})
+
+# Only these columns may hold a value for the declared attribute type.
+VALUE_FIELDS = {
+	"Text": ("value_text",),
+	"Long Text": ("value_long_text",),
+	"Integer": ("value_integer",),
+	"Decimal": ("value_decimal",),
+	"Boolean": ("value_boolean",),
+	"Date": ("value_date",),
+	"Select": ("value_option",),
+	"Multi Select": ("value_option",),
+	"Measurement": ("measurement_value", "measurement_uom"),
+	"Link": ("value_link_doctype", "value_link_name"),
+	"URL": ("value_url",),
+}
+
+ALL_VALUE_FIELDS = (
+	"value_text",
+	"value_long_text",
+	"value_integer",
+	"value_decimal",
+	"value_boolean",
+	"value_date",
+	"value_option",
+	"measurement_value",
+	"measurement_uom",
+	"value_link_doctype",
+	"value_link_name",
+	"value_url",
+)
+
+# Frappe numeric and check fields default to 0. That default is not a stored value
+# when the column does not belong to the attribute type.
+ZERO_DEFAULT_FIELDS = frozenset({"value_integer", "value_decimal", "value_boolean", "measurement_value"})
+
+
+def validate_attribute_group(doc):
+	_validate_code(doc.group_code, "Group Code")
+	_validate_sort_order(doc.sort_order)
+
+
+def validate_attribute(doc):
+	_validate_code(doc.attribute_code, "Attribute Code")
+	if doc.data_type not in DATA_TYPES:
+		frappe.throw(
+			_("Data Type must be one of: {0}.").format(", ".join(DATA_TYPES)),
+			frappe.ValidationError,
+		)
+
+	_validate_group_assignment(doc)
+	_validate_type_configuration(doc)
+	_validate_type_change(doc)
+
+
+def validate_attribute_option(doc):
+	_validate_option_code(doc.option_code)
+	_validate_sort_order(doc.sort_order)
+	if not doc.attribute:
+		frappe.throw(_("Attribute is required."), frappe.ValidationError)
+
+	attribute = frappe.db.get_value("PIM Attribute", doc.attribute, ["data_type", "enabled"], as_dict=True)
+	if not attribute:
+		frappe.throw(_("Attribute {0} does not exist.").format(doc.attribute), frappe.ValidationError)
+	if attribute.data_type not in SELECT_TYPES:
+		frappe.throw(
+			_("Options can only be added to Select or Multi Select attributes. {0} is {1}.").format(
+				doc.attribute, attribute.data_type
+			),
+			frappe.ValidationError,
+		)
+
+	previous = doc.get_doc_before_save()
+	if doc.is_new() and not attribute.enabled:
+		frappe.throw(
+			_("Attribute {0} is disabled and cannot receive new options.").format(doc.attribute),
+			frappe.ValidationError,
+		)
+	if previous and previous.attribute != doc.attribute and not attribute.enabled:
+		frappe.throw(
+			_("Attribute {0} is disabled and cannot receive new options.").format(doc.attribute),
+			frappe.ValidationError,
+		)
+
+	existing = frappe.db.get_value(
+		"PIM Attribute Option",
+		{"attribute": doc.attribute, "option_code": doc.option_code},
+		"name",
+	)
+	# Autoname runs before validate, so a new row can already carry the existing name.
+	if existing and (doc.is_new() or existing != doc.name):
+		frappe.throw(
+			_("Option code {0} already exists on attribute {1}.").format(doc.option_code, doc.attribute),
+			frappe.ValidationError,
+		)
+
+
+def validate_typed_value(row, attribute, option=None, previous=None):
+	"""Validate one product attribute value row against its attribute definition."""
+	data_type = attribute.data_type if not isinstance(attribute, dict) else attribute["data_type"]
+	link_doctype = (
+		attribute.link_doctype if not isinstance(attribute, dict) else attribute.get("link_doctype")
+	)
+	attribute_name = attribute.name if not isinstance(attribute, dict) else attribute["name"]
+
+	if data_type not in VALUE_FIELDS:
+		frappe.throw(
+			_("Attribute {0} has an invalid data type.").format(attribute_name), frappe.ValidationError
+		)
+
+	_reject_inactive_storage(row, data_type)
+	if data_type == "Link":
+		row.value_link_doctype = link_doctype
+
+	_assert_value_present(row, data_type, attribute_name)
+	if data_type in SELECT_TYPES:
+		_validate_option_assignment(row, attribute_name, option, previous)
+	elif data_type == "Measurement":
+		_validate_measurement(row, attribute_name)
+	elif data_type == "Link":
+		_validate_link_value(row, attribute_name, link_doctype)
+	elif data_type == "URL":
+		_validate_url_value(row, attribute_name)
+
+	row.display_value = _display_value(row, data_type, option)[:140]
+
+
+def inactive_field_is_blank(fieldname, value):
+	if fieldname in ZERO_DEFAULT_FIELDS:
+		return value in (None, 0, 0.0)
+	return value in (None, "")
+
+
+def _validate_code(code, label):
+	if not code or not CODE_PATTERN.match(code):
+		frappe.throw(
+			_("{0} must be a stable lowercase identifier such as voltage or flow_rate.").format(label),
+			frappe.ValidationError,
+		)
+
+
+def _validate_option_code(code):
+	if not code or not OPTION_CODE_PATTERN.match(code):
+		frappe.throw(
+			_("Option Code must be a stable lowercase identifier such as red or 18v."),
+			frappe.ValidationError,
+		)
+
+
+def _validate_sort_order(sort_order):
+	if sort_order is not None and int(sort_order) < 0:
+		frappe.throw(_("Sort Order cannot be negative."), frappe.ValidationError)
+
+
+def _validate_group_assignment(doc):
+	if not doc.attribute_group:
+		frappe.throw(_("Attribute Group is required."), frappe.ValidationError)
+	group = frappe.db.get_value("PIM Attribute Group", doc.attribute_group, ["enabled"], as_dict=True)
+	if not group:
+		frappe.throw(
+			_("Attribute Group {0} does not exist.").format(doc.attribute_group),
+			frappe.ValidationError,
+		)
+	previous = doc.get_doc_before_save()
+	group_changed = doc.is_new() or (previous and previous.attribute_group != doc.attribute_group)
+	if group_changed and not group.enabled:
+		frappe.throw(
+			_("Attribute Group {0} is disabled and cannot be assigned.").format(doc.attribute_group),
+			frappe.ValidationError,
+		)
+
+
+def _validate_type_configuration(doc):
+	if doc.data_type == "Link":
+		if not doc.link_doctype:
+			frappe.throw(
+				_("Link attributes require a Link DocType."),
+				frappe.ValidationError,
+			)
+		if not frappe.db.exists("DocType", doc.link_doctype):
+			frappe.throw(
+				_("Link DocType {0} does not exist.").format(doc.link_doctype),
+				frappe.ValidationError,
+			)
+		return
+
+	if doc.link_doctype:
+		frappe.throw(
+			_("Link DocType is only valid when Data Type is Link."),
+			frappe.ValidationError,
+		)
+
+
+def _validate_type_change(doc):
+	previous = doc.get_doc_before_save()
+	if not previous:
+		return
+	if previous.data_type == doc.data_type and previous.link_doctype == doc.link_doctype:
+		return
+	if frappe.db.exists("PIM Product Attribute Value", {"attribute": doc.name}):
+		frappe.throw(
+			_("Cannot change the data type of {0} because product values already use it.").format(doc.name),
+			frappe.ValidationError,
+		)
+
+
+def _reject_inactive_storage(row, data_type):
+	active = set(VALUE_FIELDS[data_type])
+	for fieldname in ALL_VALUE_FIELDS:
+		if fieldname in active:
+			continue
+		value = row.get(fieldname)
+		if inactive_field_is_blank(fieldname, value):
+			if fieldname in ZERO_DEFAULT_FIELDS:
+				row.set(fieldname, 0)
+			else:
+				row.set(fieldname, None)
+			continue
+		frappe.throw(
+			_("Field {0} cannot store a value on a {1} attribute.").format(
+				fieldname.replace("_", " ").title(), data_type
+			),
+			frappe.ValidationError,
+		)
+
+
+def _assert_value_present(row, data_type, attribute_name):
+	missing = False
+	if data_type == "Text":
+		missing = not (row.value_text or "").strip()
+	elif data_type == "Long Text":
+		missing = not (row.value_long_text or "").strip()
+	elif data_type == "Date":
+		missing = not row.value_date
+	elif data_type in SELECT_TYPES:
+		missing = not row.value_option
+	elif data_type == "Measurement":
+		missing = row.measurement_value is None or not row.measurement_uom
+	elif data_type == "Link":
+		missing = not row.value_link_name
+	elif data_type == "URL":
+		missing = not (row.value_url or "").strip()
+	# Integer, Decimal, and Boolean treat 0 / 0.0 / false as real values.
+	if missing:
+		frappe.throw(
+			_("Attribute {0} requires a {1} value.").format(attribute_name, data_type),
+			frappe.ValidationError,
+		)
+
+
+def _validate_option_assignment(row, attribute_name, option, previous):
+	if not option:
+		frappe.throw(
+			_("Option {0} does not exist.").format(row.value_option),
+			frappe.ValidationError,
+		)
+	option_attribute = option.attribute if not isinstance(option, dict) else option["attribute"]
+	option_enabled = option.enabled if not isinstance(option, dict) else option["enabled"]
+	if option_attribute != attribute_name and option_attribute != row.attribute:
+		frappe.throw(
+			_("Option {0} does not belong to attribute {1}.").format(row.value_option, row.attribute),
+			frappe.ValidationError,
+		)
+	previous_option = previous.value_option if previous else None
+	if row.value_option != previous_option and not option_enabled:
+		frappe.throw(
+			_("Option {0} is disabled and cannot be assigned to a new product value.").format(
+				row.value_option
+			),
+			frappe.ValidationError,
+		)
+
+
+def _validate_measurement(row, attribute_name):
+	if not frappe.db.exists("UOM", row.measurement_uom):
+		frappe.throw(
+			_("Measurement unit {0} does not exist.").format(row.measurement_uom),
+			frappe.ValidationError,
+		)
+	meta = frappe.get_meta("UOM")
+	if meta.has_field("enabled"):
+		enabled = frappe.db.get_value("UOM", row.measurement_uom, "enabled")
+		if not enabled:
+			frappe.throw(
+				_("Measurement unit {0} is disabled and cannot be used for {1}.").format(
+					row.measurement_uom, attribute_name
+				),
+				frappe.ValidationError,
+			)
+
+
+def _validate_link_value(row, attribute_name, link_doctype):
+	if not link_doctype:
+		frappe.throw(
+			_("Attribute {0} has no Link DocType configured.").format(attribute_name),
+			frappe.ValidationError,
+		)
+	if row.value_link_doctype and row.value_link_doctype != link_doctype:
+		frappe.throw(
+			_("Attribute {0} must link to {1}.").format(attribute_name, link_doctype),
+			frappe.ValidationError,
+		)
+	row.value_link_doctype = link_doctype
+	if not frappe.db.exists(link_doctype, row.value_link_name):
+		frappe.throw(
+			_("{0} {1} does not exist for attribute {2}.").format(
+				link_doctype, row.value_link_name, attribute_name
+			),
+			frappe.ValidationError,
+		)
+
+
+def _validate_url_value(row, attribute_name):
+	if not validate_url(row.value_url, throw=False):
+		frappe.throw(
+			_("Attribute {0} requires a valid http or https URL.").format(attribute_name),
+			frappe.ValidationError,
+		)
+
+
+def _display_value(row, data_type, option):
+	if data_type == "Text":
+		return row.value_text or ""
+	if data_type == "Long Text":
+		return row.value_long_text or ""
+	if data_type == "Integer":
+		return str(row.value_integer)
+	if data_type == "Decimal":
+		return str(row.value_decimal)
+	if data_type == "Boolean":
+		return "Yes" if row.value_boolean else "No"
+	if data_type == "Date":
+		return str(row.value_date or "")
+	if data_type in SELECT_TYPES:
+		if option:
+			label = option.option_label if not isinstance(option, dict) else option.get("option_label")
+			return label or row.value_option
+		return row.value_option or ""
+	if data_type == "Measurement":
+		return f"{row.measurement_value} {row.measurement_uom}"
+	if data_type == "Link":
+		return row.value_link_name or ""
+	if data_type == "URL":
+		return row.value_url or ""
+	return ""

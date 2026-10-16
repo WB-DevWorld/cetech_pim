@@ -1,0 +1,165 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "attribute_code",
+  "attribute_name",
+  "attribute_group",
+  "data_type",
+  "description",
+  "behaviour_section",
+  "filterable",
+  "comparable",
+  "searchable",
+  "enabled",
+  "type_section",
+  "link_doctype"
+ ],
+ "fields": [
+  {
+   "fieldname": "attribute_code",
+   "fieldtype": "Data",
+   "label": "Attribute Code",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "attribute_name",
+   "fieldtype": "Data",
+   "label": "Attribute Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "attribute_group",
+   "fieldtype": "Link",
+   "label": "Attribute Group",
+   "options": "PIM Attribute Group",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "data_type",
+   "fieldtype": "Select",
+   "label": "Data Type",
+   "options": "Text\nLong Text\nInteger\nDecimal\nBoolean\nDate\nSelect\nMulti Select\nMeasurement\nLink\nURL",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "behaviour_section",
+   "fieldtype": "Section Break",
+   "label": "Behaviour"
+  },
+  {
+   "fieldname": "filterable",
+   "fieldtype": "Check",
+   "label": "Filterable"
+  },
+  {
+   "fieldname": "comparable",
+   "fieldtype": "Check",
+   "label": "Comparable"
+  },
+  {
+   "fieldname": "searchable",
+   "fieldtype": "Check",
+   "label": "Searchable"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "type_section",
+   "fieldtype": "Section Break",
+   "label": "Type Configuration"
+  },
+  {
+   "fieldname": "link_doctype",
+   "fieldtype": "Link",
+   "label": "Link DocType",
+   "options": "DocType",
+   "depends_on": "eval:doc.data_type==\"Link\"",
+   "mandatory_depends_on": "eval:doc.data_type==\"Link\"",
+   "description": "Required only when Data Type is Link."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Attribute",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "attribute_name",
+ "sort_order": "ASC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "field:attribute_code",
+ "naming_rule": "By fieldname",
+ "title_field": "attribute_name",
+ "search_fields": "attribute_name",
+ "show_title_field_in_link": 1,
+ "description": "Reusable typed product attribute definition."
+}

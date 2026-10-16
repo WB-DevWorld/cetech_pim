@@ -1,0 +1,136 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Install-time roles, read access, and catalogue indexes.
+
+PIM roles do not receive stock, accounting, or payroll permissions.
+Read access on Item, Brand, and UOM lets catalogue users link those ERPNext
+masters. It does not grant stock or accounting transactions.
+"""
+
+import frappe
+
+PIM_ROLES = ("PIM Viewer", "PIM Editor", "PIM Manager")
+
+# Read-only so a PIM user can select an Item, Brand, or UOM. Write stays off.
+READ_ONLY_ERP_DOCTYPES = ("Item", "Brand", "UOM")
+
+# Composite indexes for catalogue filters. Frappe field `search_index` is
+# single-column, so these are created explicitly. See README for the rationale.
+CATALOGUE_INDEXES = (
+	("PIM Product Attribute Value", ("parent", "attribute"), "pim_pav_parent_attribute"),
+	("PIM Product Attribute Value", ("attribute", "value_option"), "pim_pav_attribute_option"),
+	("PIM Product Attribute Value", ("attribute", "value_integer"), "pim_pav_attribute_integer"),
+	("PIM Product Attribute Value", ("attribute", "value_decimal"), "pim_pav_attribute_decimal"),
+	("PIM Product Attribute Value", ("attribute", "value_boolean"), "pim_pav_attribute_boolean"),
+	("PIM Product Attribute Value", ("attribute", "measurement_value"), "pim_pav_attribute_measurement"),
+	("PIM SKU", ("erp_item", "enabled"), "pim_sku_item_enabled"),
+	("PIM Attribute Option", ("attribute", "option_code"), "pim_option_attr_code"),
+)
+
+
+def after_install():
+	ensure_pim_setup()
+
+
+def after_migrate():
+	ensure_pim_setup()
+
+
+def ensure_pim_setup():
+	ensure_roles()
+	ensure_catalogue_read_permissions()
+	ensure_indexes()
+
+
+def ensure_roles():
+	role_meta = frappe.get_meta("Role")
+	for role_name in PIM_ROLES:
+		if frappe.db.exists("Role", role_name):
+			continue
+		role = frappe.new_doc("Role")
+		role.role_name = role_name
+		if role_meta.has_field("desk_access"):
+			role.desk_access = 1
+		role.insert(ignore_permissions=True)
+
+
+def ensure_catalogue_read_permissions():
+	"""Grant PIM roles read access to Item, Brand, and UOM.
+
+	Frappe switches a DocType to custom permissions as soon as any Custom DocPerm
+	exists, so this uses ``add_permission``. That copies the standard ERPNext
+	rules first and then adds a read-only PIM rule. It does not grant stock,
+	pricing, or accounting permissions.
+	"""
+	from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
+	from frappe.permissions import add_permission, update_permission_property
+
+	perm_meta = frappe.get_meta("Custom DocPerm")
+	granted = ("read", "report", "print")
+	if perm_meta.has_field("select"):
+		granted = ("select", *granted)
+	denied = ("write", "create", "delete", "submit", "cancel", "amend", "export", "import", "share", "email")
+
+	for doctype in READ_ONLY_ERP_DOCTYPES:
+		if not frappe.db.exists("DocType", doctype):
+			continue
+		for role in PIM_ROLES:
+			exists = frappe.db.get_value(
+				"Custom DocPerm",
+				{"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0},
+				"name",
+			)
+			if not exists:
+				add_permission(doctype, role, 0, "read")
+			for ptype in granted:
+				if perm_meta.has_field(ptype):
+					update_permission_property(doctype, role, 0, ptype, 1, validate=False)
+			for ptype in denied:
+				if perm_meta.has_field(ptype):
+					update_permission_property(doctype, role, 0, ptype, 0, validate=False)
+		validate_permissions_for_doctype(doctype)
+	frappe.clear_cache()
+
+
+def ensure_indexes():
+	for doctype, columns, index_name in CATALOGUE_INDEXES:
+		table = f"tab{doctype}"
+		if not _table_exists(table):
+			continue
+		if _index_exists(table, index_name):
+			continue
+		column_sql = ", ".join(f"`{column}`" for column in columns)
+		# DDL implicitly commits. This runs from install/migrate, not from document saves.
+		frappe.db.commit()
+		frappe.db.sql(f"ALTER TABLE `{table}` ADD INDEX `{index_name}` ({column_sql})")
+
+
+def _table_exists(table):
+	return bool(
+		frappe.db.sql(
+			"""
+			SELECT 1
+			FROM information_schema.tables
+			WHERE table_schema = DATABASE() AND table_name = %s
+			LIMIT 1
+			""",
+			(table,),
+		)
+	)
+
+
+def _index_exists(table, index_name):
+	return bool(
+		frappe.db.sql(
+			"""
+			SELECT 1
+			FROM information_schema.statistics
+			WHERE table_schema = DATABASE()
+				AND table_name = %s
+				AND index_name = %s
+			LIMIT 1
+			""",
+			(table, index_name),
+		)
+	)
