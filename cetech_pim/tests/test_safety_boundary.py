@@ -3,6 +3,7 @@
 
 import frappe
 
+from cetech_pim.services.health import refresh_all
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	make_attribute,
@@ -103,3 +104,23 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		self.assertEqual(sku.stock_uom, item.stock_uom)
 		self.assertFalse(frappe.db.exists("Stock Ledger Entry", {"item_code": item.item_code}))
 		self.assertFalse(frappe.db.exists("GL Entry", {"against": item.item_code}))
+
+		model.reload()
+		for row in list(model.attribute_values):
+			if row.attribute == voltage.name:
+				model.remove(row)
+		model.save()
+		refresh_all()
+		self.assertEqual(model.base_publication_readiness, "Not Ready")
+		self.assertGreater(model.blocking_quality_issue_count, 0)
+		self.assertTrue(
+			frappe.db.exists(
+				"PIM Quality Issue",
+				{"entity_name": model.name, "status": "Open", "blocks_readiness": 1},
+			)
+		)
+		self.assertEqual(_item_snapshot(item.name), before_item)
+		self.assertEqual(frappe.db.count("Stock Ledger Entry"), before["stock_ledger"])
+		self.assertEqual(frappe.db.count("GL Entry"), before["gl_entry"])
+		self.assertEqual(frappe.db.count("Bin"), before["bin"])
+		self.assertEqual(frappe.db.count("Item Price"), before["item_price"])

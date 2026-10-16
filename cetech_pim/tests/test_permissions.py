@@ -28,6 +28,13 @@ class TestPIMPermissions(PIMTestCase):
 			self.assertNotIn("HR Manager", roles)
 			self.assertNotIn("HR User", roles)
 
+		self.assertTrue(frappe.has_permission("PIM Quality Issue", "read", user=viewer.name))
+		self.assertFalse(frappe.has_permission("PIM Quality Rule", "write", user=viewer.name))
+		self.assertFalse(frappe.has_permission("PIM Quality Rule", "write", user=editor.name))
+		self.assertFalse(frappe.has_permission("PIM Quality Issue", "write", user=editor.name))
+		self.assertTrue(frappe.has_permission("PIM Quality Rule", "write", user=manager.name))
+		self.assertFalse(frappe.has_permission("PIM Quality Issue", "create", user=manager.name))
+
 		item_perm = frappe.db.get_value(
 			"Custom DocPerm",
 			{"parent": "Item", "role": "PIM Manager", "permlevel": 0, "if_owner": 0},
@@ -47,6 +54,10 @@ class TestPIMPermissions(PIMTestCase):
 		frappe.clear_cache()
 
 		frappe.set_user(viewer.name)
+		from cetech_pim.services.health import rebuild_catalogue_health
+
+		with self.assertRaises(frappe.PermissionError):
+			rebuild_catalogue_health()
 		self.assertEqual(frappe.get_doc("PIM Attribute Group", group.name).group_name, "Permissions")
 		with self.assertRaises(frappe.PermissionError):
 			make_group("viewer_group", "Viewer Group")

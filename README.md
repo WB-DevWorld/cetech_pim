@@ -2,7 +2,7 @@
 
 Product Information Management and product-platform integration for CETECH Ghana, built on Frappe and integrated natively with ERPNext.
 
-Phase 1 is the catalogue foundation: attribute definitions, product families, product models, typed attribute values, and a safe link from a PIM SKU to an ERPNext Item. It is not a stock, pricing, or accounting system.
+The catalogue foundation stores attribute definitions, product families, product models, typed attribute values, and a safe link from a PIM SKU to an ERPNext Item. Completeness, quality, and base catalogue readiness sit on that foundation. This is not a stock, pricing, or accounting system, and it does not publish to a channel.
 
 ## Architecture boundary
 
@@ -27,17 +27,23 @@ PIM SKU stores `erp_item` as the authoritative relationship. `item_code`, `item_
 
 Brand is the ERPNext Brand master. This app does not create a second brand list.
 
-### Not in this phase
+### Not implemented
 
-These are future work and are not implemented:
+These are future work:
 
-- WooCommerce synchronisation
+- Media completeness
+- Localized content completeness
+- SEO completeness
+- Sales-surface completeness
+- WooCommerce readiness, synchronisation, or any external publish
+- B2B readiness and Google Merchant readiness
 - Sellable offers
-- SEO, media, completeness, and publication workflow
 - Variant-item generation (`variant_dimension` is stored only)
 - Migration from the legacy catalogue
 - POS
 - Production image build or deployment
+
+Base publication readiness does not claim that a product is ready for WooCommerce or any other channel. It only means the requirements implemented today are satisfied.
 
 HRMS is a sibling app on the future CETECH site (`frappe`, `erpnext`, `hrms`, `cetech_pim`). CETECH PIM does not depend on it:
 
@@ -91,7 +97,7 @@ From the bench directory:
 bench --site cetech.localhost run-tests --app cetech_pim
 ```
 
-The suite covers attribute groups, attributes, options, families, product models, typed values, select and multi-select options, SKU linking, duplicate Item mapping, role permissions, and the stock/GL safety boundary.
+The suite covers attribute groups, attributes, options, families, product models, typed values, select and multi-select options, SKU linking, duplicate Item mapping, role permissions, completeness, quality issues, base readiness, and the stock/GL safety boundary.
 
 ## Main DocTypes
 
@@ -127,7 +133,9 @@ ERPNext Item
 | PIM Attribute | Reusable typed attribute. Codes are lowercase identifiers (`voltage`, `flow_rate`) |
 | PIM Attribute Option | One option row for a Select or Multi Select attribute. Options are not a comma-separated string |
 | PIM Product Family | Schema for a family such as water pumps or safety boots |
-| PIM Family Attribute | Child row: which attribute is on the family, whether it is required, and display flags |
+| PIM Family Attribute | Child row: which attribute is on the family, whether it is required for completeness, and display flags |
+| PIM Quality Rule | Enabled check. `evaluator_key` selects registered application code and is not executable text |
+| PIM Quality Issue | One open or resolved finding for a product, rule, and finding key |
 | PIM Product Model | Manufacturer/commercial product above stock SKUs. Brand links to ERPNext Brand |
 | PIM Product Attribute Value | Child row with a typed column for the attribute's data type |
 | PIM SKU | Enrichment link from a product model to one ERPNext Item |
@@ -151,21 +159,104 @@ Frappe's field flag `search_index` creates a single column. Catalogue filters ne
 | `pim_pav_attribute_boolean` | PIM Product Attribute Value | `attribute`, `value_boolean` | Boolean filters |
 | `pim_pav_attribute_measurement` | PIM Product Attribute Value | `attribute`, `measurement_value` | Measurement filters |
 | `pim_sku_item_enabled` | PIM SKU | `erp_item`, `enabled` | One active PIM SKU per ERPNext Item |
+| `pim_sku_model_enabled` | PIM SKU | `product_model`, `enabled` | Whether a product has an active ERP link |
 | `pim_option_attr_code` | PIM Attribute Option | `attribute`, `option_code` | Unique option codes within an attribute |
+| `pim_qr_scope_enabled` | PIM Quality Rule | `scope`, `enabled` | Load the enabled rules for a document type |
+| `pim_qi_entity_status` | PIM Quality Issue | `entity_doctype`, `entity_name`, `status` | Open issues for one product |
+| `pim_qi_rule_status` | PIM Quality Issue | `quality_rule`, `status` | Issues to resolve or reopen when a rule changes |
+| `pim_qi_status_blocking` | PIM Quality Issue | `status`, `blocks_readiness` | Open blockers |
+| `pim_qi_severity_status` | PIM Quality Issue | `severity`, `status` | Filter open issues by severity |
+| `pim_qi_identity` (unique) | PIM Quality Issue | `entity_doctype`, `entity_name`, `quality_rule`, `finding_key` | One row per stable finding |
+
+`completeness_state` and `base_publication_readiness` on PIM Product Model use Frappe single-column search indexes so product lists can filter cached health without recalculating the catalogue. `status`, `severity`, and `blocks_readiness` on PIM Quality Issue are indexed the same way for Desk filters. The composites above cover the multi-column paths.
 
 Frappe already indexes `parent` on child tables. Text, long text, date, and URL columns are not indexed in this phase because they are not the primary filter path. The attribute-leading composites cover that path without a second single-column index on `attribute`.
 
 Product attribute values are a child table of PIM Product Model. Frappe child tables cannot contain their own child tables, so Multi Select uses additional rows in this same table. `parent` is the product model, which is why the first index starts with `parent` rather than a separate `product_model` column.
 
+## Incomplete versus invalid
+
+Invalid data is rejected. A decimal attribute cannot store arbitrary text, a select value must be a real enabled option, an attribute must belong to the family, and a second enabled SKU cannot point at the same ERPNext Item.
+
+Incomplete data is saved. `PIM Family Attribute.required` means the attribute counts toward Technical completeness, quality, and base readiness. It does not mean the Product Model cannot exist until that value is known. Integer `0`, Decimal `0`, and Boolean `False` are populated values. A required attribute is missing only when the product has no row for it. Multi Select is satisfied by at least one selected option.
+
+## Completeness
+
+`cetech_pim.services.completeness` scores a product on the server. Providers register requirements. Phase 2 registers two:
+
+- **Identity** — Product Model Code, Product Name, and Product Family. These are already mandatory, so a saved product scores 100 here. Brand and manufacturer model are not identity requirements.
+- **Technical** — one requirement for each family attribute with `required` set.
+
+Other dimensions are omitted. The engine does not invent 100% scores for media, SEO, localized content, or sales surfaces.
+
+Each requirement has a weight. The default weight is 1. A later provider can return a different weight without changing the formula:
+
+```text
+completed weight / applicable weight × 100
+```
+
+Scores are rounded half up to two decimal places. A dimension with no applicable requirements scores 100. The overall score uses the same formula across every requirement, not an average of dimension scores.
+
+Worked example: Identity has three satisfied requirements. The family requires Voltage, Horsepower, Maximum Flow, and Maximum Head, and only Voltage is filled.
+
+```text
+Identity    3/3 = 100%
+Technical   1/4 = 25%
+Overall     4/7 = 57.14%
+Missing     Horsepower, Maximum Flow, Maximum Head
+```
+
+The cached fields on PIM Product Model (`completeness_score`, `completeness_state`, `open_quality_issue_count`, `blocking_quality_issue_count`, `base_publication_readiness`, `last_quality_evaluation`) are read-only. A save overwrites them. Product lists can filter those fields without walking every attribute value.
+
+## Quality
+
+`cetech_pim.services.quality` loads enabled PIM Quality Rules and calls a function from the evaluator registry. The rule stores `evaluator_key`. It does not store Python, and the engine does not evaluate user text.
+
+Built-in rules, restored on migrate if deleted:
+
+| Rule | Severity | Blocks base readiness |
+| --- | --- | --- |
+| `required_family_attribute_missing` | Error | Yes, one issue per missing attribute |
+| `missing_manufacturer_model` | Warning | No |
+| `missing_active_sku` | Warning | No |
+
+A finding's identity is the product, the rule, and a finding key (the attribute code, `manufacturer_model`, or `active_sku`). Running the engine again updates that PIM Quality Issue. `first_seen` stays, `last_seen` moves, and a resolved row is reopened if the same defect returns. A finding that disappears is marked Resolved with `resolved_on`. Rows are not deleted. A disabled rule produces no findings, and the next evaluation of the affected products resolves its open issues.
+
+Structural errors such as a bad decimal never become quality issues, because that row cannot be saved.
+
+## Base publication readiness
+
+A product is **Ready** only when completeness is satisfied and it has no open finding with `blocks_readiness` set. A warning does not block unless that checkbox is set on the rule.
+
+```text
+bench --site <site> execute cetech_pim.services.readiness.evaluate_base_readiness --kwargs "{'product_model': 'example_water_pump'}"
+```
+
+`assert_base_publication_ready` raises when that check fails. A future publisher should call it before sending data anywhere. This phase does not call WooCommerce or any other external system.
+
+## Rerunning catalogue health
+
+A Product Model save recalculates that product. Creating or deleting a PIM SKU updates that product's health without changing the product's modified time, so an open product form can still be saved. Changing which family attributes are required enqueues a refresh of that family's products. Changing a quality rule's evaluator, severity, blocker flag, or enabled state enqueues a catalogue refresh. Tests run those refreshes immediately. Outside tests the Desk request only enqueues the job.
+
+Rebuilds are also available directly:
+
+```bash
+bench --site <site> execute cetech_pim.services.health.refresh_product --kwargs "{'product_model': 'example_water_pump'}"
+bench --site <site> execute cetech_pim.services.health.refresh_family --kwargs "{'family': 'water_pumps'}"
+bench --site <site> execute cetech_pim.services.health.refresh_all
+```
+
+Each rebuild walks products in pages of 100. Migrate refreshes existing products so the new summary fields are not left stale. Health writes PIM summary fields and PIM Quality Issue rows only.
+
 ## Permissions
 
-| Role | Catalogue records (models and SKUs) | Configuration (groups, attributes, options, families) |
-| --- | --- | --- |
-| PIM Viewer | Read | Read |
-| PIM Editor | Create and edit | Read |
-| PIM Manager | Create, edit, and delete | Create, edit, and delete |
+| Role | Catalogue records (models and SKUs) | Configuration (groups, attributes, options, families, quality rules) | Quality issues |
+| --- | --- | --- | --- |
+| PIM Viewer | Read | Read | Read |
+| PIM Editor | Create and edit | Read | Read |
+| PIM Manager | Create, edit, and delete | Create, edit, and delete | Read |
 
-System Manager retains full access to PIM documents. None of these roles are granted Stock Manager, Accounts Manager, or HR roles. PIM users receive read access to Item, Brand, and UOM so they can link those records.
+System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles. PIM users receive read access to Item, Brand, and UOM so they can link those records.
 
 ## Forbidden operational mutations
 
@@ -178,7 +269,7 @@ Ordinary PIM create and edit must not change:
 - GL Entries or accounts
 - Serials or batches
 
-The automated safety test records Stock Ledger Entry count, GL Entry count, and the Item's operational fields, performs representative PIM saves, and asserts that those values are unchanged.
+The automated safety test records Stock Ledger Entry count, GL Entry count, Bin count, Item Price count, and the Item's operational fields. It then saves catalogue data, removes a required value, and rebuilds catalogue health. Those ERP figures stay unchanged.
 
 ## Contribution workflow
 

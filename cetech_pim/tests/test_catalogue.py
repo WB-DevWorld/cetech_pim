@@ -133,11 +133,13 @@ class TestPIMCatalogue(PIMTestCase):
 			)
 
 	def test_required_attribute(self):
+		"""A missing family-required attribute is incomplete and must still save."""
 		group = make_group("required_group", "Required")
 		capacity = make_attribute("capacity", "Capacity", group.name, "Integer")
 		family = make_family("paint", "Paint", [{"attribute": capacity.name, "required": 1}])
-		with self.assertRaises(frappe.ValidationError):
-			make_model("paint_1", "White Paint", family.name, [])
+		incomplete = make_model("paint_1", "White Paint", family.name, [])
+		self.assertEqual(incomplete.product_name, "White Paint")
+		self.assertEqual(incomplete.attribute_values, [])
 		model = make_model(
 			"paint_2",
 			"White Paint 5L",
