@@ -180,38 +180,43 @@ def ensure_media_roles():
 
 
 def ensure_primary_image_requirement():
-	"""Add the V1 primary-image requirement once.
+	"""Offer the V1 primary-image requirement once.
 
-	Called from the versioned patch, not from every migrate, so a manager can
-	remove it later without the next migrate putting it back.
+	``bench install-app`` marks patches complete without running them, so this
+	also runs from setup. ``media_requirements_seeded`` stops a later migrate
+	from putting the row back after a manager removes it.
 	"""
 	if not frappe.db.exists("DocType", "PIM Settings"):
 		return
 	if not frappe.db.exists("PIM Media Role", PRIMARY_IMAGE_ROLE):
 		return
-	# Migrate can still be holding the DocType cache from before this child table existed.
-	frappe.clear_cache(doctype="PIM Settings")
-	settings = frappe.get_doc("PIM Settings")
-	if any(row.media_role == PRIMARY_IMAGE_ROLE for row in settings.required_media_roles or []):
+	if int(frappe.db.get_single_value("PIM Settings", "media_requirements_seeded") or 0):
 		return
-	settings.append("required_media_roles", {"media_role": PRIMARY_IMAGE_ROLE, "minimum_count": 1})
-	settings.save(ignore_permissions=True)
-	if frappe.db.exists(
+	if not frappe.db.exists(
 		"PIM Required Media Role",
 		{"parent": "PIM Settings", "media_role": PRIMARY_IMAGE_ROLE},
 	):
-		return
-	frappe.get_doc(
-		{
-			"doctype": "PIM Required Media Role",
-			"parent": "PIM Settings",
-			"parenttype": "PIM Settings",
-			"parentfield": "required_media_roles",
-			"media_role": PRIMARY_IMAGE_ROLE,
-			"minimum_count": 1,
-			"idx": 1,
-		}
-	).db_insert()
+		frappe.clear_cache(doctype="PIM Settings")
+		settings = frappe.get_doc("PIM Settings")
+		settings.append("required_media_roles", {"media_role": PRIMARY_IMAGE_ROLE, "minimum_count": 1})
+		settings.flags.ignore_permissions = True
+		settings.save()
+		if not frappe.db.exists(
+			"PIM Required Media Role",
+			{"parent": "PIM Settings", "media_role": PRIMARY_IMAGE_ROLE},
+		):
+			frappe.get_doc(
+				{
+					"doctype": "PIM Required Media Role",
+					"parent": "PIM Settings",
+					"parenttype": "PIM Settings",
+					"parentfield": "required_media_roles",
+					"media_role": PRIMARY_IMAGE_ROLE,
+					"minimum_count": 1,
+					"idx": 1,
+				}
+			).db_insert()
+	frappe.db.set_single_value("PIM Settings", "media_requirements_seeded", 1)
 
 
 def validate_media_role(doc):

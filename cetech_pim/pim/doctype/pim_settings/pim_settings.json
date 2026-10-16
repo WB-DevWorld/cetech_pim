@@ -7,7 +7,8 @@
  "field_order": [
   "primary_locale",
   "required_locales",
-  "required_media_roles"
+  "required_media_roles",
+  "media_requirements_seeded"
  ],
  "fields": [
   {
@@ -31,6 +32,15 @@
    "label": "Required Media Roles",
    "options": "PIM Required Media Role",
    "description": "Media roles every product must satisfy. V1 seeds Primary Image once. Family requirements are additional."
+  },
+  {
+   "fieldname": "media_requirements_seeded",
+   "fieldtype": "Check",
+   "label": "Media Requirements Seeded",
+   "default": "0",
+   "hidden": 1,
+   "read_only": 1,
+   "description": "Set when the V1 primary-image requirement has been offered once. Removing that row later is kept."
   }
  ],
  "index_web_pages_for_search": 0,

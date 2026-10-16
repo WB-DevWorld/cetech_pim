@@ -90,10 +90,11 @@ def ensure_pim_setup():
 	frappe.flags.pim_skip_health_schedule = True
 	try:
 		from cetech_pim.services.locales import ensure_pim_settings
-		from cetech_pim.services.media import ensure_media_roles
+		from cetech_pim.services.media import ensure_media_roles, ensure_primary_image_requirement
 
 		ensure_media_roles()
 		ensure_pim_settings()
+		ensure_primary_image_requirement()
 		ensure_default_quality_rules()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False

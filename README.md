@@ -386,7 +386,7 @@ Frappe v16 File is the binary store. Inspected fields include `file_name`, `file
 
 Asset kind is Image, Document, or Video. The role decides which kinds fit. Primary Image allows only Image and has a maximum of one enabled placement. Flyer allows an image or a document. A product with no primary image still saves. A second enabled primary image is rejected. Disabling the current primary image makes the product media-incomplete. Disabling an asset or role leaves existing placements and rejects a new assignment.
 
-Global requirements live on PIM Settings. The V1 patch seeds Primary Image with minimum 1 once. Family requirements add roles such as Manual or SDS. The same role uses the higher minimum rather than two requirements. A disabled role is not counted, so it cannot permanently block the catalogue. Future publication must decide which private files are eligible to leave the site. This phase does not publish them.
+Global requirements live on PIM Settings. Install and the 0.4.0 patch each offer Primary Image with minimum 1 once. A manager can remove that row; later migrates do not put it back. Family requirements add roles such as Manual or SDS. The same role uses the higher minimum rather than two requirements. A disabled role is not counted, so it cannot permanently block the catalogue. Future publication must decide which private files are eligible to leave the site. This phase does not publish them.
 
 ## Logistics
 
