@@ -34,16 +34,16 @@ Brand is the ERPNext Brand master. This app does not create a second brand list.
 
 These are future work:
 
-- Sales surfaces and PIM Listings
-- WooCommerce, WPML, and external media ids
-- Channel publication and dynamic shipping rates
+- WooCommerce REST, webhooks, WPML, and B2BKing
+- External publication, category sync, and media upload
+- Price sync, stock sync, orders, and customers
+- POS integration and dynamic shipping rates
+- Google Merchant, Meta, Jumia, and Amazon feeds
 - Google Product Category and marketplace taxonomy
-- B2B readiness and Google Merchant readiness
 - Variant-item generation (`variant_dimension` is stored only)
 - Mapping a PIM Category to an ERPNext Item Group
 - Search-term aliases
 - Migration from the legacy catalogue
-- POS
 - Production image build or deployment
 
 Base publication readiness does not claim that a product is ready for WooCommerce or any other channel. It only means the requirements implemented today are satisfied.
@@ -138,7 +138,7 @@ ERPNext Item
 | PIM Product Family | Schema for a family such as water pumps or safety boots |
 | PIM Family Attribute | Child row: which attribute is on the family, whether it is required for completeness, and display flags |
 | PIM Quality Rule | Enabled check. `evaluator_key` selects registered application code and is not executable text |
-| PIM Quality Issue | One open or resolved finding for a product, rule, and finding key |
+| PIM Quality Issue | One open or resolved finding for a product or listing, a rule, and a finding key |
 | PIM Product Model | Manufacturer/commercial product above stock SKUs. Brand links to ERPNext Brand |
 | PIM Product Attribute Value | Child row with a typed column for the attribute's data type |
 | PIM SKU | Enrichment link from a product model to one ERPNext Item |
@@ -158,6 +158,14 @@ ERPNext Item
 | PIM Family Media Requirement | Extra media requirement for one product family |
 | PIM SKU Logistics | Physical dimensions of one stock identity, plus a read-only ERP weight |
 | PIM Offer Logistics | Package dimensions and gross weight of one sellable offer |
+| PIM External System | Platform family, such as WooCommerce. Not an environment and not a URL |
+| PIM External Instance | One deployment of a system. Staging and production are different records |
+| PIM Audience | Who a listing is for, such as retail or b2b. Not a locale and not a surface |
+| PIM Sales Surface | Where an offer is intended to be presented. It belongs to one instance |
+| PIM Surface Audience | One audience allowed on a surface |
+| PIM Listing | One sellable offer on one surface in one locale, for one or more audiences |
+| PIM Listing Audience | One audience assigned to a listing |
+| PIM External Entity Mapping | Instance-scoped link from a PIM record to an opaque external id |
 
 Attribute types: Text, Long Text, Integer, Decimal, Boolean, Date, Select, Multi Select, Measurement, Link, URL.
 
@@ -200,6 +208,20 @@ Frappe's field flag `search_index` creates a single column. Catalogue filters ne
 | `slug_key` (unique, nullable) | PIM Localized Content | `slug_key` | One non-blank slug per locale. NULL blanks do not collide |
 | `sku` (unique) | PIM SKU Logistics | `sku` | One logistics record per SKU |
 | `sellable_offer` (unique) | PIM Offer Logistics | `sellable_offer` | One logistics record per offer |
+| `single_slot_key` (unique, nullable) | PIM Product Media | `single_slot_key` | One enabled placement when the role maximum is exactly 1. NULL otherwise, so alternates do not collide |
+| `pim_instance_system_enabled` | PIM External Instance | `external_system`, `enabled` | Instances of one system |
+| `pim_instance_environment_enabled` | PIM External Instance | `environment`, `enabled` | Staging or production instances |
+| `pim_surface_instance_enabled` | PIM Sales Surface | `external_instance`, `enabled` | Surfaces on one instance |
+| `pim_listing_identity` (unique) | PIM Listing | `sellable_offer`, `sales_surface`, `locale` | One listing per offer, surface, and locale |
+| `listing_key` (unique) | PIM Listing | `listing_key` | Same identity, stored so a concurrent insert cannot pass a count check |
+| `pim_listing_surface_enabled` | PIM Listing | `sales_surface`, `enabled` | Listings on one surface |
+| `pim_listing_model_enabled` | PIM Listing | `product_model`, `enabled` | Listings of one product |
+| `pim_map_instance_internal` | PIM External Entity Mapping | `external_instance`, `internal_doctype`, `internal_name` | Mappings for one PIM record on one instance |
+| `pim_map_instance_remote` | PIM External Entity Mapping | `external_instance`, `external_entity_type`, `external_id` | Remote ids on one instance |
+| `internal_mapping_key` (unique) | PIM External Entity Mapping | `internal_mapping_key` | One external id per instance, internal record, type, and locale |
+| `remote_mapping_key` (unique) | PIM External Entity Mapping | `remote_mapping_key` | One internal record per remote identity |
+| `pim_surface_audience` (unique) | PIM Surface Audience | `parent`, `audience` | One audience row per surface |
+| `pim_listing_audience` (unique) | PIM Listing Audience | `parent`, `audience` | One audience row per listing |
 
 `offer_code` is the document name and is unique, so it already has the primary lookup index.
 
@@ -384,7 +406,7 @@ PIM Media Asset is the reusable file identity. PIM Product Media is the standalo
 
 Frappe v16 File is the binary store. Inspected fields include `file_name`, `file_url`, `is_private`, `file_size`, `content_hash`, `file_type`, and `attached_to_doctype` / `attached_to_name`. The asset links `file` and copies those values into read-only fields on save. It does not save the File, so `File.is_private` does not change. A normal delete of a linked File is rejected by Frappe's link check. If the link is cleared anyway, that asset no longer satisfies a media requirement. An external URL must be http or https. PIM does not fetch it and does not call a video host. There is no WordPress or WooCommerce media id.
 
-Asset kind is Image, Document, or Video. The role decides which kinds fit. Primary Image allows only Image and has a maximum of one enabled placement. Flyer allows an image or a document. A product with no primary image still saves. A second enabled primary image is rejected. Disabling the current primary image makes the product media-incomplete. Disabling an asset or role leaves existing placements and rejects a new assignment.
+Asset kind is Image, Document, or Video. The role decides which kinds fit. Primary Image allows only Image and has a maximum of one enabled placement. Flyer allows an image or a document. A product with no primary image still saves. A second enabled primary image is rejected. When a role maximum is exactly 1, an enabled placement stores `product|role` in `single_slot_key`. MariaDB's unique index rejects a second one even if two transactions pass the application count. Other placements store NULL. A maximum above 1, including unlimited, is still enforced in application code only. Changing a role maximum to 1 is rejected while a product already has two enabled placements; those placements are not deleted. Disabling the current primary image makes the product media-incomplete. Disabling an asset or role leaves existing placements and rejects a new assignment.
 
 Global requirements live on PIM Settings. Install and the 0.4.0 patch each offer Primary Image with minimum 1 once. A manager can remove that row; later migrates do not put it back. Family requirements add roles such as Manual or SDS. The same role uses the higher minimum rather than two requirements. A disabled role is not counted, so it cannot permanently block the catalogue. Future publication must decide which private files are eligible to leave the site. This phase does not publish them.
 
@@ -404,17 +426,50 @@ Offer gross weight is an explicit packaged weight. PIM does not multiply Item we
 
 Search aliases such as "angle grinder" are not a DocType yet.
 
+## External systems, surfaces, and listings
+
+These records are separate. Collapsing them would mix a platform, an environment, a shopfront, a customer type, a language, and a remote id.
+
+| Concept | Means | Does not mean |
+| --- | --- | --- |
+| External System | A platform family, such as WooCommerce or Google Merchant | A URL, a password, or a shop |
+| External Instance | One deployment of that system. `environment` is Development, Staging, or Production | A connection. Production is a label only |
+| Sales Surface | Where an offer is intended to be presented | An audience or a locale |
+| Audience | Who the listing is for | A language or a shop |
+| Listing | One sellable offer, one surface, one locale, and its audiences | A product model, a price, or a stock quantity |
+| External Entity Mapping | An opaque external id inside one instance | A field on the product, SKU, offer, category, media asset, or listing |
+
+`training.cetechbpa.com` and `cetechbpa.com/gh` will be two External Instance records when those environments are modelled. The same numeric product id can exist in both because each id lives in its own instance. This release does not connect to either site, resolve DNS, or call WooCommerce.
+
+An enabled surface needs at least one allowed audience. A disabled surface may be unfinished. Disabling a system, instance, surface, offer, SKU, or audience leaves the listing in place and marks it Not Ready. A new listing cannot use a disabled offer or a disabled surface, and a new enabled surface cannot use a disabled instance.
+
+One WooCommerce instance can carry two surfaces, for example Production B2C (audience retail) and Production B2B (audience b2b). The instance is not duplicated just because the audiences differ. One listing can carry more than one audience when the surface allows them. Audience is not part of the listing's identity. Offer, surface, and locale are.
+
+Listing readiness is Ready only when the product's base catalogue readiness is Ready, the offer, SKU, surface, instance, and system are enabled, the listing locale has a title, short description, and long description, at least one audience is assigned and still allowed, and a surface that requires an ERP UOM mapping is not pointed at a PIM-only package. A missing external id does not block that first readiness check. Private Frappe files are not made public. Channel publication must later decide how those files are exported.
+
+Optional French does not change product completeness. A listing that explicitly targets `fr-FR` is Not Ready until that locale has title, short description, and long description.
+
+A PIM Package remains valid catalogue data. It is Not Ready on a surface with `requires_erp_uom_mapping` set, such as Retail POS. PIM does not create the ERPNext UOM conversion to make it ready.
+
+Listings do not store price or stock. External ids are not columns on the catalogue documents. Mapping locale may be blank; the stored identity uses `-` for that blank so two unlocalized mappings cannot share one remote object. A different locale can share the same external id text.
+
+Install seeds audiences `retail`, `b2b`, `dealer`, `contractor`, `corporate`, and `internal_pos`. They can be disabled, and they can be deleted while nothing references them. A disabled audience cannot be newly assigned.
+
+Listing quality uses the same PIM Quality Issue table as product quality, with scope `PIM Listing`. The listing rules are base catalogue, locale content, audience, disabled dependency, and ERP UOM mapping. Finding keys stay stable, so a correction resolves the same issue and the defect reopens it. Readiness uses the same defects even if a rule row is later disabled, so hiding the issue cannot mark the listing Ready. A product does not become incomplete because it has no listing.
+
+`refresh_listing`, `refresh_product_listings`, `refresh_offer_listings`, `refresh_surface_listings`, `refresh_instance_listings`, `refresh_system_listings`, `refresh_audience_listings`, and `refresh_all_listings` recalculate listing readiness. Broad refreshes are queued outside tests. Migrate does not run them. The 0.5.0 patch only backfills media single-slot keys.
+
 ## Permissions
 
-| Role | Catalogue records (models, SKUs, and offers) | Configuration (groups, attributes, options, families, quality rules) | Quality issues |
+| Role | Catalogue records (models, SKUs, offers, listings) | Configuration (groups, attributes, families, rules, systems, instances, surfaces, audiences) | Quality issues |
 | --- | --- | --- | --- |
 | PIM Viewer | Read | Read | Read |
-| PIM Editor | Create and edit | Read | Read |
+| PIM Editor | Create and edit listings. No delete | Read external configuration | Read |
 | PIM Manager | Create, edit, and delete | Create, edit, and delete | Read |
 
 System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles, and none can write Item Group. PIM users receive read access to Item, Brand, UOM, Language, and File so they can link those records. They do not receive File write or File delete.
 
-PIM Editor can classify a product, create localized content, create media assets and placements, and create SKU or offer logistics. PIM Manager maintains categories, applications, media roles, media requirements, and PIM Settings. Editors and viewers cannot create taxonomy or media-role records.
+PIM Editor can classify a product, create localized content, create media assets and placements, create SKU or offer logistics, and create listings. PIM Manager maintains categories, applications, media roles, media requirements, PIM Settings, external systems, instances, surfaces, audiences, and external mappings. Editors and viewers cannot create taxonomy, media-role, or external-configuration records.
 
 ## Forbidden operational mutations
 

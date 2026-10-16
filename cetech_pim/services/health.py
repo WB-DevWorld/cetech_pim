@@ -74,29 +74,34 @@ def refresh_product(product_model, *, update_modified=True):
 	if product_model in refreshing:
 		return None
 	refreshing.add(product_model)
+	refreshed = None
 	try:
 		doc = frappe.get_doc("PIM Product Model", product_model)
 		doc.flags.ignore_permissions = True
 		if update_modified:
-			return doc.save(ignore_permissions=True)
-		assessment = apply_product_health(doc)
-		frappe.db.set_value(
-			"PIM Product Model",
-			doc.name,
-			{
-				"completeness_score": doc.completeness_score,
-				"completeness_state": doc.completeness_state,
-				"open_quality_issue_count": doc.open_quality_issue_count,
-				"blocking_quality_issue_count": doc.blocking_quality_issue_count,
-				"base_publication_readiness": doc.base_publication_readiness,
-				"last_quality_evaluation": doc.last_quality_evaluation,
-			},
-			update_modified=False,
-		)
-		sync_findings(doc, assessment.findings)
-		return doc
+			refreshed = doc.save(ignore_permissions=True)
+		else:
+			assessment = apply_product_health(doc)
+			frappe.db.set_value(
+				"PIM Product Model",
+				doc.name,
+				{
+					"completeness_score": doc.completeness_score,
+					"completeness_state": doc.completeness_state,
+					"open_quality_issue_count": doc.open_quality_issue_count,
+					"blocking_quality_issue_count": doc.blocking_quality_issue_count,
+					"base_publication_readiness": doc.base_publication_readiness,
+					"last_quality_evaluation": doc.last_quality_evaluation,
+				},
+				update_modified=False,
+			)
+			sync_findings(doc, assessment.findings)
+			refreshed = doc
 	finally:
 		refreshing.discard(product_model)
+		if refreshed is not None:
+			_refresh_related_listings(product_model)
+	return refreshed
 
 
 def refresh_family(family, after_name=None):
@@ -207,3 +212,11 @@ def rebuild_catalogue_health():
 		frappe.throw(_("Only a PIM Manager can rebuild catalogue health."), frappe.PermissionError)
 	schedule_catalogue_health_refresh()
 	return {"queued": not bool(frappe.flags.in_test)}
+
+
+def _refresh_related_listings(product_model):
+	if not product_model or not frappe.db.exists("DocType", "PIM Listing"):
+		return
+	from cetech_pim.services.listings import refresh_product_listings
+
+	refresh_product_listings(product_model)

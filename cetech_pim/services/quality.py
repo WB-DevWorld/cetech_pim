@@ -18,6 +18,8 @@ from cetech_pim.services.content import text_present
 
 ENTITY_DOCTYPE = "PIM Product Model"
 SCOPE_PRODUCT_MODEL = "PIM Product Model"
+SCOPE_LISTING = "PIM Listing"
+QUALITY_SCOPES = (SCOPE_PRODUCT_MODEL, SCOPE_LISTING)
 SEVERITIES = ("Info", "Warning", "Error", "Blocking")
 ISSUE_STATUSES = ("Open", "Resolved")
 
@@ -37,6 +39,11 @@ BUILT_IN_RULES = (
 	"missing_required_media",
 	"disabled_media_asset_assigned",
 	"disabled_media_role_assigned",
+	"listing_base_catalogue_not_ready",
+	"listing_locale_content_missing",
+	"listing_no_audience",
+	"listing_dependency_disabled",
+	"listing_erp_uom_mapping_missing",
 )
 
 
@@ -68,9 +75,9 @@ def validate_quality_rule(doc):
 			_("Rule Code must be a stable lowercase identifier such as missing_manufacturer_model."),
 			frappe.ValidationError,
 		)
-	if doc.scope != SCOPE_PRODUCT_MODEL:
+	if doc.scope not in QUALITY_SCOPES:
 		frappe.throw(
-			_("Phase 2 quality rules apply to {0}.").format(SCOPE_PRODUCT_MODEL),
+			_("Quality rule scope must be {0}.").format(" or ".join(QUALITY_SCOPES)),
 			frappe.ValidationError,
 		)
 	if doc.evaluator_key not in EVALUATORS:
@@ -140,17 +147,18 @@ def collect_findings(product, context=None):
 	return findings
 
 
-def sync_findings(product, findings):
+def sync_findings(entity, findings, entity_doctype=None):
 	"""Upsert current findings and resolve open findings that are no longer produced.
 
 	The stable identity is entity + rule + finding key. A repeated run updates
 	that row. A defect that returns reopens the same row instead of inserting
-	another one. Resolved rows are kept.
+	another one. Resolved rows are kept. Product Model remains the default scope.
 	"""
+	doctype = entity_doctype or ENTITY_DOCTYPE
 	now = frappe.utils.now()
 	existing = frappe.get_all(
 		"PIM Quality Issue",
-		filters={"entity_doctype": ENTITY_DOCTYPE, "entity_name": product.name},
+		filters={"entity_doctype": doctype, "entity_name": entity.name},
 		fields=[
 			"name",
 			"quality_rule",
@@ -172,7 +180,7 @@ def sync_findings(product, findings):
 		seen.add(key)
 		current = by_key.get(key)
 		if current is None:
-			_insert_issue(product, finding, now)
+			_insert_issue(doctype, entity.name, finding, now)
 			continue
 		if _finding_changed(current, finding):
 			_reopen_issue(current.name, finding, now)
@@ -362,6 +370,56 @@ def default_quality_rules():
 			"sort_order": 150,
 			"description": "Warns when a placement still uses a disabled media role.",
 		},
+		{
+			"rule_code": "listing_base_catalogue_not_ready",
+			"rule_name": "Listing Base Catalogue Not Ready",
+			"scope": SCOPE_LISTING,
+			"evaluator_key": "listing_base_catalogue_not_ready",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 160,
+			"description": "The product is not base-catalogue ready. This does not change product completeness.",
+		},
+		{
+			"rule_code": "listing_locale_content_missing",
+			"rule_name": "Listing Locale Content Missing",
+			"scope": SCOPE_LISTING,
+			"evaluator_key": "listing_locale_content_missing",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 170,
+			"description": "The listing locale needs a title, short description, and long description.",
+		},
+		{
+			"rule_code": "listing_no_audience",
+			"rule_name": "Listing Has No Audience",
+			"scope": SCOPE_LISTING,
+			"evaluator_key": "listing_no_audience",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 180,
+			"description": "A listing needs an audience that the sales surface allows.",
+		},
+		{
+			"rule_code": "listing_dependency_disabled",
+			"rule_name": "Listing Dependency Disabled",
+			"scope": SCOPE_LISTING,
+			"evaluator_key": "listing_dependency_disabled",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 190,
+			"description": "The listing, offer, SKU, surface, instance, system, or audience is disabled.",
+		},
+		{
+			"rule_code": "listing_erp_uom_mapping_missing",
+			"rule_name": "Listing ERP UOM Mapping Missing",
+			"scope": SCOPE_LISTING,
+			"evaluator_key": "listing_erp_uom_mapping_missing",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 200,
+			"description": "The surface requires an ERP UOM mapping. PIM does not create the conversion.",
+		},
 	)
 
 
@@ -418,12 +476,12 @@ def evaluate_missing_active_sku(rule, product, context):
 	]
 
 
-def _insert_issue(product, finding, now):
+def _insert_issue(entity_doctype, entity_name, finding, now):
 	issue = frappe.get_doc(
 		{
 			"doctype": "PIM Quality Issue",
-			"entity_doctype": ENTITY_DOCTYPE,
-			"entity_name": product.name,
+			"entity_doctype": entity_doctype,
+			"entity_name": entity_name,
 			"quality_rule": finding.rule,
 			"finding_key": finding.finding_key,
 			"severity": finding.severity,
@@ -652,6 +710,24 @@ def evaluate_disabled_media_role_assigned(rule, product, context):
 	return findings
 
 
+def evaluate_listing_rule(rule, listing, context):
+	"""Mirror one listing defect. Readiness uses the same defect list."""
+	del context
+	from cetech_pim.services.listings import listing_defects
+
+	return [
+		Finding(
+			rule=rule.name,
+			finding_key=finding_key,
+			message=message,
+			severity=rule.severity,
+			blocks_readiness=int(rule.blocks_readiness or 0),
+		)
+		for rule_code, finding_key, message in listing_defects(listing)
+		if rule_code == rule.evaluator_key
+	]
+
+
 register_evaluator("required_family_attribute_missing", evaluate_required_family_attributes)
 register_evaluator("missing_manufacturer_model", evaluate_missing_manufacturer_model)
 register_evaluator("missing_active_sku", evaluate_missing_active_sku)
@@ -667,3 +743,8 @@ register_evaluator("disabled_application_assigned", evaluate_disabled_applicatio
 register_evaluator("missing_required_media", evaluate_missing_required_media)
 register_evaluator("disabled_media_asset_assigned", evaluate_disabled_media_asset_assigned)
 register_evaluator("disabled_media_role_assigned", evaluate_disabled_media_role_assigned)
+register_evaluator("listing_base_catalogue_not_ready", evaluate_listing_rule)
+register_evaluator("listing_locale_content_missing", evaluate_listing_rule)
+register_evaluator("listing_no_audience", evaluate_listing_rule)
+register_evaluator("listing_dependency_disabled", evaluate_listing_rule)
+register_evaluator("listing_erp_uom_mapping_missing", evaluate_listing_rule)

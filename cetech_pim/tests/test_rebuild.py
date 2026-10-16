@@ -30,6 +30,7 @@ class TestCatalogueRebuild(PIMTestCase):
 			"refresh_all",
 			"refresh_family",
 			"refresh_product",
+			"refresh_all_listings",
 			"enqueue_catalogue_health_refresh",
 			"schedule_catalogue_health_refresh",
 		}
@@ -133,3 +134,15 @@ class TestCatalogueRebuild(PIMTestCase):
 		finally:
 			health.enqueue_catalogue_health_refresh = original_enqueue
 		self.assertEqual(calls["enqueue"], 1)
+
+	def test_single_slot_patch_does_not_rebuild_health(self):
+		from pathlib import Path
+
+		import cetech_pim.patches.v0_4.backfill_media_single_slot_keys as patch
+
+		patches = Path(install.__file__).with_name("patches.txt").read_text(encoding="utf-8")
+		self.assertEqual(patches.count("cetech_pim.patches.v0_4.backfill_media_single_slot_keys"), 1)
+		source = inspect.getsource(patch.execute)
+		self.assertNotIn("refresh_all", source)
+		self.assertNotIn("enqueue_catalogue_health_refresh", source)
+		self.assertNotIn("refresh_all_listings", source)

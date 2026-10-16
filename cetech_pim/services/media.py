@@ -243,6 +243,66 @@ def validate_media_role(doc):
 	if sort_order < 0:
 		frappe.throw(_("Sort Order cannot be negative."), frappe.ValidationError)
 	doc.sort_order = sort_order
+	_reject_single_slot_collapse(doc)
+
+
+def single_slot_key_for(product_model, media_role, enabled, maximum):
+	"""Identity for one enabled placement when the role allows only one.
+
+	Blank means SQL NULL, so roles with a higher or unlimited maximum can
+	repeat. Only maximum 1 has this database constraint.
+	"""
+	if int(enabled or 0) and int(maximum or 0) == 1 and product_model and media_role:
+		return f"{product_model}|{media_role}"
+	return None
+
+
+def sync_single_slot_keys(role_name):
+	if not role_name or not frappe.db.exists("DocType", "PIM Product Media"):
+		return
+	maximum = frappe.db.get_value("PIM Media Role", role_name, "maximum_per_product")
+	rows = frappe.get_all(
+		"PIM Product Media",
+		filters={"media_role": role_name},
+		fields=["name", "product_model", "enabled"],
+	)
+	for row in rows:
+		frappe.db.set_value(
+			"PIM Product Media",
+			row.name,
+			"single_slot_key",
+			single_slot_key_for(row.product_model, role_name, row.enabled, maximum),
+			update_modified=False,
+		)
+
+
+def _reject_single_slot_collapse(doc):
+	previous = doc.get_doc_before_save()
+	if not previous or int(doc.maximum_per_product or 0) != 1:
+		return
+	if int(previous.maximum_per_product or 0) == 1:
+		return
+	duplicates = frappe.db.sql(
+		"""
+		select product_model, count(*) as placement_count
+		from `tabPIM Product Media`
+		where media_role = %s and enabled = 1
+		group by product_model
+		having placement_count > 1
+		""",
+		doc.name,
+		as_dict=True,
+	)
+	if not duplicates:
+		return
+	sample = duplicates[0]
+	frappe.throw(
+		_(
+			"Cannot set {0} to one enabled placement. Product {1} already has {2}. "
+			"Disable or remove the extra placements first."
+		).format(doc.role_code or doc.name, sample.product_model, sample.placement_count),
+		frappe.ValidationError,
+	)
 
 
 def prevent_builtin_role_delete(doc):
@@ -313,6 +373,8 @@ def validate_product_media(doc):
 			frappe.ValidationError,
 		)
 	_reject_over_cap(doc, role)
+	maximum = 1 if role.name == PRIMARY_IMAGE_ROLE else int(role.maximum_per_product or 0)
+	doc.single_slot_key = single_slot_key_for(doc.product_model, role.name, doc.enabled, maximum)
 
 
 def validate_family_media_requirements(doc):

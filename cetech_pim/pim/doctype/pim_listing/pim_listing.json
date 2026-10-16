@@ -1,0 +1,221 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "sellable_offer",
+  "sales_surface",
+  "locale",
+  "enabled",
+  "listing_audiences",
+  "derived_section",
+  "product_model",
+  "sku",
+  "item_code",
+  "listing_key",
+  "readiness_section",
+  "listing_readiness",
+  "blocking_issue_count",
+  "readiness_summary",
+  "last_readiness_evaluation"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-LIST-.#####",
+   "default": "PIM-LIST-.#####",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "sellable_offer",
+   "fieldtype": "Link",
+   "label": "Sellable Offer",
+   "options": "PIM Sellable Offer",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "sales_surface",
+   "fieldtype": "Link",
+   "label": "Sales Surface",
+   "options": "PIM Sales Surface",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "locale",
+   "fieldtype": "Link",
+   "label": "Locale",
+   "options": "Language",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "listing_audiences",
+   "fieldtype": "Table",
+   "label": "Audiences",
+   "options": "PIM Listing Audience",
+   "description": "Zero audiences can be saved. The listing is then Not Ready."
+  },
+  {
+   "fieldname": "derived_section",
+   "fieldtype": "Section Break",
+   "label": "Derived Identity"
+  },
+  {
+   "fieldname": "product_model",
+   "fieldtype": "Data",
+   "label": "Product Model",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "Cache copied from the offer's SKU. Not an independent relationship."
+  },
+  {
+   "fieldname": "sku",
+   "fieldtype": "Data",
+   "label": "SKU",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Data",
+   "label": "Item Code",
+   "read_only": 1,
+   "description": "Copied from the ERPNext Item. Not written back."
+  },
+  {
+   "fieldname": "listing_key",
+   "fieldtype": "Data",
+   "label": "Listing Key",
+   "read_only": 1,
+   "unique": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "length": 450,
+   "description": "offer|surface|locale. The database rejects a second listing with the same identity."
+  },
+  {
+   "fieldname": "readiness_section",
+   "fieldtype": "Section Break",
+   "label": "Listing Readiness"
+  },
+  {
+   "fieldname": "listing_readiness",
+   "fieldtype": "Select",
+   "label": "Listing Readiness",
+   "options": "Not Ready\nReady",
+   "read_only": 1,
+   "default": "Not Ready",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "blocking_issue_count",
+   "fieldtype": "Int",
+   "label": "Blocking Issue Count",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "readiness_summary",
+   "fieldtype": "Small Text",
+   "label": "Readiness Summary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_readiness_evaluation",
+   "fieldtype": "Datetime",
+   "label": "Last Readiness Evaluation",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Listing",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "create": 1,
+   "write": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "One sellable offer on one sales surface in one locale. Audiences are not a separate listing.",
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "title_field": "sellable_offer",
+ "show_title_field_in_link": 1,
+ "search_fields": "sellable_offer,sales_surface,locale"
+}

@@ -3,7 +3,11 @@
 
 from frappe.model.document import Document
 
-from cetech_pim.services.health import apply_product_health, persist_product_findings
+from cetech_pim.services.health import (
+	_refresh_related_listings,
+	apply_product_health,
+	persist_product_findings,
+)
 from cetech_pim.services.products import validate_product_model
 
 
@@ -14,3 +18,4 @@ class PIMProductModel(Document):
 
 	def on_update(self):
 		persist_product_findings(self)
+		_refresh_related_listings(self.name)

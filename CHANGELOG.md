@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 — 2026-10-16
+
+External systems, instances, sales surfaces, audiences, listings, and instance-scoped mappings.
+
+- A media role whose maximum is exactly 1 now has a nullable unique `single_slot_key`. The patch backfills it and stops if a product already has two enabled placements. It does not rebuild catalogue health.
+- PIM External System is a platform family. PIM External Instance is one Development, Staging, or Production deployment. A base URL, when set, is http or https and cannot contain credentials. Saving an instance does not open a connection.
+- PIM Audience is who a listing is for. Install seeds retail, b2b, dealer, contractor, corporate, and internal POS. Those rows can be disabled or deleted while unused.
+- PIM Sales Surface belongs to one instance. An enabled surface needs at least one audience. B2C and B2B are two surfaces on one instance, not two instances.
+- PIM Listing is one sellable offer on one surface in one locale. Audiences are rows on that listing. Derived product, SKU, and item fields are overwritten from the offer. The listing stores no price and no stock.
+- Listing readiness is separate from product completeness. An optional locale becomes required only for a listing that targets it. A surface can require an ERP UOM mapping without PIM creating that conversion.
+- Listing findings use the existing quality-issue table. A product does not become incomplete because it has no listing.
+- PIM External Entity Mapping stores an opaque external id inside one instance. The same text may exist on another instance. It may not identify two internal records on one instance.
+
+Not in this release: WooCommerce REST, webhooks, WPML, B2BKing, publication, category sync, media upload, price sync, stock sync, orders, customers, POS integration, Google Merchant, Meta, Jumia, Amazon, migration, and deployment. `training.cetechbpa.com` and `cetechbpa.com/gh` are not connected.
+
 ## 0.4.0 — 2026-10-16
 
 Product media, SKU and offer logistics, and concurrency-safe slugs.

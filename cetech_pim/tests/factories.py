@@ -370,6 +370,88 @@ def make_offer_logistics(offer, **kwargs):
 	return frappe.get_doc({"doctype": "PIM Offer Logistics", "sellable_offer": offer, **kwargs}).insert()
 
 
+def make_system(code, system_name, kind="Commerce", **kwargs):
+	return frappe.get_doc(
+		{
+			"doctype": "PIM External System",
+			"system_code": code,
+			"system_name": system_name,
+			"system_kind": kind,
+			"enabled": kwargs.pop("enabled", 1),
+			**kwargs,
+		}
+	).insert()
+
+
+def make_instance(code, instance_name, system, environment="Staging", **kwargs):
+	return frappe.get_doc(
+		{
+			"doctype": "PIM External Instance",
+			"instance_code": code,
+			"instance_name": instance_name,
+			"external_system": system,
+			"environment": environment,
+			"base_url": kwargs.pop("base_url", None),
+			"enabled": kwargs.pop("enabled", 1),
+			**kwargs,
+		}
+	).insert()
+
+
+def make_surface(code, surface_name, instance, audiences=None, **kwargs):
+	if audiences is None:
+		audiences = ["retail"]
+	rows = [{"audience": audience} for audience in audiences]
+	return frappe.get_doc(
+		{
+			"doctype": "PIM Sales Surface",
+			"surface_code": code,
+			"surface_name": surface_name,
+			"external_instance": instance,
+			"surface_kind": kwargs.pop("surface_kind", "Ecommerce"),
+			"enabled": kwargs.pop("enabled", 1),
+			"transactional": kwargs.pop("transactional", 1),
+			"requires_erp_uom_mapping": kwargs.pop("requires_erp_uom_mapping", 0),
+			"allowed_audiences": rows,
+			**kwargs,
+		}
+	).insert()
+
+
+def make_listing(offer, surface, locale="en-GH", audiences=None, **kwargs):
+	ensure_language(locale)
+	rows = [{"audience": audience} for audience in (audiences or [])]
+	return frappe.get_doc(
+		{
+			"doctype": "PIM Listing",
+			"sellable_offer": offer,
+			"sales_surface": surface,
+			"locale": locale,
+			"enabled": kwargs.pop("enabled", 1),
+			"listing_audiences": rows,
+			"product_model": kwargs.pop("product_model", None),
+			"item_code": kwargs.pop("item_code", None),
+			"listing_readiness": kwargs.pop("listing_readiness", "Ready"),
+			**kwargs,
+		}
+	).insert()
+
+
+def make_mapping(instance, internal_doctype, internal_name, external_id, entity_type="listing", **kwargs):
+	return frappe.get_doc(
+		{
+			"doctype": "PIM External Entity Mapping",
+			"external_instance": instance,
+			"internal_doctype": internal_doctype,
+			"internal_name": internal_name,
+			"external_entity_type": entity_type,
+			"external_id": external_id,
+			"locale": kwargs.pop("locale", None),
+			**kwargs,
+		}
+	).insert()
+
+
 def make_user(email, role):
 	user = frappe.get_doc(
 		{

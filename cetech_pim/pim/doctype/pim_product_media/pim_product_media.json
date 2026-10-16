@@ -75,7 +75,8 @@
   "media_asset",
   "media_role",
   "enabled",
-  "sort_order"
+  "sort_order",
+  "single_slot_key"
  ],
  "fields": [
   {
@@ -133,6 +134,17 @@
    "default": "0",
    "non_negative": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "single_slot_key",
+   "fieldtype": "Data",
+   "label": "Single Slot Key",
+   "read_only": 1,
+   "unique": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "length": 300,
+   "description": "product|role when an enabled placement uses a role whose maximum is 1. Otherwise SQL NULL, so other roles can repeat."
   }
  ]
 }
