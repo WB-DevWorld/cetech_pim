@@ -14,8 +14,9 @@ class TestPIMApp(PIMTestCase):
 		self.assertNotIn("hrms", hooks.required_apps)
 
 	def test_catalogue_indexes_exist(self):
-		for _doctype, _columns, index_name in CATALOGUE_INDEXES:
-			table = f"tab{_doctype}"
+		for spec in CATALOGUE_INDEXES:
+			doctype, _columns, index_name = spec[0], spec[1], spec[2]
+			table = f"tab{doctype}"
 			found = frappe.db.sql(
 				"""
 				SELECT 1

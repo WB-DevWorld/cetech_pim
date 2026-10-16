@@ -57,6 +57,22 @@ def _reject_newly_assigned_disabled_attributes(doc, current_attributes):
 			)
 
 
+def family_health_inputs_changed(doc):
+	"""Return whether required attributes changed for products in this family."""
+	previous = doc.get_doc_before_save()
+	if not previous:
+		return False
+	return _health_signature(doc) != _health_signature(previous)
+
+
+def _health_signature(doc):
+	return tuple(
+		sorted(
+			(row.attribute, int(row.required or 0)) for row in (doc.family_attributes or []) if row.attribute
+		)
+	)
+
+
 def _reject_schema_removals_in_use(doc, current_attributes):
 	previous = doc.get_doc_before_save()
 	if not previous:

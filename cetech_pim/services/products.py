@@ -33,7 +33,6 @@ def validate_product_model(doc):
 
 	seen_single = set()
 	seen_multi = set()
-	present = set()
 
 	for row in doc.attribute_values or []:
 		if not row.attribute:
@@ -77,24 +76,9 @@ def validate_product_model(doc):
 
 		option = options.get(row.value_option) if row.value_option else None
 		validate_typed_value(row, attribute, option=option, previous=previous)
-		present.add(row.attribute)
 
-	for schema_row in family.family_attributes or []:
-		if schema_row.required and schema_row.attribute not in present:
-			attribute = frappe.db.get_value(
-				"PIM Attribute", schema_row.attribute, ["enabled", "data_type"], as_dict=True
-			)
-			if attribute and not attribute.enabled:
-				frappe.throw(
-					_(
-						"Required attribute {0} is disabled. Enable it or remove it from family {1} before saving a product."
-					).format(schema_row.attribute, family.name),
-					frappe.ValidationError,
-				)
-			frappe.throw(
-				_("Required attribute {0} has no value.").format(schema_row.attribute),
-				frappe.ValidationError,
-			)
+	# A missing family-required attribute is incomplete, not invalid.
+	# Completeness and quality record it. They must not reject this save.
 
 
 def _validate_family_is_assignable(doc, family):

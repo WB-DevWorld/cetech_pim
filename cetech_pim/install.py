@@ -25,7 +25,20 @@ CATALOGUE_INDEXES = (
 	("PIM Product Attribute Value", ("attribute", "value_boolean"), "pim_pav_attribute_boolean"),
 	("PIM Product Attribute Value", ("attribute", "measurement_value"), "pim_pav_attribute_measurement"),
 	("PIM SKU", ("erp_item", "enabled"), "pim_sku_item_enabled"),
+	("PIM SKU", ("product_model", "enabled"), "pim_sku_model_enabled"),
 	("PIM Attribute Option", ("attribute", "option_code"), "pim_option_attr_code"),
+	# Quality list and idempotent finding identity. See README.
+	("PIM Quality Rule", ("scope", "enabled"), "pim_qr_scope_enabled"),
+	("PIM Quality Issue", ("entity_doctype", "entity_name", "status"), "pim_qi_entity_status"),
+	("PIM Quality Issue", ("quality_rule", "status"), "pim_qi_rule_status"),
+	("PIM Quality Issue", ("status", "blocks_readiness"), "pim_qi_status_blocking"),
+	("PIM Quality Issue", ("severity", "status"), "pim_qi_severity_status"),
+	(
+		"PIM Quality Issue",
+		("entity_doctype", "entity_name", "quality_rule", "finding_key"),
+		"pim_qi_identity",
+		True,
+	),
 )
 
 
@@ -41,6 +54,14 @@ def ensure_pim_setup():
 	ensure_roles()
 	ensure_catalogue_read_permissions()
 	ensure_indexes()
+	frappe.flags.pim_skip_health_schedule = True
+	try:
+		ensure_default_quality_rules()
+	finally:
+		frappe.flags.pim_skip_health_schedule = False
+	from cetech_pim.services.health import refresh_all
+
+	refresh_all()
 
 
 def ensure_roles():
@@ -93,17 +114,32 @@ def ensure_catalogue_read_permissions():
 	frappe.clear_cache()
 
 
+def ensure_default_quality_rules():
+	if not frappe.db.exists("DocType", "PIM Quality Rule"):
+		return
+	from cetech_pim.services.quality import default_quality_rules
+
+	for spec in default_quality_rules():
+		if frappe.db.exists("PIM Quality Rule", spec["rule_code"]):
+			continue
+		rule = frappe.get_doc({"doctype": "PIM Quality Rule", "enabled": 1, **spec})
+		rule.insert(ignore_permissions=True)
+
+
 def ensure_indexes():
-	for doctype, columns, index_name in CATALOGUE_INDEXES:
+	for spec in CATALOGUE_INDEXES:
+		doctype, columns, index_name = spec[0], spec[1], spec[2]
+		unique = bool(spec[3]) if len(spec) > 3 else False
 		table = f"tab{doctype}"
 		if not _table_exists(table):
 			continue
 		if _index_exists(table, index_name):
 			continue
 		column_sql = ", ".join(f"`{column}`" for column in columns)
+		uniqueness = "UNIQUE " if unique else ""
 		# DDL implicitly commits. This runs from install/migrate, not from document saves.
 		frappe.db.commit()
-		frappe.db.sql(f"ALTER TABLE `{table}` ADD INDEX `{index_name}` ({column_sql})")
+		frappe.db.sql(f"ALTER TABLE `{table}` ADD {uniqueness}INDEX `{index_name}` ({column_sql})")
 
 
 def _table_exists(table):

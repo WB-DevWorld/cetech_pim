@@ -151,6 +151,37 @@ def validate_typed_value(row, attribute, option=None, previous=None):
 	row.display_value = _display_value(row, data_type, option)[:140]
 
 
+def attribute_requirement_met(data_type, rows):
+	"""Return whether rows already hold a real value for this attribute type.
+
+	Integer 0, Decimal 0, and Boolean False are populated. A Check or numeric
+	column defaults to 0, so the presence of a validated row is the signal for
+	those types. Absence of a row is what "missing" means. Other types still
+	need their own stored value, and Multi Select needs at least one option.
+	"""
+	if not rows or data_type not in VALUE_FIELDS:
+		return False
+	if data_type in {"Integer", "Decimal", "Boolean"}:
+		return True
+	if data_type == "Text":
+		return any((row.get("value_text") or "").strip() for row in rows)
+	if data_type == "Long Text":
+		return any((row.get("value_long_text") or "").strip() for row in rows)
+	if data_type == "Date":
+		return any(row.get("value_date") for row in rows)
+	if data_type == "Select":
+		return any(row.get("value_option") for row in rows)
+	if data_type == "Multi Select":
+		return any(row.get("value_option") for row in rows)
+	if data_type == "Measurement":
+		return any(row.get("measurement_value") is not None and row.get("measurement_uom") for row in rows)
+	if data_type == "Link":
+		return any(row.get("value_link_name") for row in rows)
+	if data_type == "URL":
+		return any((row.get("value_url") or "").strip() for row in rows)
+	return False
+
+
 def inactive_field_is_blank(fieldname, value):
 	if fieldname in ZERO_DEFAULT_FIELDS:
 		return value in (None, 0, 0.0)
