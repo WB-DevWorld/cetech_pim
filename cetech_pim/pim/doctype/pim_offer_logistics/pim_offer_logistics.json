@@ -1,0 +1,166 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Offer Logistics",
+ "owner": "Administrator",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "field:sellable_offer",
+ "naming_rule": "By fieldname",
+ "title_field": "sellable_offer",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "description": "Package size and gross weight of one sellable offer. This is not the ERPNext Item weight.",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "create": 1,
+   "write": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "field_order": [
+  "sellable_offer",
+  "package_length",
+  "package_width",
+  "package_height",
+  "dimension_uom",
+  "gross_weight",
+  "weight_uom",
+  "handling_section",
+  "fragile",
+  "fulfillment_class",
+  "special_handling",
+  "special_handling_notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "sellable_offer",
+   "fieldtype": "Link",
+   "label": "Sellable Offer",
+   "options": "PIM Sellable Offer",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "package_length",
+   "fieldtype": "Float",
+   "label": "Package Length",
+   "precision": "3",
+   "description": "Carton length. Set all three dimensions together, or leave them blank."
+  },
+  {
+   "fieldname": "package_width",
+   "fieldtype": "Float",
+   "label": "Package Width",
+   "precision": "3"
+  },
+  {
+   "fieldname": "package_height",
+   "fieldtype": "Float",
+   "label": "Package Height",
+   "precision": "3"
+  },
+  {
+   "fieldname": "dimension_uom",
+   "fieldtype": "Link",
+   "label": "Dimension UOM",
+   "options": "UOM",
+   "description": "Required with package dimensions. Must be in the Length UOM Category."
+  },
+  {
+   "fieldname": "gross_weight",
+   "fieldtype": "Float",
+   "label": "Gross Weight",
+   "precision": "3",
+   "description": "Weight of one packaged offer, including packaging. Not Item weight times quantity."
+  },
+  {
+   "fieldname": "weight_uom",
+   "fieldtype": "Link",
+   "label": "Weight UOM",
+   "options": "UOM",
+   "description": "Required with gross weight. Must be in the Weight UOM Category."
+  },
+  {
+   "fieldname": "handling_section",
+   "fieldtype": "Section Break",
+   "label": "Static Handling"
+  },
+  {
+   "fieldname": "fragile",
+   "fieldtype": "Check",
+   "label": "Fragile",
+   "default": "0"
+  },
+  {
+   "fieldname": "fulfillment_class",
+   "fieldtype": "Select",
+   "label": "Fulfillment Class",
+   "options": "\nStandard\nCourier\nFreight\nPickup Only",
+   "description": "A manual classification. Not a carrier rate or a delivery zone."
+  },
+  {
+   "fieldname": "special_handling",
+   "fieldtype": "Check",
+   "label": "Special Handling",
+   "default": "0"
+  },
+  {
+   "fieldname": "special_handling_notes",
+   "fieldtype": "Small Text",
+   "label": "Special Handling Notes"
+  }
+ ]
+}

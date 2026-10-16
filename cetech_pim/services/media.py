@@ -1,0 +1,648 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Product media placements.
+
+A PIM Media Asset points at one Frappe File or one external URL. A PIM
+Product Media row places that asset on one product in one media role.
+Frappe File stays the binary store. This module reads File metadata and
+does not save the File.
+"""
+
+from urllib.parse import urlparse
+
+import frappe
+from frappe import _
+from frappe.utils import validate_url
+
+from cetech_pim.services.attributes import CODE_PATTERN
+
+ASSET_KINDS = ("Image", "Document", "Video")
+SOURCE_FRAPPE_FILE = "Frappe File"
+SOURCE_EXTERNAL_URL = "External URL"
+SOURCE_TYPES = (SOURCE_FRAPPE_FILE, SOURCE_EXTERNAL_URL)
+PRIMARY_IMAGE_ROLE = "primary_image"
+
+BUILTIN_MEDIA_ROLES = (
+	{
+		"role_code": "primary_image",
+		"role_name": "Primary Image",
+		"allows_image": 1,
+		"allows_document": 0,
+		"allows_video": 0,
+		"maximum_per_product": 1,
+		"sort_order": 10,
+		"description": "The single enabled customer-facing image for a product.",
+	},
+	{
+		"role_code": "alternate_image",
+		"role_name": "Alternate Image",
+		"allows_image": 1,
+		"allows_document": 0,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 20,
+		"description": "Another product photograph. Zero means no maximum.",
+	},
+	{
+		"role_code": "packaging_image",
+		"role_name": "Packaging Image",
+		"allows_image": 1,
+		"allows_document": 0,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 30,
+		"description": "Photograph of the package.",
+	},
+	{
+		"role_code": "in_use_image",
+		"role_name": "In-Use Image",
+		"allows_image": 1,
+		"allows_document": 0,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 40,
+		"description": "Photograph of the product in use.",
+	},
+	{
+		"role_code": "dimension_diagram",
+		"role_name": "Dimension Diagram",
+		"allows_image": 1,
+		"allows_document": 0,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 50,
+		"description": "Drawing that shows measurements.",
+	},
+	{
+		"role_code": "technical_image",
+		"role_name": "Technical Image",
+		"allows_image": 1,
+		"allows_document": 0,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 60,
+		"description": "Technical photograph or illustration.",
+	},
+	{
+		"role_code": "swatch",
+		"role_name": "Swatch",
+		"allows_image": 1,
+		"allows_document": 0,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 70,
+		"description": "Colour or finish swatch.",
+	},
+	{
+		"role_code": "flyer",
+		"role_name": "Flyer",
+		"allows_image": 1,
+		"allows_document": 1,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 80,
+		"description": "Promotional flyer, as an image or a document.",
+	},
+	{
+		"role_code": "datasheet",
+		"role_name": "Datasheet",
+		"allows_image": 0,
+		"allows_document": 1,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 90,
+		"description": "Technical datasheet.",
+	},
+	{
+		"role_code": "manual",
+		"role_name": "Manual",
+		"allows_image": 0,
+		"allows_document": 1,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 100,
+		"description": "User or service manual.",
+	},
+	{
+		"role_code": "sds",
+		"role_name": "Safety Data Sheet",
+		"allows_image": 0,
+		"allows_document": 1,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 110,
+		"description": "Safety data sheet.",
+	},
+	{
+		"role_code": "certificate",
+		"role_name": "Certificate",
+		"allows_image": 0,
+		"allows_document": 1,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 120,
+		"description": "Certificate. One asset may be placed on several products.",
+	},
+	{
+		"role_code": "installation_guide",
+		"role_name": "Installation Guide",
+		"allows_image": 0,
+		"allows_document": 1,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 130,
+		"description": "Installation guide.",
+	},
+	{
+		"role_code": "video",
+		"role_name": "Video",
+		"allows_image": 0,
+		"allows_document": 0,
+		"allows_video": 1,
+		"maximum_per_product": 0,
+		"sort_order": 140,
+		"description": "Product video. An external URL is not fetched during save.",
+	},
+)
+
+_BUILTIN_BY_CODE = {row["role_code"]: row for row in BUILTIN_MEDIA_ROLES}
+_KIND_FLAGS = {"Image": "allows_image", "Document": "allows_document", "Video": "allows_video"}
+
+
+def ensure_media_roles():
+	if not frappe.db.exists("DocType", "PIM Media Role"):
+		return
+	for spec in BUILTIN_MEDIA_ROLES:
+		if frappe.db.exists("PIM Media Role", spec["role_code"]):
+			continue
+		frappe.get_doc({"doctype": "PIM Media Role", "enabled": 1, **spec}).insert(ignore_permissions=True)
+
+
+def ensure_primary_image_requirement():
+	"""Add the V1 primary-image requirement once.
+
+	Called from the versioned patch, not from every migrate, so a manager can
+	remove it later without the next migrate putting it back.
+	"""
+	if not frappe.db.exists("DocType", "PIM Settings"):
+		return
+	if not frappe.db.exists("PIM Media Role", PRIMARY_IMAGE_ROLE):
+		return
+	# Migrate can still be holding the DocType cache from before this child table existed.
+	frappe.clear_cache(doctype="PIM Settings")
+	settings = frappe.get_doc("PIM Settings")
+	if any(row.media_role == PRIMARY_IMAGE_ROLE for row in settings.required_media_roles or []):
+		return
+	settings.append("required_media_roles", {"media_role": PRIMARY_IMAGE_ROLE, "minimum_count": 1})
+	settings.save(ignore_permissions=True)
+	if frappe.db.exists(
+		"PIM Required Media Role",
+		{"parent": "PIM Settings", "media_role": PRIMARY_IMAGE_ROLE},
+	):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "PIM Required Media Role",
+			"parent": "PIM Settings",
+			"parenttype": "PIM Settings",
+			"parentfield": "required_media_roles",
+			"media_role": PRIMARY_IMAGE_ROLE,
+			"minimum_count": 1,
+			"idx": 1,
+		}
+	).db_insert()
+
+
+def validate_media_role(doc):
+	if not doc.role_code or not CODE_PATTERN.match(doc.role_code):
+		frappe.throw(
+			_("Role Code must be a stable lowercase identifier such as primary_image."),
+			frappe.ValidationError,
+		)
+	if not (doc.role_name or "").strip():
+		frappe.throw(_("Role Name is required."), frappe.ValidationError)
+	spec = _BUILTIN_BY_CODE.get(doc.role_code)
+	if spec:
+		for flag in _KIND_FLAGS.values():
+			doc.set(flag, spec[flag])
+		if doc.role_code == PRIMARY_IMAGE_ROLE:
+			doc.maximum_per_product = 1
+	if not any(int(doc.get(flag) or 0) for flag in _KIND_FLAGS.values()):
+		frappe.throw(_("A media role must allow at least one asset kind."), frappe.ValidationError)
+	maximum = int(doc.maximum_per_product or 0)
+	if maximum < 0:
+		frappe.throw(_("Maximum Per Product cannot be negative."), frappe.ValidationError)
+	doc.maximum_per_product = maximum
+	sort_order = int(doc.sort_order or 0)
+	if sort_order < 0:
+		frappe.throw(_("Sort Order cannot be negative."), frappe.ValidationError)
+	doc.sort_order = sort_order
+
+
+def prevent_builtin_role_delete(doc):
+	if doc.name in _BUILTIN_BY_CODE or doc.role_code in _BUILTIN_BY_CODE:
+		frappe.throw(
+			_("Built-in media role {0} is disabled, not deleted.").format(doc.role_code or doc.name),
+			frappe.ValidationError,
+		)
+
+
+def validate_media_asset(doc):
+	if not doc.asset_code or not CODE_PATTERN.match(doc.asset_code):
+		frappe.throw(
+			_("Asset Code must be a stable lowercase identifier such as hammer_primary."),
+			frappe.ValidationError,
+		)
+	if not (doc.asset_name or "").strip():
+		frappe.throw(_("Asset Name is required."), frappe.ValidationError)
+	if doc.asset_kind not in ASSET_KINDS:
+		frappe.throw(_("Asset Kind must be Image, Document, or Video."), frappe.ValidationError)
+	if doc.source_type not in SOURCE_TYPES:
+		frappe.throw(_("Source Type must be Frappe File or External URL."), frappe.ValidationError)
+	if doc.source_type == SOURCE_FRAPPE_FILE:
+		doc.external_url = None
+		_refresh_file_cache(doc)
+	else:
+		doc.file = None
+		doc.external_url = _clean_external_url(doc.external_url)
+		_clear_file_cache(doc)
+	_reject_kind_change_breaking_placements(doc)
+
+
+def validate_product_media(doc):
+	if not doc.product_model or not frappe.db.exists("PIM Product Model", doc.product_model):
+		frappe.throw(_("Product Model is required."), frappe.ValidationError)
+	if not doc.media_asset or not frappe.db.exists("PIM Media Asset", doc.media_asset):
+		frappe.throw(_("Media Asset is required."), frappe.ValidationError)
+	if not doc.media_role or not frappe.db.exists("PIM Media Role", doc.media_role):
+		frappe.throw(_("Media Role is required."), frappe.ValidationError)
+	sort_order = int(doc.sort_order or 0)
+	if sort_order < 0:
+		frappe.throw(_("Sort Order cannot be negative."), frappe.ValidationError)
+	doc.sort_order = sort_order
+	_reject_duplicate_placement(doc)
+	asset = frappe.get_doc("PIM Media Asset", doc.media_asset)
+	role = frappe.get_doc("PIM Media Role", doc.media_role)
+	if not kind_allowed(role, asset.asset_kind):
+		frappe.throw(
+			_("{0} cannot be placed in role {1}.").format(asset.asset_kind, role.role_name),
+			frappe.ValidationError,
+		)
+	if not source_is_usable(asset):
+		frappe.throw(
+			_("Media Asset {0} has no usable source.").format(asset.name),
+			frappe.ValidationError,
+		)
+	previous = doc.get_doc_before_save()
+	asset_is_new = doc.is_new() or not previous or previous.media_asset != doc.media_asset
+	role_is_new = doc.is_new() or not previous or previous.media_role != doc.media_role
+	if asset_is_new and not int(asset.enabled or 0):
+		frappe.throw(
+			_("Media Asset {0} is disabled and cannot be newly assigned.").format(asset.name),
+			frappe.ValidationError,
+		)
+	if role_is_new and not int(role.enabled or 0):
+		frappe.throw(
+			_("Media Role {0} is disabled and cannot be newly assigned.").format(role.name),
+			frappe.ValidationError,
+		)
+	_reject_over_cap(doc, role)
+
+
+def validate_family_media_requirements(doc):
+	_validate_requirement_rows(doc, "media_requirements", "Family")
+
+
+def validate_required_media_roles(doc):
+	_validate_requirement_rows(doc, "required_media_roles", "Global")
+
+
+def media_requirements_changed(previous, doc):
+	return _requirement_signature(previous, "required_media_roles") != _requirement_signature(
+		doc, "required_media_roles"
+	)
+
+
+def family_media_signature(doc):
+	return _requirement_signature(doc, "media_requirements")
+
+
+def merged_media_requirements(family):
+	"""Union of global and family roles. The same role uses the higher minimum."""
+	if not frappe.db.exists("DocType", "PIM Media Role"):
+		return []
+	minimums = {}
+	for role_name, minimum in _settings_requirement_rows() + _family_requirement_rows(family):
+		current = minimums.get(role_name, 0)
+		if minimum > current:
+			minimums[role_name] = minimum
+	if not minimums:
+		return []
+	roles = {
+		row.name: row
+		for row in frappe.get_all(
+			"PIM Media Role",
+			filters={"name": ["in", list(minimums)]},
+			fields=["name", "role_name", "enabled"],
+		)
+	}
+	requirements = []
+	for role_name, minimum in minimums.items():
+		role = roles.get(role_name)
+		if not role or not int(role.enabled or 0):
+			continue
+		requirements.append(
+			{
+				"role": role.name,
+				"label": role.role_name,
+				"minimum_count": minimum,
+			}
+		)
+	return requirements
+
+
+def load_media_state(product_name):
+	if not product_name or not frappe.db.exists("DocType", "PIM Product Media"):
+		return [], {}, {}
+	placements = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": product_name},
+		fields=["name", "media_asset", "media_role", "enabled"],
+	)
+	asset_names = {row.media_asset for row in placements if row.media_asset}
+	role_names = {row.media_role for row in placements if row.media_role}
+	assets = _asset_rows(asset_names)
+	roles = _role_rows(role_names)
+	return placements, assets, roles
+
+
+def satisfying_count(role_name, placements, assets, roles):
+	count = 0
+	for placement in placements:
+		if placement.media_role != role_name or not int(placement.enabled or 0):
+			continue
+		asset = assets.get(placement.media_asset)
+		role = roles.get(placement.media_role)
+		if asset and role and placement_counts(asset, role):
+			count += 1
+	return count
+
+
+def placement_counts(asset, role):
+	if not int(asset.enabled or 0) or not int(role.enabled or 0):
+		return False
+	if not kind_allowed(role, asset.asset_kind):
+		return False
+	return source_is_usable(asset)
+
+
+def kind_allowed(role, asset_kind):
+	flag = _KIND_FLAGS.get(asset_kind)
+	return bool(flag and int(role.get(flag) or 0))
+
+
+def source_is_usable(asset):
+	source_type = asset.get("source_type")
+	if source_type == SOURCE_FRAPPE_FILE:
+		return _file_is_usable(asset.get("file"))
+	if source_type == SOURCE_EXTERNAL_URL:
+		return _http_url(asset.get("external_url"))
+	return False
+
+
+def refresh_products_using_asset(asset_name):
+	if not asset_name or not frappe.db.exists("DocType", "PIM Product Media"):
+		return
+	names = frappe.get_all(
+		"PIM Product Media",
+		filters={"media_asset": asset_name},
+		pluck="product_model",
+	)
+	_refresh_named(names)
+
+
+def refresh_products_using_role(role_name):
+	if not role_name or not frappe.db.exists("DocType", "PIM Product Media"):
+		return
+	names = frappe.get_all(
+		"PIM Product Media",
+		filters={"media_role": role_name},
+		pluck="product_model",
+	)
+	_refresh_named(names)
+
+
+def _validate_requirement_rows(doc, fieldname, label):
+	previous = doc.get_doc_before_save()
+	previous_roles = set()
+	if previous:
+		previous_roles = {row.media_role for row in (previous.get(fieldname) or []) if row.media_role}
+	seen = set()
+	for row in doc.get(fieldname) or []:
+		if not row.media_role:
+			frappe.throw(_("{0} media requirement needs a media role.").format(label), frappe.ValidationError)
+		if row.media_role in seen:
+			frappe.throw(
+				_("Media role {0} is already required.").format(row.media_role),
+				frappe.ValidationError,
+			)
+		seen.add(row.media_role)
+		minimum = int(row.minimum_count or 0)
+		if minimum < 1:
+			frappe.throw(
+				_("Minimum count for {0} must be a positive integer.").format(row.media_role),
+				frappe.ValidationError,
+			)
+		row.minimum_count = minimum
+		if not frappe.db.exists("PIM Media Role", row.media_role):
+			frappe.throw(_("Media Role {0} does not exist.").format(row.media_role), frappe.ValidationError)
+		newly = doc.is_new() or row.media_role not in previous_roles
+		enabled = frappe.db.get_value("PIM Media Role", row.media_role, "enabled")
+		if newly and not int(enabled or 0):
+			frappe.throw(
+				_("Media Role {0} is disabled and cannot be newly required.").format(row.media_role),
+				frappe.ValidationError,
+			)
+
+
+def _requirement_signature(doc, fieldname):
+	if not doc:
+		return ()
+	return tuple(
+		sorted(
+			(row.media_role, int(row.minimum_count or 0))
+			for row in (doc.get(fieldname) or [])
+			if row.media_role
+		)
+	)
+
+
+def _settings_requirement_rows():
+	if not frappe.db.exists("DocType", "PIM Required Media Role"):
+		return []
+	rows = frappe.get_all(
+		"PIM Required Media Role",
+		filters={"parent": "PIM Settings", "parenttype": "PIM Settings"},
+		fields=["media_role", "minimum_count"],
+	)
+	return [(row.media_role, int(row.minimum_count or 0)) for row in rows if row.media_role]
+
+
+def _family_requirement_rows(family):
+	if not family:
+		return []
+	return [
+		(row.media_role, int(row.minimum_count or 0))
+		for row in (family.get("media_requirements") or [])
+		if row.media_role
+	]
+
+
+def _asset_rows(names):
+	if not names:
+		return {}
+	rows = frappe.get_all(
+		"PIM Media Asset",
+		filters={"name": ["in", list(names)]},
+		fields=["name", "asset_kind", "source_type", "file", "external_url", "enabled"],
+	)
+	return {row.name: row for row in rows}
+
+
+def _role_rows(names):
+	if not names:
+		return {}
+	rows = frappe.get_all(
+		"PIM Media Role",
+		filters={"name": ["in", list(names)]},
+		fields=["name", "role_name", "enabled", "allows_image", "allows_document", "allows_video"],
+	)
+	return {row.name: row for row in rows}
+
+
+def _refresh_file_cache(doc):
+	if not doc.file or not frappe.db.exists("File", doc.file):
+		frappe.throw(_("Frappe File is required for this asset."), frappe.ValidationError)
+	file_row = frappe.db.get_value(
+		"File",
+		doc.file,
+		["file_name", "file_url", "is_private", "file_size", "content_hash", "file_type", "is_folder"],
+		as_dict=True,
+	)
+	if not file_row or int(file_row.is_folder or 0) or not file_row.file_url:
+		frappe.throw(_("Frappe File {0} has no file to reference.").format(doc.file), frappe.ValidationError)
+	doc.file_name = file_row.file_name
+	doc.file_url = file_row.file_url
+	doc.is_private = int(file_row.is_private or 0)
+	doc.file_size = int(file_row.file_size or 0)
+	doc.content_hash = file_row.content_hash
+	doc.file_type = file_row.file_type
+
+
+def _clear_file_cache(doc):
+	doc.file_name = None
+	doc.file_url = None
+	doc.is_private = 0
+	doc.file_size = 0
+	doc.content_hash = None
+	doc.file_type = None
+
+
+def _clean_external_url(value):
+	if not _http_url(value):
+		frappe.throw(
+			_("External URL must be an http or https address."),
+			frappe.ValidationError,
+		)
+	return str(value).strip()
+
+
+def _http_url(value):
+	if not value or not str(value).strip():
+		return False
+	text = str(value).strip()
+	parsed = urlparse(text)
+	if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+		return False
+	try:
+		validate_url(text, throw=True)
+	except frappe.ValidationError:
+		return False
+	return True
+
+
+def _file_is_usable(file_name):
+	if not file_name or not frappe.db.exists("File", file_name):
+		return False
+	file_url, is_folder = frappe.db.get_value("File", file_name, ["file_url", "is_folder"])
+	return bool(file_url) and not int(is_folder or 0)
+
+
+def _reject_kind_change_breaking_placements(doc):
+	if doc.is_new() or not frappe.db.exists("DocType", "PIM Product Media"):
+		return
+	roles = frappe.get_all(
+		"PIM Product Media",
+		filters={"media_asset": doc.name},
+		pluck="media_role",
+	)
+	for role_name in set(roles):
+		role = frappe.db.get_value(
+			"PIM Media Role",
+			role_name,
+			["allows_image", "allows_document", "allows_video"],
+			as_dict=True,
+		)
+		if role and not kind_allowed(role, doc.asset_kind):
+			frappe.throw(
+				_("Asset Kind {0} does not fit media already placed in role {1}.").format(
+					doc.asset_kind, role_name
+				),
+				frappe.ValidationError,
+			)
+
+
+def _reject_duplicate_placement(doc):
+	existing = frappe.db.get_value(
+		"PIM Product Media",
+		{
+			"product_model": doc.product_model,
+			"media_asset": doc.media_asset,
+			"media_role": doc.media_role,
+		},
+		"name",
+	)
+	if existing and existing != doc.name:
+		frappe.throw(
+			_("This asset is already placed on the product in that role."),
+			frappe.ValidationError,
+		)
+
+
+def _reject_over_cap(doc, role):
+	if not int(doc.enabled or 0):
+		return
+	maximum = 1 if role.name == PRIMARY_IMAGE_ROLE else int(role.maximum_per_product or 0)
+	if maximum <= 0:
+		return
+	names = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": doc.product_model, "media_role": role.name, "enabled": 1},
+		pluck="name",
+	)
+	others = [name for name in names if name != doc.name]
+	if len(others) >= maximum:
+		frappe.throw(
+			_("Product already has the maximum of {0} enabled {1} placement(s).").format(
+				maximum, role.role_name
+			),
+			frappe.ValidationError,
+		)
+
+
+def _refresh_named(names):
+	from cetech_pim.services.health import refresh_product
+
+	for name in sorted({name for name in names if name}):
+		refresh_product(name, update_modified=False)

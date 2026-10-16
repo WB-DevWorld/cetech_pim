@@ -265,6 +265,7 @@ def make_catalogue_complete(model):
 		category = make_category(f"{model.name}_cat", model.product_name or model.name)
 		model.primary_category = category.name
 		model.save()
+	ensure_primary_media(model)
 	if not frappe.db.exists("PIM Localized Content", {"product_model": model.name, "locale": "en-GH"}):
 		slug = str(model.name).replace("_", "-")
 		make_localized_content(
@@ -278,6 +279,95 @@ def make_catalogue_complete(model):
 			slug=slug,
 		)
 	return model
+
+
+def make_private_file(file_name, content=b"pim-test-file", is_private=1):
+	"""Disposable Frappe File. The bytes stay on the site, not in git."""
+	file_doc = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": file_name,
+			"content": content,
+			"is_private": is_private,
+			"decode": False,
+		}
+	)
+	file_doc.insert(ignore_permissions=True)
+	return file_doc
+
+
+def make_media_asset(code, asset_name, kind="Image", **kwargs):
+	doc = frappe.get_doc(
+		{
+			"doctype": "PIM Media Asset",
+			"asset_code": code,
+			"asset_name": asset_name,
+			"asset_kind": kind,
+			"source_type": kwargs.pop("source_type", "Frappe File"),
+			"enabled": kwargs.pop("enabled", 1),
+			"file": kwargs.pop("file", None),
+			"external_url": kwargs.pop("external_url", None),
+			**kwargs,
+		}
+	)
+	return doc.insert()
+
+
+def make_product_media(product_model, media_asset, media_role, **kwargs):
+	doc = frappe.get_doc(
+		{
+			"doctype": "PIM Product Media",
+			"product_model": product_model,
+			"media_asset": media_asset,
+			"media_role": media_role,
+			"enabled": kwargs.pop("enabled", 1),
+			"sort_order": kwargs.pop("sort_order", 0),
+			**kwargs,
+		}
+	)
+	return doc.insert()
+
+
+def ensure_primary_media(model):
+	if frappe.db.exists(
+		"PIM Product Media",
+		{"product_model": model.name, "media_role": "primary_image", "enabled": 1},
+	):
+		return model
+	file_doc = make_private_file(f"{model.name}.png")
+	asset = make_media_asset(f"{model.name}_primary", model.product_name or model.name, file=file_doc.name)
+	make_product_media(model.name, asset.name, "primary_image")
+	return model
+
+
+def ensure_uom_category(name):
+	if frappe.db.exists("UOM Category", name):
+		return name
+	frappe.get_doc({"doctype": "UOM Category", "category_name": name}).insert(ignore_permissions=True)
+	return name
+
+
+def ensure_measured_uom(name, category):
+	ensure_uom_category(category)
+	if frappe.db.exists("UOM", name):
+		doc = frappe.get_doc("UOM", name)
+		if doc.category != category or not int(doc.enabled or 0):
+			doc.category = category
+			doc.enabled = 1
+			doc.save(ignore_permissions=True)
+		return name
+	created = frappe.get_doc({"doctype": "UOM", "uom_name": name, "enabled": 1, "category": category}).insert(
+		ignore_permissions=True
+	)
+	return created.name
+
+
+def make_sku_logistics(sku, **kwargs):
+	return frappe.get_doc({"doctype": "PIM SKU Logistics", "sku": sku, **kwargs}).insert()
+
+
+def make_offer_logistics(offer, **kwargs):
+	return frappe.get_doc({"doctype": "PIM Offer Logistics", "sellable_offer": offer, **kwargs}).insert()
 
 
 def make_user(email, role):

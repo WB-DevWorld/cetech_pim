@@ -46,6 +46,24 @@ class TestPIMPermissions(PIMTestCase):
 		self.assertTrue(frappe.has_permission("PIM Localized Content", "create", user=editor.name))
 		self.assertFalse(frappe.has_permission("PIM Localized Content", "create", user=viewer.name))
 		self.assertFalse(frappe.has_permission("Item Group", "write", user=manager.name))
+		file_perm = frappe.db.get_value(
+			"Custom DocPerm",
+			{"parent": "File", "role": "PIM Editor", "permlevel": 0, "if_owner": 0},
+			["read", "write", "create", "delete"],
+			as_dict=True,
+		)
+		self.assertEqual(file_perm.read, 1)
+		self.assertEqual(file_perm.write, 0)
+		self.assertEqual(file_perm.create, 0)
+		self.assertEqual(file_perm.delete, 0)
+		self.assertTrue(frappe.has_permission("PIM Media Asset", "read", user=viewer.name))
+		self.assertFalse(frappe.has_permission("PIM Media Asset", "create", user=viewer.name))
+		self.assertTrue(frappe.has_permission("PIM Media Asset", "create", user=editor.name))
+		self.assertFalse(frappe.has_permission("PIM Media Role", "create", user=editor.name))
+		self.assertTrue(frappe.has_permission("PIM Media Role", "create", user=manager.name))
+		self.assertTrue(frappe.has_permission("PIM SKU Logistics", "create", user=editor.name))
+		self.assertTrue(frappe.has_permission("PIM Offer Logistics", "read", user=viewer.name))
+		self.assertFalse(frappe.has_permission("PIM Offer Logistics", "create", user=viewer.name))
 		self.assertFalse(frappe.has_permission("PIM Quality Issue", "create", user=manager.name))
 
 		item_perm = frappe.db.get_value(

@@ -9,8 +9,8 @@ Score for a set of requirements:
 
 The default weight is 1. A provider may return a higher weight later without
 changing this formula. Dimensions that have no provider are omitted. An empty
-applicable set scores 100 because nothing is incomplete. Media and sales
-surfaces are not scored. SEO fields are quality warnings, not score requirements.
+applicable set scores 100 because nothing is incomplete. Sales surfaces are
+not scored. SEO fields are quality warnings, not score requirements.
 
 Integer 0, Decimal 0, and Boolean False satisfy a family-attribute requirement.
 """
@@ -28,6 +28,7 @@ from cetech_pim.services.locales import required_locales
 DIMENSION_IDENTITY = "Identity"
 DIMENSION_TECHNICAL = "Technical"
 DIMENSION_CONTENT = "Content"
+DIMENSION_MEDIA = "Media"
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,10 @@ class EvaluationContext:
 	attributes: dict
 	required_locales: tuple = ()
 	localized_content: dict = field(default_factory=dict)
+	media_requirements: tuple = ()
+	media_placements: tuple = ()
+	media_assets: dict = field(default_factory=dict)
+	media_roles: dict = field(default_factory=dict)
 
 
 _PROVIDERS = []
@@ -105,12 +110,18 @@ def build_context(product):
 		attributes = {row.name: row for row in rows}
 	locales = required_locales()
 	from cetech_pim.services.content import load_localized_content
+	from cetech_pim.services.media import load_media_state, merged_media_requirements
 
+	placements, assets, roles = load_media_state(product.name)
 	return EvaluationContext(
 		family=family,
 		attributes=attributes,
 		required_locales=locales,
 		localized_content=load_localized_content(product.name, locales),
+		media_requirements=tuple(merged_media_requirements(family)),
+		media_placements=tuple(placements),
+		media_assets=assets,
+		media_roles=roles,
 	)
 
 
@@ -271,6 +282,34 @@ def content_requirements(product, context):
 	return requirements
 
 
+def media_requirements(product, context):
+	"""Global and family media roles. A role is one requirement, whatever its minimum count."""
+	del product
+	from cetech_pim.services.media import satisfying_count
+
+	requirements = []
+	for row in context.media_requirements:
+		count = satisfying_count(
+			row["role"],
+			context.media_placements,
+			context.media_assets,
+			context.media_roles,
+		)
+		satisfied = count >= int(row["minimum_count"])
+		label = f"{row['label']} x{row['minimum_count']}"
+		requirements.append(
+			Requirement(
+				key=f"media:{row['role']}",
+				dimension=DIMENSION_MEDIA,
+				label=label,
+				weight=1,
+				is_satisfied=satisfied,
+				missing_reason=None if satisfied else _("{0} is missing.").format(label),
+			)
+		)
+	return requirements
+
+
 def _text_present(value):
 	return bool(value and str(value).strip())
 
@@ -278,3 +317,4 @@ def _text_present(value):
 register_provider(core_identity_requirements)
 register_provider(family_attribute_requirements)
 register_provider(content_requirements)
+register_provider(media_requirements)

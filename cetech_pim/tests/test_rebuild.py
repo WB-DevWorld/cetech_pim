@@ -108,3 +108,28 @@ class TestCatalogueRebuild(PIMTestCase):
 			health.enqueue_catalogue_health_refresh = original_enqueue
 			health.refresh_all = original_refresh
 		self.assertEqual(calls, {"enqueue": 1, "refresh_all": 0})
+
+	def test_media_health_patch_enqueues_one_rebuild(self):
+		from pathlib import Path
+
+		import cetech_pim.patches.v0_3.enqueue_media_health_refresh as patch
+
+		patches = Path(install.__file__).with_name("patches.txt").read_text(encoding="utf-8")
+		self.assertEqual(patches.count("cetech_pim.patches.v0_3.enqueue_media_health_refresh"), 1)
+		source = inspect.getsource(patch.execute)
+		self.assertIn("enqueue_catalogue_health_refresh", source)
+		self.assertNotIn("refresh_all", source)
+		self.assertNotIn("enqueue_media_health_refresh", inspect.getsource(install.after_migrate))
+
+		calls = {"enqueue": 0}
+
+		def record_enqueue():
+			calls["enqueue"] += 1
+
+		original_enqueue = health.enqueue_catalogue_health_refresh
+		health.enqueue_catalogue_health_refresh = record_enqueue
+		try:
+			patch.execute()
+		finally:
+			health.enqueue_catalogue_health_refresh = original_enqueue
+		self.assertEqual(calls["enqueue"], 1)

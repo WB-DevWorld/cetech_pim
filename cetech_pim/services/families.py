@@ -29,6 +29,9 @@ def validate_family(doc):
 
 	_reject_newly_assigned_disabled_attributes(doc, seen)
 	_reject_schema_removals_in_use(doc, seen)
+	from cetech_pim.services.media import validate_family_media_requirements
+
+	validate_family_media_requirements(doc)
 
 
 def _reject_newly_assigned_disabled_attributes(doc, current_attributes):
@@ -66,11 +69,14 @@ def family_health_inputs_changed(doc):
 
 
 def _health_signature(doc):
-	return tuple(
+	from cetech_pim.services.media import family_media_signature
+
+	attributes = tuple(
 		sorted(
 			(row.attribute, int(row.required or 0)) for row in (doc.family_attributes or []) if row.attribute
 		)
 	)
+	return attributes, family_media_signature(doc)
 
 
 def _reject_schema_removals_in_use(doc, current_attributes):

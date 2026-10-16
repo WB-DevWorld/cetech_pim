@@ -6,7 +6,8 @@
  "engine": "InnoDB",
  "field_order": [
   "primary_locale",
-  "required_locales"
+  "required_locales",
+  "required_media_roles"
  ],
  "fields": [
   {
@@ -23,6 +24,13 @@
    "label": "Required Locales",
    "options": "PIM Required Locale",
    "description": "Locales that affect Content completeness. Other translations stay optional."
+  },
+  {
+   "fieldname": "required_media_roles",
+   "fieldtype": "Table",
+   "label": "Required Media Roles",
+   "options": "PIM Required Media Role",
+   "description": "Media roles every product must satisfy. V1 seeds Primary Image once. Family requirements are additional."
   }
  ],
  "index_web_pages_for_search": 0,

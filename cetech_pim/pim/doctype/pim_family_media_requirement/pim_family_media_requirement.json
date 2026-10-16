@@ -1,0 +1,45 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Family Media Requirement",
+ "owner": "Administrator",
+ "states": [],
+ "track_changes": 0,
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "description": "Extra media required for products in one family.",
+ "field_order": [
+  "media_role",
+  "minimum_count"
+ ],
+ "fields": [
+  {
+   "fieldname": "media_role",
+   "fieldtype": "Link",
+   "label": "Media Role",
+   "options": "PIM Media Role",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "minimum_count",
+   "fieldtype": "Int",
+   "label": "Minimum Count",
+   "reqd": 1,
+   "default": "1",
+   "non_negative": 1,
+   "in_list_view": 1
+  }
+ ]
+}

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — 2026-10-16
+
+Product media, SKU and offer logistics, and concurrency-safe slugs.
+
+- A non-blank localized slug is unique per locale in the database. Blank slugs stay SQL NULL, so many products can omit one. Latin accents transliterate to ASCII.
+- PIM Media Asset references a Frappe File or an http(s) URL. PIM Product Media places that asset on a product in a PIM Media Role. Frappe File remains the binary, and its privacy is not changed.
+- Global and family media requirements feed a Media completeness dimension. V1 requires one primary image. A missing manual or SDS can be required by the family without blocking save.
+- PIM SKU Logistics stores physical dimensions and a read-only copy of Item weight. PIM Offer Logistics stores carton size and gross packaged weight. Neither writes the Item.
+- A new patch queues one catalogue health rebuild for the media rules. Ordinary migrate still does not rebuild the catalogue.
+
+Not in this release: sales surfaces, listings, WooCommerce, WPML, external media ids, and dynamic shipping.
+
 ## 0.3.0 — 2026-10-16
 
 Internal taxonomy, localized product content, and two Phase 3 follow-ups.

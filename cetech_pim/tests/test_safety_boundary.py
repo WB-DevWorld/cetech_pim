@@ -6,12 +6,19 @@ import frappe
 from cetech_pim.services.health import refresh_all
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
+	ensure_measured_uom,
 	make_attribute,
 	make_family,
 	make_group,
 	make_item,
+	make_media_asset,
 	make_model,
+	make_offer,
+	make_offer_logistics,
 	make_option,
+	make_private_file,
+	make_product_media,
+	make_sku_logistics,
 )
 
 OPERATIONAL_FIELDS = (
@@ -29,6 +36,8 @@ OPERATIONAL_FIELDS = (
 	"is_purchase_item",
 	"is_sales_item",
 	"opening_stock",
+	"weight_per_unit",
+	"weight_uom",
 	"modified",
 )
 
@@ -46,6 +55,11 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		This is the regression test for catalogue saves, including PIM SKU linking.
 		"""
 		item = make_item("PIM-SAFE-001", item_name="Safety Drill", is_stock_item=1)
+		centimeter = ensure_measured_uom("Centimeter", "Length")
+		kilogram = ensure_measured_uom("Kg", "Weight")
+		item.weight_per_unit = 0.5
+		item.weight_uom = kilogram
+		item.save()
 		before_item = _item_snapshot(item.name)
 		before = {
 			"stock_ledger": frappe.db.count("Stock Ledger Entry"),
@@ -55,6 +69,9 @@ class TestPIMSafetyBoundary(PIMTestCase):
 			"pricing_rule": frappe.db.count("Pricing Rule"),
 			"item_group": frappe.db.count("Item Group"),
 			"warehouse": frappe.db.count("Warehouse"),
+			"uom": frappe.db.count("UOM"),
+			"uom_conversion": frappe.db.count("UOM Conversion Detail"),
+			"barcode": frappe.db.count("Item Barcode"),
 		}
 
 		group = make_group("safety", "Safety")
@@ -94,6 +111,22 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		sku.stock_uom = "Box"
 		sku.item_code = "MUTATED-AGAIN"
 		sku.save()
+		media_file = make_private_file("safety.png", is_private=1)
+		private_before = frappe.db.get_value("File", media_file.name, "is_private")
+		asset = make_media_asset("safety_primary", "Safety Primary", file=media_file.name)
+		make_product_media(model.name, asset.name, "primary_image")
+		self.assertEqual(frappe.db.get_value("File", media_file.name, "is_private"), private_before)
+		make_sku_logistics(sku.name, length=5, dimension_uom=centimeter)
+		safety_offer = make_offer("SAFE-BOX-50", sku.name, "Box of 50", quantity=50)
+		make_offer_logistics(
+			safety_offer.name,
+			package_length=30,
+			package_width=20,
+			package_height=15,
+			dimension_uom=centimeter,
+			gross_weight=4.8,
+			weight_uom=kilogram,
+		)
 		model.reload()
 		model.attribute_values[0].value_decimal = 20
 		model.save()
@@ -107,6 +140,9 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		self.assertEqual(frappe.db.count("Pricing Rule"), before["pricing_rule"])
 		self.assertEqual(frappe.db.count("Item Group"), before["item_group"])
 		self.assertEqual(frappe.db.count("Warehouse"), before["warehouse"])
+		self.assertEqual(frappe.db.count("UOM"), before["uom"])
+		self.assertEqual(frappe.db.count("UOM Conversion Detail"), before["uom_conversion"])
+		self.assertEqual(frappe.db.count("Item Barcode"), before["barcode"])
 		self.assertEqual(sku.item_code, item.item_code)
 		self.assertEqual(sku.stock_uom, item.stock_uom)
 		self.assertFalse(frappe.db.exists("Stock Ledger Entry", {"item_code": item.item_code}))
@@ -134,3 +170,6 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		self.assertEqual(frappe.db.count("Pricing Rule"), before["pricing_rule"])
 		self.assertEqual(frappe.db.count("Item Group"), before["item_group"])
 		self.assertEqual(frappe.db.count("Warehouse"), before["warehouse"])
+		self.assertEqual(frappe.db.count("UOM"), before["uom"])
+		self.assertEqual(frappe.db.count("UOM Conversion Detail"), before["uom_conversion"])
+		self.assertEqual(frappe.db.count("Item Barcode"), before["barcode"])
