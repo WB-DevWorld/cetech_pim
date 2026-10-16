@@ -34,6 +34,7 @@ def validate_offer(doc):
 	doc.item_code = item.item_code
 	doc.base_uom = item.stock_uom
 	_validate_quantity(doc.quantity, "Quantity")
+	_reject_fractional_indivisible_stock_uom(doc, item)
 	_validate_optional_positive(doc.minimum_quantity, "Minimum Quantity")
 	_validate_optional_positive(doc.multiple_of, "Multiple Of")
 	if not (doc.display_label or "").strip():
@@ -97,6 +98,28 @@ def _validate_quantity(value, label):
 	number = _decimal_or_none(value)
 	if number is None or number <= 0:
 		frappe.throw(_("{0} must be greater than zero.").format(label), frappe.ValidationError)
+
+
+def _reject_fractional_indivisible_stock_uom(doc, item):
+	"""Honor ERPNext UOM.must_be_whole_number for the stock unit.
+
+	Piece with the flag set cannot be offered as 0.5. Yard with the flag clear
+	can. The check reads the UOM master and does not change it. A mapped ERP
+	conversion is still rejected when the resulting stock quantity is fractional
+	and the stock UOM is indivisible.
+	"""
+	must_whole = frappe.db.get_value("UOM", item.stock_uom, "must_be_whole_number")
+	if not int(must_whole or 0):
+		return
+	number = _decimal_or_none(doc.quantity).quantize(QUANTITY_SCALE)
+	if number == number.to_integral_value():
+		return
+	frappe.throw(
+		_("Offer quantity {0} {1} is fractional, but ERPNext UOM {1} must be a whole number.").format(
+			format(number, "f").rstrip("0").rstrip("."), item.stock_uom
+		),
+		frappe.ValidationError,
+	)
 
 
 def _validate_optional_positive(value, label):

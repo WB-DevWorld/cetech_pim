@@ -12,6 +12,7 @@ from cetech_pim.services.readiness import assert_base_publication_ready, evaluat
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	make_attribute,
+	make_catalogue_complete,
 	make_family,
 	make_group,
 	make_item,
@@ -49,7 +50,8 @@ class TestPIMHealth(PIMTestCase):
 		self.assertAlmostEqual(technical.score, 25.0, places=2)
 		self.assertEqual(technical.missing, ("Horsepower", "Maximum Flow", "Maximum Head"))
 		self.assertAlmostEqual(result.dimension("Identity").score, 100.0, places=2)
-		self.assertAlmostEqual(result.overall_score, 57.14, places=2)
+		self.assertAlmostEqual(result.dimension("Content").score, 0.0, places=2)
+		self.assertAlmostEqual(result.overall_score, 36.36, places=2)
 		self.assertFalse(result.is_complete)
 		self.assertEqual(model.completeness_state, "Incomplete")
 		self.assertEqual(model.base_publication_readiness, "Not Ready")
@@ -128,6 +130,8 @@ class TestPIMHealth(PIMTestCase):
 				{"attribute": head.name, "value_decimal": 12},
 			],
 		)
+		make_catalogue_complete(model)
+		model.reload()
 		result = evaluate_completeness(model)
 		self.assertAlmostEqual(result.overall_score, 100.0, places=2)
 		self.assertAlmostEqual(result.dimension("Technical").score, 100.0, places=2)
@@ -324,6 +328,8 @@ class TestPIMHealth(PIMTestCase):
 			family.name,
 			[{"attribute": voltage.name, "value_decimal": 240}],
 		)
+		make_catalogue_complete(model)
+		model.reload()
 		warning = self._issues(model.name, "missing_manufacturer_model", status="Open")
 		self.assertEqual(len(warning), 1)
 		self.assertEqual(warning[0].blocks_readiness, 0)
@@ -374,6 +380,7 @@ class TestPIMHealth(PIMTestCase):
 		item = make_item("PIM-READY-001", item_name="Ready Pump Item")
 		sku = make_sku(model.name, item.name)
 		make_offer("READY-EACH", sku.name, "Single", quantity=1)
+		make_catalogue_complete(model)
 		model.reload()
 		self.assertEqual(model.completeness_state, "Complete")
 		self.assertEqual(model.open_quality_issue_count, 0)
@@ -430,6 +437,8 @@ class TestPIMHealth(PIMTestCase):
 			[{"attribute": voltage.name, "value_decimal": 240}],
 			manufacturer_model="FAM-1",
 		)
+		make_catalogue_complete(model)
+		model.reload()
 		self.assertAlmostEqual(evaluate_completeness(model).dimension("Technical").score, 100.0, places=2)
 		family.append("family_attributes", {"attribute": horsepower.name, "required": 1, "sort_order": 2})
 		family.save()

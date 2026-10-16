@@ -12,6 +12,10 @@
   "manufacturer_model",
   "lifecycle_status",
   "enabled",
+  "classification_section",
+  "primary_category",
+  "additional_categories",
+  "applications",
   "health_section",
   "completeness_score",
   "completeness_state",
@@ -78,6 +82,34 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "classification_section",
+   "fieldtype": "Section Break",
+   "label": "Classification",
+   "description": "PIM Category and PIM Application. These are not an ERPNext Item Group."
+  },
+  {
+   "fieldname": "primary_category",
+   "fieldtype": "Link",
+   "label": "Primary Category",
+   "options": "PIM Category",
+   "in_standard_filter": 1,
+   "description": "Canonical internal category. Optional at save time. Missing category is incomplete, not invalid."
+  },
+  {
+   "fieldname": "additional_categories",
+   "fieldtype": "Table",
+   "label": "Additional Categories",
+   "options": "PIM Product Category",
+   "description": "Other browsing placements. Must not repeat the primary category."
+  },
+  {
+   "fieldname": "applications",
+   "fieldtype": "Table",
+   "label": "Applications",
+   "options": "PIM Product Application",
+   "description": "What this product is used for. Not a category and not customer-facing narrative."
+  },
+  {
    "fieldname": "health_section",
    "fieldtype": "Section Break",
    "label": "Catalogue Health",
@@ -92,7 +124,7 @@
    "precision": "2",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Weighted share of applicable identity and required family-attribute requirements."
+   "description": "Weighted share of identity, required family attributes, primary category, and required-locale copy."
   },
   {
    "fieldname": "completeness_state",
@@ -156,7 +188,13 @@
   }
  ],
  "index_web_pages_for_search": 0,
- "links": [],
+ "links": [
+  {
+   "group": "Content",
+   "link_doctype": "PIM Localized Content",
+   "link_fieldname": "product_model"
+  }
+ ],
  "modified": "2026-10-16 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",

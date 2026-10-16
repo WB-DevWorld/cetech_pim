@@ -121,6 +121,23 @@ class TestPIMSellableOffer(PIMTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			make_offer("CLOTH-WRONG", sku.name, "Wrong half", quantity=Decimal("0.25"), erp_uom=half)
 
+	def test_whole_number_stock_uom_rejects_a_fraction_and_yard_allows_one(self):
+		piece = ensure_uom("Piece")
+		frappe.db.set_value("UOM", piece, "must_be_whole_number", 1)
+		_model, piece_sku, _item = self._linked_sku("whole_piece", "WHOLE-PIECE", stock_uom=piece)
+		with self.assertRaises(frappe.ValidationError):
+			make_offer("WHOLE-HALF", piece_sku.name, "Half piece", quantity=Decimal("0.5"))
+		whole = make_offer("WHOLE-ONE", piece_sku.name, "One piece", quantity=1)
+		self.assertEqual(Decimal(str(whole.quantity)), Decimal("1"))
+
+		yard = ensure_uom("Yard")
+		frappe.db.set_value("UOM", yard, "must_be_whole_number", 0)
+		_yard_model, yard_sku, _yard_item = self._linked_sku("whole_yard", "WHOLE-YARD", stock_uom=yard)
+		half = make_offer("WHOLE-YARD-HALF", yard_sku.name, "Half yard", quantity=Decimal("0.5"))
+		self.assertEqual(Decimal(str(half.quantity)), Decimal("0.5"))
+		self.assertEqual(frappe.db.get_value("UOM", piece, "must_be_whole_number"), 1)
+		self.assertEqual(frappe.db.get_value("UOM", yard, "must_be_whole_number"), 0)
+
 	def test_disabled_sku_cannot_receive_an_enabled_offer(self):
 		_model, sku, _item = self._linked_sku("disabled_sku", "OFFER-DISABLED-SKU")
 		sku.enabled = 0
@@ -172,6 +189,9 @@ class TestPIMSellableOffer(PIMTestCase):
 
 	def test_missing_offer_warns_without_blocking_readiness(self):
 		model, sku, _item = self._linked_sku("offer_warn", "OFFER-WARN")
+		from cetech_pim.tests.factories import make_catalogue_complete
+
+		make_catalogue_complete(model)
 		model.reload()
 		self.assertEqual(model.base_publication_readiness, "Ready")
 		self.assertTrue(

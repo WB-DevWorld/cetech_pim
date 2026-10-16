@@ -1,6 +1,8 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
+from pathlib import Path
+
 import frappe
 
 import cetech_pim.hooks as hooks
@@ -29,3 +31,13 @@ class TestPIMApp(PIMTestCase):
 				(table, index_name),
 			)
 			self.assertTrue(found, index_name)
+
+	def test_no_external_publication_client(self):
+		root = Path(__file__).resolve().parents[1]
+		for path in root.rglob("*.py"):
+			if "tests" in path.parts:
+				continue
+			text = path.read_text(encoding="utf-8").lower()
+			self.assertNotRegex(text, r"(?m)^\s*(import requests|from requests)\b", path.name)
+			self.assertNotIn("wp-json", text, path.name)
+			self.assertNotIn("wpml", text, path.name)

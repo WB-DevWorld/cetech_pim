@@ -1,0 +1,168 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "product_model",
+  "locale",
+  "title",
+  "slug",
+  "copy_section",
+  "short_description",
+  "long_description",
+  "benefits",
+  "applications_text",
+  "seo_section",
+  "seo_title",
+  "meta_description"
+ ],
+ "fields": [
+  {
+   "fieldname": "product_model",
+   "fieldtype": "Link",
+   "label": "Product Model",
+   "options": "PIM Product Model",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "The catalogue product. Identity remains the Product Model, not this title."
+  },
+  {
+   "fieldname": "locale",
+   "fieldtype": "Link",
+   "label": "Locale",
+   "options": "Language",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Frappe Language such as en-GH or fr. A language is not a sales channel."
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Localized Title",
+   "in_list_view": 1,
+   "description": "Customer-facing title for this locale. Product Model Name stays the canonical internal name."
+  },
+  {
+   "fieldname": "slug",
+   "fieldtype": "Data",
+   "label": "Slug",
+   "description": "Normalized web path, unique per locale. Leave blank until a slug is chosen. Not a WooCommerce id."
+  },
+  {
+   "fieldname": "copy_section",
+   "fieldtype": "Section Break",
+   "label": "Copy"
+  },
+  {
+   "fieldname": "short_description",
+   "fieldtype": "Small Text",
+   "label": "Short Description",
+   "description": "Plain summary. Not HTML."
+  },
+  {
+   "fieldname": "long_description",
+   "fieldtype": "Text Editor",
+   "label": "Long Description"
+  },
+  {
+   "fieldname": "benefits",
+   "fieldtype": "Table",
+   "label": "Benefits",
+   "options": "PIM Content Benefit"
+  },
+  {
+   "fieldname": "applications_text",
+   "fieldtype": "Text",
+   "label": "Applications Narrative",
+   "description": "Customer-facing explanation of use. Structured PIM Applications remain the filter vocabulary."
+  },
+  {
+   "fieldname": "seo_section",
+   "fieldtype": "Section Break",
+   "label": "Search Metadata"
+  },
+  {
+   "fieldname": "seo_title",
+   "fieldtype": "Data",
+   "label": "SEO Title",
+   "length": 500,
+   "description": "Plain metadata. PIM does not truncate it and does not enforce a search-engine pixel limit."
+  },
+  {
+   "fieldname": "meta_description",
+   "fieldtype": "Small Text",
+   "label": "Meta Description",
+   "description": "Plain metadata. PIM does not truncate it and does not apply channel-specific merchant rules."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Localized Content",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "format:{product_model}-{locale}",
+ "naming_rule": "Expression (old style)",
+ "title_field": "title",
+ "search_fields": "title,slug,locale",
+ "show_title_field_in_link": 1,
+ "description": "Customer-facing copy for one product and one locale. Not a sales surface."
+}

@@ -5,10 +5,14 @@ import frappe
 
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
+	ensure_language,
+	make_application,
 	make_attribute,
+	make_category,
 	make_family,
 	make_group,
 	make_item,
+	make_localized_content,
 	make_model,
 	make_offer,
 	make_sku,
@@ -35,6 +39,13 @@ class TestPIMPermissions(PIMTestCase):
 		self.assertFalse(frappe.has_permission("PIM Quality Rule", "write", user=editor.name))
 		self.assertFalse(frappe.has_permission("PIM Quality Issue", "write", user=editor.name))
 		self.assertTrue(frappe.has_permission("PIM Quality Rule", "write", user=manager.name))
+		self.assertTrue(frappe.has_permission("PIM Category", "read", user=viewer.name))
+		self.assertFalse(frappe.has_permission("PIM Category", "create", user=viewer.name))
+		self.assertFalse(frappe.has_permission("PIM Category", "create", user=editor.name))
+		self.assertTrue(frappe.has_permission("PIM Category", "create", user=manager.name))
+		self.assertTrue(frappe.has_permission("PIM Localized Content", "create", user=editor.name))
+		self.assertFalse(frappe.has_permission("PIM Localized Content", "create", user=viewer.name))
+		self.assertFalse(frappe.has_permission("Item Group", "write", user=manager.name))
 		self.assertFalse(frappe.has_permission("PIM Quality Issue", "create", user=manager.name))
 
 		item_perm = frappe.db.get_value(
@@ -62,6 +73,15 @@ class TestPIMPermissions(PIMTestCase):
 		)
 		admin_sku = make_sku(admin_model.name, offer_item.name)
 		offer = make_offer("PERM-EACH", admin_sku.name, "Each", quantity=1)
+		category = make_category("perm_category", "Permission Category")
+		application = make_application("perm_use", "Permission Use")
+		ensure_language("fr", "French")
+		content = make_localized_content(
+			admin_model.name,
+			title="Permission Title",
+			short_description="Short",
+			long_description="Long",
+		)
 		frappe.clear_cache()
 
 		frappe.set_user(viewer.name)
@@ -71,6 +91,15 @@ class TestPIMPermissions(PIMTestCase):
 			rebuild_catalogue_health()
 		self.assertEqual(frappe.get_doc("PIM Attribute Group", group.name).group_name, "Permissions")
 		self.assertEqual(frappe.get_doc("PIM Sellable Offer", offer.name).display_label, "Each")
+		self.assertEqual(frappe.get_doc("PIM Category", category.name).category_name, "Permission Category")
+		self.assertEqual(
+			frappe.get_doc("PIM Application", application.name).application_name, "Permission Use"
+		)
+		self.assertEqual(frappe.get_doc("PIM Localized Content", content.name).title, "Permission Title")
+		with self.assertRaises(frappe.PermissionError):
+			make_category("viewer_category", "Viewer Category")
+		with self.assertRaises(frappe.PermissionError):
+			make_localized_content(admin_model.name, locale="fr", title="French")
 		with self.assertRaises(frappe.PermissionError):
 			make_offer("VIEWER-OFFER", admin_sku.name, "Viewer", quantity=1)
 		with self.assertRaises(frappe.PermissionError):
@@ -104,6 +133,17 @@ class TestPIMPermissions(PIMTestCase):
 		editor_offer = make_offer("EDITOR-EACH", sku.name, "Editor Each", quantity=1)
 		self.assertEqual(editor_offer.base_uom, item.stock_uom)
 		self.assertFalse(frappe.has_permission("Item", "write", user=editor.name))
+		self.assertFalse(frappe.has_permission("Item Group", "write", user=editor.name))
+		with self.assertRaises(frappe.PermissionError):
+			make_category("editor_category", "Editor Category")
+		editor_content = make_localized_content(
+			model.name,
+			title="Editor Title",
+			short_description="Editor short",
+			long_description="Editor long",
+			slug="editor-model",
+		)
+		self.assertEqual(editor_content.locale, "en-GH")
 
 		frappe.set_user(manager.name)
 		managed = make_attribute("manager_attr", "Manager Attr", group.name, "Integer")

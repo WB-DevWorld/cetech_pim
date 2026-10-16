@@ -75,3 +75,36 @@ class TestCatalogueRebuild(PIMTestCase):
 		self.assertGreater(len(processed), 2)
 		self.assertEqual(restarted, ["page_d", "page_e"])
 		self.assertNotIn("limit_start", inspect.getsource(health._refresh_keyset))
+
+	def test_offer_health_patch_enqueues_one_rebuild(self):
+		from pathlib import Path
+
+		import cetech_pim.patches.v0_2.enqueue_offer_health_refresh as patch
+
+		patches = Path(install.__file__).with_name("patches.txt").read_text(encoding="utf-8")
+		self.assertEqual(patches.count("cetech_pim.patches.v0_2.enqueue_offer_health_refresh"), 1)
+		source = inspect.getsource(patch.execute)
+		self.assertIn("enqueue_catalogue_health_refresh", source)
+		self.assertNotIn("refresh_all", source)
+		self.assertNotIn("enqueue_offer_health_refresh", inspect.getsource(install.after_migrate))
+		self.assertNotIn("enqueue_offer_health_refresh", inspect.getsource(install.ensure_pim_setup))
+
+		calls = {"enqueue": 0, "refresh_all": 0}
+
+		def record_enqueue():
+			calls["enqueue"] += 1
+
+		def fail_refresh(*args, **kwargs):
+			calls["refresh_all"] += 1
+			raise AssertionError("refresh_all must not run from the patch")
+
+		original_enqueue = health.enqueue_catalogue_health_refresh
+		original_refresh = health.refresh_all
+		health.enqueue_catalogue_health_refresh = record_enqueue
+		health.refresh_all = fail_refresh
+		try:
+			patch.execute()
+		finally:
+			health.enqueue_catalogue_health_refresh = original_enqueue
+			health.refresh_all = original_refresh
+		self.assertEqual(calls, {"enqueue": 1, "refresh_all": 0})

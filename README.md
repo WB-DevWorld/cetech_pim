@@ -21,6 +21,7 @@ CETECH PIM owns product-information concepts:
 - Product families and the attributes that describe them
 - Product models and manufacturer model identity
 - Technical attributes, specifications, and typed values
+- Internal categories, applications, and localized product copy
 - The enrichment link from a product model to an existing ERPNext Item
 
 PIM SKU stores `erp_item` as the authoritative relationship. `item_code`, `item_name`, and `stock_uom` are fetched from that Item and are read-only. Saving a PIM document reads the Item so the PIM row can show the current identity. It does not save the Item, post a Stock Ledger Entry, or post a GL Entry.
@@ -31,14 +32,14 @@ Brand is the ERPNext Brand master. This app does not create a second brand list.
 
 These are future work:
 
-- Media completeness
-- Localized content completeness
-- SEO completeness
-- Sales-surface completeness
-- WooCommerce readiness, synchronisation, or any external publish
+- Media
+- Sales surfaces and PIM Listings
+- WooCommerce category mapping, WPML synchronization, and any external publish
+- Google Product Category and marketplace taxonomy
 - B2B readiness and Google Merchant readiness
-- Sellable offers
 - Variant-item generation (`variant_dimension` is stored only)
+- Mapping a PIM Category to an ERPNext Item Group
+- Search-term aliases
 - Migration from the legacy catalogue
 - POS
 - Production image build or deployment
@@ -140,6 +141,14 @@ ERPNext Item
 | PIM Product Attribute Value | Child row with a typed column for the attribute's data type |
 | PIM SKU | Enrichment link from a product model to one ERPNext Item |
 | PIM Sellable Offer | Package or unit of that SKU. Not a price, variant, or second stock identity |
+| PIM Category | Nested internal catalogue taxonomy. Not an Item Group or a product family |
+| PIM Product Category | Additional category placement. The primary category is a field on the product |
+| PIM Application | Controlled vocabulary of product use, such as drainage or agriculture |
+| PIM Product Application | One application assigned to a product |
+| PIM Localized Content | One locale of customer-facing copy for one product |
+| PIM Content Benefit | One plain-text benefit row on that content |
+| PIM Settings | Primary locale and the list of required locales |
+| PIM Required Locale | One language that participates in Content completeness |
 
 Attribute types: Text, Long Text, Integer, Decimal, Boolean, Date, Select, Multi Select, Measurement, Link, URL.
 
@@ -170,6 +179,10 @@ Frappe's field flag `search_index` creates a single column. Catalogue filters ne
 | `pim_qi_identity` (unique) | PIM Quality Issue | `entity_doctype`, `entity_name`, `quality_rule`, `finding_key` | One row per stable finding |
 | `pim_offer_sku_enabled` | PIM Sellable Offer | `sku`, `enabled` | Enabled packages for one SKU |
 | `pim_offer_sku_uom_enabled` | PIM Sellable Offer | `sku`, `erp_uom`, `enabled` | One active operational UOM mapping per SKU |
+| `pim_content_model_locale` (unique) | PIM Localized Content | `product_model`, `locale` | One content record per product and language |
+| `pim_content_locale_slug` | PIM Localized Content | `locale`, `slug` | Look up a slug inside one locale. Not unique, because a blank slug is allowed |
+| `pim_product_category_parent` (unique) | PIM Product Category | `parent`, `category` | One additional placement of a category on a product |
+| `pim_product_application_parent` (unique) | PIM Product Application | `parent`, `application` | One assignment of an application on a product |
 
 `offer_code` is the document name and is unique, so it already has the primary lookup index.
 
@@ -187,12 +200,13 @@ Incomplete data is saved. `PIM Family Attribute.required` means the attribute co
 
 ## Completeness
 
-`cetech_pim.services.completeness` scores a product on the server. Providers register requirements. Phase 2 registers two:
+`cetech_pim.services.completeness` scores a product on the server. Providers register requirements:
 
 - **Identity** — Product Model Code, Product Name, and Product Family. These are already mandatory, so a saved product scores 100 here. Brand and manufacturer model are not identity requirements.
 - **Technical** — one requirement for each family attribute with `required` set.
+- **Content** — Primary Category, plus Localized Title, Short Description, and Long Description for each required locale. V1 requires `en-GH` only.
 
-Other dimensions are omitted. The engine does not invent 100% scores for media, SEO, localized content, or sales surfaces.
+Media and sales surfaces are omitted. SEO title and meta description are warnings, not score requirements. An optional translation is not a requirement.
 
 Each requirement has a weight. The default weight is 1. A later provider can return a different weight without changing the formula:
 
@@ -207,9 +221,12 @@ Worked example: Identity has three satisfied requirements. The family requires V
 ```text
 Identity    3/3 = 100%
 Technical   1/4 = 25%
-Overall     4/7 = 57.14%
-Missing     Horsepower, Maximum Flow, Maximum Head
+Content     0/4 = 0%     primary category and en-GH title, short, and long are empty
+Overall     4/11 = 36.36%
+Missing     Horsepower, Maximum Flow, Maximum Head, and the four Content requirements
 ```
+
+A product with those four technical values filled, a primary category, and complete en-GH title, short description, and long description scores 11/11. A French record is ignored unless PIM Settings lists `fr` as required.
 
 The cached fields on PIM Product Model (`completeness_score`, `completeness_state`, `open_quality_issue_count`, `blocking_quality_issue_count`, `base_publication_readiness`, `last_quality_evaluation`) are read-only. A save overwrites them. Product lists can filter those fields without walking every attribute value.
 
@@ -225,6 +242,14 @@ Built-in rules, restored on migrate if deleted:
 | `missing_manufacturer_model` | Warning | No |
 | `missing_active_sku` | Warning | No |
 | `missing_active_sellable_offer` | Warning | No |
+| `missing_primary_category` | Error | Yes |
+| `missing_localized_title` | Error | Yes, one issue per required locale |
+| `missing_short_description` | Error | Yes, one issue per required locale |
+| `missing_long_description` | Error | Yes, one issue per required locale |
+| `missing_seo_title` | Warning | No. Raised only when that locale already has a content record |
+| `missing_meta_description` | Warning | No. Raised only when that locale already has a content record |
+| `disabled_category_assigned` | Warning | No |
+| `disabled_application_assigned` | Warning | No |
 
 A finding's identity is the product, the rule, and a finding key (the attribute code, `manufacturer_model`, or `active_sku`). Running the engine again updates that PIM Quality Issue. `first_seen` stays, `last_seen` moves, and a resolved row is reopened if the same defect returns. A finding that disappears is marked Resolved with `resolved_on`. Rows are not deleted. A disabled rule produces no findings, and the next evaluation of the affected products resolves its open issues.
 
@@ -254,7 +279,9 @@ bench --site <site> execute cetech_pim.services.health.refresh_all
 
 Each rebuild walks products in name order, in pages of 100, using `name > last_processed_name`. Pass `after_name` to `refresh_all` or `refresh_family` to resume after the last completed name. Health writes PIM summary fields and PIM Quality Issue rows only.
 
-`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, and the built-in quality rules. A release that changes completeness or quality semantics adds a patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command.
+`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, and the built-in quality rules. A release that changes completeness or quality semantics adds a patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command.
+
+`cetech_pim.patches.v0_2.enqueue_offer_health_refresh` is the one-shot request for the sellable-offer rule introduced in 0.2.0. Frappe runs it once. Later migrates do not.
 
 ## Sellable offers
 
@@ -288,7 +315,7 @@ ERPNext v16 stores this on Item:
 
 PIM reads those rows. Ordinary offer create, edit, enable, and disable do not write Item, UOM Conversion Detail, Item Barcode, stock, price, or the general ledger.
 
-`quantity` is a decimal count of the stock UOM. `0.5` yard is valid. When `erp_uom` is set, that quantity must equal the Item's conversion factor for that UOM. A mismatch is rejected. When `erp_uom` is empty, `offer_mapping` is `PIM Package`: the package is catalogue metadata and does not pretend ERPNext can sell that unit operationally. `base_uom` and `item_code` are overwritten from the Item.
+`quantity` is a decimal count of the stock UOM. `0.5` yard is valid when Yard has `must_be_whole_number` clear. Piece with that flag set cannot be offered as `0.5`, because ERPNext treats the stock unit as indivisible. PIM reads the flag and does not change the UOM master. When `erp_uom` is set, that quantity must equal the Item's conversion factor for that UOM. A mismatch is rejected. When `erp_uom` is empty, `offer_mapping` is `PIM Package`: the package is catalogue metadata and does not pretend ERPNext can sell that unit operationally. `base_uom` and `item_code` are overwritten from the Item.
 
 Enabled offers may share a quantity when they are PIM packages with different labels. Two enabled offers cannot claim the same ERP UOM on the same SKU. Disabled offers do not collide.
 
@@ -302,6 +329,29 @@ Examples:
 - Fastener `SCREW-X`. Offers for 1, 10, and 50 pieces can share that SKU. If the box is purchased, barcoded, stocked, and valued on its own, that box is another ERPNext Item and another PIM SKU, not only an offer.
 - Cloth stocked in yards can be offered as `0.5` yard. A Half Yard ERP UOM is accepted only when the Item already says 1 Half Yard = 0.5 Yard.
 
+## Taxonomy and localized content
+
+Four classifications stay separate:
+
+| Question | Record |
+| --- | --- |
+| Which attributes does this kind of product carry? | PIM Product Family |
+| What kind of product is this in the CETECH catalogue? | PIM Category |
+| What is it used for? | PIM Application |
+| Where does ERPNext keep stock? | ERPNext Item Group |
+
+A family such as water pumps defines voltage and flow. A category path such as Water Pumps → Surface Pumps is the browsing taxonomy. Agriculture and Drainage are applications, not extra parents in that tree. Item Group is untouched. There is no WooCommerce category id on PIM Category.
+
+PIM Category is a Frappe tree (`is_tree`, Nested Set, parent field `parent_pim_category`). `category_code` is the document name. `category_name` is the label. A parent must be a group. Multiple roots are allowed. Nested Set rejects a cycle. Disabling a category leaves current product links in place, rejects a new assignment, and opens a non-blocking warning.
+
+A product has one optional `primary_category` and zero or more additional categories. The same category cannot appear twice. Missing a primary category saves as incomplete.
+
+PIM Application is a flat controlled vocabulary. Products link many applications through a child table. Customer-facing explanation of those uses is `applications_text` on the localized content, not a replacement for the structured rows.
+
+Localized content is one row per product and Frappe Language. The V1 required locale is `en-GH`, stored on PIM Settings together with the required-locale table. `product_name` remains the canonical internal name. `title` is the customer-facing localized title. A future sales surface can be added beside locale; this phase does not store one. Slug is normalized to lowercase hyphenated text, unique per locale when set, and left blank when omitted. The same slug may exist in another language. SEO title and meta description are stored in full. PIM does not truncate them and does not enforce a search-engine length limit.
+
+Search aliases such as "angle grinder" are not a DocType yet.
+
 ## Permissions
 
 | Role | Catalogue records (models, SKUs, and offers) | Configuration (groups, attributes, options, families, quality rules) | Quality issues |
@@ -310,13 +360,15 @@ Examples:
 | PIM Editor | Create and edit | Read | Read |
 | PIM Manager | Create, edit, and delete | Create, edit, and delete | Read |
 
-System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles. PIM users receive read access to Item, Brand, and UOM so they can link those records.
+System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles, and none can write Item Group. PIM users receive read access to Item, Brand, UOM, and Language so they can link those records.
+
+PIM Editor can classify a product and create localized content. PIM Manager maintains categories, applications, and PIM Settings. Editors and viewers cannot create taxonomy records.
 
 ## Forbidden operational mutations
 
 Ordinary PIM create and edit must not change:
 
-- ERPNext Item Code or Stock UOM
+- ERPNext Item Code, Stock UOM, or Item Group
 - Stock Ledger Entries or warehouse quantities
 - Valuation
 - Item Price, price lists, or pricing rules

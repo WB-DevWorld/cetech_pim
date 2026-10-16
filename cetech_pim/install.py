@@ -13,7 +13,7 @@ import frappe
 PIM_ROLES = ("PIM Viewer", "PIM Editor", "PIM Manager")
 
 # Read-only so a PIM user can select an Item, Brand, or UOM. Write stays off.
-READ_ONLY_ERP_DOCTYPES = ("Item", "Brand", "UOM")
+READ_ONLY_ERP_DOCTYPES = ("Item", "Brand", "UOM", "Language")
 
 # Composite indexes for catalogue filters. Frappe field `search_index` is
 # single-column, so these are created explicitly. See README for the rationale.
@@ -42,6 +42,17 @@ CATALOGUE_INDEXES = (
 	# Offers for one SKU, and one active operational UOM mapping per SKU.
 	("PIM Sellable Offer", ("sku", "enabled"), "pim_offer_sku_enabled"),
 	("PIM Sellable Offer", ("sku", "erp_uom", "enabled"), "pim_offer_sku_uom_enabled"),
+	# One content row per product and locale. Slug lookup is separate because blank slugs repeat.
+	(
+		"PIM Localized Content",
+		("product_model", "locale"),
+		"pim_content_model_locale",
+		True,
+	),
+	("PIM Localized Content", ("locale", "slug"), "pim_content_locale_slug"),
+	# One additional category, and one application, per product.
+	("PIM Product Category", ("parent", "category"), "pim_product_category_parent", True),
+	("PIM Product Application", ("parent", "application"), "pim_product_application_parent", True),
 )
 
 
@@ -67,6 +78,9 @@ def ensure_pim_setup():
 	# enqueue_catalogue_health_refresh. Ordinary migrate does not.
 	frappe.flags.pim_skip_health_schedule = True
 	try:
+		from cetech_pim.services.locales import ensure_pim_settings
+
+		ensure_pim_settings()
 		ensure_default_quality_rules()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False
