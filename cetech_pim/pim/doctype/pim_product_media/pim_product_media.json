@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Product Media",
+ "owner": "Administrator",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "title_field": "media_asset",
+ "search_fields": "product_model,media_role",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "description": "One placement of a media asset on a product in a role. Standalone so it can be queried, indexed, and reused.",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "create": 1,
+   "write": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "field_order": [
+  "naming_series",
+  "product_model",
+  "media_asset",
+  "media_role",
+  "enabled",
+  "sort_order"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-PMED-.#####",
+   "default": "PIM-PMED-.#####",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "product_model",
+   "fieldtype": "Link",
+   "label": "Product Model",
+   "options": "PIM Product Model",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "media_asset",
+   "fieldtype": "Link",
+   "label": "Media Asset",
+   "options": "PIM Media Asset",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "media_role",
+   "fieldtype": "Link",
+   "label": "Media Role",
+   "options": "PIM Media Role",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "A disabled placement stays on the product and does not satisfy a media requirement."
+  },
+  {
+   "fieldname": "sort_order",
+   "fieldtype": "Int",
+   "label": "Sort Order",
+   "default": "0",
+   "non_negative": 1,
+   "in_list_view": 1
+  }
+ ]
+}

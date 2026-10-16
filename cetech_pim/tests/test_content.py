@@ -2,11 +2,13 @@
 # License: MIT. See license.txt
 
 import frappe
+import MySQLdb
 
 from cetech_pim.services.completeness import evaluate_completeness
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	ensure_language,
+	ensure_primary_media,
 	make_application,
 	make_attribute,
 	make_category,
@@ -51,6 +53,7 @@ class TestPIMLocalizedContent(PIMTestCase):
 		self.assertEqual(content.slug, "silverine-surface-pump")
 		self.assertEqual(len(content.benefits), 2)
 		self.assertNotEqual(content.title, "")
+		ensure_primary_media(model)
 		model.reload()
 		self.assertTrue(self._open(model.name, "missing_seo_title", "en-GH:seo_title"))
 		self.assertEqual(self._issue(model.name, "missing_seo_title", "en-GH:seo_title").blocks_readiness, 0)
@@ -150,6 +153,7 @@ class TestPIMLocalizedContent(PIMTestCase):
 			meta_description="Meta",
 			slug="required-locale-pump",
 		)
+		ensure_primary_media(model)
 		model.reload()
 		self.assertEqual(model.completeness_state, "Complete")
 		ensure_language("fr", "French")
@@ -197,6 +201,69 @@ class TestPIMLocalizedContent(PIMTestCase):
 			frappe.db.get_value("PIM Product Model", second.name, "last_quality_evaluation"),
 			before_other,
 		)
+
+	def test_slug_key_rejects_duplicates_and_keeps_blank_slugs_null(self):
+		from cetech_pim.services.content import normalize_slug
+
+		self.assertEqual(normalize_slug("Pompe Électrique"), "pompe-electrique")
+		self.assertEqual(normalize_slug("Crème Blanche"), "creme-blanche")
+		self.assertEqual(normalize_slug('Surface Pump 2"'), "surface-pump-2")
+		first = self._classified("slug_blank_one", "Blank One")
+		second = self._classified("slug_blank_two", "Blank Two")
+		blank_one = make_localized_content(first.name, title="Blank One")
+		blank_two = make_localized_content(second.name, title="Blank Two")
+		stored = frappe.db.sql(
+			"""
+			select name, slug_key
+			from `tabPIM Localized Content`
+			where name in (%s, %s)
+			order by name
+			""",
+			(blank_one.name, blank_two.name),
+		)
+		self.assertEqual([row[1] for row in stored], [None, None])
+		nullable = frappe.db.sql(
+			"""
+			select IS_NULLABLE
+			from information_schema.columns
+			where table_schema = DATABASE()
+				and table_name = 'tabPIM Localized Content'
+				and column_name = 'slug_key'
+			"""
+		)
+		self.assertEqual(nullable[0][0], "YES")
+		unique = frappe.db.sql(
+			"""
+			select NON_UNIQUE
+			from information_schema.statistics
+			where table_schema = DATABASE()
+				and table_name = 'tabPIM Localized Content'
+				and index_name = 'slug_key'
+			"""
+		)
+		self.assertEqual(unique[0][0], 0)
+		ensure_language("fr-FR", "French (France)")
+		french = make_localized_content(
+			first.name,
+			locale="fr-FR",
+			title="Pompe",
+			slug="Pompe Électrique",
+		)
+		self.assertEqual(french.slug, "pompe-electrique")
+		self.assertEqual(french.slug_key, "fr-FR|pompe-electrique")
+		third = self._classified("slug_blank_three", "Blank Three")
+		english = make_localized_content(
+			third.name,
+			title="Pump",
+			slug="pompe-electrique",
+		)
+		self.assertEqual(english.slug_key, "en-GH|pompe-electrique")
+		with self.assertRaises(MySQLdb.IntegrityError) as caught:
+			frappe.db.sql(
+				"update `tabPIM Localized Content` set slug_key=%s where name=%s",
+				(english.slug_key, french.name),
+			)
+		self.assertIn("slug_key", str(caught.exception))
 
 	def test_rotary_hammer_uses_category_path_not_a_second_taxonomy(self):
 		power = make_category("hammer_power", "Power Tools", is_group=1)

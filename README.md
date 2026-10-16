@@ -22,6 +22,8 @@ CETECH PIM owns product-information concepts:
 - Product models and manufacturer model identity
 - Technical attributes, specifications, and typed values
 - Internal categories, applications, and localized product copy
+- Reusable media assets, media roles, and product placements
+- SKU physical dimensions and offer package dimensions
 - The enrichment link from a product model to an existing ERPNext Item
 
 PIM SKU stores `erp_item` as the authoritative relationship. `item_code`, `item_name`, and `stock_uom` are fetched from that Item and are read-only. Saving a PIM document reads the Item so the PIM row can show the current identity. It does not save the Item, post a Stock Ledger Entry, or post a GL Entry.
@@ -32,9 +34,9 @@ Brand is the ERPNext Brand master. This app does not create a second brand list.
 
 These are future work:
 
-- Media
 - Sales surfaces and PIM Listings
-- WooCommerce category mapping, WPML synchronization, and any external publish
+- WooCommerce, WPML, and external media ids
+- Channel publication and dynamic shipping rates
 - Google Product Category and marketplace taxonomy
 - B2B readiness and Google Merchant readiness
 - Variant-item generation (`variant_dimension` is stored only)
@@ -147,8 +149,15 @@ ERPNext Item
 | PIM Product Application | One application assigned to a product |
 | PIM Localized Content | One locale of customer-facing copy for one product |
 | PIM Content Benefit | One plain-text benefit row on that content |
-| PIM Settings | Primary locale and the list of required locales |
+| PIM Settings | Primary locale, required locales, and global required media roles |
 | PIM Required Locale | One language that participates in Content completeness |
+| PIM Media Role | Stable role such as `primary_image` or `manual`, with the asset kinds it allows |
+| PIM Media Asset | Reusable image, document, or video. The binary is a Frappe File, or the source is an external URL |
+| PIM Product Media | Standalone placement of one asset on one product in one role |
+| PIM Required Media Role | Global media requirement: role and minimum count |
+| PIM Family Media Requirement | Extra media requirement for one product family |
+| PIM SKU Logistics | Physical dimensions of one stock identity, plus a read-only ERP weight |
+| PIM Offer Logistics | Package dimensions and gross weight of one sellable offer |
 
 Attribute types: Text, Long Text, Integer, Decimal, Boolean, Date, Select, Multi Select, Measurement, Link, URL.
 
@@ -183,6 +192,14 @@ Frappe's field flag `search_index` creates a single column. Catalogue filters ne
 | `pim_content_locale_slug` | PIM Localized Content | `locale`, `slug` | Look up a slug inside one locale. Not unique, because a blank slug is allowed |
 | `pim_product_category_parent` (unique) | PIM Product Category | `parent`, `category` | One additional placement of a category on a product |
 | `pim_product_application_parent` (unique) | PIM Product Application | `parent`, `application` | One assignment of an application on a product |
+| `pim_media_model_enabled` | PIM Product Media | `product_model`, `enabled` | Enabled placements for one product |
+| `pim_media_model_role_enabled` | PIM Product Media | `product_model`, `media_role`, `enabled` | Enabled placements of one role |
+| `pim_media_placement` (unique) | PIM Product Media | `product_model`, `media_asset`, `media_role` | One exact placement |
+| `pim_family_media_role` (unique) | PIM Family Media Requirement | `parent`, `media_role` | One requirement per role on a family |
+| `pim_settings_media_role` (unique) | PIM Required Media Role | `parent`, `media_role` | One global requirement per role |
+| `slug_key` (unique, nullable) | PIM Localized Content | `slug_key` | One non-blank slug per locale. NULL blanks do not collide |
+| `sku` (unique) | PIM SKU Logistics | `sku` | One logistics record per SKU |
+| `sellable_offer` (unique) | PIM Offer Logistics | `sellable_offer` | One logistics record per offer |
 
 `offer_code` is the document name and is unique, so it already has the primary lookup index.
 
@@ -205,8 +222,9 @@ Incomplete data is saved. `PIM Family Attribute.required` means the attribute co
 - **Identity** — Product Model Code, Product Name, and Product Family. These are already mandatory, so a saved product scores 100 here. Brand and manufacturer model are not identity requirements.
 - **Technical** — one requirement for each family attribute with `required` set.
 - **Content** — Primary Category, plus Localized Title, Short Description, and Long Description for each required locale. V1 requires `en-GH` only.
+- **Media** — one requirement for each enabled global or family media role. The same role uses the higher minimum. A requirement is satisfied when that many enabled placements have an enabled role, an enabled asset, a compatible kind, and a usable source.
 
-Media and sales surfaces are omitted. SEO title and meta description are warnings, not score requirements. An optional translation is not a requirement.
+Sales surfaces are omitted. Logistics is stored and validated, and it is not a completeness dimension. SEO title and meta description are warnings, not score requirements. An optional translation is not a requirement.
 
 Each requirement has a weight. The default weight is 1. A later provider can return a different weight without changing the formula:
 
@@ -222,11 +240,14 @@ Worked example: Identity has three satisfied requirements. The family requires V
 Identity    3/3 = 100%
 Technical   1/4 = 25%
 Content     0/4 = 0%     primary category and en-GH title, short, and long are empty
-Overall     4/11 = 36.36%
-Missing     Horsepower, Maximum Flow, Maximum Head, and the four Content requirements
+Media       0/1 = 0%     the V1 primary image is missing
+Overall     4/12 = 33.33%
+Missing     Horsepower, Maximum Flow, Maximum Head, the four Content requirements, and Primary Image
 ```
 
-A product with those four technical values filled, a primary category, and complete en-GH title, short description, and long description scores 11/11. A French record is ignored unless PIM Settings lists `fr` as required.
+A product with those four technical values filled, a primary category, complete en-GH title, short description, and long description, and one enabled primary image scores 12/12. A French record is ignored unless PIM Settings lists `fr` as required.
+
+A power-tool family that also requires a manual, when the product has only the primary image, scores Media 1/2 = 50%. The product saves. Base readiness is Not Ready until the manual placement exists.
 
 The cached fields on PIM Product Model (`completeness_score`, `completeness_state`, `open_quality_issue_count`, `blocking_quality_issue_count`, `base_publication_readiness`, `last_quality_evaluation`) are read-only. A save overwrites them. Product lists can filter those fields without walking every attribute value.
 
@@ -250,6 +271,9 @@ Built-in rules, restored on migrate if deleted:
 | `missing_meta_description` | Warning | No. Raised only when that locale already has a content record |
 | `disabled_category_assigned` | Warning | No |
 | `disabled_application_assigned` | Warning | No |
+| `missing_required_media` | Error | Yes, one issue per missing role, key `media:{role_code}` |
+| `disabled_media_asset_assigned` | Warning | No |
+| `disabled_media_role_assigned` | Warning | No |
 
 A finding's identity is the product, the rule, and a finding key (the attribute code, `manufacturer_model`, or `active_sku`). Running the engine again updates that PIM Quality Issue. `first_seen` stays, `last_seen` moves, and a resolved row is reopened if the same defect returns. A finding that disappears is marked Resolved with `resolved_on`. Rows are not deleted. A disabled rule produces no findings, and the next evaluation of the affected products resolves its open issues.
 
@@ -279,7 +303,7 @@ bench --site <site> execute cetech_pim.services.health.refresh_all
 
 Each rebuild walks products in name order, in pages of 100, using `name > last_processed_name`. Pass `after_name` to `refresh_all` or `refresh_family` to resume after the last completed name. Health writes PIM summary fields and PIM Quality Issue rows only.
 
-`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, and the built-in quality rules. A release that changes completeness or quality semantics adds a patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command.
+`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, media roles, and the built-in quality rules. A release that changes completeness or quality semantics adds its own patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command. The 0.2.0 patch covers the sellable-offer rule. The 0.4.0 patch covers media completeness. Neither patch calls `refresh_all`.
 
 `cetech_pim.patches.v0_2.enqueue_offer_health_refresh` is the one-shot request for the sellable-offer rule introduced in 0.2.0. Frappe runs it once. Later migrates do not.
 
@@ -348,7 +372,35 @@ A product has one optional `primary_category` and zero or more additional catego
 
 PIM Application is a flat controlled vocabulary. Products link many applications through a child table. Customer-facing explanation of those uses is `applications_text` on the localized content, not a replacement for the structured rows.
 
-Localized content is one row per product and Frappe Language. The V1 required locale is `en-GH`, stored on PIM Settings together with the required-locale table. `product_name` remains the canonical internal name. `title` is the customer-facing localized title. A future sales surface can be added beside locale; this phase does not store one. Slug is normalized to lowercase hyphenated text, unique per locale when set, and left blank when omitted. The same slug may exist in another language. SEO title and meta description are stored in full. PIM does not truncate them and does not enforce a search-engine length limit.
+Localized content is one row per product and Frappe Language. The V1 required locale is `en-GH`, stored on PIM Settings together with the required-locale table. `product_name` remains the canonical internal name. `title` is the customer-facing localized title. A future sales surface can be added beside locale; this phase does not store one.
+
+Slug normalization transliterates Latin accents with Unicode NFKD and then keeps `a-z`, digits, and hyphens. `Pompe Électrique` becomes `pompe-electrique`, `Crème Blanche` becomes `creme-blanche`, and `Surface Pump 2"` becomes `surface-pump-2`. Characters that do not decompose into ASCII are removed. Unicode slugs are not stored, so a later public URL does not depend on percent-encoding. Saving a document again does not rebuild a slug from the title.
+
+`slug_key` is `locale|slug` when a slug is set. Frappe v16 writes a blank unique Data value as SQL NULL, and MariaDB allows many NULLs in a unique index, so several products can omit a slug. The unique index is the concurrency backstop. Application code still raises a validation error for the ordinary duplicate. The same slug may exist in another language. SEO title and meta description are stored in full. PIM does not truncate them and does not enforce a search-engine length limit.
+
+## Media
+
+PIM Media Asset is the reusable file identity. PIM Product Media is the standalone placement of that asset on one product in one PIM Media Role. The placement is not a child table, so it can be queried, indexed, and later mapped without copying files onto the product.
+
+Frappe v16 File is the binary store. Inspected fields include `file_name`, `file_url`, `is_private`, `file_size`, `content_hash`, `file_type`, and `attached_to_doctype` / `attached_to_name`. The asset links `file` and copies those values into read-only fields on save. It does not save the File, so `File.is_private` does not change. A normal delete of a linked File is rejected by Frappe's link check. If the link is cleared anyway, that asset no longer satisfies a media requirement. An external URL must be http or https. PIM does not fetch it and does not call a video host. There is no WordPress or WooCommerce media id.
+
+Asset kind is Image, Document, or Video. The role decides which kinds fit. Primary Image allows only Image and has a maximum of one enabled placement. Flyer allows an image or a document. A product with no primary image still saves. A second enabled primary image is rejected. Disabling the current primary image makes the product media-incomplete. Disabling an asset or role leaves existing placements and rejects a new assignment.
+
+Global requirements live on PIM Settings. Install and the 0.4.0 patch each offer Primary Image with minimum 1 once. A manager can remove that row; later migrates do not put it back. Family requirements add roles such as Manual or SDS. The same role uses the higher minimum rather than two requirements. A disabled role is not counted, so it cannot permanently block the catalogue. Future publication must decide which private files are eligible to leave the site. This phase does not publish them.
+
+## Logistics
+
+ERPNext v16 Item owns `weight_per_unit` and `weight_uom`. It has no length, width, height, or package-dimension fields. UOM has a `category` link to UOM Category, and the standard data includes Length and Weight. A UOM whose category is blank is not accepted as a dimension or a weight, because the framework does not otherwise classify units.
+
+| Fact | Owner |
+| --- | --- |
+| Stock UOM, Item weight per unit, Item weight UOM | ERPNext Item. PIM SKU Logistics shows the weight read-only and does not save the Item |
+| Length, width, and height of one stock identity | PIM SKU Logistics. Any positive axis is stored. Frappe persists an empty Float as 0, and validation treats 0 as unset. A negative number is rejected. A Length UOM is required if any axis is set. A fastener may have a length without a width |
+| Carton length, width, height, and gross weight of one sellable package | PIM Offer Logistics. Dimensions are all blank or all set with a Length UOM. Gross weight, when set, is greater than zero and uses a Weight UOM |
+| Fragile, special handling, fulfillment class | PIM Offer Logistics. These are manual labels: Standard, Courier, Freight, or Pickup Only |
+| Shipping fees, zones, carrier rates, and delivery ETAs | Future commerce or delivery engine |
+
+Offer gross weight is an explicit packaged weight. PIM does not multiply Item weight by offer quantity. Logistics does not change completeness. There is no quality warning for a product that simply has no package measurements yet.
 
 Search aliases such as "angle grinder" are not a DocType yet.
 
@@ -360,15 +412,15 @@ Search aliases such as "angle grinder" are not a DocType yet.
 | PIM Editor | Create and edit | Read | Read |
 | PIM Manager | Create, edit, and delete | Create, edit, and delete | Read |
 
-System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles, and none can write Item Group. PIM users receive read access to Item, Brand, UOM, and Language so they can link those records.
+System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles, and none can write Item Group. PIM users receive read access to Item, Brand, UOM, Language, and File so they can link those records. They do not receive File write or File delete.
 
-PIM Editor can classify a product and create localized content. PIM Manager maintains categories, applications, and PIM Settings. Editors and viewers cannot create taxonomy records.
+PIM Editor can classify a product, create localized content, create media assets and placements, and create SKU or offer logistics. PIM Manager maintains categories, applications, media roles, media requirements, and PIM Settings. Editors and viewers cannot create taxonomy or media-role records.
 
 ## Forbidden operational mutations
 
 Ordinary PIM create and edit must not change:
 
-- ERPNext Item Code, Stock UOM, or Item Group
+- ERPNext Item Code, Stock UOM, Item Group, weight per unit, or weight UOM
 - Stock Ledger Entries or warehouse quantities
 - Valuation
 - Item Price, price lists, or pricing rules

@@ -5,8 +5,9 @@
 
 Ready means the current completeness requirements are satisfied and no open
 quality finding has blocks_readiness set. Required-locale title and
-descriptions are part of that bar. SEO warnings, optional translations,
-and extra category placements are not. This is not channel readiness.
+descriptions, and required media roles, are part of that bar. SEO warnings,
+optional translations, extra category placements, and optional logistics are
+not. This is not channel readiness.
 """
 
 from dataclasses import dataclass

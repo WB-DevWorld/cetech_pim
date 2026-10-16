@@ -4,12 +4,13 @@
 """Locale-aware product copy.
 
 One PIM Localized Content row is one Product Model plus one Language. The
-canonical product_name stays on the Product Model. Slug uniqueness is
-locale + slug. A future sales-surface override can extend that key; this
-phase does not store a surface.
+canonical product_name stays on the Product Model. A non-blank slug is unique
+per locale through slug_key. A future sales-surface override can extend that
+key; this phase does not store a surface.
 """
 
 import re
+import unicodedata
 
 import frappe
 from frappe import _
@@ -39,19 +40,26 @@ def validate_localized_content(doc):
 	assert_assignable_locale(doc.locale, newly_assigned=doc.is_new() or locale_changed)
 	_reject_duplicate_locale(doc)
 	doc.slug = normalize_slug(doc.slug)
+	doc.slug_key = slug_key_for(doc.locale, doc.slug)
 	_reject_duplicate_slug(doc)
 	_validate_benefits(doc)
 
 
 def normalize_slug(value):
-	"""Return a URL slug, or blank when the field was left empty.
+	"""Return an ASCII web slug, or blank when the field was left empty.
 
-	An entered value is normalized once on save. A later title edit does not
-	rewrite a slug that is already stored. WooCommerce is not consulted.
+	Latin accents are transliterated with Unicode NFKD. Pompe Électrique
+	becomes pompe-electrique, Crème Blanche becomes creme-blanche, and
+	Surface Pump 2" becomes surface-pump-2. Characters that do not decompose
+	into ASCII are removed. The stored slug stays ASCII so a later public URL
+	does not depend on percent-encoding. Normalization is idempotent: saving
+	an existing slug again does not change it, and a title edit does not
+	rebuild the slug.
 	"""
 	if value is None or not str(value).strip():
 		return ""
-	text = str(value).strip().lower()
+	text = unicodedata.normalize("NFKD", str(value).strip().lower())
+	text = "".join(character for character in text if not unicodedata.combining(character))
 	text = text.replace("_", "-")
 	text = re.sub(r"\s+", "-", text)
 	text = re.sub(r"[^a-z0-9-]", "", text)
@@ -62,6 +70,13 @@ def normalize_slug(value):
 			frappe.ValidationError,
 		)
 	return text
+
+
+def slug_key_for(locale, slug):
+	"""Identity for the unique index. Blank slugs return None, which MariaDB stores as NULL."""
+	if not slug:
+		return None
+	return f"{locale}|{slug}"
 
 
 def _reject_duplicate_locale(doc):
@@ -78,11 +93,11 @@ def _reject_duplicate_locale(doc):
 
 
 def _reject_duplicate_slug(doc):
-	if not doc.slug:
+	if not doc.slug_key:
 		return
 	existing = frappe.db.get_value(
 		"PIM Localized Content",
-		{"locale": doc.locale, "slug": doc.slug},
+		{"slug_key": doc.slug_key},
 		"name",
 	)
 	if existing and existing != doc.name:

@@ -9,6 +9,7 @@
   "locale",
   "title",
   "slug",
+  "slug_key",
   "copy_section",
   "short_description",
   "long_description",
@@ -51,6 +52,17 @@
    "fieldtype": "Data",
    "label": "Slug",
    "description": "Normalized web path, unique per locale. Leave blank until a slug is chosen. Not a WooCommerce id."
+  },
+  {
+   "fieldname": "slug_key",
+   "fieldtype": "Data",
+   "label": "Slug Key",
+   "length": 300,
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "locale|slug for a populated slug. Blank becomes SQL NULL because Frappe stores an empty unique Data value as NULL, so many rows may omit a slug."
   },
   {
    "fieldname": "copy_section",

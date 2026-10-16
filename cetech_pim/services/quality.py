@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import frappe
 from frappe import _
 
-from cetech_pim.services.completeness import DIMENSION_TECHNICAL, evaluate_completeness
+from cetech_pim.services.completeness import DIMENSION_MEDIA, DIMENSION_TECHNICAL, evaluate_completeness
 from cetech_pim.services.content import text_present
 
 ENTITY_DOCTYPE = "PIM Product Model"
@@ -34,6 +34,9 @@ BUILT_IN_RULES = (
 	"missing_meta_description",
 	"disabled_category_assigned",
 	"disabled_application_assigned",
+	"missing_required_media",
+	"disabled_media_asset_assigned",
+	"disabled_media_role_assigned",
 )
 
 
@@ -326,6 +329,39 @@ def default_quality_rules():
 			"sort_order": 120,
 			"description": "Warns when a product still points at a disabled PIM Application.",
 		},
+		{
+			"rule_code": "missing_required_media",
+			"rule_name": "Required Media Missing",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "missing_required_media",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 130,
+			"description": (
+				"Blocks base readiness when an enabled usable placement is missing for a "
+				"global or family media role. The product can still be saved."
+			),
+		},
+		{
+			"rule_code": "disabled_media_asset_assigned",
+			"rule_name": "Disabled Media Asset Assigned",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "disabled_media_asset_assigned",
+			"severity": "Warning",
+			"blocks_readiness": 0,
+			"sort_order": 140,
+			"description": "Warns when a placement still points at a disabled media asset.",
+		},
+		{
+			"rule_code": "disabled_media_role_assigned",
+			"rule_name": "Disabled Media Role Assigned",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "disabled_media_role_assigned",
+			"severity": "Warning",
+			"blocks_readiness": 0,
+			"sort_order": 150,
+			"description": "Warns when a placement still uses a disabled media role.",
+		},
 	)
 
 
@@ -559,6 +595,63 @@ def _disabled_term_findings(rule, doctype, names, template):
 	]
 
 
+def evaluate_missing_required_media(rule, product, context):
+	result = evaluate_completeness(product, context)
+	findings = []
+	for requirement in result.missing_requirements:
+		if requirement.dimension != DIMENSION_MEDIA:
+			continue
+		findings.append(
+			_content_finding(
+				rule,
+				requirement.key,
+				requirement.missing_reason or _("Required media is missing."),
+				"media",
+			)
+		)
+	return findings
+
+
+def evaluate_disabled_media_asset_assigned(rule, product, context):
+	del product
+	findings = []
+	seen = set()
+	for placement in context.media_placements:
+		asset = context.media_assets.get(placement.media_asset)
+		if not asset or int(asset.enabled or 0) or asset.name in seen:
+			continue
+		seen.add(asset.name)
+		findings.append(
+			_content_finding(
+				rule,
+				asset.name,
+				_("Media Asset {0} is disabled.").format(asset.name),
+				"media_asset",
+			)
+		)
+	return findings
+
+
+def evaluate_disabled_media_role_assigned(rule, product, context):
+	del product
+	findings = []
+	seen = set()
+	for placement in context.media_placements:
+		role = context.media_roles.get(placement.media_role)
+		if not role or int(role.enabled or 0) or role.name in seen:
+			continue
+		seen.add(role.name)
+		findings.append(
+			_content_finding(
+				rule,
+				role.name,
+				_("Media Role {0} is disabled.").format(role.name),
+				"media_role",
+			)
+		)
+	return findings
+
+
 register_evaluator("required_family_attribute_missing", evaluate_required_family_attributes)
 register_evaluator("missing_manufacturer_model", evaluate_missing_manufacturer_model)
 register_evaluator("missing_active_sku", evaluate_missing_active_sku)
@@ -571,3 +664,6 @@ register_evaluator("missing_seo_title", evaluate_missing_seo_title)
 register_evaluator("missing_meta_description", evaluate_missing_meta_description)
 register_evaluator("disabled_category_assigned", evaluate_disabled_category_assigned)
 register_evaluator("disabled_application_assigned", evaluate_disabled_application_assigned)
+register_evaluator("missing_required_media", evaluate_missing_required_media)
+register_evaluator("disabled_media_asset_assigned", evaluate_disabled_media_asset_assigned)
+register_evaluator("disabled_media_role_assigned", evaluate_disabled_media_role_assigned)

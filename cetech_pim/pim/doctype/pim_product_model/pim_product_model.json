@@ -193,6 +193,11 @@
    "group": "Content",
    "link_doctype": "PIM Localized Content",
    "link_fieldname": "product_model"
+  },
+  {
+   "group": "Media",
+   "link_doctype": "PIM Product Media",
+   "link_fieldname": "product_model"
   }
  ],
  "modified": "2026-10-16 00:00:00.000000",

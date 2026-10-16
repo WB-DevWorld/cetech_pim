@@ -13,7 +13,7 @@ import frappe
 PIM_ROLES = ("PIM Viewer", "PIM Editor", "PIM Manager")
 
 # Read-only so a PIM user can select an Item, Brand, or UOM. Write stays off.
-READ_ONLY_ERP_DOCTYPES = ("Item", "Brand", "UOM", "Language")
+READ_ONLY_ERP_DOCTYPES = ("Item", "Brand", "UOM", "Language", "File")
 
 # Composite indexes for catalogue filters. Frappe field `search_index` is
 # single-column, so these are created explicitly. See README for the rationale.
@@ -53,6 +53,17 @@ CATALOGUE_INDEXES = (
 	# One additional category, and one application, per product.
 	("PIM Product Category", ("parent", "category"), "pim_product_category_parent", True),
 	("PIM Product Application", ("parent", "application"), "pim_product_application_parent", True),
+	# Placements for one product, one role, and one exact asset/role pair.
+	("PIM Product Media", ("product_model", "enabled"), "pim_media_model_enabled"),
+	("PIM Product Media", ("product_model", "media_role", "enabled"), "pim_media_model_role_enabled"),
+	(
+		"PIM Product Media",
+		("product_model", "media_asset", "media_role"),
+		"pim_media_placement",
+		True,
+	),
+	("PIM Family Media Requirement", ("parent", "media_role"), "pim_family_media_role", True),
+	("PIM Required Media Role", ("parent", "media_role"), "pim_settings_media_role", True),
 )
 
 
@@ -79,8 +90,11 @@ def ensure_pim_setup():
 	frappe.flags.pim_skip_health_schedule = True
 	try:
 		from cetech_pim.services.locales import ensure_pim_settings
+		from cetech_pim.services.media import ensure_media_roles, ensure_primary_image_requirement
 
+		ensure_media_roles()
 		ensure_pim_settings()
+		ensure_primary_image_requirement()
 		ensure_default_quality_rules()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False

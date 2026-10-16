@@ -9,7 +9,8 @@
   "family_name",
   "description",
   "enabled",
-  "family_attributes"
+  "family_attributes",
+  "media_requirements"
  ],
  "fields": [
   {
@@ -46,6 +47,13 @@
    "fieldtype": "Table",
    "label": "Family Attributes",
    "options": "PIM Family Attribute"
+  },
+  {
+   "fieldname": "media_requirements",
+   "fieldtype": "Table",
+   "label": "Media Requirements",
+   "options": "PIM Family Media Requirement",
+   "description": "Extra media roles for this family. They extend the global requirements. The same role uses the higher minimum."
   }
  ],
  "index_web_pages_for_search": 0,

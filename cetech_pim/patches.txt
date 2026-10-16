@@ -5,3 +5,5 @@
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
 cetech_pim.patches.v0_2.enqueue_offer_health_refresh
+cetech_pim.patches.v0_3.backfill_localized_slug_keys
+cetech_pim.patches.v0_3.enqueue_media_health_refresh

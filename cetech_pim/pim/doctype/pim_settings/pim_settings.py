@@ -6,16 +6,20 @@ from frappe.model.document import Document
 
 from cetech_pim.services.health import schedule_catalogue_health_refresh
 from cetech_pim.services.locales import settings_locales_changed, validate_settings
+from cetech_pim.services.media import media_requirements_changed, validate_required_media_roles
 
 
 class PIMSettings(Document):
 	def validate(self):
 		validate_settings(self)
+		validate_required_media_roles(self)
 
 	def on_update(self):
 		if frappe.flags.pim_skip_health_schedule:
 			return
 		previous = self.get_doc_before_save()
-		if previous is None or not settings_locales_changed(previous, self):
+		if previous is None:
+			return
+		if not settings_locales_changed(previous, self) and not media_requirements_changed(previous, self):
 			return
 		schedule_catalogue_health_refresh()
