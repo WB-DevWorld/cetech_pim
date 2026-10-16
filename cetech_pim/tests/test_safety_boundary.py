@@ -10,7 +10,10 @@ from cetech_pim.tests.factories import (
 	make_attribute,
 	make_family,
 	make_group,
+	make_instance,
 	make_item,
+	make_listing,
+	make_mapping,
 	make_media_asset,
 	make_model,
 	make_offer,
@@ -19,6 +22,8 @@ from cetech_pim.tests.factories import (
 	make_private_file,
 	make_product_media,
 	make_sku_logistics,
+	make_surface,
+	make_system,
 )
 
 OPERATIONAL_FIELDS = (
@@ -127,6 +132,11 @@ class TestPIMSafetyBoundary(PIMTestCase):
 			gross_weight=4.8,
 			weight_uom=kilogram,
 		)
+		system = make_system("safety_commerce", "Safety Commerce")
+		instance = make_instance("safety_staging", "Safety Staging", system.name, environment="Staging")
+		surface = make_surface("safety_store", "Safety Store", instance.name, audiences=["retail"])
+		listing = make_listing(safety_offer.name, surface.name, audiences=["retail"])
+		make_mapping(instance.name, "PIM Listing", listing.name, "410")
 		model.reload()
 		model.attribute_values[0].value_decimal = 20
 		model.save()

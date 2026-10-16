@@ -65,6 +65,15 @@ class TestPIMPermissions(PIMTestCase):
 		self.assertTrue(frappe.has_permission("PIM Offer Logistics", "read", user=viewer.name))
 		self.assertFalse(frappe.has_permission("PIM Offer Logistics", "create", user=viewer.name))
 		self.assertFalse(frappe.has_permission("PIM Quality Issue", "create", user=manager.name))
+		self.assertTrue(frappe.has_permission("PIM External System", "read", user=viewer.name))
+		self.assertFalse(frappe.has_permission("PIM External Instance", "write", user=editor.name))
+		self.assertFalse(frappe.has_permission("PIM Sales Surface", "create", user=editor.name))
+		self.assertTrue(frappe.has_permission("PIM External Instance", "write", user=manager.name))
+		self.assertTrue(frappe.has_permission("PIM Listing", "create", user=editor.name))
+		self.assertFalse(frappe.has_permission("PIM Listing", "create", user=viewer.name))
+		self.assertFalse(frappe.has_permission("PIM External Entity Mapping", "write", user=editor.name))
+		self.assertTrue(frappe.has_permission("PIM External Entity Mapping", "write", user=manager.name))
+		self.assertTrue(frappe.has_permission("PIM Audience", "write", user=manager.name))
 
 		item_perm = frappe.db.get_value(
 			"Custom DocPerm",

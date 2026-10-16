@@ -2,6 +2,7 @@
 # License: MIT. See license.txt
 
 import frappe
+import MySQLdb
 
 from cetech_pim.services.completeness import evaluate_completeness
 from cetech_pim.tests.base import PIMTestCase
@@ -253,6 +254,62 @@ class TestPIMMedia(PIMTestCase):
 		other = self._model("media_role_new", "Role New")
 		with self.assertRaises(frappe.ValidationError):
 			make_product_media(other.name, asset.name, "swatch")
+
+	def test_single_slot_key_rejects_a_second_enabled_primary(self):
+		model = self._model("slot_pump", "Slot Pump")
+		first = make_media_asset("slot_primary", "Slot Primary", file=make_private_file("slot.png").name)
+		second = make_media_asset(
+			"slot_primary_b", "Slot Primary B", file=make_private_file("slot-b.png").name
+		)
+		alternate_a = make_media_asset("slot_alt_a", "Alt A", file=make_private_file("slot-a.png").name)
+		alternate_b = make_media_asset("slot_alt_b", "Alt B", file=make_private_file("slot-b2.png").name)
+		primary = make_product_media(model.name, first.name, "primary_image")
+		self.assertEqual(primary.single_slot_key, f"{model.name}|primary_image")
+		with self.assertRaises(frappe.ValidationError):
+			make_product_media(model.name, second.name, "primary_image")
+		parked = make_product_media(model.name, second.name, "primary_image", enabled=0)
+		self.assertIsNone(parked.single_slot_key)
+		left = make_product_media(model.name, alternate_a.name, "alternate_image")
+		right = make_product_media(model.name, alternate_b.name, "alternate_image")
+		self.assertIsNone(left.single_slot_key)
+		self.assertIsNone(right.single_slot_key)
+		with self.assertRaises(MySQLdb.IntegrityError) as caught:
+			frappe.db.sql(
+				"update `tabPIM Product Media` set single_slot_key=%s where name=%s",
+				(primary.single_slot_key, parked.name),
+			)
+		self.assertIn("single_slot_key", str(caught.exception))
+
+	def test_role_maximum_cannot_collapse_existing_duplicates(self):
+		from cetech_pim.patches.v0_4.backfill_media_single_slot_keys import execute
+
+		model = self._model("slot_cap", "Slot Cap")
+		role = frappe.get_doc(
+			{
+				"doctype": "PIM Media Role",
+				"role_code": "gallery",
+				"role_name": "Gallery",
+				"allows_image": 1,
+				"maximum_per_product": 0,
+				"enabled": 1,
+			}
+		).insert()
+		first = make_media_asset("gallery_a", "Gallery A", file=make_private_file("gallery-a.png").name)
+		second = make_media_asset("gallery_b", "Gallery B", file=make_private_file("gallery-b.png").name)
+		make_product_media(model.name, first.name, role.name)
+		make_product_media(model.name, second.name, role.name)
+		role.maximum_per_product = 1
+		with self.assertRaises(frappe.ValidationError):
+			role.save()
+		self.assertEqual(
+			frappe.db.count("PIM Product Media", {"product_model": model.name, "media_role": role.name}), 2
+		)
+		frappe.db.set_value("PIM Media Role", role.name, "maximum_per_product", 1, update_modified=False)
+		with self.assertRaises(frappe.ValidationError):
+			execute()
+		self.assertEqual(
+			frappe.db.count("PIM Product Media", {"product_model": model.name, "media_role": role.name}), 2
+		)
 
 	def _model(self, code, product_name, family_code=None, family_media=None):
 		group = make_group(f"{code}_group", "Media")

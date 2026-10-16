@@ -39,5 +39,7 @@ class TestPIMApp(PIMTestCase):
 				continue
 			text = path.read_text(encoding="utf-8").lower()
 			self.assertNotRegex(text, r"(?m)^\s*(import requests|from requests)\b", path.name)
+			self.assertNotRegex(text, r"(?m)^\s*(import httpx|from httpx)\b", path.name)
+			self.assertNotRegex(text, r"(?m)^\s*(import urllib\.request|from urllib\.request)\b", path.name)
 			self.assertNotIn("wp-json", text, path.name)
 			self.assertNotIn("wpml", text, path.name)

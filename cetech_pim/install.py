@@ -64,6 +64,30 @@ CATALOGUE_INDEXES = (
 	),
 	("PIM Family Media Requirement", ("parent", "media_role"), "pim_family_media_role", True),
 	("PIM Required Media Role", ("parent", "media_role"), "pim_settings_media_role", True),
+	# External configuration and listing identity.
+	("PIM External Instance", ("external_system", "enabled"), "pim_instance_system_enabled"),
+	("PIM External Instance", ("environment", "enabled"), "pim_instance_environment_enabled"),
+	("PIM Sales Surface", ("external_instance", "enabled"), "pim_surface_instance_enabled"),
+	(
+		"PIM Listing",
+		("sellable_offer", "sales_surface", "locale"),
+		"pim_listing_identity",
+		True,
+	),
+	("PIM Listing", ("sales_surface", "enabled"), "pim_listing_surface_enabled"),
+	("PIM Listing", ("product_model", "enabled"), "pim_listing_model_enabled"),
+	(
+		"PIM External Entity Mapping",
+		("external_instance", "internal_doctype", "internal_name"),
+		"pim_map_instance_internal",
+	),
+	(
+		"PIM External Entity Mapping",
+		("external_instance", "external_entity_type", "external_id"),
+		"pim_map_instance_remote",
+	),
+	("PIM Surface Audience", ("parent", "audience"), "pim_surface_audience", True),
+	("PIM Listing Audience", ("parent", "audience"), "pim_listing_audience", True),
 )
 
 
@@ -89,12 +113,14 @@ def ensure_pim_setup():
 	# enqueue_catalogue_health_refresh. Ordinary migrate does not.
 	frappe.flags.pim_skip_health_schedule = True
 	try:
+		from cetech_pim.services.external import ensure_audiences
 		from cetech_pim.services.locales import ensure_pim_settings
 		from cetech_pim.services.media import ensure_media_roles, ensure_primary_image_requirement
 
 		ensure_media_roles()
 		ensure_pim_settings()
 		ensure_primary_image_requirement()
+		ensure_audiences()
 		ensure_default_quality_rules()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False

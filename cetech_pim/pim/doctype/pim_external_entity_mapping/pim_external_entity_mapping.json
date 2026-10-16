@@ -1,0 +1,165 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-16 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "internal_doctype",
+  "internal_name",
+  "external_instance",
+  "external_entity_type",
+  "locale",
+  "external_id",
+  "internal_mapping_key",
+  "remote_mapping_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-MAP-.#####",
+   "default": "PIM-MAP-.#####",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "internal_doctype",
+   "fieldtype": "Select",
+   "label": "Internal DocType",
+   "options": "PIM Product Model\nPIM SKU\nPIM Sellable Offer\nPIM Category\nPIM Media Asset\nPIM Listing",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "internal_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Internal Record",
+   "options": "internal_doctype",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "external_instance",
+   "fieldtype": "Link",
+   "label": "External Instance",
+   "options": "PIM External Instance",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "external_entity_type",
+   "fieldtype": "Data",
+   "label": "External Entity Type",
+   "length": 64,
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Stable code such as product, variation, category, media, or listing."
+  },
+  {
+   "fieldname": "locale",
+   "fieldtype": "Link",
+   "label": "Locale",
+   "options": "Language",
+   "description": "Blank for a remote object that is not localized."
+  },
+  {
+   "fieldname": "external_id",
+   "fieldtype": "Data",
+   "label": "External ID",
+   "reqd": 1,
+   "in_list_view": 1,
+   "length": 255,
+   "description": "Opaque text. The same number on another instance is a different object."
+  },
+  {
+   "fieldname": "internal_mapping_key",
+   "fieldtype": "Data",
+   "label": "Internal Mapping Key",
+   "read_only": 1,
+   "unique": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "length": 640
+  },
+  {
+   "fieldname": "remote_mapping_key",
+   "fieldtype": "Data",
+   "label": "Remote Mapping Key",
+   "read_only": 1,
+   "unique": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "length": 640
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM External Entity Mapping",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "Instance-scoped external id. This record does not call the remote system.",
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "search_fields": "external_instance,external_id"
+}
