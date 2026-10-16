@@ -39,6 +39,9 @@ CATALOGUE_INDEXES = (
 		"pim_qi_identity",
 		True,
 	),
+	# Offers for one SKU, and one active operational UOM mapping per SKU.
+	("PIM Sellable Offer", ("sku", "enabled"), "pim_offer_sku_enabled"),
+	("PIM Sellable Offer", ("sku", "erp_uom", "enabled"), "pim_offer_sku_uom_enabled"),
 )
 
 
@@ -47,6 +50,11 @@ def after_install():
 
 
 def after_migrate():
+	"""Install roles, permissions, indexes, and built-in rules.
+
+	This does not recalculate product health. A semantic change requests a
+	rebuild from its own patch via enqueue_catalogue_health_refresh.
+	"""
 	ensure_pim_setup()
 
 
@@ -54,14 +62,14 @@ def ensure_pim_setup():
 	ensure_roles()
 	ensure_catalogue_read_permissions()
 	ensure_indexes()
+	# Seeding a rule must not enqueue a catalogue rebuild. A release that
+	# changes health semantics adds a patch which calls
+	# enqueue_catalogue_health_refresh. Ordinary migrate does not.
 	frappe.flags.pim_skip_health_schedule = True
 	try:
 		ensure_default_quality_rules()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False
-	from cetech_pim.services.health import refresh_all
-
-	refresh_all()
 
 
 def ensure_roles():

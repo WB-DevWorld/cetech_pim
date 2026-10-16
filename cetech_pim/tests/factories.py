@@ -151,6 +151,36 @@ def make_sku(product_model, erp_item, **kwargs):
 	return doc.insert()
 
 
+def make_offer(code, sku, label, quantity=1, **kwargs):
+	doc = frappe.get_doc(
+		{
+			"doctype": "PIM Sellable Offer",
+			"offer_code": code,
+			"sku": sku,
+			"display_label": label,
+			"quantity": quantity,
+			"enabled": kwargs.pop("enabled", 1),
+			**kwargs,
+		}
+	)
+	return doc.insert()
+
+
+def ensure_uom(name):
+	if frappe.db.exists("UOM", name):
+		return name
+	created = frappe.get_doc({"doctype": "UOM", "uom_name": name, "enabled": 1}).insert()
+	return created.name
+
+
+def add_item_conversion(item_name, uom, factor):
+	"""Test setup only. Sellable Offer validation must not call this."""
+	item = frappe.get_doc("Item", item_name)
+	item.append("uoms", {"uom": uom, "conversion_factor": factor})
+	item.save()
+	return item
+
+
 def make_user(email, role):
 	user = frappe.get_doc(
 		{

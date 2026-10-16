@@ -10,6 +10,8 @@ from cetech_pim.tests.factories import (
 	make_group,
 	make_item,
 	make_model,
+	make_offer,
+	make_sku,
 	make_user,
 )
 
@@ -51,6 +53,15 @@ class TestPIMPermissions(PIMTestCase):
 		attribute = make_attribute("perm_text", "Perm Text", group.name, "Text")
 		family = make_family("perm_family", "Permission Family", [{"attribute": attribute.name}])
 		item = make_item("PIM-PERM-001", item_name="Permission Item")
+		offer_item = make_item("PIM-PERM-OFFER", item_name="Permission Offer Item")
+		admin_model = make_model(
+			"perm_admin_model",
+			"Permission Admin Model",
+			family.name,
+			[{"attribute": attribute.name, "value_text": "Admin"}],
+		)
+		admin_sku = make_sku(admin_model.name, offer_item.name)
+		offer = make_offer("PERM-EACH", admin_sku.name, "Each", quantity=1)
 		frappe.clear_cache()
 
 		frappe.set_user(viewer.name)
@@ -59,6 +70,9 @@ class TestPIMPermissions(PIMTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			rebuild_catalogue_health()
 		self.assertEqual(frappe.get_doc("PIM Attribute Group", group.name).group_name, "Permissions")
+		self.assertEqual(frappe.get_doc("PIM Sellable Offer", offer.name).display_label, "Each")
+		with self.assertRaises(frappe.PermissionError):
+			make_offer("VIEWER-OFFER", admin_sku.name, "Viewer", quantity=1)
 		with self.assertRaises(frappe.PermissionError):
 			make_group("viewer_group", "Viewer Group")
 		with self.assertRaises(frappe.PermissionError):
@@ -87,6 +101,9 @@ class TestPIMPermissions(PIMTestCase):
 			}
 		).insert()
 		self.assertEqual(sku.item_code, item.item_code)
+		editor_offer = make_offer("EDITOR-EACH", sku.name, "Editor Each", quantity=1)
+		self.assertEqual(editor_offer.base_uom, item.stock_uom)
+		self.assertFalse(frappe.has_permission("Item", "write", user=editor.name))
 
 		frappe.set_user(manager.name)
 		managed = make_attribute("manager_attr", "Manager Attr", group.name, "Integer")
