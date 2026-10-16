@@ -4,9 +4,9 @@
 """Base catalogue readiness.
 
 Ready means the current completeness requirements are satisfied and no open
-quality finding has blocks_readiness set. It does not mean the product is
-ready for WooCommerce, a sales surface, SEO, media, or localized content.
-This module does not publish anything and does not call an external service.
+quality finding has blocks_readiness set. Required-locale title and
+descriptions are part of that bar. SEO warnings, optional translations,
+and extra category placements are not. This is not channel readiness.
 """
 
 from dataclasses import dataclass

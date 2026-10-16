@@ -17,6 +17,7 @@ from cetech_pim.tests.factories import (
 OPERATIONAL_FIELDS = (
 	"item_code",
 	"item_name",
+	"item_group",
 	"stock_uom",
 	"is_stock_item",
 	"disabled",
@@ -51,6 +52,9 @@ class TestPIMSafetyBoundary(PIMTestCase):
 			"gl_entry": frappe.db.count("GL Entry"),
 			"bin": frappe.db.count("Bin"),
 			"item_price": frappe.db.count("Item Price"),
+			"pricing_rule": frappe.db.count("Pricing Rule"),
+			"item_group": frappe.db.count("Item Group"),
+			"warehouse": frappe.db.count("Warehouse"),
 		}
 
 		group = make_group("safety", "Safety")
@@ -100,6 +104,9 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		self.assertEqual(frappe.db.count("GL Entry"), before["gl_entry"])
 		self.assertEqual(frappe.db.count("Bin"), before["bin"])
 		self.assertEqual(frappe.db.count("Item Price"), before["item_price"])
+		self.assertEqual(frappe.db.count("Pricing Rule"), before["pricing_rule"])
+		self.assertEqual(frappe.db.count("Item Group"), before["item_group"])
+		self.assertEqual(frappe.db.count("Warehouse"), before["warehouse"])
 		self.assertEqual(sku.item_code, item.item_code)
 		self.assertEqual(sku.stock_uom, item.stock_uom)
 		self.assertFalse(frappe.db.exists("Stock Ledger Entry", {"item_code": item.item_code}))
@@ -124,3 +131,6 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		self.assertEqual(frappe.db.count("GL Entry"), before["gl_entry"])
 		self.assertEqual(frappe.db.count("Bin"), before["bin"])
 		self.assertEqual(frappe.db.count("Item Price"), before["item_price"])
+		self.assertEqual(frappe.db.count("Pricing Rule"), before["pricing_rule"])
+		self.assertEqual(frappe.db.count("Item Group"), before["item_group"])
+		self.assertEqual(frappe.db.count("Warehouse"), before["warehouse"])

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 — 2026-10-16
+
+Internal taxonomy, localized product content, and two Phase 3 follow-ups.
+
+- A one-shot patch queues a catalogue health rebuild for the sellable-offer rule. Ordinary migrate still does not resave products.
+- Offer quantity respects `UOM.must_be_whole_number` on the stock unit.
+- PIM Category is a nested catalogue tree. PIM Application is a separate use vocabulary. Neither writes an ERPNext Item Group.
+- PIM Localized Content stores one locale of copy per product. en-GH is the required locale. Optional translations do not change completeness.
+- Content completeness covers primary category, localized title, short description, and long description. SEO gaps are warnings.
+
+Not in this release: WooCommerce, WPML, listings, sales surfaces, media, search aliases, and external taxonomy maps.
+
 ## 0.2.0 — 2026-10-16
 
 Sellable offers, and a migrate path that does not resave the catalogue.

@@ -1,0 +1,131 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Locale identity for PIM content.
+
+A locale is a Frappe Language, not a sales channel. en-GH is the V1 primary
+and the only required locale until PIM Settings lists more. Optional
+translations may exist without affecting completeness.
+"""
+
+import frappe
+from frappe import _
+
+PRIMARY_LOCALE = "en-GH"
+PRIMARY_LOCALE_NAME = "English (Ghana)"
+
+
+def ensure_primary_language():
+	if not frappe.db.exists("DocType", "Language"):
+		return
+	if frappe.db.exists("Language", PRIMARY_LOCALE):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "Language",
+			"language_code": PRIMARY_LOCALE,
+			"language_name": PRIMARY_LOCALE_NAME,
+			"enabled": 1,
+		}
+	).insert(ignore_permissions=True)
+
+
+def ensure_pim_settings():
+	"""Seed V1 settings once. Do not overwrite a locale an administrator changed.
+
+	Frappe creates an empty single row when the DocType is synced, so existence
+	alone is not proof that the primary locale was chosen.
+	"""
+	if not frappe.db.exists("DocType", "PIM Settings"):
+		return
+	ensure_primary_language()
+	if frappe.db.get_single_value("PIM Settings", "primary_locale"):
+		return
+	if frappe.db.exists("PIM Settings", "PIM Settings"):
+		doc = frappe.get_doc("PIM Settings")
+	else:
+		doc = frappe.new_doc("PIM Settings")
+	doc.primary_locale = PRIMARY_LOCALE
+	if not any(row.locale == PRIMARY_LOCALE for row in doc.required_locales or []):
+		doc.append("required_locales", {"locale": PRIMARY_LOCALE})
+	doc.save(ignore_permissions=True)
+
+
+def required_locales():
+	"""Locales that participate in Content completeness.
+
+	The list lives on PIM Settings so a later release can require French
+	without a new content table. A missing settings row falls back to en-GH.
+	"""
+	if frappe.db.exists("DocType", "PIM Required Locale"):
+		rows = frappe.get_all(
+			"PIM Required Locale",
+			filters={"parent": "PIM Settings", "parenttype": "PIM Settings"},
+			pluck="locale",
+			order_by="idx asc",
+		)
+		if rows:
+			return tuple(row for row in rows if row)
+	if frappe.db.exists("DocType", "PIM Settings"):
+		primary = frappe.db.get_single_value("PIM Settings", "primary_locale")
+		if primary:
+			return (primary,)
+	return (PRIMARY_LOCALE,)
+
+
+def primary_locale():
+	locales = required_locales()
+	if frappe.db.exists("DocType", "PIM Settings"):
+		primary = frappe.db.get_single_value("PIM Settings", "primary_locale")
+		if primary:
+			return primary
+	return locales[0]
+
+
+def validate_settings(doc):
+	if not doc.primary_locale:
+		frappe.throw(_("Primary Locale is required."), frappe.ValidationError)
+	_assert_language(doc.primary_locale, newly_assigned=True)
+	seen = set()
+	for row in doc.required_locales or []:
+		if not row.locale:
+			frappe.throw(_("Required Locale is required on each row."), frappe.ValidationError)
+		if row.locale in seen:
+			frappe.throw(
+				_("Locale {0} is already required.").format(row.locale),
+				frappe.ValidationError,
+			)
+		seen.add(row.locale)
+		_assert_language(row.locale, newly_assigned=True)
+	if not seen:
+		frappe.throw(_("At least one required locale is needed."), frappe.ValidationError)
+	if doc.primary_locale not in seen:
+		frappe.throw(
+			_("Primary Locale {0} must also be a required locale.").format(doc.primary_locale),
+			frappe.ValidationError,
+		)
+
+
+def assert_assignable_locale(locale, *, newly_assigned):
+	if not locale or not frappe.db.exists("Language", locale):
+		frappe.throw(_("Locale {0} is not a Frappe Language.").format(locale), frappe.ValidationError)
+	_assert_language(locale, newly_assigned=newly_assigned)
+
+
+def _assert_language(locale, *, newly_assigned):
+	enabled = frappe.db.get_value("Language", locale, "enabled", cache=False)
+	if enabled is None:
+		frappe.throw(_("Locale {0} is not a Frappe Language.").format(locale), frappe.ValidationError)
+	if newly_assigned and not int(enabled or 0):
+		frappe.throw(
+			_("Language {0} is disabled and cannot be selected.").format(locale),
+			frappe.ValidationError,
+		)
+
+
+def settings_locales_changed(previous, doc):
+	if previous.primary_locale != doc.primary_locale:
+		return True
+	before = tuple(row.locale for row in previous.required_locales or [])
+	after = tuple(row.locale for row in doc.required_locales or [])
+	return before != after

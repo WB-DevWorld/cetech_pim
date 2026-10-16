@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 
 from cetech_pim.services.completeness import DIMENSION_TECHNICAL, evaluate_completeness
+from cetech_pim.services.content import text_present
 
 ENTITY_DOCTYPE = "PIM Product Model"
 SCOPE_PRODUCT_MODEL = "PIM Product Model"
@@ -25,6 +26,14 @@ BUILT_IN_RULES = (
 	"missing_manufacturer_model",
 	"missing_active_sku",
 	"missing_active_sellable_offer",
+	"missing_primary_category",
+	"missing_localized_title",
+	"missing_short_description",
+	"missing_long_description",
+	"missing_seo_title",
+	"missing_meta_description",
+	"disabled_category_assigned",
+	"disabled_application_assigned",
 )
 
 
@@ -228,6 +237,95 @@ def default_quality_rules():
 				"It does not block base catalogue readiness."
 			),
 		},
+		{
+			"rule_code": "missing_primary_category",
+			"rule_name": "Primary Category Missing",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "missing_primary_category",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 50,
+			"description": (
+				"Blocks base readiness when the product has no primary PIM Category. "
+				"The product can still be saved."
+			),
+		},
+		{
+			"rule_code": "missing_localized_title",
+			"rule_name": "Localized Title Missing",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "missing_localized_title",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 60,
+			"description": "Blocks base readiness when a required locale has no localized title.",
+		},
+		{
+			"rule_code": "missing_short_description",
+			"rule_name": "Short Description Missing",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "missing_short_description",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 70,
+			"description": "Blocks base readiness when a required locale has no short description.",
+		},
+		{
+			"rule_code": "missing_long_description",
+			"rule_name": "Long Description Missing",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "missing_long_description",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 80,
+			"description": "Blocks base readiness when a required locale has no long description.",
+		},
+		{
+			"rule_code": "missing_seo_title",
+			"rule_name": "SEO Title Missing",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "missing_seo_title",
+			"severity": "Warning",
+			"blocks_readiness": 0,
+			"sort_order": 90,
+			"description": (
+				"Warns when a required-locale content record exists without an SEO title. "
+				"It does not block base readiness."
+			),
+		},
+		{
+			"rule_code": "missing_meta_description",
+			"rule_name": "Meta Description Missing",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "missing_meta_description",
+			"severity": "Warning",
+			"blocks_readiness": 0,
+			"sort_order": 100,
+			"description": (
+				"Warns when a required-locale content record exists without a meta description. "
+				"It does not block base readiness."
+			),
+		},
+		{
+			"rule_code": "disabled_category_assigned",
+			"rule_name": "Disabled Category Assigned",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "disabled_category_assigned",
+			"severity": "Warning",
+			"blocks_readiness": 0,
+			"sort_order": 110,
+			"description": "Warns when a product still points at a disabled PIM Category.",
+		},
+		{
+			"rule_code": "disabled_application_assigned",
+			"rule_name": "Disabled Application Assigned",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "disabled_application_assigned",
+			"severity": "Warning",
+			"blocks_readiness": 0,
+			"sort_order": 120,
+			"description": "Warns when a product still points at a disabled PIM Application.",
+		},
 	)
 
 
@@ -357,7 +455,119 @@ def evaluate_missing_active_sellable_offer(rule, product, context):
 	]
 
 
+def evaluate_missing_primary_category(rule, product, context):
+	del context
+	if product.primary_category:
+		return []
+	return [
+		_content_finding(
+			rule,
+			"primary_category",
+			_("Primary Category is missing."),
+			"primary_category",
+		)
+	]
+
+
+def evaluate_missing_localized_title(rule, product, context):
+	del product
+	return _missing_copy(rule, context, "title", _("Localized Title ({0}) is missing."))
+
+
+def evaluate_missing_short_description(rule, product, context):
+	del product
+	return _missing_copy(rule, context, "short_description", _("Short Description ({0}) is missing."))
+
+
+def evaluate_missing_long_description(rule, product, context):
+	del product
+	return _missing_copy(rule, context, "long_description", _("Long Description ({0}) is missing."))
+
+
+def evaluate_missing_seo_title(rule, product, context):
+	del product
+	return _missing_optional_copy(rule, context, "seo_title", _("SEO Title ({0}) is missing."))
+
+
+def evaluate_missing_meta_description(rule, product, context):
+	del product
+	return _missing_optional_copy(rule, context, "meta_description", _("Meta Description ({0}) is missing."))
+
+
+def evaluate_disabled_category_assigned(rule, product, context):
+	del context
+	names = []
+	if product.primary_category:
+		names.append(product.primary_category)
+	names.extend(row.category for row in product.additional_categories or [] if row.category)
+	return _disabled_term_findings(rule, "PIM Category", names, _("PIM Category {0} is disabled."))
+
+
+def evaluate_disabled_application_assigned(rule, product, context):
+	del context
+	names = [row.application for row in product.applications or [] if row.application]
+	return _disabled_term_findings(rule, "PIM Application", names, _("PIM Application {0} is disabled."))
+
+
+def _missing_copy(rule, context, fieldname, template):
+	findings = []
+	for locale in context.required_locales:
+		row = context.localized_content.get(locale)
+		if row and text_present(row.get(fieldname)):
+			continue
+		findings.append(_content_finding(rule, f"{locale}:{fieldname}", template.format(locale), fieldname))
+	return findings
+
+
+def _missing_optional_copy(rule, context, fieldname, template):
+	"""SEO warnings apply only after a content record exists for that locale."""
+	findings = []
+	for locale in context.required_locales:
+		row = context.localized_content.get(locale)
+		if not row or text_present(row.get(fieldname)):
+			continue
+		findings.append(_content_finding(rule, f"{locale}:{fieldname}", template.format(locale), fieldname))
+	return findings
+
+
+def _content_finding(rule, finding_key, message, fieldname):
+	return Finding(
+		rule=rule.name,
+		finding_key=finding_key,
+		message=message,
+		severity=rule.severity,
+		blocks_readiness=int(rule.blocks_readiness or 0),
+		fieldname=fieldname,
+	)
+
+
+def _disabled_term_findings(rule, doctype, names, template):
+	unique = list(dict.fromkeys(names))
+	if not unique:
+		return []
+	disabled = frappe.get_all(doctype, filters={"name": ["in", unique], "enabled": 0}, pluck="name")
+	return [
+		Finding(
+			rule=rule.name,
+			finding_key=name,
+			message=template.format(name),
+			severity=rule.severity,
+			blocks_readiness=int(rule.blocks_readiness or 0),
+			fieldname="primary_category" if doctype == "PIM Category" else "applications",
+		)
+		for name in disabled
+	]
+
+
 register_evaluator("required_family_attribute_missing", evaluate_required_family_attributes)
 register_evaluator("missing_manufacturer_model", evaluate_missing_manufacturer_model)
 register_evaluator("missing_active_sku", evaluate_missing_active_sku)
 register_evaluator("missing_active_sellable_offer", evaluate_missing_active_sellable_offer)
+register_evaluator("missing_primary_category", evaluate_missing_primary_category)
+register_evaluator("missing_localized_title", evaluate_missing_localized_title)
+register_evaluator("missing_short_description", evaluate_missing_short_description)
+register_evaluator("missing_long_description", evaluate_missing_long_description)
+register_evaluator("missing_seo_title", evaluate_missing_seo_title)
+register_evaluator("missing_meta_description", evaluate_missing_meta_description)
+register_evaluator("disabled_category_assigned", evaluate_disabled_category_assigned)
+register_evaluator("disabled_application_assigned", evaluate_disabled_application_assigned)

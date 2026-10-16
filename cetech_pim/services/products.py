@@ -25,6 +25,9 @@ def validate_product_model(doc):
 
 	family = frappe.get_doc("PIM Product Family", doc.product_family)
 	_validate_family_is_assignable(doc, family)
+	from cetech_pim.services.taxonomy import validate_classification
+
+	validate_classification(doc)
 
 	schema = {row.attribute: row for row in family.family_attributes or []}
 	attributes = _load_attributes([row.attribute for row in doc.attribute_values or []])

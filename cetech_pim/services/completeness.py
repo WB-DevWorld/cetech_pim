@@ -9,22 +9,25 @@ Score for a set of requirements:
 
 The default weight is 1. A provider may return a higher weight later without
 changing this formula. Dimensions that have no provider are omitted. An empty
-applicable set scores 100 because nothing is incomplete. Media, SEO, localized
-content, and sales surfaces are not scored until a provider exists for them.
+applicable set scores 100 because nothing is incomplete. Media and sales
+surfaces are not scored. SEO fields are quality warnings, not score requirements.
 
 Integer 0, Decimal 0, and Boolean False satisfy a family-attribute requirement.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
 import frappe
 from frappe import _
 
 from cetech_pim.services.attributes import attribute_requirement_met
+from cetech_pim.services.content import text_present
+from cetech_pim.services.locales import required_locales
 
 DIMENSION_IDENTITY = "Identity"
 DIMENSION_TECHNICAL = "Technical"
+DIMENSION_CONTENT = "Content"
 
 
 @dataclass(frozen=True)
@@ -66,6 +69,8 @@ class CompletenessResult:
 class EvaluationContext:
 	family: object | None
 	attributes: dict
+	required_locales: tuple = ()
+	localized_content: dict = field(default_factory=dict)
 
 
 _PROVIDERS = []
@@ -98,7 +103,15 @@ def build_context(product):
 			fields=["name", "attribute_name", "data_type", "enabled"],
 		)
 		attributes = {row.name: row for row in rows}
-	return EvaluationContext(family=family, attributes=attributes)
+	locales = required_locales()
+	from cetech_pim.services.content import load_localized_content
+
+	return EvaluationContext(
+		family=family,
+		attributes=attributes,
+		required_locales=locales,
+		localized_content=load_localized_content(product.name, locales),
+	)
 
 
 def evaluate_completeness(product, context=None):
@@ -218,9 +231,50 @@ def family_attribute_requirements(product, context):
 	return requirements
 
 
+def content_requirements(product, context):
+	"""Primary category and required-locale copy.
+
+	Additional categories, applications, SEO, and optional translations are
+	outside this score. A missing French record does not lower the score
+	unless French is configured as a required locale.
+	"""
+	requirements = [
+		Requirement(
+			key="primary_category",
+			dimension=DIMENSION_CONTENT,
+			label="Primary Category",
+			weight=1,
+			is_satisfied=bool(product.primary_category),
+			missing_reason=None if product.primary_category else _("Primary Category is missing."),
+		)
+	]
+	fields = (
+		("title", "Localized Title"),
+		("short_description", "Short Description"),
+		("long_description", "Long Description"),
+	)
+	for locale in context.required_locales:
+		row = context.localized_content.get(locale)
+		for fieldname, label in fields:
+			satisfied = bool(row and text_present(row.get(fieldname)))
+			full_label = f"{label} ({locale})"
+			requirements.append(
+				Requirement(
+					key=f"{locale}:{fieldname}",
+					dimension=DIMENSION_CONTENT,
+					label=full_label,
+					weight=1,
+					is_satisfied=satisfied,
+					missing_reason=None if satisfied else _("{0} is missing.").format(full_label),
+				)
+			)
+	return requirements
+
+
 def _text_present(value):
 	return bool(value and str(value).strip())
 
 
 register_provider(core_identity_requirements)
 register_provider(family_attribute_requirements)
+register_provider(content_requirements)

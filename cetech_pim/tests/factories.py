@@ -181,6 +181,105 @@ def add_item_conversion(item_name, uom, factor):
 	return item
 
 
+def ensure_language(code, language_name=None, enabled=None):
+	"""Return a Language code, creating it enabled unless enabled is passed.
+
+	A call that only needs the language to exist must not turn a disabled
+	language back on. Tests that want a specific flag pass enabled.
+	"""
+	if frappe.db.exists("Language", code):
+		if enabled is not None:
+			current = frappe.db.get_value("Language", code, "enabled", cache=False)
+			if int(current or 0) != int(enabled):
+				doc = frappe.get_doc("Language", code)
+				doc.enabled = enabled
+				doc.save(ignore_permissions=True)
+		return code
+	doc = frappe.get_doc(
+		{
+			"doctype": "Language",
+			"language_code": code,
+			"language_name": language_name or code,
+			"enabled": 1 if enabled is None else enabled,
+		}
+	)
+	doc.insert(ignore_permissions=True)
+	return doc.name
+
+
+def make_category(code, category_name, parent=None, is_group=0, **kwargs):
+	doc = frappe.get_doc(
+		{
+			"doctype": "PIM Category",
+			"category_code": code,
+			"category_name": category_name,
+			"parent_pim_category": parent,
+			"is_group": is_group,
+			"enabled": kwargs.pop("enabled", 1),
+			"description": kwargs.pop("description", None),
+			**kwargs,
+		}
+	)
+	return doc.insert()
+
+
+def make_application(code, application_name, **kwargs):
+	doc = frappe.get_doc(
+		{
+			"doctype": "PIM Application",
+			"application_code": code,
+			"application_name": application_name,
+			"enabled": kwargs.pop("enabled", 1),
+			"description": kwargs.pop("description", None),
+			**kwargs,
+		}
+	)
+	return doc.insert()
+
+
+def make_localized_content(product_model, locale="en-GH", **kwargs):
+	ensure_language(locale)
+	benefits = kwargs.pop("benefits", None)
+	doc = frappe.get_doc(
+		{
+			"doctype": "PIM Localized Content",
+			"product_model": product_model,
+			"locale": locale,
+			"title": kwargs.pop("title", None),
+			"short_description": kwargs.pop("short_description", None),
+			"long_description": kwargs.pop("long_description", None),
+			"applications_text": kwargs.pop("applications_text", None),
+			"seo_title": kwargs.pop("seo_title", None),
+			"meta_description": kwargs.pop("meta_description", None),
+			"slug": kwargs.pop("slug", None),
+			"benefits": benefits or [],
+			**kwargs,
+		}
+	)
+	return doc.insert()
+
+
+def make_catalogue_complete(model):
+	"""Fill the Phase 4 requirements that older completeness tests did not know about."""
+	if not model.primary_category:
+		category = make_category(f"{model.name}_cat", model.product_name or model.name)
+		model.primary_category = category.name
+		model.save()
+	if not frappe.db.exists("PIM Localized Content", {"product_model": model.name, "locale": "en-GH"}):
+		slug = str(model.name).replace("_", "-")
+		make_localized_content(
+			model.name,
+			locale="en-GH",
+			title=model.product_name or model.name,
+			short_description="Short description",
+			long_description="Long description",
+			seo_title=model.product_name or model.name,
+			meta_description="Meta description",
+			slug=slug,
+		)
+	return model
+
+
 def make_user(email, role):
 	user = frappe.get_doc(
 		{
