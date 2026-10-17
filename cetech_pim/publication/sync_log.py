@@ -21,6 +21,8 @@ LOCAL_EVENTS = frozenset(
 		"Identity Recorded",
 		"Dry Run",
 		"Validation Failed",
+		"Provider Plan Prepared",
+		"Provider Plan Blocked",
 	}
 )
 LOCAL_STATUSES = frozenset({"Prepared", "Succeeded", "Failed", "Skipped"})

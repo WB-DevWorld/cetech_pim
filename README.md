@@ -325,7 +325,7 @@ bench --site <site> execute cetech_pim.services.health.refresh_all
 
 Each rebuild walks products in name order, in pages of 100, using `name > last_processed_name`. Pass `after_name` to `refresh_all` or `refresh_family` to resume after the last completed name. Health writes PIM summary fields and PIM Quality Issue rows only.
 
-`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, media roles, and the built-in quality rules. A release that changes completeness or quality semantics adds its own patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command. The 0.2.0 patch covers the sellable-offer rule. The 0.4.0 patch covers media completeness. The 0.6.0 patch fills blank editorial defaults. The 0.7.0 patch sets a blank External Instance outbound mode to Disabled. None of those patches calls `refresh_all`. The 0.6.0 and 0.7.0 patches do not refresh products or listings.
+`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, media roles, and the built-in quality rules. A release that changes completeness or quality semantics adds its own patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command. The 0.2.0 patch covers the sellable-offer rule. The 0.4.0 patch covers media completeness. The 0.6.0 patch fills blank editorial defaults. The 0.7.0 patch sets a blank External Instance outbound mode to Disabled. None of those patches calls `refresh_all`. The 0.6.0 and 0.7.0 patches do not refresh products or listings. The 0.8.0 release adds the WooCommerce publication profile and does not add a patch, so migrate does not set a topology and does not refresh products or listings.
 
 `cetech_pim.patches.v0_2.enqueue_offer_health_refresh` is the one-shot request for the sellable-offer rule introduced in 0.2.0. Frappe runs it once. Later migrates do not.
 
@@ -633,6 +633,97 @@ PIM External Instance has `outbound_mode`: Disabled, Dry Run, or Live. The defau
 
 A future adapter turns the canonical contract into a provider document. Transport stays separate. Adapter code is not chosen from a path stored on a document.
 
+## WooCommerce provider plan
+
+A publication snapshot is not a WooCommerce request, and a provider plan is not a published product.
+
+```text
+PIM Publication Snapshot
+        ↓
+Canonical contract 1.0
+        ↓
+WooCommerce adapter contract 1.0
+        ↓
+Provider plan
+        ↓
+Future transport
+        ↓
+WooCommerce REST
+```
+
+The PIM contract stays `1.0`. The WooCommerce adapter contract is its own `1.0`. The app version is `0.8.0`. Changing how the adapter writes a desired document changes the adapter contract, not the PIM contract.
+
+The adapter is registered in application code under the provider code `woocommerce`. A profile cannot store a Python path. `PublicationTransport` is a protocol only. There is no sender, no credential field, and no WooCommerce client.
+
+### Topology
+
+`PIM WooCommerce Publication Profile` says how one product model appears on one sales surface in one locale. The default is Unconfigured. Nothing in migrate guesses Simple for an existing listing.
+
+| Topology | Meaning |
+| --- | --- |
+| Unconfigured | Not transformable. The set of listings may be drafted first. |
+| Simple | Exactly one participating listing becomes one WooCommerce simple product. |
+| Variable | One product model becomes one parent. Each participating listing becomes one variation. At least two listings, and at least one family attribute with `variant_dimension`. |
+
+Packaging offers are not variations unless a profile says so. Two offers on one SKU stay two offers. A Simple profile can include one of them and leave the other out.
+
+ERPNext Item Variant relationships do not choose this topology. A family attribute with `variant_dimension` is the only selector signal. Other technical attributes stay specifications (`variation` false). Saving that flag does not create an ERP variant.
+
+When the variant-dimension value is the same on every snapshot, because attribute values live on the product model, each variation option is the offer display label. If those labels collide, or two variations would reuse one ERP item code, the plan is not transportable. The WooCommerce `sku` is that ERP item code. A variable parent omits `sku` so it does not invent a second stock identity.
+
+### Identities
+
+| WooCommerce object | PIM identity | External entity type |
+| --- | --- | --- |
+| Simple product | PIM Listing | `product` |
+| Variable parent | PIM Product Model | `product` |
+| Variation | PIM Listing | `variation` |
+| Category | PIM Category | `category` |
+| Image | PIM Media Asset | `media` |
+
+A listing is one offer on one surface in one locale, so training and production do not share a variation identity. The mapping is not proof that the remote object still exists. `remote_verified` stays false.
+
+A variable plan is built only from a current approved snapshot for every participating listing. A missing or stale sibling snapshot blocks the plan. The adapter does not read the live product to fill a sibling.
+
+### Desired document
+
+Official WooCommerce REST API `wc/v3` product and variation fields used here:
+
+| WooCommerce field | Canonical source |
+| --- | --- |
+| `name` | `content.title` |
+| `slug` | `content.slug` |
+| `description` | `content.long_description` |
+| `short_description` | `content.short_description` |
+| `type` | Profile topology, `simple` or `variable` |
+| `status` | Always `draft` |
+| `catalog_visibility` | Always `hidden` |
+| `sku` | `erp_reference.item_code` on a simple product or a variation. Omitted on a variable parent |
+| `categories` | Resolved numeric ids only |
+| `images` | Resolved attachment id, or a public URL when the snapshot already has one |
+| `attributes` | Variant dimension as a selector. Other attributes as visible specifications |
+| `default_attributes` | First variation option, on a variable parent |
+
+SEO title and meta description stay in `catalogue_seo` on the plan. They are not written as Rank Math keys. Locale stays on the target. Translation linkage is `unresolved`.
+
+The official product status default is `publish`. This adapter does not use it. Approved catalogue data is still a draft hidden document until a later explicit operation. Price, sale price, stock quantity, stock status, manage stock, and backorders are omitted. Absence is not zero.
+
+### Transformable and transportable
+
+Transformable means the snapshots, topology, and variant dimensions are enough to build a deterministic plan. Transportable means every category id and required media id in that plan is already known locally.
+
+A valid snapshot with a missing category mapping is transformable and not transportable. That does not change the snapshot, the listing, or the product. The plan lists the unresolved dependency. It does not create the category or upload the file.
+
+Private media with `export_required` stays unresolved until a mapping of entity type `media` exists. A public http(s) URL that does not need export may be a WooCommerce `src`. Primary image is position 0. Alternates follow PIM order. Disabled placements, disabled assets, disabled media roles, and unusable sources never enter the canonical payload, so they never enter the plan.
+
+The provider document hash is the SHA-256 of the plan without that hash field. It changes when catalogue copy, topology, the adapter contract, the variation set, or a resolved external id changes. It does not change because a mapping row was touched, because Item Price changed, or because stock changed. Sync log time is not inside the plan.
+
+The plan is computed. It is not a DocType. Preparing it writes `Provider Plan Prepared` or `Provider Plan Blocked` on the sync log. Those rows are local. Create, Update, Media Export, Reconcile, and Webhook are still not written.
+
+### Deferred pending staging source audit
+
+Rank Math, WPML, B2BKing, Woodmart, and CETECH plugin meta are named in `deferred_pending_staging_source_audit`. Their remote keys are not guessed. Audiences and canonical SEO remain on the plan for that later audit.
+
 ## Permissions
 
 | Role | Catalogue records (models, SKUs, offers, listings) | Configuration (groups, attributes, families, rules, systems, instances, surfaces, audiences) | Quality issues |
@@ -646,7 +737,7 @@ System Manager retains full access to PIM documents. PIM roles cannot edit a qua
 
 PIM Editor can classify a product, create localized content, create media assets and placements, create SKU or offer logistics, and create listings. PIM Manager maintains categories, applications, media roles, media requirements, PIM Settings, external systems, instances, surfaces, audiences, and external mappings. Editors and viewers cannot create taxonomy, media-role, or external-configuration records.
 
-PIM Manager can create a Publication Snapshot and cannot edit it. PIM Editor, Reviewer, and Viewer can read snapshots and sync log rows. They cannot create a snapshot or write a sync log row. The application inserts sync log rows. A completed log row cannot be edited.
+PIM Manager can create a Publication Snapshot and cannot edit it. PIM Editor, Reviewer, and Viewer can read snapshots and sync log rows. They cannot create a snapshot or write a sync log row. The application inserts sync log rows. A completed log row cannot be edited. PIM Manager maintains WooCommerce publication profiles. PIM Editor, Reviewer, and Viewer can read a profile and cannot change its topology.
 
 ## Forbidden operational mutations
 

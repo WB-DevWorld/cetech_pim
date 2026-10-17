@@ -31,7 +31,7 @@
    "fieldname": "variant_dimension",
    "fieldtype": "Check",
    "label": "Variant Dimension",
-   "description": "Reserved for a later variant sprint. Saving this flag does not create ERPNext Item variants."
+   "description": "Marks a family attribute as a WooCommerce variation axis when a Variable profile says so. Saving this flag does not create ERPNext Item variants."
   },
   {
    "fieldname": "filterable",

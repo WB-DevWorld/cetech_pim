@@ -17,13 +17,19 @@ from frappe import _
 from cetech_pim.publication import CONTRACT_NAME, CONTRACT_VERSION
 from cetech_pim.publication.canonical import as_bool, as_decimal, as_integer
 
-SECRET_MARKERS = (
-	"password",
-	"api" + "_key",
-	"authori" + "zation",
-	"bearer ",
-	"consumer" + "_key",
-	"consumer" + "_secret",
+FORBIDDEN_SECRET_KEYS = frozenset(
+	{
+		"password",
+		"api" + "_key",
+		"api" + "_secret",
+		"consumer" + "_key",
+		"consumer" + "_secret",
+		"authori" + "zation",
+		"access" + "_token",
+		"refresh" + "_token",
+		"private" + "_key",
+		"session" + "_cookie",
+	}
 )
 
 
@@ -58,11 +64,29 @@ def build_publication_contract(listing_name):
 	}
 
 
-def assert_no_secrets(payload_text):
-	lowered = payload_text.lower()
-	for marker in SECRET_MARKERS:
-		if marker in lowered:
-			frappe.throw(_("Publication payload contains a forbidden secret marker."), frappe.ValidationError)
+def assert_no_secrets(payload):
+	"""Reject credential-shaped keys. Customer copy may say "password"."""
+	if isinstance(payload, str):
+		payload = frappe.parse_json(payload)
+	found = sorted(_forbidden_keys(payload))
+	if found:
+		frappe.throw(
+			_("Publication payload contains a forbidden credential field: {0}.").format(", ".join(found)),
+			frappe.ValidationError,
+		)
+
+
+def _forbidden_keys(value):
+	found = set()
+	if isinstance(value, dict):
+		for key, child in value.items():
+			if str(key).lower() in FORBIDDEN_SECRET_KEYS:
+				found.add(str(key).lower())
+			found.update(_forbidden_keys(child))
+	elif isinstance(value, list):
+		for child in value:
+			found.update(_forbidden_keys(child))
+	return found
 
 
 def _target(system, instance, surface, listing):
@@ -267,20 +291,24 @@ def _typed_value(data_type, row):
 
 
 def _media(product_model):
-	rows = frappe.get_all(
-		"PIM Product Media",
-		filters={"product_model": product_model, "enabled": 1},
-		fields=["media_asset", "media_role", "sort_order"],
-	)
+	"""Publish only placements the media service already counts as usable."""
+	from cetech_pim.services.media import load_media_state, placement_counts
+
+	placements, assets, roles = load_media_state(product_model)
 	entries = []
-	for row in rows:
+	for row in placements:
+		if not int(row.enabled or 0):
+			continue
+		asset_row = assets.get(row.media_asset)
+		role = roles.get(row.media_role)
+		if not asset_row or not role or not placement_counts(asset_row, role):
+			continue
 		asset = frappe.db.get_value(
 			"PIM Media Asset",
 			row.media_asset,
 			[
 				"asset_code",
 				"asset_kind",
-				"enabled",
 				"source_type",
 				"file",
 				"external_url",
@@ -291,7 +319,7 @@ def _media(product_model):
 			],
 			as_dict=True,
 		)
-		if not asset or not int(asset.enabled or 0):
+		if not asset:
 			continue
 		private = bool(int(asset.is_private or 0))
 		file_backed = asset.source_type == "Frappe File"

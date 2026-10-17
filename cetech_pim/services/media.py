@@ -435,7 +435,7 @@ def load_media_state(product_name):
 	placements = frappe.get_all(
 		"PIM Product Media",
 		filters={"product_model": product_name},
-		fields=["name", "media_asset", "media_role", "enabled"],
+		fields=["name", "media_asset", "media_role", "enabled", "sort_order"],
 	)
 	asset_names = {row.media_asset for row in placements if row.media_asset}
 	role_names = {row.media_role for row in placements if row.media_role}

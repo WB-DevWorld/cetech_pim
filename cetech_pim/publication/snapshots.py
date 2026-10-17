@@ -62,8 +62,8 @@ def compute_snapshot_values(listing):
 	if not eligibility.eligible:
 		frappe.throw("\n".join(eligibility.reasons), frappe.ValidationError)
 	payload = build_publication_contract(listing)
+	assert_no_secrets(payload)
 	text = canonical_json(payload)
-	assert_no_secrets(text)
 	digest = payload_hash(text)
 	row = frappe.db.get_value(
 		"PIM Listing",

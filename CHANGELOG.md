@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 — 2026-10-17
+
+Offline WooCommerce provider model. A snapshot becomes a desired catalogue plan. Nothing is sent.
+
+- Publication media uses the same placement rules as catalogue health. A disabled placement, disabled asset, disabled media role, incompatible kind, or unusable file stays in history and stays out of the canonical payload.
+- Secret checks reject forbidden credential keys. Product copy may contain the word password. Sync log summaries are still scrubbed separately.
+- PIM WooCommerce Publication Profile stores Simple, Variable, or Unconfigured for one product, surface, and locale. Existing listings are not classified on migrate. Product, SKU, offer, and listing gain no WooCommerce id fields.
+- The WooCommerce adapter contract is `1.0`. It reads approved snapshots and local mappings and returns a deterministic plan with its own hash. The plan is computed, not stored. Status is draft and catalog visibility is hidden. Price and stock are omitted.
+- A missing category or private-media mapping leaves the snapshot valid and the plan not transportable. Live mode still does not open a connection.
+- Rank Math, WPML, B2BKing, Woodmart, and CETECH plugin meta stay deferred pending the staging source audit.
+
+Not in this release: WooCommerce REST, webhooks, credentials, media upload, remote category creation, price sync, stock sync, order sync, customer sync, POS integration, Google Merchant, Meta, Jumia, Amazon, legacy migration, deployment, HRMS, and Ghana payroll.
+
 ## 0.7.0 — 2026-10-17
 
 Canonical publication contract, immutable snapshots, and a local sync ledger.
