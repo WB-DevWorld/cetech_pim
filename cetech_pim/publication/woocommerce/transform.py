@@ -1,0 +1,526 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Pure WooCommerce catalogue plan.
+
+The input is already-approved snapshot payloads plus provider configuration
+and locally known external ids. This module does not read Frappe documents
+and does not open a connection.
+"""
+
+from cetech_pim.publication import CONTRACT_VERSION
+from cetech_pim.publication.canonical import canonical_json, payload_hash
+from cetech_pim.publication.woocommerce import (
+	ADAPTER_CONTRACT,
+	ADAPTER_PROVIDER,
+	DEFERRED_EXTENSIONS,
+	PRICE_STOCK_KEYS,
+	SAFE_STATUS,
+	SAFE_VISIBILITY,
+	WOO_API,
+)
+
+
+class WooCommerceAdapter:
+	"""Application-owned adapter. Desk cannot point this at another module."""
+
+	provider = ADAPTER_PROVIDER
+	adapter_contract = ADAPTER_CONTRACT
+
+	def to_provider_document(self, envelope):
+		"""One snapshot envelope becomes one simple desired document."""
+		spec = {
+			"adapter_contract": self.adapter_contract,
+			"topology": "Simple",
+			"profile": None,
+			"variant_dimensions": [],
+			"mappings": {},
+			"snapshots": [
+				{
+					"name": None,
+					"snapshot_key": None,
+					"payload_hash": None,
+					"current": True,
+					"payload": envelope,
+				}
+			],
+		}
+		plan = build_woocommerce_plan(spec)
+		return plan["simple_product"]["document"] if plan.get("simple_product") else {}
+
+	def to_provider_plan(self, spec):
+		return build_woocommerce_plan(spec)
+
+
+def build_woocommerce_plan(spec):
+	adapter_contract = spec.get("adapter_contract") or ADAPTER_CONTRACT
+	snapshots = list(spec.get("snapshots") or [])
+	topology = spec.get("topology") or "Unconfigured"
+	reasons = []
+	warnings = []
+	if topology == "Unconfigured":
+		reasons.append("WooCommerce topology is unconfigured.")
+	elif topology == "Simple" and len(snapshots) != 1:
+		reasons.append("Simple topology needs exactly one participating listing.")
+	elif topology == "Variable" and len(snapshots) < 2:
+		reasons.append("Variable topology needs at least two participating listings.")
+	elif topology == "Variable" and not spec.get("variant_dimensions"):
+		reasons.append("Variable topology needs a family attribute marked as a variant dimension.")
+	elif topology not in {"Simple", "Variable"}:
+		reasons.append("WooCommerce topology is not Simple or Variable.")
+	missing = [row for row in snapshots if not row.get("current") or not row.get("payload")]
+	if missing and topology in {"Simple", "Variable"}:
+		reasons.append("Every participating listing needs a current publication snapshot.")
+	payloads = [row.get("payload") or {} for row in snapshots]
+	if payloads and _targets_differ(payloads):
+		reasons.append("Participating snapshots do not share one target.")
+	transformable = not reasons
+	documents = _documents(spec, payloads, topology, warnings) if transformable else _empty_documents()
+	blocking = list(documents["blocking"])
+	if not transformable:
+		blocking = [
+			{"dependency_type": "topology", "code": "topology", "message": reason} for reason in reasons
+		]
+	transportable = transformable and not blocking and not documents["unresolved"]
+	plan = {
+		"adapter": {
+			"adapter_contract": adapter_contract,
+			"api": WOO_API,
+			"provider": ADAPTER_PROVIDER,
+		},
+		"blocking_dependencies": blocking,
+		"deferred_pending_staging_source_audit": list(DEFERRED_EXTENSIONS),
+		"inputs": _inputs(spec, snapshots, adapter_contract),
+		"media_dependencies": documents["media"],
+		"remote_verified": False,
+		"simple_product": documents["simple"],
+		"target": _target(payloads),
+		"taxonomy_dependencies": documents["taxonomy"],
+		"topology": topology.lower() if topology in {"Simple", "Variable"} else "unconfigured",
+		"transformable": transformable,
+		"translation_linkage": "unresolved",
+		"transportable": transportable,
+		"unresolved_dependencies": documents["unresolved"] if transformable else [],
+		"variable_parent": documents["parent"],
+		"variations": documents["variations"],
+		"warnings": warnings,
+	}
+	body = {key: value for key, value in plan.items() if key != "provider_document_hash"}
+	plan["provider_document_hash"] = payload_hash(canonical_json(body))
+	return plan
+
+
+def _empty_documents():
+	return {
+		"simple": None,
+		"parent": None,
+		"variations": [],
+		"taxonomy": [],
+		"media": [],
+		"unresolved": [],
+		"blocking": [],
+	}
+
+
+def _documents(spec, payloads, topology, warnings):
+	if topology == "Simple":
+		simple, taxonomy, media, unresolved, blocking = _simple(spec, payloads[0], snapshots_meta(spec)[0])
+		return {
+			"simple": simple,
+			"parent": None,
+			"variations": [],
+			"taxonomy": taxonomy,
+			"media": media,
+			"unresolved": unresolved,
+			"blocking": blocking,
+		}
+	return _variable(spec, payloads, warnings)
+
+
+def snapshots_meta(spec):
+	return list(spec.get("snapshots") or [])
+
+
+def _simple(spec, payload, meta):
+	taxonomy, tax_unresolved = _taxonomy(payload, spec)
+	media, media_unresolved = _images(payload, spec)
+	unresolved = tax_unresolved + media_unresolved
+	listing = payload.get("listing", {}).get("listing")
+	remote = _listing_remote(spec, listing, "product")
+	document = _copy_fields(payload)
+	document.update(
+		{
+			"attributes": _specification_attributes(payload, set()),
+			"catalog_visibility": SAFE_VISIBILITY,
+			"categories": [row["category"] for row in taxonomy if row["resolved"]],
+			"images": [row["image"] for row in media if row["image"]],
+			"sku": (payload.get("erp_reference") or {}).get("item_code"),
+			"status": SAFE_STATUS,
+			"type": "simple",
+		}
+	)
+	return (
+		{
+			"document": document,
+			"listing": listing,
+			"remote_identity": remote,
+			"snapshot": meta.get("name"),
+		},
+		taxonomy,
+		media,
+		unresolved,
+		[],
+	)
+
+
+def _variable(spec, payloads, warnings):
+	dimensions = list(spec.get("variant_dimensions") or [])
+	if not dimensions:
+		blocking = [
+			{
+				"dependency_type": "variation",
+				"code": "variant_dimension",
+				"message": "Variable topology needs a family attribute marked as a variant dimension.",
+			}
+		]
+		empty = _empty_documents()
+		empty["blocking"] = blocking
+		return empty
+	varying, shared = _split_dimensions(payloads, dimensions)
+	axis = varying[0] if varying else dimensions[0]
+	use_labels = not varying
+	if use_labels:
+		warnings.append(
+			f"{axis['attribute_code']} does not vary on the product model. "
+			"Variation options use each offer display label."
+		)
+	options = []
+	variations = []
+	blocking = []
+	seen = set()
+	skus = set()
+	for meta, payload in zip(snapshots_meta(spec), payloads, strict=True):
+		option = _axis_option(payload, axis, use_labels)
+		label = (payload.get("offer") or {}).get("display_label")
+		sku = (payload.get("erp_reference") or {}).get("item_code")
+		if not option:
+			blocking.append(
+				{
+					"dependency_type": "variation",
+					"code": axis["attribute_code"],
+					"message": f"Listing {payload.get('listing', {}).get('listing')} has no variation option.",
+				}
+			)
+		elif option in seen:
+			blocking.append(
+				{
+					"dependency_type": "variation",
+					"code": option,
+					"message": "Variation attribute combination is not unique.",
+				}
+			)
+		else:
+			seen.add(option)
+			options.append(option)
+		if sku in skus:
+			blocking.append(
+				{
+					"dependency_type": "sku",
+					"code": sku or "",
+					"message": "Two variations would reuse one ERP item code.",
+				}
+			)
+		elif sku:
+			skus.add(sku)
+		listing = payload.get("listing", {}).get("listing")
+		variations.append(
+			{
+				"document": {
+					"attributes": [{"name": axis["attribute_name"], "option": option}],
+					"description": label,
+					"sku": sku,
+					"status": SAFE_STATUS,
+				},
+				"listing": listing,
+				"remote_identity": _listing_remote(spec, listing, "variation"),
+				"snapshot": meta.get("name"),
+			}
+		)
+	options = sorted(set(options))
+	parent_payload = payloads[0]
+	taxonomy, tax_unresolved = _taxonomy(parent_payload, spec)
+	media, media_unresolved = _images(parent_payload, spec)
+	selector_codes = {axis["attribute_code"]}
+	attributes = _specification_attributes(parent_payload, selector_codes)
+	attributes.append(
+		{
+			"name": axis["attribute_name"],
+			"options": options,
+			"position": len(attributes),
+			"variation": True,
+			"visible": True,
+		}
+	)
+	for dim in shared:
+		if dim["attribute_code"] == axis["attribute_code"]:
+			continue
+		warnings.append(f"{dim['attribute_code']} is marked as a variant dimension but does not vary.")
+	parent_document = _copy_fields(parent_payload)
+	parent_document.update(
+		{
+			"attributes": attributes,
+			"catalog_visibility": SAFE_VISIBILITY,
+			"categories": [row["category"] for row in taxonomy if row["resolved"]],
+			"default_attributes": [{"name": axis["attribute_name"], "option": options[0]}] if options else [],
+			"images": [row["image"] for row in media if row["image"]],
+			"status": SAFE_STATUS,
+			"type": "variable",
+		}
+	)
+	product_code = (parent_payload.get("product") or {}).get("product_model_code")
+	return {
+		"simple": None,
+		"parent": {
+			"document": parent_document,
+			"product_model_code": product_code,
+			"remote_identity": _product_remote(spec, product_code),
+		},
+		"variations": variations,
+		"taxonomy": taxonomy,
+		"media": media,
+		"unresolved": tax_unresolved + media_unresolved,
+		"blocking": blocking,
+	}
+
+
+def _copy_fields(payload):
+	content = payload.get("content") or {}
+	return {
+		"catalogue_seo": {
+			"meta_description": content.get("meta_description"),
+			"seo_title": content.get("seo_title"),
+		},
+		"description": content.get("long_description"),
+		"name": content.get("title"),
+		"short_description": content.get("short_description"),
+		"slug": content.get("slug"),
+	}
+
+
+def _specification_attributes(payload, selector_codes):
+	rows = []
+	for attribute in payload.get("attributes") or []:
+		if attribute.get("attribute_code") in selector_codes:
+			continue
+		text = _option_text(attribute.get("value"))
+		if text is None:
+			continue
+		rows.append(
+			{
+				"name": attribute.get("attribute_name"),
+				"options": [text],
+				"position": len(rows),
+				"variation": False,
+				"visible": True,
+			}
+		)
+	return rows
+
+
+def _split_dimensions(payloads, dimensions):
+	varying = []
+	shared = []
+	for dim in sorted(dimensions, key=lambda row: row.get("attribute_code") or ""):
+		values = [_attribute_value(payload, dim["attribute_code"]) for payload in payloads]
+		texts = [_option_text(value) for value in values]
+		if all(text is not None for text in texts) and len(set(texts)) > 1:
+			varying.append(dim)
+		else:
+			shared.append(dim)
+	return varying, shared
+
+
+def _axis_option(payload, axis, use_labels):
+	if use_labels:
+		return (payload.get("offer") or {}).get("display_label") or None
+	return _option_text(_attribute_value(payload, axis["attribute_code"]))
+
+
+def _attribute_value(payload, code):
+	for attribute in payload.get("attributes") or []:
+		if attribute.get("attribute_code") == code:
+			return attribute.get("value")
+	return None
+
+
+def _option_text(value):
+	if value is None or isinstance(value, dict):
+		return None
+	if isinstance(value, bool):
+		return "true" if value else "false"
+	if isinstance(value, float):
+		if value.is_integer():
+			return str(int(value))
+		return format(value, "f")
+	return str(value)
+
+
+def _taxonomy(payload, spec):
+	rows = []
+	unresolved = []
+	seen = set()
+	taxonomy = payload.get("taxonomy") or {}
+	nodes = list(taxonomy.get("primary_category_path") or [])
+	nodes.extend(taxonomy.get("additional_categories") or [])
+	mappings = (spec.get("mappings") or {}).get("categories") or {}
+	for node in nodes:
+		code = node.get("category_code")
+		if not code or code in seen:
+			continue
+		seen.add(code)
+		remote = mappings.get(code) or {}
+		external_id = remote.get("external_id")
+		resolved = _woo_id(external_id) is not None
+		row = {
+			"category_code": code,
+			"category_name": node.get("category_name"),
+			"external_id": str(external_id) if external_id else None,
+			"resolved": resolved,
+		}
+		if resolved:
+			row["category"] = {"id": _woo_id(external_id)}
+		else:
+			row["category"] = None
+			unresolved.append(
+				{
+					"dependency_type": "category",
+					"code": code,
+					"message": f"Category {code} has no WooCommerce category id on this instance.",
+				}
+			)
+		rows.append(row)
+	rows.sort(key=lambda item: item["category_code"])
+	return rows, unresolved
+
+
+def _images(payload, spec):
+	rows = []
+	unresolved = []
+	mappings = (spec.get("mappings") or {}).get("media") or {}
+	images = [row for row in payload.get("media") or [] if row.get("asset_kind") == "Image"]
+	images.sort(
+		key=lambda row: (
+			0 if row.get("media_role") == "primary_image" else 1,
+			row.get("sort_order") or 0,
+			row.get("media_role") or "",
+			row.get("asset_code") or "",
+		)
+	)
+	position = 0
+	for row in images:
+		remote = mappings.get(row.get("asset_code")) or {}
+		external_id = remote.get("external_id")
+		woo_id = _woo_id(external_id)
+		image = None
+		resolved = False
+		if woo_id is not None:
+			image = {"id": woo_id, "name": row.get("file_name"), "position": position}
+			resolved = True
+			position += 1
+		elif row.get("external_url") and not row.get("is_private") and not row.get("export_required"):
+			image = {"name": row.get("file_name"), "position": position, "src": row.get("external_url")}
+			resolved = True
+			position += 1
+		entry = {
+			"asset_code": row.get("asset_code"),
+			"export_required": bool(row.get("export_required")),
+			"external_id": str(external_id) if external_id else None,
+			"image": image,
+			"media_role": row.get("media_role"),
+			"resolved": resolved,
+		}
+		if not resolved:
+			unresolved.append(
+				{
+					"dependency_type": "media",
+					"code": row.get("asset_code"),
+					"message": f"Media {row.get('asset_code')} needs an export before WooCommerce can show it.",
+				}
+			)
+		rows.append(entry)
+	return rows, unresolved
+
+
+def _listing_remote(spec, listing, entity_type):
+	remote = ((spec.get("mappings") or {}).get("listings") or {}).get(listing) or {}
+	return {
+		"entity_type": entity_type,
+		"external_id": remote.get("external_id"),
+		"internal_doctype": "PIM Listing",
+		"internal_name": listing,
+		"mapped": bool(remote.get("external_id")),
+		"verified": False,
+	}
+
+
+def _product_remote(spec, product_code):
+	remote = ((spec.get("mappings") or {}).get("products") or {}).get(product_code) or {}
+	return {
+		"entity_type": "product",
+		"external_id": remote.get("external_id"),
+		"internal_doctype": "PIM Product Model",
+		"internal_name": product_code,
+		"mapped": bool(remote.get("external_id")),
+		"verified": False,
+	}
+
+
+def _woo_id(value):
+	text = str(value or "").strip()
+	if text.isdigit():
+		return int(text)
+	return None
+
+
+def _targets_differ(payloads):
+	targets = [canonical_json(payload.get("target") or {}) for payload in payloads if payload]
+	return len(set(targets)) > 1
+
+
+def _target(payloads):
+	if not payloads:
+		return None
+	target = dict(payloads[0].get("target") or {})
+	target["audiences"] = sorted(target.get("audiences") or [])
+	return target
+
+
+def _inputs(spec, snapshots, adapter_contract):
+	rows = [
+		{
+			"name": row.get("name"),
+			"payload_hash": row.get("payload_hash"),
+			"snapshot_key": row.get("snapshot_key"),
+		}
+		for row in snapshots
+	]
+	rows.sort(key=lambda row: row.get("name") or "")
+	return {
+		"adapter_contract": adapter_contract,
+		"profile": spec.get("profile"),
+		"publication_contract": CONTRACT_VERSION,
+		"snapshots": rows,
+	}
+
+
+def contains_price_or_stock(value):
+	found = set()
+	if isinstance(value, dict):
+		for key, child in value.items():
+			if key in PRICE_STOCK_KEYS:
+				found.add(key)
+			found.update(contains_price_or_stock(child))
+	elif isinstance(value, list):
+		for child in value:
+			found.update(contains_price_or_stock(child))
+	return found
