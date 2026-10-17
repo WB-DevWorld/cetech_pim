@@ -43,3 +43,8 @@ class TestPIMApp(PIMTestCase):
 			self.assertNotRegex(text, r"(?m)^\s*(import urllib\.request|from urllib\.request)\b", path.name)
 			self.assertNotIn("wp-json", text, path.name)
 			self.assertNotIn("wpml", text, path.name)
+			self.assertNotIn("consumer_key", text, path.name)
+			self.assertNotIn("consumer_secret", text, path.name)
+			if "woocommerce" in text:
+				self.assertNotIn("wp-json", text, path.name)
+				self.assertNotRegex(text, r"(?m)^\s*(import requests|from requests)\b", path.name)

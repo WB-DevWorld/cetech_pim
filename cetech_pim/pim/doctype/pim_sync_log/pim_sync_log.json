@@ -1,0 +1,233 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-10-17 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "correlation_id",
+  "direction",
+  "event_type",
+  "status",
+  "external_instance",
+  "sales_surface",
+  "listing",
+  "publication_snapshot",
+  "external_entity_type",
+  "external_id",
+  "payload_hash",
+  "idempotency_key",
+  "started_on",
+  "completed_on",
+  "retryable",
+  "error_code",
+  "error_message"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-SYNC-.#####",
+   "default": "PIM-SYNC-.#####",
+   "reqd": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "correlation_id",
+   "fieldtype": "Data",
+   "label": "Correlation ID",
+   "length": 64,
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "label": "Direction",
+   "options": "Outbound\nInbound",
+   "default": "Outbound",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "event_type",
+   "fieldtype": "Select",
+   "label": "Event Type",
+   "options": "Preflight\nSnapshot Prepared\nSnapshot Reused\nIdentity Recorded\nDry Run\nValidation Failed\nCreate\nUpdate\nMedia Export\nReconcile\nWebhook",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Create, Update, Media Export, Reconcile, and Webhook are reserved. This version only writes local events."
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Prepared\nSucceeded\nFailed\nSkipped",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Succeeded means the local event finished. It does not mean a remote system was updated."
+  },
+  {
+   "fieldname": "external_instance",
+   "fieldtype": "Link",
+   "label": "External Instance",
+   "options": "PIM External Instance",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sales_surface",
+   "fieldtype": "Link",
+   "label": "Sales Surface",
+   "options": "PIM Sales Surface",
+   "read_only": 1
+  },
+  {
+   "fieldname": "listing",
+   "fieldtype": "Link",
+   "label": "Listing",
+   "options": "PIM Listing",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "publication_snapshot",
+   "fieldtype": "Link",
+   "label": "Publication Snapshot",
+   "options": "PIM Publication Snapshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_entity_type",
+   "fieldtype": "Data",
+   "label": "External Entity Type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_id",
+   "fieldtype": "Data",
+   "label": "External ID",
+   "length": 140,
+   "read_only": 1
+  },
+  {
+   "fieldname": "payload_hash",
+   "fieldtype": "Data",
+   "label": "Payload Hash",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "fieldname": "idempotency_key",
+   "fieldtype": "Data",
+   "label": "Idempotency Key",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "completed_on",
+   "fieldtype": "Datetime",
+   "label": "Completed On",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "retryable",
+   "fieldtype": "Check",
+   "label": "Retryable",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "error_code",
+   "fieldtype": "Data",
+   "label": "Error Code",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_message",
+   "fieldtype": "Small Text",
+   "label": "Error Message",
+   "read_only": 1,
+   "description": "Short safe summary. Remote pages, tokens, and credentials are not stored."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-17 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Sync Log",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Reviewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "completed_on",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "Local integration ledger. A row records a preflight, snapshot, or identity write. It is not a remote publication.",
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "search_fields": "listing,event_type,correlation_id"
+}

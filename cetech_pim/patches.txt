@@ -9,3 +9,4 @@ cetech_pim.patches.v0_3.backfill_localized_slug_keys
 cetech_pim.patches.v0_3.enqueue_media_health_refresh
 cetech_pim.patches.v0_4.backfill_media_single_slot_keys
 cetech_pim.patches.v0_5.backfill_editorial_defaults
+cetech_pim.patches.v0_6.backfill_outbound_mode

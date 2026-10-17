@@ -91,6 +91,12 @@ CATALOGUE_INDEXES = (
 	# Review queues filter editorial state and whether that approval is current.
 	("PIM Product Model", ("editorial_state", "approval_current"), "pim_product_editorial"),
 	("PIM Listing", ("editorial_state", "approval_current"), "pim_listing_editorial"),
+	("PIM Publication Snapshot", ("listing", "generated_on"), "pim_snapshot_listing_generated"),
+	("PIM Publication Snapshot", ("external_instance", "generated_on"), "pim_snapshot_instance_generated"),
+	("PIM Publication Snapshot", ("payload_hash",), "pim_snapshot_payload_hash"),
+	("PIM Sync Log", ("listing", "event_type", "status"), "pim_sync_listing_event"),
+	("PIM Sync Log", ("external_instance", "event_type"), "pim_sync_instance_event"),
+	("PIM Sync Log", ("correlation_id",), "pim_sync_correlation"),
 )
 
 
