@@ -1,0 +1,417 @@
+{
+ "app": "cetech_pim",
+ "charts": [
+  {
+   "chart_name": "Products by Completeness State",
+   "label": "Products by Completeness State"
+  },
+  {
+   "chart_name": "Products by Editorial State",
+   "label": "Products by Editorial State"
+  },
+  {
+   "chart_name": "Listings by Readiness",
+   "label": "Listings by Readiness"
+  },
+  {
+   "chart_name": "Quality Issues by Severity",
+   "label": "Quality Issues by Severity"
+  }
+ ],
+ "content": "[{\"id\": \"card_total_product_models\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Total Product Models\", \"col\": 3}}, {\"id\": \"card_incomplete_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Incomplete Products\", \"col\": 3}}, {\"id\": \"card_base-ready_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Base-Ready Products\", \"col\": 3}}, {\"id\": \"card_products_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Ready for Review\", \"col\": 3}}, {\"id\": \"card_stale_product_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Product Approvals\", \"col\": 3}}, {\"id\": \"card_open_blocking_quality_issues\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Blocking Quality Issues\", \"col\": 3}}, {\"id\": \"card_listings_not_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Not Ready\", \"col\": 3}}, {\"id\": \"card_listings_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready\", \"col\": 3}}, {\"id\": \"card_listings_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready for Review\", \"col\": 3}}, {\"id\": \"card_stale_listing_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Listing Approvals\", \"col\": 3}}, {\"id\": \"chart_products_by_completeness_state\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Products by Completeness State\", \"col\": 6}}, {\"id\": \"chart_products_by_editorial_state\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Products by Editorial State\", \"col\": 6}}, {\"id\": \"chart_listings_by_readiness\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Listings by Readiness\", \"col\": 6}}, {\"id\": \"chart_quality_issues_by_severity\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Quality Issues by Severity\", \"col\": 6}}, {\"id\": \"section_review\", \"type\": \"card\", \"data\": {\"card_name\": \"Review\", \"col\": 4}}, {\"id\": \"section_quality\", \"type\": \"card\", \"data\": {\"card_name\": \"Quality\", \"col\": 4}}, {\"id\": \"section_catalogue\", \"type\": \"card\", \"data\": {\"card_name\": \"Catalogue\", \"col\": 4}}, {\"id\": \"section_classification\", \"type\": \"card\", \"data\": {\"card_name\": \"Classification\", \"col\": 4}}, {\"id\": \"section_content\", \"type\": \"card\", \"data\": {\"card_name\": \"Content\", \"col\": 4}}, {\"id\": \"section_commercial_intent\", \"type\": \"card\", \"data\": {\"card_name\": \"Commercial Intent\", \"col\": 4}}, {\"id\": \"section_integration_configuration\", \"type\": \"card\", \"data\": {\"card_name\": \"Integration Configuration\", \"col\": 4}}, {\"id\": \"section_settings\", \"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}]",
+ "creation": "2026-10-17 00:00:00",
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "retail",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Product Information Management",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Review",
+   "link_count": 4,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "PIM Product Review Queue",
+   "link_count": 0,
+   "link_to": "PIM Product Review Queue",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "PIM Listing Readiness",
+   "link_count": 0,
+   "link_to": "PIM Listing Readiness",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "PIM Catalogue Health",
+   "link_count": 0,
+   "link_to": "PIM Catalogue Health",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "PIM Quality Issue Summary",
+   "link_count": 0,
+   "link_to": "PIM Quality Issue Summary",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Quality",
+   "link_count": 1,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Quality Issue",
+   "link_count": 0,
+   "link_to": "PIM Quality Issue",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Catalogue",
+   "link_count": 3,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Product Model",
+   "link_count": 0,
+   "link_to": "PIM Product Model",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM SKU",
+   "link_count": 0,
+   "link_to": "PIM SKU",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Sellable Offer",
+   "link_count": 0,
+   "link_to": "PIM Sellable Offer",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Classification",
+   "link_count": 5,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Product Family",
+   "link_count": 0,
+   "link_to": "PIM Product Family",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Attribute",
+   "link_count": 0,
+   "link_to": "PIM Attribute",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Attribute Group",
+   "link_count": 0,
+   "link_to": "PIM Attribute Group",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Category",
+   "link_count": 0,
+   "link_to": "PIM Category",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Application",
+   "link_count": 0,
+   "link_to": "PIM Application",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Content",
+   "link_count": 3,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Localized Content",
+   "link_count": 0,
+   "link_to": "PIM Localized Content",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Media Asset",
+   "link_count": 0,
+   "link_to": "PIM Media Asset",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Product Media",
+   "link_count": 0,
+   "link_to": "PIM Product Media",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Commercial Intent",
+   "link_count": 3,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Listing",
+   "link_count": 0,
+   "link_to": "PIM Listing",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Sales Surface",
+   "link_count": 0,
+   "link_to": "PIM Sales Surface",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Audience",
+   "link_count": 0,
+   "link_to": "PIM Audience",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Integration Configuration",
+   "link_count": 3,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM External System",
+   "link_count": 0,
+   "link_to": "PIM External System",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM External Instance",
+   "link_count": 0,
+   "link_to": "PIM External Instance",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM External Entity Mapping",
+   "link_count": 0,
+   "link_to": "PIM External Entity Mapping",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Settings",
+   "link_count": 3,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Settings",
+   "link_count": 0,
+   "link_to": "PIM Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Media Role",
+   "link_count": 0,
+   "link_to": "PIM Media Role",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Quality Rule",
+   "link_count": 0,
+   "link_to": "PIM Quality Rule",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-10-17 00:00:00",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "Product Information Management",
+ "number_cards": [
+  {
+   "label": "Total Product Models",
+   "number_card_name": "Total Product Models"
+  },
+  {
+   "label": "Incomplete Products",
+   "number_card_name": "Incomplete Products"
+  },
+  {
+   "label": "Base-Ready Products",
+   "number_card_name": "Base-Ready Products"
+  },
+  {
+   "label": "Products Ready for Review",
+   "number_card_name": "Products Ready for Review"
+  },
+  {
+   "label": "Stale Product Approvals",
+   "number_card_name": "Stale Product Approvals"
+  },
+  {
+   "label": "Open Blocking Quality Issues",
+   "number_card_name": "Open Blocking Quality Issues"
+  },
+  {
+   "label": "Listings Not Ready",
+   "number_card_name": "Listings Not Ready"
+  },
+  {
+   "label": "Listings Ready",
+   "number_card_name": "Listings Ready"
+  },
+  {
+   "label": "Listings Ready for Review",
+   "number_card_name": "Listings Ready for Review"
+  },
+  {
+   "label": "Stale Listing Approvals",
+   "number_card_name": "Stale Listing Approvals"
+  }
+ ],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "roles": [
+  {
+   "role": "PIM Viewer"
+  },
+  {
+   "role": "PIM Editor"
+  },
+  {
+   "role": "PIM Reviewer"
+  },
+  {
+   "role": "PIM Manager"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sequence_id": 25.0,
+ "standard": 1,
+ "title": "Product Information Management",
+ "type": "Workspace"
+}

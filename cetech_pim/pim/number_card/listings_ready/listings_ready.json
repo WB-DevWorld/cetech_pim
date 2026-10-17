@@ -1,0 +1,20 @@
+{
+ "creation": "2026-10-17 00:00:00",
+ "docstatus": 0,
+ "doctype": "Number Card",
+ "document_type": "PIM Listing",
+ "filters_json": "[[\"PIM Listing\", \"listing_readiness\", \"=\", \"Ready\"]]",
+ "function": "Count",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "label": "Listings Ready",
+ "modified": "2026-10-17 00:00:00",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "Listings Ready",
+ "owner": "Administrator",
+ "show_percentage_stats": 0,
+ "stats_time_interval": "Monthly",
+ "type": "Document Type"
+}

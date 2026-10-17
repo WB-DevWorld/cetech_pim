@@ -1,0 +1,512 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Editorial review, revision freshness, and internal publication eligibility.
+
+Completeness and readiness are computed facts. Editorial state is the human
+process. Approval freshness says whether that human decision still covers the
+current revision. Approval never overrides a Not Ready result, and nothing
+here publishes to an external system.
+"""
+
+from dataclasses import dataclass
+
+import frappe
+from frappe import _
+
+EDITABLE_STATES = frozenset({"Draft", "Enrichment"})
+ENRICH_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
+PRODUCT_AUDIT = (
+	"reviewed_revision",
+	"reviewed_by",
+	"reviewed_on",
+	"approved_revision",
+	"approved_by",
+	"approved_on",
+)
+LISTING_AUDIT = PRODUCT_AUDIT
+PRODUCT_FIELDS = (
+	"product_model_code",
+	"product_name",
+	"product_family",
+	"brand",
+	"manufacturer_model",
+	"lifecycle_status",
+	"enabled",
+	"primary_category",
+)
+LISTING_FIELDS = ("sellable_offer", "sales_surface", "locale", "enabled")
+CONTENT_FIELDS = (
+	"title",
+	"short_description",
+	"long_description",
+	"applications_text",
+	"seo_title",
+	"meta_description",
+	"slug",
+	"locale",
+	"product_model",
+)
+OFFER_FIELDS = ("display_label", "quantity", "erp_uom", "enabled")
+ASSET_FIELDS = ("asset_name", "asset_kind", "file", "external_url", "description", "content_hash")
+PLACEMENT_FIELDS = ("product_model", "media_asset", "media_role", "enabled")
+
+
+@dataclass(frozen=True)
+class PublicationEligibility:
+	"""Internal gate only. This result does not publish anything."""
+
+	eligible: bool
+	reasons: tuple
+	product_approval_current: bool
+	listing_approval_current: bool
+	listing_readiness: str
+	product_readiness: str
+
+
+def apply_product_review(doc):
+	"""Maintain product revision and approval metadata during save."""
+	previous = doc.get_doc_before_save()
+	_restore_audit(doc, previous, PRODUCT_AUDIT)
+	if not doc.editorial_state:
+		doc.editorial_state = "Draft"
+	if not previous:
+		_reject_forged_initial_state(doc)
+		doc.editorial_revision = 1
+	elif not frappe.flags.pim_skip_revision:
+		doc.editorial_revision = int(previous.editorial_revision or 0) or 1
+		if _product_material_changed(doc, previous):
+			_reject_locked_edit(previous)
+			doc.editorial_revision = int(previous.editorial_revision or 0) + 1
+		_apply_transition(doc, previous, kind="product")
+	doc.approval_current = cached_product_approval(doc)
+
+
+def apply_listing_review(doc):
+	"""Maintain listing revision and approval metadata during save."""
+	previous = doc.get_doc_before_save()
+	_restore_audit(doc, previous, LISTING_AUDIT)
+	if not doc.editorial_state:
+		doc.editorial_state = "Draft"
+	if not previous:
+		_reject_forged_initial_state(doc)
+		doc.editorial_revision = 1
+	elif not frappe.flags.pim_skip_revision:
+		doc.editorial_revision = int(previous.editorial_revision or 0) or 1
+		if _listing_material_changed(doc, previous):
+			_reject_locked_edit(previous)
+			doc.editorial_revision = int(previous.editorial_revision or 0) + 1
+		_apply_transition(doc, previous, kind="listing")
+	doc.approval_current = cached_listing_approval(doc)
+
+
+def cached_product_approval(doc):
+	return _approval_flag(
+		doc.editorial_state,
+		doc.editorial_revision,
+		doc.approved_revision,
+		doc.base_publication_readiness,
+	)
+
+
+def cached_listing_approval(doc):
+	return _approval_flag(
+		doc.editorial_state,
+		doc.editorial_revision,
+		doc.approved_revision,
+		doc.listing_readiness,
+	)
+
+
+def bump_product_revision(name):
+	"""Atomically advance one product revision and refresh its approval flag."""
+	if not name or frappe.flags.pim_skip_revision:
+		return
+	if not frappe.db.exists("PIM Product Model", name):
+		return
+	row = frappe.db.sql(
+		"""
+		select editorial_revision, editorial_state, approved_revision, base_publication_readiness
+		from `tabPIM Product Model`
+		where name = %s
+		for update
+		""",
+		name,
+		as_dict=True,
+	)
+	if not row:
+		return
+	current = row[0]
+	revision = int(current.editorial_revision or 0) + 1
+	frappe.db.set_value(
+		"PIM Product Model",
+		name,
+		{
+			"editorial_revision": revision,
+			"approval_current": _approval_flag(
+				current.editorial_state,
+				revision,
+				current.approved_revision,
+				current.base_publication_readiness,
+			),
+		},
+		update_modified=False,
+	)
+
+
+def bump_products(names):
+	for name in sorted({name for name in names if name}):
+		bump_product_revision(name)
+
+
+def bump_listing_revision(name):
+	"""Atomically advance one listing revision. The row lock prevents two writers storing the same number."""
+	if not name or frappe.flags.pim_skip_revision:
+		return
+	if not frappe.db.exists("PIM Listing", name):
+		return
+	row = frappe.db.sql(
+		"""
+		select editorial_revision, editorial_state, approved_revision, listing_readiness
+		from `tabPIM Listing`
+		where name = %s
+		for update
+		""",
+		name,
+		as_dict=True,
+	)
+	if not row:
+		return
+	current = row[0]
+	revision = int(current.editorial_revision or 0) + 1
+	frappe.db.set_value(
+		"PIM Listing",
+		name,
+		{
+			"editorial_revision": revision,
+			"approval_current": _approval_flag(
+				current.editorial_state,
+				revision,
+				current.approved_revision,
+				current.listing_readiness,
+			),
+		},
+		update_modified=False,
+	)
+
+
+def bump_listings_for_offer(offer):
+	if not offer or not frappe.db.exists("DocType", "PIM Listing"):
+		return
+	for name in frappe.get_all("PIM Listing", filters={"sellable_offer": offer}, pluck="name"):
+		bump_listing_revision(name)
+
+
+def products_using_category(category):
+	if not category:
+		return []
+	names = set(frappe.get_all("PIM Product Model", filters={"primary_category": category}, pluck="name"))
+	if frappe.db.exists("DocType", "PIM Product Category"):
+		names.update(
+			frappe.get_all(
+				"PIM Product Category",
+				filters={"category": category, "parenttype": "PIM Product Model"},
+				pluck="parent",
+			)
+		)
+	return sorted(name for name in names if name)
+
+
+def products_using_application(application):
+	if not application or not frappe.db.exists("DocType", "PIM Product Application"):
+		return []
+	return sorted(
+		{
+			name
+			for name in frappe.get_all(
+				"PIM Product Application",
+				filters={"application": application, "parenttype": "PIM Product Model"},
+				pluck="parent",
+			)
+			if name
+		}
+	)
+
+
+def products_using_asset(asset):
+	if not asset or not frappe.db.exists("DocType", "PIM Product Media"):
+		return []
+	return sorted(
+		{
+			name
+			for name in frappe.get_all(
+				"PIM Product Media", filters={"media_asset": asset}, pluck="product_model"
+			)
+			if name
+		}
+	)
+
+
+def product_approval_is_current(name):
+	"""Recompute product approval from the stored revision and a fresh readiness assessment."""
+	if not name or not frappe.db.exists("PIM Product Model", name):
+		return False
+	row = frappe.db.get_value(
+		"PIM Product Model",
+		name,
+		["editorial_state", "editorial_revision", "approved_revision"],
+		as_dict=True,
+	)
+	if not row or row.editorial_state != "Approved":
+		return False
+	if int(row.approved_revision or 0) != int(row.editorial_revision or 0):
+		return False
+	from cetech_pim.services.health import assess_product
+
+	product = frappe.get_doc("PIM Product Model", name)
+	return assess_product(product).readiness.state == "Ready"
+
+
+def evaluate_publication_eligibility(listing_name):
+	"""Say whether a listing is internally eligible. This does not call a channel."""
+	if not listing_name or not frappe.db.exists("PIM Listing", listing_name):
+		return PublicationEligibility(
+			eligible=False,
+			reasons=(_("Listing is required."),),
+			product_approval_current=False,
+			listing_approval_current=False,
+			listing_readiness="Not Ready",
+			product_readiness="Not Ready",
+		)
+	from cetech_pim.services.listings import listing_readiness
+
+	listing = frappe.get_doc("PIM Listing", listing_name)
+	readiness = listing_readiness(listing)
+	product_current = product_approval_is_current(listing.product_model)
+	product = frappe.get_doc("PIM Product Model", listing.product_model) if listing.product_model else None
+	product_ready = False
+	if product:
+		from cetech_pim.services.health import assess_product
+
+		product_ready = assess_product(product).readiness.state == "Ready"
+	listing_current = (
+		listing.editorial_state == "Approved"
+		and int(listing.approved_revision or 0) == int(listing.editorial_revision or 0)
+		and readiness.ready
+	)
+	reasons = []
+	if not product_ready:
+		reasons.append(_("Product base catalogue readiness is not Ready."))
+	if not product_current:
+		reasons.append(_("Product approval is missing or stale."))
+	if not readiness.ready:
+		reasons.extend(readiness.reasons)
+	if listing.editorial_state != "Approved" or int(listing.approved_revision or 0) != int(
+		listing.editorial_revision or 0
+	):
+		reasons.append(_("Listing approval is missing or stale."))
+	return PublicationEligibility(
+		eligible=not reasons,
+		reasons=tuple(reasons),
+		product_approval_current=product_current,
+		listing_approval_current=listing_current,
+		listing_readiness=readiness.state,
+		product_readiness="Ready" if product_ready else "Not Ready",
+	)
+
+
+def content_is_material(doc):
+	"""Customer-facing copy, SEO, benefits, locale, or the product the copy belongs to."""
+	previous = doc.get_doc_before_save()
+	if not previous:
+		return True
+	if values_changed(doc, previous, CONTENT_FIELDS):
+		return True
+	return _rows_changed(doc.get("benefits"), previous.get("benefits"), ("benefit_text", "sort_order"))
+
+
+def placement_is_material(doc):
+	"""A media placement change. The single-slot key alone is not editorial content."""
+	previous = doc.get_doc_before_save()
+	if not previous:
+		return True
+	return values_changed(doc, previous, PLACEMENT_FIELDS)
+
+
+def asset_source_is_material(doc):
+	"""Asset source or description. Enabling or disabling the asset is a readiness change."""
+	previous = doc.get_doc_before_save()
+	if not previous:
+		return False
+	return values_changed(doc, previous, ASSET_FIELDS)
+
+
+def sku_relationship_is_material(doc):
+	"""The SKU's ERP Item or product assignment. Fetched Item fields are not enrichment."""
+	previous = doc.get_doc_before_save()
+	if not previous:
+		return True
+	return previous.erp_item != doc.erp_item or previous.product_model != doc.product_model
+
+
+def offer_presentation_is_material(doc):
+	"""Commercial presentation of an offer. Price and stock stay on the ERP Item."""
+	previous = doc.get_doc_before_save()
+	if not previous:
+		return False
+	return values_changed(doc, previous, OFFER_FIELDS)
+
+
+def values_changed(current, previous, fields):
+	if not previous:
+		return True
+	return any(current.get(field) != previous.get(field) for field in fields)
+
+
+def push_revision_skip():
+	token = frappe.flags.pim_skip_revision
+	frappe.flags.pim_skip_revision = True
+	return token
+
+
+def pop_revision_skip(token):
+	frappe.flags.pim_skip_revision = token
+
+
+def _apply_transition(doc, previous, kind):
+	old = (previous.editorial_state if previous else None) or "Draft"
+	new = doc.editorial_state or old
+	if not previous or old == new:
+		return
+	if new == "Ready for Review":
+		_require_ready(doc, kind)
+	elif new == "Reviewed":
+		_require_ready(doc, kind)
+		doc.reviewed_by = frappe.session.user
+		doc.reviewed_on = frappe.utils.now()
+		doc.reviewed_revision = doc.editorial_revision
+	elif new == "Approved":
+		_require_ready(doc, kind)
+		if int(doc.reviewed_revision or 0) != int(doc.editorial_revision or 0):
+			frappe.throw(
+				_("The review is stale. Send this back to Enrichment and review the current revision."),
+				frappe.ValidationError,
+			)
+		if kind == "listing":
+			_require_current_product_approval(doc)
+		doc.approved_by = frappe.session.user
+		doc.approved_on = frappe.utils.now()
+		doc.approved_revision = doc.editorial_revision
+
+
+def _require_ready(doc, kind):
+	if kind == "product":
+		if doc.base_publication_readiness != "Ready":
+			frappe.throw(
+				_("This product is not base-catalogue ready, so it cannot move forward in review."),
+				frappe.ValidationError,
+			)
+		return
+	if doc.listing_readiness != "Ready":
+		frappe.throw(
+			_("This listing is not ready, so it cannot move forward in review."),
+			frappe.ValidationError,
+		)
+
+
+def _require_current_product_approval(doc):
+	if not product_approval_is_current(doc.product_model):
+		frappe.throw(
+			_(
+				"Listing approval requires a current product approval. The product must be Approved and not stale."
+			),
+			frappe.ValidationError,
+		)
+
+
+def _reject_forged_initial_state(doc):
+	if doc.editorial_state not in (None, "", "Draft"):
+		frappe.throw(_("A new record starts in Draft."), frappe.ValidationError)
+
+
+def _reject_locked_edit(previous):
+	state = previous.editorial_state or "Draft"
+	if state not in EDITABLE_STATES:
+		frappe.throw(
+			_("Reopen this record to Enrichment before changing reviewed information."),
+			frappe.ValidationError,
+		)
+	if not _can_enrich():
+		frappe.throw(
+			_("Only a PIM Editor or PIM Manager can change enrichment data."),
+			frappe.ValidationError,
+		)
+
+
+def _can_enrich():
+	if frappe.session.user == "Administrator":
+		return True
+	return bool(ENRICH_ROLES.intersection(frappe.get_roles()))
+
+
+def _restore_audit(doc, previous, fields):
+	if not previous:
+		for field in fields:
+			doc.set(field, None)
+		return
+	for field in fields:
+		doc.set(field, previous.get(field))
+
+
+def _product_material_changed(doc, previous):
+	if values_changed(doc, previous, PRODUCT_FIELDS):
+		return True
+	if _rows_changed(
+		doc.get("attribute_values"),
+		previous.get("attribute_values"),
+		(
+			"attribute",
+			"value_text",
+			"value_long_text",
+			"value_integer",
+			"value_decimal",
+			"value_boolean",
+			"value_date",
+			"value_option",
+			"measurement_value",
+			"measurement_uom",
+			"value_link_doctype",
+			"value_link_name",
+			"value_url",
+		),
+	):
+		return True
+	if _rows_changed(doc.get("additional_categories"), previous.get("additional_categories"), ("category",)):
+		return True
+	return _rows_changed(doc.get("applications"), previous.get("applications"), ("application",))
+
+
+def _listing_material_changed(doc, previous):
+	if values_changed(doc, previous, LISTING_FIELDS):
+		return True
+	return _rows_changed(doc.get("listing_audiences"), previous.get("listing_audiences"), ("audience",))
+
+
+def _rows_changed(current, previous, fields):
+	return _row_signature(current, fields) != _row_signature(previous, fields)
+
+
+def _row_signature(rows, fields):
+	signature = []
+	for row in rows or []:
+		data = row.as_dict() if hasattr(row, "as_dict") else dict(row)
+		signature.append(tuple("" if data.get(field) is None else str(data.get(field)) for field in fields))
+	return tuple(sorted(signature))
+
+
+def _approval_flag(state, editorial_revision, approved_revision, readiness):
+	return int(
+		state == "Approved"
+		and int(approved_revision or 0) == int(editorial_revision or 0)
+		and readiness == "Ready"
+	)

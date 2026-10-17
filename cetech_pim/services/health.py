@@ -75,6 +75,9 @@ def refresh_product(product_model, *, update_modified=True):
 		return None
 	refreshing.add(product_model)
 	refreshed = None
+	from cetech_pim.services.review import pop_revision_skip, push_revision_skip
+
+	skip = push_revision_skip()
 	try:
 		doc = frappe.get_doc("PIM Product Model", product_model)
 		doc.flags.ignore_permissions = True
@@ -82,6 +85,9 @@ def refresh_product(product_model, *, update_modified=True):
 			refreshed = doc.save(ignore_permissions=True)
 		else:
 			assessment = apply_product_health(doc)
+			from cetech_pim.services.review import cached_product_approval
+
+			doc.approval_current = cached_product_approval(doc)
 			frappe.db.set_value(
 				"PIM Product Model",
 				doc.name,
@@ -92,12 +98,14 @@ def refresh_product(product_model, *, update_modified=True):
 					"blocking_quality_issue_count": doc.blocking_quality_issue_count,
 					"base_publication_readiness": doc.base_publication_readiness,
 					"last_quality_evaluation": doc.last_quality_evaluation,
+					"approval_current": doc.approval_current,
 				},
 				update_modified=False,
 			)
 			sync_findings(doc, assessment.findings)
 			refreshed = doc
 	finally:
+		pop_revision_skip(skip)
 		refreshing.discard(product_model)
 		if refreshed is not None:
 			_refresh_related_listings(product_model)

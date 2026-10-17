@@ -207,11 +207,15 @@ def refresh_listing(name):
 	if name in refreshing:
 		return None
 	refreshing.add(name)
+	from cetech_pim.services.review import pop_revision_skip, push_revision_skip
+
+	skip = push_revision_skip()
 	try:
 		doc = frappe.get_doc("PIM Listing", name)
 		doc.flags.ignore_permissions = True
 		return doc.save(ignore_permissions=True)
 	finally:
+		pop_revision_skip(skip)
 		refreshing.discard(name)
 
 

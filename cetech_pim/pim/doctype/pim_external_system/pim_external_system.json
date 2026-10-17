@@ -90,6 +90,14 @@
   },
   {
    "permlevel": 0,
+   "role": "PIM Reviewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
    "role": "PIM Viewer",
    "email": 1,
    "print": 1,

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 — 2026-10-17
+
+Editorial review, approval freshness, and the Product Information Management workspace.
+
+- PIM Reviewer reads the catalogue and can mark a product or listing reviewed or request changes. PIM Editor enriches and submits. PIM Manager approves, sends reviewed work back, and reopens. Reviewer is not an integration administrator and receives no stock, accounting, or Item write permission.
+- PIM Product Model and PIM Listing each have a Frappe Workflow: Draft, Enrichment, Ready for Review, Reviewed, Approved. Nothing is published. Submit, review, and approve re-check readiness on the server. Listing approval also requires a current product approval.
+- `editorial_revision` advances for material enrichment. `approval_current` stays true only when the state is Approved, the approved revision matches, and readiness is still Ready. A later edit leaves the state Approved and makes the approval stale. Health refresh and quality timestamps do not advance the revision. There is no button that refreshes an approval.
+- `evaluate_publication_eligibility` reports whether a listing is internally eligible. It does not call a channel, and a missing external mapping does not by itself make the answer false.
+- The Product Information Management workspace, its number cards, four donut charts, and the Catalogue Health, Product Review Queue, Listing Readiness, and Quality Issue Summary reports are part of the app. Queues filter stored fields. Ordinary migrate does not rebuild catalogue health or listing readiness. A small patch fills blank editorial defaults only.
+
+Not in this release: WooCommerce REST, webhooks, WPML, B2BKing, a publication worker, external media upload, price sync, stock sync, order sync, customer sync, POS integration, legacy migration, deployment, HRMS, and Ghana payroll.
+
 ## 0.5.0 — 2026-10-16
 
 External systems, instances, sales surfaces, audiences, listings, and instance-scoped mappings.

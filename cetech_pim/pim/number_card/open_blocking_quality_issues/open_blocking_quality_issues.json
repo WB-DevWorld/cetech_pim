@@ -1,0 +1,20 @@
+{
+ "creation": "2026-10-17 00:00:00",
+ "docstatus": 0,
+ "doctype": "Number Card",
+ "document_type": "PIM Quality Issue",
+ "filters_json": "[[\"PIM Quality Issue\", \"status\", \"=\", \"Open\"], [\"PIM Quality Issue\", \"blocks_readiness\", \"=\", 1]]",
+ "function": "Count",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "label": "Open Blocking Quality Issues",
+ "modified": "2026-10-17 00:00:00",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "Open Blocking Quality Issues",
+ "owner": "Administrator",
+ "show_percentage_stats": 0,
+ "stats_time_interval": "Monthly",
+ "type": "Document Type"
+}
