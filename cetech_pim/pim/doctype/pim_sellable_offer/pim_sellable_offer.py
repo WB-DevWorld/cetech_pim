@@ -14,8 +14,15 @@ class PIMSellableOffer(Document):
 
 	def on_update(self):
 		self._refresh_linked_products()
+		from cetech_pim.services.review import bump_listings_for_offer, offer_presentation_is_material
+
+		if offer_presentation_is_material(self):
+			bump_listings_for_offer(self.name)
 
 	def after_delete(self):
+		from cetech_pim.services.review import bump_listings_for_offer
+
+		bump_listings_for_offer(self.name)
 		self._refresh_linked_products()
 
 	def _refresh_linked_products(self):

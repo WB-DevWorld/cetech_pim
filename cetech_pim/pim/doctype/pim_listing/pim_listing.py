@@ -11,6 +11,9 @@ from cetech_pim.services.listings import persist_listing_findings, validate_list
 class PIMListing(Document):
 	def validate(self):
 		validate_listing(self)
+		from cetech_pim.services.review import apply_listing_review
+
+		apply_listing_review(self)
 
 	def save(self, *args, **kwargs):
 		try:

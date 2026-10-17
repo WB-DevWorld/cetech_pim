@@ -457,7 +457,96 @@ Install seeds audiences `retail`, `b2b`, `dealer`, `contractor`, `corporate`, an
 
 Listing quality uses the same PIM Quality Issue table as product quality, with scope `PIM Listing`. The listing rules are base catalogue, locale content, audience, disabled dependency, and ERP UOM mapping. Finding keys stay stable, so a correction resolves the same issue and the defect reopens it. Readiness uses the same defects even if a rule row is later disabled, so hiding the issue cannot mark the listing Ready. A product does not become incomplete because it has no listing.
 
-`refresh_listing`, `refresh_product_listings`, `refresh_offer_listings`, `refresh_surface_listings`, `refresh_instance_listings`, `refresh_system_listings`, `refresh_audience_listings`, and `refresh_all_listings` recalculate listing readiness. Broad refreshes are queued outside tests. Migrate does not run them. The 0.5.0 patch only backfills media single-slot keys.
+`refresh_listing`, `refresh_product_listings`, `refresh_offer_listings`, `refresh_surface_listings`, `refresh_instance_listings`, `refresh_system_listings`, `refresh_audience_listings`, and `refresh_all_listings` recalculate listing readiness. Broad refreshes are queued outside tests. Migrate does not run them. The 0.5.0 patch only backfills media single-slot keys. The 0.6.0 patch only fills blank editorial state, revision, and approval-current values.
+
+## Readiness, editorial state, and approval freshness
+
+These are three different facts:
+
+| Fact | Question it answers | Who sets it |
+| --- | --- | --- |
+| Completeness and readiness | Is the required catalogue or listing data present? | The server, on save and on health refresh |
+| Editorial state | Where is this record in the human review? | A Frappe Workflow action |
+| Approval freshness | Does the approval still cover this revision, and is readiness still Ready? | The server, from the revision and the current readiness |
+
+Approved is not Published. Ready is not Approved. Complete is not Approved.
+
+A manager cannot approve missing data into existence. If base catalogue readiness or listing readiness is Not Ready, Submit for Review, Mark Reviewed, and Approve are rejected. There is no waiver, override, or force-publish action.
+
+`approval_current` is true only when the editorial state is Approved, the approved revision equals the editorial revision, and the authoritative readiness is Ready. It is read-only. A client value is discarded.
+
+### Roles
+
+| Role | Enrichment | Review | Final approval | External configuration |
+| --- | --- | --- | --- | --- |
+| PIM Viewer | Read | Read | No | Read |
+| PIM Editor | Create and edit | No | No | Read |
+| PIM Reviewer | Read, and the workflow save on a product or listing | Mark Reviewed, Request Changes | No | Read |
+| PIM Manager | Create, edit, delete | Request Changes, Reopen | Approve | Create, edit, delete |
+| System Manager | Administrative | Every workflow action | Every workflow action | Full |
+
+PIM Reviewer does not receive Stock, Accounts, or HR roles, and cannot write Item, price, or stock documents. Reviewer write is limited to PIM Product Model and PIM Listing so the workflow can save. Server-side checks still reject enrichment edits unless the user is a PIM Editor, PIM Manager, System Manager, or Administrator, and the record is Draft or Enrichment.
+
+### Workflows
+
+Product and listing workflows are separate. A listing may be prepared while the product is still in review. Final listing approval requires the product to be Approved and current.
+
+Both use the same states: Draft, Enrichment, Ready for Review, Reviewed, Approved. There is no Published state.
+
+| Action | From | To | Who |
+| --- | --- | --- | --- |
+| Begin Enrichment | Draft | Enrichment | PIM Editor |
+| Submit for Review | Enrichment | Ready for Review | PIM Editor, and only when readiness is Ready |
+| Mark Reviewed | Ready for Review | Reviewed | PIM Reviewer, and only when readiness is still Ready |
+| Request Changes | Ready for Review | Enrichment | PIM Reviewer |
+| Request Changes | Reviewed | Enrichment | PIM Manager |
+| Approve | Reviewed | Approved | PIM Manager, when readiness is Ready and the reviewed revision is still current. A listing also needs a current product approval |
+| Reopen | Approved | Enrichment | PIM Manager |
+
+System Manager is on each action as well. The workflow does not send email. Self-approval is allowed because the separation is the role, not whether the user created the row.
+
+Frappe's `allow_edit` on a workflow state is a Desk lock for one role: PIM Editor in Draft and Enrichment, PIM Reviewer in Ready for Review, PIM Manager in Reviewed and Approved. It does not freeze Localized Content, Product Media, or a Sellable Offer. Those saves advance the affected revision instead. That freshness check is the control that matters.
+
+### Revisions
+
+`editorial_revision` starts at 1. It advances when material enrichment changes. It does not advance when completeness, quality timestamps, or a health refresh rewrite cached readiness.
+
+For a product, material changes are identity and enrichment fields, technical attributes, family, categories, applications, localized content, SEO, benefits, media placement, and the source or description of a media asset used by that product. A category or application label change advances only the products that use it. A PIM SKU that points at a different ERP Item advances that product. Changing the Item's stock, price, or valuation does not.
+
+For a listing, material changes are the offer, surface, locale, enabled flag, and audiences. Offer display label, quantity, ERP UOM, and enabled flag advance only the listings of that offer. They do not advance the product.
+
+Disabling an External System can make a listing Not Ready without advancing its revision. `approval_current` becomes false while readiness is Not Ready, and becomes true again if the system is re-enabled and the approved revision still matches. That is a runtime fact, not a new human edit.
+
+After approval, a material edit leaves the state at Approved, keeps the old approved revision, advances the editorial revision, and clears `approval_current`. The Product Review Queue calls that Approved but Stale. The way back is Reopen, then Enrichment, Ready for Review, Reviewed, and Approved. There is no one-click refresh of an approval.
+
+Reviewer, review time, and reviewed revision are stored when the record enters Reviewed. Approver, approval time, and approved revision are stored when it enters Approved. Frappe Version history and the workflow comment record the state change. The app does not keep a second audit log.
+
+Revision bumps that happen outside the product or listing save use `SELECT ... FOR UPDATE` and then write the next integer. Approve also requires the reviewed revision to equal the editorial revision, so an edit after review cannot be approved as if it were the reviewed text.
+
+### Internal publication eligibility
+
+`evaluate_publication_eligibility` answers whether one listing is internally eligible. It is eligible only when the product base readiness is Ready, the product approval is current, the listing readiness is Ready, and the listing approval is current. A missing External Entity Mapping does not block that answer. The function does not create a remote product, upload media, or open a connection.
+
+### Workspace and queues
+
+The Product Information Management workspace is shipped with the app. Migrate installs it for PIM Viewer, PIM Editor, PIM Reviewer, PIM Manager, and System Manager. The top of the workspace is the review and quality counts. Catalogue, classification, and content follow. External configuration and settings are last.
+
+Number Cards count stored fields. They do not recalculate the catalogue. The same filters open the list, which is the operational queue:
+
+| Queue | Where |
+| --- | --- |
+| Needs Enrichment | Product Review Queue report, queue filter |
+| Ready for Review | Number Card and the same report |
+| Reviewed, waiting for approval | Product Review Queue report |
+| Approved but Stale | Number Card and the same report |
+| Open blocking quality issues | Number Card, then PIM Quality Issue |
+| Listings Not Ready | Number Card and PIM Listing Readiness |
+
+Script Reports are used because each report has optional filters. They are read-only. They do not show valuation, stock, or accounting columns.
+
+Donut charts group products by completeness, products by editorial state, listings by readiness, and open quality issues by severity.
+
+List indicators on Product Model and Listing show Approval Stale, Approved, the editorial state, or Incomplete / Ready from the stored readiness fields.
 
 ## Permissions
 
@@ -465,6 +554,7 @@ Listing quality uses the same PIM Quality Issue table as product quality, with s
 | --- | --- | --- | --- |
 | PIM Viewer | Read | Read | Read |
 | PIM Editor | Create and edit listings. No delete | Read external configuration | Read |
+| PIM Reviewer | Read catalogue. Write a product or listing only to take a review action | Read | Read |
 | PIM Manager | Create, edit, and delete | Create, edit, and delete | Read |
 
 System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles, and none can write Item Group. PIM users receive read access to Item, Brand, UOM, Language, and File so they can link those records. They do not receive File write or File delete.

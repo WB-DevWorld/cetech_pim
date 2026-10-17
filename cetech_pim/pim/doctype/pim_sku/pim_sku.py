@@ -13,10 +13,23 @@ class PIMSKU(Document):
 
 	def on_update(self):
 		# Do not bump the product timestamp. The caller may still be saving it.
-		refresh_product(self.product_model, update_modified=False)
-		previous = self.get_doc_before_save()
-		if previous and previous.product_model and previous.product_model != self.product_model:
-			refresh_product(previous.product_model, update_modified=False)
+		products = self._affected_products()
+		for product in products:
+			refresh_product(product, update_modified=False)
+		from cetech_pim.services.review import bump_products, sku_relationship_is_material
+
+		if sku_relationship_is_material(self):
+			bump_products(products)
 
 	def after_delete(self):
 		refresh_product(self.product_model, update_modified=False)
+		from cetech_pim.services.review import bump_product_revision
+
+		bump_product_revision(self.product_model)
+
+	def _affected_products(self):
+		products = {self.product_model} if self.product_model else set()
+		previous = self.get_doc_before_save()
+		if previous and previous.product_model:
+			products.add(previous.product_model)
+		return products

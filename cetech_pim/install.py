@@ -10,7 +10,7 @@ masters. It does not grant stock or accounting transactions.
 
 import frappe
 
-PIM_ROLES = ("PIM Viewer", "PIM Editor", "PIM Manager")
+PIM_ROLES = ("PIM Viewer", "PIM Editor", "PIM Reviewer", "PIM Manager")
 
 # Read-only so a PIM user can select an Item, Brand, or UOM. Write stays off.
 READ_ONLY_ERP_DOCTYPES = ("Item", "Brand", "UOM", "Language", "File")
@@ -88,6 +88,9 @@ CATALOGUE_INDEXES = (
 	),
 	("PIM Surface Audience", ("parent", "audience"), "pim_surface_audience", True),
 	("PIM Listing Audience", ("parent", "audience"), "pim_listing_audience", True),
+	# Review queues filter editorial state and whether that approval is current.
+	("PIM Product Model", ("editorial_state", "approval_current"), "pim_product_editorial"),
+	("PIM Listing", ("editorial_state", "approval_current"), "pim_listing_editorial"),
 )
 
 
@@ -122,6 +125,9 @@ def ensure_pim_setup():
 		ensure_primary_image_requirement()
 		ensure_audiences()
 		ensure_default_quality_rules()
+		from cetech_pim.services.workflows import ensure_review_workflows
+
+		ensure_review_workflows()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False
 

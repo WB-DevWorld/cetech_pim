@@ -15,6 +15,9 @@ class PIMProductModel(Document):
 	def validate(self):
 		validate_product_model(self)
 		apply_product_health(self)
+		from cetech_pim.services.review import apply_product_review
+
+		apply_product_review(self)
 
 	def on_update(self):
 		persist_product_findings(self)

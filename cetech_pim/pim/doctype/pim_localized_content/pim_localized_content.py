@@ -25,16 +25,28 @@ class PIMLocalizedContent(Document):
 			raise
 
 	def on_update(self):
-		self._refresh_products()
+		products = self._affected_products()
+		self._refresh_products(products)
+		from cetech_pim.services.review import bump_products, content_is_material
+
+		if content_is_material(self):
+			bump_products(products)
 
 	def on_trash(self):
-		self._refresh_products()
+		products = self._affected_products()
+		self._refresh_products(products)
+		from cetech_pim.services.review import bump_products
 
-	def _refresh_products(self):
+		bump_products(products)
+
+	def _affected_products(self):
 		products = {self.product_model} if self.product_model else set()
 		previous = self.get_doc_before_save()
 		if previous and previous.product_model:
 			products.add(previous.product_model)
+		return products
+
+	def _refresh_products(self, products):
 		for product in products:
 			if product:
 				refresh_product(product, update_modified=False)

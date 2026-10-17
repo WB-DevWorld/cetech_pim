@@ -1,0 +1,24 @@
+frappe.listview_settings["PIM Product Model"] = {
+	get_indicator(doc) {
+		if (doc.editorial_state === "Approved" && !cint(doc.approval_current)) {
+			return [__("Approval Stale"), "orange", "editorial_state,=,Approved|approval_current,=,0"];
+		}
+		if (cint(doc.approval_current)) {
+			return [__("Approved"), "green", "approval_current,=,1"];
+		}
+		const editorial = {
+			Draft: [__("Draft"), "gray", "editorial_state,=,Draft"],
+			Enrichment: [__("Enrichment"), "blue", "editorial_state,=,Enrichment"],
+			"Ready for Review": [__("Ready for Review"), "orange", "editorial_state,=,Ready for Review"],
+			Reviewed: [__("Reviewed"), "blue", "editorial_state,=,Reviewed"],
+			Approved: [__("Approved"), "green", "editorial_state,=,Approved"],
+		};
+		if (editorial[doc.editorial_state]) {
+			return editorial[doc.editorial_state];
+		}
+		if (doc.base_publication_readiness === "Ready") {
+			return [__("Ready"), "green", "base_publication_readiness,=,Ready"];
+		}
+		return [__("Incomplete"), "red", "base_publication_readiness,=,Not Ready"];
+	},
+};
