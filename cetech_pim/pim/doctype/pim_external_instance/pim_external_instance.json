@@ -10,6 +10,7 @@
   "external_system",
   "environment",
   "base_url",
+  "outbound_mode",
   "enabled",
   "description"
  ],
@@ -55,6 +56,16 @@
    "label": "Base URL",
    "length": 500,
    "description": "Optional http or https address. No credentials, and no request is sent."
+  },
+  {
+   "fieldname": "outbound_mode",
+   "fieldtype": "Select",
+   "label": "Outbound Mode",
+   "options": "Disabled\nDry Run\nLive",
+   "default": "Disabled",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Disabled is the default, including Production. Dry Run and Live are labels only. This app does not open a connection."
   },
   {
    "fieldname": "enabled",

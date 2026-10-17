@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 — 2026-10-17
+
+Canonical publication contract, immutable snapshots, and a local sync ledger.
+
+- Publication contract `1.0` is channel-independent. It describes one eligible Listing: target, product, offer, locale content, taxonomy, typed attributes, media metadata, PIM logistics, and an ERP item reference. The app version is not the contract version.
+- The catalogue lane stays separate from ERPNext price, stock, valuation, tax, and accounting. Those values are not in the snapshot, so operational changes do not change the catalogue hash.
+- PIM Publication Snapshot stores the canonical JSON, its SHA-256, the contract version, and the product and listing revisions that were approved. The server builds the payload. The row is not editable. The same approval and the same bytes return the existing snapshot. A later approval of the same bytes is a new snapshot with the same hash and the same transport idempotency key.
+- Training and production are different instances and surfaces, so they do not share a payload hash or an idempotency key. External ids stay instance-scoped. A missing mapping does not block a snapshot.
+- Preflight and dry run are local. Dry run prepares or reuses a snapshot and writes PIM Sync Log rows. It does not open a connection, upload media, or record an external id. Log statuses do not say Published.
+- PIM External Instance `outbound_mode` defaults to Disabled, including Production. Dry Run and Live are stored labels. Setting Live does not transmit. The 0.7.0 patch fills a blank mode with Disabled and does not rebuild catalogue health or listing readiness.
+- The workspace gains a Publication section for the snapshot and the sync log, after commercial intent and before integration configuration. Review stays first. Snapshot currentness is computed. There is no separate publication report.
+
+Not in this release: WooCommerce REST, webhooks, WPML, B2BKing, a publication worker, provider adapters, remote media upload, category creation, price sync, stock sync, order sync, customer sync, POS integration, Google Merchant, Meta, Jumia, Amazon, legacy migration, deployment, HRMS, and Ghana payroll.
+
 ## 0.6.0 — 2026-10-17
 
 Editorial review, approval freshness, and the Product Information Management workspace.

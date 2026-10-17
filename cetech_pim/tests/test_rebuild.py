@@ -160,3 +160,17 @@ class TestCatalogueRebuild(PIMTestCase):
 		self.assertNotIn("refresh_all_listings", source)
 		self.assertNotIn("refresh_product", source)
 		self.assertNotIn("refresh_listing", source)
+
+	def test_outbound_mode_patch_does_not_rebuild_health(self):
+		from pathlib import Path
+
+		import cetech_pim.patches.v0_6.backfill_outbound_mode as patch
+
+		patches = Path(install.__file__).with_name("patches.txt").read_text(encoding="utf-8")
+		self.assertEqual(patches.count("cetech_pim.patches.v0_6.backfill_outbound_mode"), 1)
+		source = inspect.getsource(patch.execute)
+		self.assertNotIn("refresh_all", source)
+		self.assertNotIn("enqueue_catalogue_health_refresh", source)
+		self.assertNotIn("refresh_all_listings", source)
+		self.assertNotIn("refresh_product", source)
+		self.assertNotIn("refresh_listing", source)

@@ -325,7 +325,7 @@ bench --site <site> execute cetech_pim.services.health.refresh_all
 
 Each rebuild walks products in name order, in pages of 100, using `name > last_processed_name`. Pass `after_name` to `refresh_all` or `refresh_family` to resume after the last completed name. Health writes PIM summary fields and PIM Quality Issue rows only.
 
-`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, media roles, and the built-in quality rules. A release that changes completeness or quality semantics adds its own patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command. The 0.2.0 patch covers the sellable-offer rule. The 0.4.0 patch covers media completeness. Neither patch calls `refresh_all`.
+`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, media roles, and the built-in quality rules. A release that changes completeness or quality semantics adds its own patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command. The 0.2.0 patch covers the sellable-offer rule. The 0.4.0 patch covers media completeness. The 0.6.0 patch fills blank editorial defaults. The 0.7.0 patch sets a blank External Instance outbound mode to Disabled. None of those patches calls `refresh_all`. The 0.6.0 and 0.7.0 patches do not refresh products or listings.
 
 `cetech_pim.patches.v0_2.enqueue_offer_health_refresh` is the one-shot request for the sellable-offer rule introduced in 0.2.0. Frappe runs it once. Later migrates do not.
 
@@ -548,6 +548,91 @@ Donut charts group products by completeness, products by editorial state, listin
 
 List indicators on Product Model and Listing show Approval Stale, Approved, the editorial state, or Incomplete / Ready from the stored readiness fields.
 
+The reviewer and the approver are still separated by role, not by person. A production decision to require a different person for review and approval is available later. Phase 8 does not add that rule.
+
+## Publication contract
+
+Eligibility answers whether a listing may be published later. The publication contract answers what approved catalogue data that listing would carry. It does not send the data.
+
+```text
+Product / SKU / Offer
+        ↓
+Listing
+        ↓
+Readiness
+        ↓
+Editorial approval
+        ↓
+Internal publication eligibility
+        ↓
+Canonical publication contract 1.0
+        ↓
+Immutable Publication Snapshot
+        ↓
+Provider adapter          future
+        ↓
+Network transport         future
+```
+
+The contract version is `1.0`. The app version is separate. A breaking change to the payload must change the contract version on purpose.
+
+### Two lanes
+
+| PIM catalogue lane | ERPNext operational lane |
+| --- | --- |
+| Names, descriptions, benefits, SEO, slug | Selling price, price lists, discounts |
+| Technical attributes | Stock quantity and warehouse availability |
+| PIM categories and applications | Valuation |
+| Media metadata | Tax and accounting |
+| Packaging presentation and PIM logistics | ERP Item weight |
+
+The catalogue snapshot contains the first column only. A future commerce integration combines that snapshot with an ERP operational payload in a separate service. Price and stock are not in contract 1.0, so an inventory or Item Price change does not change the catalogue hash.
+
+### Canonical payload
+
+`build_publication_contract` loads one Listing and the localized content for that listing's locale. It does not substitute en-GH. The envelope is `contract`, `target`, `listing`, `product`, `offer`, `content`, `taxonomy`, `attributes`, `media`, `logistics`, and `erp_reference`.
+
+The target identifies the external system, instance, environment, sales surface, locale, and audiences. Training and production are different instances and surfaces, so they get different payload hashes and different idempotency keys even when the catalogue copy matches. The payload has no base URL and no credentials.
+
+Attributes keep integer, decimal, and boolean types. Zero and false are values. Lists are ordered by family display order, category code, application code, audience code, benefit sort order, or media sort order. Canonical JSON uses UTF-8, sorted object keys, and no incidental whitespace. `payload_hash` is the lowercase SHA-256 of that JSON.
+
+The hash changes when approved catalogue content, the offer presentation, the locale, the audience, or the target changes. It does not change for quality timestamps, workflow comments, the snapshot's generated time, Item Price, stock quantity, or GL activity.
+
+Private Frappe files are described with `is_private` and `export_required`. The file stays private. The payload has no binary, no file URL, and no filesystem path. A future adapter owns the upload.
+
+ERP reference is the item code, stock UOM, offer ERP UOM, and conversion factor. ERP Item weight is operational data and is omitted, so an Item weight edit is not a catalogue change.
+
+### Snapshot, provenance, and idempotency
+
+| Identity | Meaning |
+| --- | --- |
+| Payload hash | The catalogue bytes, including the target |
+| Publication Snapshot | Those bytes captured at one product approved revision and one listing approved revision |
+| Idempotency key | Future transport identity for the instance, listing, contract version, and payload hash |
+| External Entity Mapping | Remote object id after a future create or link, scoped to one instance |
+
+A snapshot is created only when `evaluate_publication_eligibility` is true at that moment. The server rebuilds the payload. A client cannot supply the hash. The row cannot be edited afterwards. PIM Manager can create one. PIM Editor, Reviewer, and Viewer can read it. System Manager can delete a row and still cannot rewrite it.
+
+The same listing, contract version, payload, and approved revisions return the existing snapshot. The same bytes approved again, after a non-catalogue change such as lifecycle status, get a new snapshot and the same hash and idempotency key. The older snapshot remains. It is current only while the eligible payload and both approved revisions still match. `publication_changed` compares hashes only, so that reapproval is not a catalogue change.
+
+There is no Publication report. The snapshot list shows the listing, instance, locale, contract version, payload hash, and generated time. Currentness stays a computed service.
+
+### Preflight, dry run, and the sync log
+
+Preflight reports eligibility, the target, whether an external mapping exists (`Unmapped` or `Mapped`), private media that will need an export, the payload hash, and whether an identical current snapshot exists. Missing mapping does not block the snapshot. Private media is a warning, not a failure.
+
+Dry run runs that preflight, requires eligibility, creates or reuses the snapshot, and writes local sync log rows. It does not resolve a host, open a socket, upload media, write an external id, or change File privacy. It does not change editorial revisions or approvals.
+
+`record_external_identity` writes the existing mapping rules after a future worker has succeeded. The same mapping again is a no-op. A different id for the same internal record, or the same remote id for a different internal record, fails. The text `410` may exist on training and on production.
+
+PIM Sync Log is the local ledger: Preflight, Snapshot Prepared, Snapshot Reused, Identity Recorded, Dry Run, and Validation Failed. Statuses are Prepared, Succeeded, Failed, and Skipped. Succeeded means the local event finished. The log has no Published status. Create, Update, Media Export, Reconcile, and Webhook are reserved on the field for a later worker. This version does not write them. A completed row cannot be edited. Failures store an error code and a short summary, not a remote page or a credential.
+
+### Outbound mode
+
+PIM External Instance has `outbound_mode`: Disabled, Dry Run, or Live. The default is Disabled, including when the environment is Production. Dry Run and Live are labels. No code path transmits, so setting Live does not open a connection. A snapshot can still be prepared while the mode is Disabled or Dry Run. Preparing a payload is not permission to send it.
+
+A future adapter turns the canonical contract into a provider document. Transport stays separate. Adapter code is not chosen from a path stored on a document.
+
 ## Permissions
 
 | Role | Catalogue records (models, SKUs, offers, listings) | Configuration (groups, attributes, families, rules, systems, instances, surfaces, audiences) | Quality issues |
@@ -560,6 +645,8 @@ List indicators on Product Model and Listing show Approval Stale, Approved, the 
 System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles, and none can write Item Group. PIM users receive read access to Item, Brand, UOM, Language, and File so they can link those records. They do not receive File write or File delete.
 
 PIM Editor can classify a product, create localized content, create media assets and placements, create SKU or offer logistics, and create listings. PIM Manager maintains categories, applications, media roles, media requirements, PIM Settings, external systems, instances, surfaces, audiences, and external mappings. Editors and viewers cannot create taxonomy, media-role, or external-configuration records.
+
+PIM Manager can create a Publication Snapshot and cannot edit it. PIM Editor, Reviewer, and Viewer can read snapshots and sync log rows. They cannot create a snapshot or write a sync log row. The application inserts sync log rows. A completed log row cannot be edited.
 
 ## Forbidden operational mutations
 

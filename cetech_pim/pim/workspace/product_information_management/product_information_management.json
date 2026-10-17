@@ -18,7 +18,7 @@
    "label": "Quality Issues by Severity"
   }
  ],
- "content": "[{\"id\": \"card_total_product_models\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Total Product Models\", \"col\": 3}}, {\"id\": \"card_incomplete_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Incomplete Products\", \"col\": 3}}, {\"id\": \"card_base-ready_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Base-Ready Products\", \"col\": 3}}, {\"id\": \"card_products_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Ready for Review\", \"col\": 3}}, {\"id\": \"card_stale_product_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Product Approvals\", \"col\": 3}}, {\"id\": \"card_open_blocking_quality_issues\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Blocking Quality Issues\", \"col\": 3}}, {\"id\": \"card_listings_not_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Not Ready\", \"col\": 3}}, {\"id\": \"card_listings_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready\", \"col\": 3}}, {\"id\": \"card_listings_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready for Review\", \"col\": 3}}, {\"id\": \"card_stale_listing_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Listing Approvals\", \"col\": 3}}, {\"id\": \"chart_products_by_completeness_state\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Products by Completeness State\", \"col\": 6}}, {\"id\": \"chart_products_by_editorial_state\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Products by Editorial State\", \"col\": 6}}, {\"id\": \"chart_listings_by_readiness\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Listings by Readiness\", \"col\": 6}}, {\"id\": \"chart_quality_issues_by_severity\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Quality Issues by Severity\", \"col\": 6}}, {\"id\": \"section_review\", \"type\": \"card\", \"data\": {\"card_name\": \"Review\", \"col\": 4}}, {\"id\": \"section_quality\", \"type\": \"card\", \"data\": {\"card_name\": \"Quality\", \"col\": 4}}, {\"id\": \"section_catalogue\", \"type\": \"card\", \"data\": {\"card_name\": \"Catalogue\", \"col\": 4}}, {\"id\": \"section_classification\", \"type\": \"card\", \"data\": {\"card_name\": \"Classification\", \"col\": 4}}, {\"id\": \"section_content\", \"type\": \"card\", \"data\": {\"card_name\": \"Content\", \"col\": 4}}, {\"id\": \"section_commercial_intent\", \"type\": \"card\", \"data\": {\"card_name\": \"Commercial Intent\", \"col\": 4}}, {\"id\": \"section_integration_configuration\", \"type\": \"card\", \"data\": {\"card_name\": \"Integration Configuration\", \"col\": 4}}, {\"id\": \"section_settings\", \"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}]",
+ "content": "[{\"id\": \"card_total_product_models\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Total Product Models\", \"col\": 3}}, {\"id\": \"card_incomplete_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Incomplete Products\", \"col\": 3}}, {\"id\": \"card_base-ready_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Base-Ready Products\", \"col\": 3}}, {\"id\": \"card_products_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Ready for Review\", \"col\": 3}}, {\"id\": \"card_stale_product_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Product Approvals\", \"col\": 3}}, {\"id\": \"card_open_blocking_quality_issues\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Blocking Quality Issues\", \"col\": 3}}, {\"id\": \"card_listings_not_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Not Ready\", \"col\": 3}}, {\"id\": \"card_listings_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready\", \"col\": 3}}, {\"id\": \"card_listings_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready for Review\", \"col\": 3}}, {\"id\": \"card_stale_listing_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Listing Approvals\", \"col\": 3}}, {\"id\": \"chart_products_by_completeness_state\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Products by Completeness State\", \"col\": 6}}, {\"id\": \"chart_products_by_editorial_state\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Products by Editorial State\", \"col\": 6}}, {\"id\": \"chart_listings_by_readiness\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Listings by Readiness\", \"col\": 6}}, {\"id\": \"chart_quality_issues_by_severity\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Quality Issues by Severity\", \"col\": 6}}, {\"id\": \"section_review\", \"type\": \"card\", \"data\": {\"card_name\": \"Review\", \"col\": 4}}, {\"id\": \"section_quality\", \"type\": \"card\", \"data\": {\"card_name\": \"Quality\", \"col\": 4}}, {\"id\": \"section_catalogue\", \"type\": \"card\", \"data\": {\"card_name\": \"Catalogue\", \"col\": 4}}, {\"id\": \"section_classification\", \"type\": \"card\", \"data\": {\"card_name\": \"Classification\", \"col\": 4}}, {\"id\": \"section_content\", \"type\": \"card\", \"data\": {\"card_name\": \"Content\", \"col\": 4}}, {\"id\": \"section_commercial_intent\", \"type\": \"card\", \"data\": {\"card_name\": \"Commercial Intent\", \"col\": 4}}, {\"id\": \"section_publication\", \"type\": \"card\", \"data\": {\"card_name\": \"Publication\", \"col\": 4}}, {\"id\": \"section_integration_configuration\", \"type\": \"card\", \"data\": {\"card_name\": \"Integration Configuration\", \"col\": 4}}, {\"id\": \"section_settings\", \"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}]",
  "creation": "2026-10-17 00:00:00",
  "docstatus": 0,
  "doctype": "Workspace",
@@ -263,6 +263,34 @@
    "label": "PIM Audience",
    "link_count": 0,
    "link_to": "PIM Audience",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Publication",
+   "link_count": 2,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Publication Snapshot",
+   "link_count": 0,
+   "link_to": "PIM Publication Snapshot",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM Sync Log",
+   "link_count": 0,
+   "link_to": "PIM Sync Log",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"

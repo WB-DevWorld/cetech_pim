@@ -85,6 +85,9 @@ def validate_external_system(doc):
 	doc.system_name = doc.system_name.strip()
 
 
+OUTBOUND_MODES = ("Disabled", "Dry Run", "Live")
+
+
 def validate_external_instance(doc):
 	_require_code(doc.instance_code, "Instance Code", "woo_training")
 	if not (doc.instance_name or "").strip():
@@ -93,6 +96,10 @@ def validate_external_instance(doc):
 		frappe.throw(_("External System is required."), frappe.ValidationError)
 	if doc.environment not in ENVIRONMENTS:
 		frappe.throw(_("Environment must be Development, Staging, or Production."), frappe.ValidationError)
+	if not doc.outbound_mode:
+		doc.outbound_mode = "Disabled"
+	if doc.outbound_mode not in OUTBOUND_MODES:
+		frappe.throw(_("Outbound Mode must be Disabled, Dry Run, or Live."), frappe.ValidationError)
 	doc.base_url = normalize_base_url(doc.base_url)
 	doc.instance_name = doc.instance_name.strip()
 	_reject_newly_enabled_on_disabled_system(doc)
