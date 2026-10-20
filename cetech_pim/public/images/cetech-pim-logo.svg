@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CETECH PIM">
+  <rect width="64" height="64" rx="12" fill="#1F4E79"/>
+  <rect x="14" y="16" width="36" height="8" rx="2" fill="#F4F7FB"/>
+  <rect x="14" y="28" width="24" height="6" rx="2" fill="#8FB8D6"/>
+  <rect x="14" y="38" width="30" height="6" rx="2" fill="#8FB8D6"/>
+</svg>

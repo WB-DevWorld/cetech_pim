@@ -11,16 +11,19 @@ app_license = "mit"
 # HRMS is a sibling application on the CETECH site and must not be required here.
 required_apps = ["erpnext"]
 
-# Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "cetech_pim",
-# 		"logo": "/assets/cetech_pim/logo.png",
-# 		"title": "CETECH PIM",
-# 		"route": "/cetech_pim",
-# 		"has_permission": "cetech_pim.api.permission.has_app_permission",
-# 	}
-# ]
+# Apps screen. The route is the existing Product Information Management workspace.
+app_logo_url = "/assets/cetech_pim/images/cetech-pim-logo.svg"
+app_home = "/desk/product-information-management"
+
+add_to_apps_screen = [
+	{
+		"name": app_name,
+		"logo": app_logo_url,
+		"title": app_title,
+		"route": app_home,
+		"has_permission": "cetech_pim.permissions.has_app_permission",
+	}
+]
 
 # Includes in <head>
 # ------------------

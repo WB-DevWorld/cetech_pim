@@ -54,6 +54,12 @@ HRMS is a sibling app on the future CETECH site (`frappe`, `erpnext`, `hrms`, `c
 required_apps = ["erpnext"]
 ```
 
+## Apps screen
+
+Candidate 0.8.1 adds one launcher entry for the existing Product Information Management workspace. The apps-screen route and `app_home` are `/desk/product-information-management`. The workspace document is not replaced.
+
+A System User sees the entry only when that workspace is visible to them. Guest, Website Users, and users who have blocked the PIM module do not get a route. The installed preview remains on 0.8.0 until a later image is built from this candidate.
+
 ## Requirements
 
 Verified on 16 October 2026 against the current v16 release line:

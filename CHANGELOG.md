@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1 — 2026-10-20
+
+Apps-screen launcher for the existing Product Information Management workspace.
+
+- The desk apps screen can show one CETECH PIM entry. Its route and `app_home` are `/desk/product-information-management`. The workspace, its cards, and its reports are unchanged.
+- The logo is a local SVG at `cetech_pim/public/images/cetech-pim-logo.svg`. It is an app mark for the launcher, not an approved brand lockup.
+- The launcher follows the workspace. A System User who can see that workspace, including Administrator and System Manager, gets the entry. Guest, Website Users, users without a workspace role, and users who have blocked the PIM module do not get a usable route. No DocPerm, workflow, or schema change is included.
+
+Not in this release: a new preview image, WooCommerce REST, webhooks, credentials, media upload, price sync, stock sync, order sync, customer sync, POS integration, Google Merchant, Meta, Jumia, Amazon, legacy migration, deployment, and Ghana payroll.
+
 ## 0.8.0 — 2026-10-17
 
 Offline WooCommerce provider model. A snapshot becomes a desired catalogue plan. Nothing is sent.
