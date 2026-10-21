@@ -16,7 +16,11 @@ from frappe.utils import now
 from cetech_pim.publication.canonical import canonical_json, payload_hash
 from cetech_pim.publication.contract import assert_no_secrets
 from cetech_pim.publication.woocommerce import CAPTURE_CONTRACT
-from cetech_pim.publication.woocommerce.plan import collect_woocommerce_specification
+from cetech_pim.publication.woocommerce.plan import (
+	collect_woocommerce_specification,
+	snapshot_metadata_readable,
+	snapshot_permission_row,
+)
 from cetech_pim.publication.woocommerce.transform import WooCommerceAdapter
 
 CREATE_ROLES = frozenset({"PIM Manager", "System Manager"})
@@ -89,7 +93,6 @@ def seal_plan_snapshot(doc):
 
 def build_capture_values(profile_name):
 	"""Collect twice and refuse a capture when the two reads disagree."""
-	_require_sources_before_collect(profile_name)
 	first = collect_woocommerce_specification(profile_name)
 	second = collect_woocommerce_specification(profile_name)
 	plan = WooCommerceAdapter().to_provider_plan(first["spec"])
@@ -190,16 +193,9 @@ def get_permission_query_conditions(user):
 		if not restricted:
 			return "1=0"
 		clauses.append(_name_clause("woocommerce_profile", restricted))
-	sources = _restricted_documents(user, "PIM Publication Snapshot")
-	if sources is not None:
-		if not sources:
-			return "1=0"
-		escaped = ", ".join(frappe.db.escape(name) for name in sorted(sources))
-		clauses.append(
-			"not exists (select 1 from `tabPIM WooCommerce Plan Snapshot Source` source_row "
-			f"where source_row.parent = `tab{DOCTYPE}`.name "
-			f"and ifnull(source_row.publication_snapshot, '') not in ({escaped}))"
-		)
+	sources = _native_snapshot_clause(user)
+	if sources:
+		clauses.append(sources)
 	return " and ".join(clauses)
 
 
@@ -240,39 +236,35 @@ def _with_plan(manifest, plan):
 	return sealed
 
 
-def _require_sources_before_collect(profile_name):
-	"""Resolve snapshot names without loading their payloads, then authorize them."""
-	names = _latest_snapshot_names(profile_name)
+def _native_snapshot_clause(user):
+	"""Require every stored source to satisfy native snapshot permissions."""
+	from frappe.model.db_query import DatabaseQuery
+
+	condition = DatabaseQuery("PIM Publication Snapshot", user=user).build_match_conditions()
+	if not condition:
+		return ""
+	return (
+		"not exists (select 1 from `tabPIM WooCommerce Plan Snapshot Source` source_row "
+		f"where source_row.parent = `tab{DOCTYPE}`.name "
+		"and ifnull(source_row.publication_snapshot, '') != '' "
+		f"and source_row.publication_snapshot not in (select `name` from `tabPIM Publication Snapshot` "
+		f"where {condition}))"
+	)
+
+
+def _source_block(user, names):
+	"""Return a safe reason when source identities are missing or unreadable."""
 	if not names or any(not name for name in names):
-		frappe.throw(
-			_("This WooCommerce profile cannot be captured for review."),
-			frappe.ValidationError,
-		)
-	block = _source_block(frappe.session.user, names)
-	if block == "source_unreadable":
-		frappe.throw(_("You cannot read a source publication snapshot."), frappe.PermissionError)
-	if block:
-		frappe.throw(
-			_("This WooCommerce profile cannot be captured for review."),
-			frappe.ValidationError,
-		)
-
-
-def _latest_snapshot_names(profile_name):
-	profile = frappe.get_doc("PIM WooCommerce Publication Profile", profile_name)
-	names = []
-	for row in sorted(profile.participating_listings or [], key=lambda item: item.listing or ""):
-		if not row.listing:
-			continue
-		names.append(
-			frappe.db.get_value(
-				"PIM Publication Snapshot",
-				{"listing": row.listing},
-				"name",
-				order_by="generated_on desc, name desc",
-			)
-		)
-	return names
+		return "source_unreadable"
+	if user != "Administrator" and not frappe.has_permission("PIM Publication Snapshot", "read", user=user):
+		return "source_unreadable"
+	for name in names:
+		row = snapshot_permission_row(name)
+		if not row:
+			return "dependency_missing"
+		if not snapshot_metadata_readable(row, user=user):
+			return "source_unreadable"
+	return None
 
 
 def _source_names(doc):
@@ -298,21 +290,6 @@ def _source_names_for_parent(name):
 		pluck="publication_snapshot",
 		order_by="idx asc",
 	)
-
-
-def _source_block(user, names):
-	"""Return a safe reason when source identities are missing or unreadable."""
-	if not names or any(not name for name in names):
-		return "source_unreadable"
-	if user != "Administrator" and not frappe.has_permission("PIM Publication Snapshot", "read", user=user):
-		return "source_unreadable"
-	for name in names:
-		if not frappe.db.exists("PIM Publication Snapshot", name):
-			return "dependency_missing"
-	restricted = _restricted_documents(user, "PIM Publication Snapshot")
-	if restricted is not None and any(name not in restricted for name in names):
-		return "source_unreadable"
-	return None
 
 
 def _source_rows(manifest):
@@ -371,20 +348,32 @@ def _reject_secret_target(manifest):
 
 
 def _unsafe_target_url(value):
-	"""True for userinfo, query, fragment, or other noncanonical stored base URLs."""
+	"""True unless the value is blank or a canonical credential-free http(s) URL."""
 	if value is None or value == "":
 		return False
 	text = str(value)
-	if text.strip() != text or any(mark in text for mark in ("?", "#", "\\")):
+	if any(character.isspace() for character in text) or any(mark in text for mark in ("?", "#", "\\", "@")):
 		return True
-	parts = urlsplit(text)
-	return bool(parts.username or parts.password or parts.query or parts.fragment)
+	try:
+		parts = urlsplit(text)
+		hostname = parts.hostname
+		port = parts.port
+	except ValueError:
+		return True
+	if parts.scheme not in {"http", "https"} or not hostname:
+		return True
+	if parts.username or parts.password or parts.query or parts.fragment:
+		return True
+	if port is not None and not 1 <= port <= 65535:
+		return True
+	return False
 
 
 def _assert_snapshot_reads(manifest):
 	for row in manifest.get("snapshots") or []:
 		name = row.get("name")
-		if name and not frappe.has_permission("PIM Publication Snapshot", "read", doc=name):
+		meta = snapshot_permission_row(name) if name else None
+		if not meta or not snapshot_metadata_readable(meta):
 			frappe.throw(_("You cannot read a source publication snapshot."), frappe.PermissionError)
 
 

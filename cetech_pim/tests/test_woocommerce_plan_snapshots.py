@@ -533,6 +533,156 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 		self.assertTrue(evaluate_woocommerce_plan_currentness(fresh)["current"])
 		self.assertIn("/shop", frappe.db.get_value(DOCTYPE, fresh, "material_manifest"))
 
+	def test_later_denied_snapshot_is_refused_before_its_payload_is_read(self):
+		helper = self._helper()
+		built = helper._approved("later", "Later Pump")
+		control = helper._approved("laterok", "Later Control Pump")
+		profile = helper._profile(built, "Simple", [built["listing"].name])
+		control_profile = helper._profile(control, "Simple", [control["listing"].name])
+		captured = capture_woocommerce_plan(profile.name)
+		control_capture = capture_woocommerce_plan(control_profile.name)
+		snapshot_a = frappe.db.get_value(
+			"PIM WooCommerce Plan Snapshot Source", {"parent": captured}, "publication_snapshot"
+		)
+		control_snapshot = frappe.db.get_value(
+			"PIM WooCommerce Plan Snapshot Source", {"parent": control_capture}, "publication_snapshot"
+		)
+		self._act_reopen(helper, built)
+		model = frappe.get_doc("PIM Product Model", built["model"].name)
+		model.lifecycle_status = "Discontinued"
+		model.save()
+		helper._approve(model, built["editor"], built["reviewer"], built["manager"])
+		later = prepare_publication_snapshot(built["listing"].name)
+		self.assertNotEqual(later.name, snapshot_a)
+		marker = "PAYLOADMARKER"
+		frappe.db.set_value(
+			"PIM Publication Snapshot",
+			later.name,
+			"canonical_payload",
+			marker,
+			update_modified=False,
+		)
+		viewer = make_user("woo.later.viewer@example.com", "PIM Viewer")
+		self._limit_snapshots(viewer.name, snapshot_a)
+		self._limit_snapshots(viewer.name, control_snapshot)
+		frappe.set_user(viewer.name)
+		try:
+			self.assertTrue(
+				frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile.name)
+			)
+			refused, loaded = self._guard_snapshot_payload(lambda: evaluate_woocommerce_plan_currentness(captured))
+			self.assertEqual(refused, {"current": False, "reasons": ["source_unreadable"]})
+			self.assertEqual(loaded, {"snapshots": 0, "payload_sql": 0})
+			self.assertNotIn(marker, frappe.as_json(refused))
+			self.assertTrue(evaluate_woocommerce_plan_currentness(control_capture)["current"])
+		finally:
+			frappe.set_user("Administrator")
+		manager = built["manager"]
+		self._limit_snapshots(manager.name, snapshot_a)
+		self._limit_snapshots(manager.name, control_snapshot)
+		before = frappe.db.count(DOCTYPE)
+		frappe.set_user(manager.name)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				self._guard_snapshot_payload(lambda: capture_woocommerce_plan(profile.name))
+			self.assertEqual(self._payload_guard, {"snapshots": 0, "payload_sql": 0})
+			with self.assertRaises(frappe.PermissionError):
+				self._guard_snapshot_payload(
+					lambda: frappe.get_doc({"doctype": DOCTYPE, "woocommerce_profile": profile.name}).insert()
+				)
+			self.assertEqual(self._payload_guard, {"snapshots": 0, "payload_sql": 0})
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count(DOCTYPE), before)
+
+	def test_offer_permission_on_snapshots_hides_the_capture(self):
+		helper = self._helper()
+		first = helper._approved("offera", "Offer A Pump")
+		second = helper._approved("offerb", "Offer B Pump")
+		profile_a = helper._profile(first, "Simple", [first["listing"].name])
+		profile_b = helper._profile(second, "Simple", [second["listing"].name])
+		capture_a = capture_woocommerce_plan(profile_a.name)
+		capture_b = capture_woocommerce_plan(profile_b.name)
+		viewer = make_user("woo.offer.viewer@example.com", "PIM Viewer")
+		self._limit_offer_on_snapshots(viewer.name, first["offer"].name)
+		frappe.set_user(viewer.name)
+		try:
+			self.assertTrue(
+				frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile_b.name)
+			)
+			visible = [row.name for row in frappe.get_list(DOCTYPE, fields=["name", "provider_plan"])]
+			self.assertIn(capture_a, visible)
+			self.assertNotIn(capture_b, visible)
+			from frappe.desk.form.load import getdoc
+			from frappe.model.db_query import DatabaseQuery
+
+			getdoc(DOCTYPE, capture_a)
+			with self.assertRaises(frappe.PermissionError):
+				getdoc(DOCTYPE, capture_b)
+			exported = [row.name for row in DatabaseQuery(DOCTYPE).execute(fields=["name", "provider_plan"])]
+			self.assertIn(capture_a, exported)
+			self.assertNotIn(capture_b, exported)
+			refused, loaded = self._guard_snapshot_payload(
+				lambda: evaluate_woocommerce_plan_currentness(capture_b)
+			)
+			self.assertEqual(refused, {"current": False, "reasons": ["source_unreadable"]})
+			self.assertEqual(loaded, {"snapshots": 0, "payload_sql": 0})
+			self.assertTrue(evaluate_woocommerce_plan_currentness(capture_a)["current"])
+		finally:
+			frappe.set_user("Administrator")
+		manager = first["manager"]
+		self._limit_offer_on_snapshots(manager.name, first["offer"].name)
+		before = frappe.db.count(DOCTYPE)
+		frappe.set_user(manager.name)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				capture_woocommerce_plan(profile_b.name)
+			with self.assertRaises(frappe.PermissionError):
+				frappe.get_doc({"doctype": DOCTYPE, "woocommerce_profile": profile_b.name}).insert()
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count(DOCTYPE), before)
+
+	def test_malformed_target_urls_fail_closed(self):
+		helper = self._helper()
+		built = helper._approved("malurl", "Malformed URL Pump")
+		profile = helper._profile(built, "Simple", [built["listing"].name])
+		name = capture_woocommerce_plan(profile.name)
+		unsafe = (
+			"not-a-url",
+			"ftp://staging.example.test/path",
+			"https:///shop",
+			"https://[gggg]/shop",
+			"https://[::1",
+			"https://staging.example.test:99999/shop",
+		)
+		for value in unsafe:
+			frappe.db.set_value(
+				"PIM External Instance", built["instance"].name, "base_url", value, update_modified=False
+			)
+			before = frappe.db.count(DOCTYPE)
+			with self.assertRaises(validation_errors()) as caught:
+				capture_woocommerce_plan(profile.name)
+			self.assertNotIn(value, str(caught.exception))
+			self.assertEqual(frappe.db.count(DOCTYPE), before)
+			current = evaluate_woocommerce_plan_currentness(name)
+			self.assertFalse(current["current"])
+			self.assertEqual(current["reasons"], ["secret_rejected"])
+			self.assertNotIn(value, frappe.as_json(current))
+		http_name = None
+		for value in ("http://staging.example.test/shop", ""):
+			frappe.db.set_value(
+				"PIM External Instance", built["instance"].name, "base_url", value, update_modified=False
+			)
+			fresh = capture_woocommerce_plan(profile.name)
+			self.assertNotEqual(fresh, name)
+			self.assertTrue(evaluate_woocommerce_plan_currentness(fresh)["current"])
+			if value:
+				http_name = fresh
+				self.assertIn(value, frappe.db.get_value(DOCTYPE, fresh, "material_manifest"))
+			name = fresh
+		self.assertTrue(http_name)
+
 	def _limit_snapshots(self, user, snapshot):
 		frappe.get_doc(
 			{
@@ -543,6 +693,47 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 				"apply_to_all_doctypes": 0,
 			}
 		).insert(ignore_permissions=True)
+
+	def _limit_offer_on_snapshots(self, user, offer):
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "PIM Sellable Offer",
+				"for_value": offer,
+				"applicable_for": "PIM Publication Snapshot",
+				"apply_to_all_doctypes": 0,
+			}
+		).insert(ignore_permissions=True)
+
+	def _guard_snapshot_payload(self, fn):
+		loaded = {"snapshots": 0, "payload_sql": 0}
+		original_doc = frappe.get_doc
+		original_lazy = frappe.get_lazy_doc
+		original_sql = frappe.db.sql
+
+		def guard_doc(*args, **kwargs):
+			doctype = args[0] if args else kwargs.get("doctype")
+			if doctype == "PIM Publication Snapshot":
+				loaded["snapshots"] += 1
+			return original_doc(*args, **kwargs)
+
+		def guard_lazy(doctype, *args, **kwargs):
+			if doctype == "PIM Publication Snapshot":
+				loaded["snapshots"] += 1
+			return original_lazy(doctype, *args, **kwargs)
+
+		def guard_sql(query, *args, **kwargs):
+			text = str(query).lower().replace("`", "")
+			if "tabpim publication snapshot" in text and ("canonical_payload" in text or "select *" in text):
+				loaded["payload_sql"] += 1
+			return original_sql(query, *args, **kwargs)
+
+		self._payload_guard = loaded
+		with patch("frappe.get_doc", side_effect=guard_doc):
+			with patch("frappe.get_lazy_doc", side_effect=guard_lazy):
+				with patch.object(frappe.db, "sql", side_effect=guard_sql):
+					return fn(), loaded
 
 	def test_capture_and_currentness_leave_operational_records_unchanged(self):
 		helper = self._helper()

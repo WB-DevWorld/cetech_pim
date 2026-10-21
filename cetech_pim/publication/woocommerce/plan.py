@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 
 from cetech_pim.publication import CONTRACT_VERSION
-from cetech_pim.publication.snapshots import latest_snapshot, snapshot_is_current
+from cetech_pim.publication.snapshots import snapshot_is_current
 from cetech_pim.publication.sync_log import append_sync_log
 from cetech_pim.publication.woocommerce import CAPTURE_CONTRACT
 from cetech_pim.publication.woocommerce.transform import WooCommerceAdapter
@@ -58,7 +58,7 @@ def collect_woocommerce_specification(profile_name):
 	for row in sorted(profile.participating_listings or [], key=lambda item: item.listing or ""):
 		if not row.listing:
 			continue
-		latest = latest_snapshot(row.listing)
+		latest = _authorized_latest_snapshot(row.listing)
 		current = bool(latest and snapshot_is_current(latest))
 		payload = None
 		if latest and latest.canonical_payload:
@@ -220,6 +220,58 @@ def _mapping_bundle(profile, snapshots):
 			selections.append(selection)
 	selections.sort(key=lambda item: (item["purpose"], item["source_code"], item["external_entity_type"]))
 	return selections, {"categories": categories, "media": media, "listings": listings, "products": products}
+
+
+def _authorized_latest_snapshot(listing):
+	"""Select the latest snapshot and authorize that same document before reading its payload."""
+	row = _snapshot_permission_row({"listing": listing}, order_by="generated_on desc, name desc")
+	if not row:
+		return None
+	if not snapshot_metadata_readable(row):
+		frappe.throw(_("You cannot read a source publication snapshot."), frappe.PermissionError)
+	return frappe.get_doc("PIM Publication Snapshot", row.name)
+
+
+def snapshot_permission_row(name):
+	"""Return permission metadata for one snapshot, without its canonical payload."""
+	return _snapshot_permission_row(name)
+
+
+def snapshot_metadata_readable(row, user=None):
+	"""Apply native snapshot permissions to metadata already loaded for this read."""
+	user = user or frappe.session.user
+	if user == "Administrator":
+		return True
+	document = frappe.get_doc({"doctype": "PIM Publication Snapshot", **row})
+	return bool(
+		frappe.permissions.has_permission(
+			"PIM Publication Snapshot",
+			"read",
+			doc=document,
+			user=user,
+			print_logs=False,
+		)
+	)
+
+
+def _snapshot_permission_fields():
+	meta = frappe.get_meta("PIM Publication Snapshot")
+	fields = ["name", "owner"]
+	for df in meta.get_link_fields():
+		if df.ignore_user_permissions or df.fieldname in fields:
+			continue
+		fields.append(df.fieldname)
+	return fields
+
+
+def _snapshot_permission_row(filters, order_by=None):
+	return frappe.db.get_value(
+		"PIM Publication Snapshot",
+		filters,
+		_snapshot_permission_fields(),
+		order_by=order_by,
+		as_dict=True,
+	)
 
 
 def _target_manifest(profile):
