@@ -48,7 +48,8 @@ add_to_apps_screen = [
 
 # include js in doctype views
 doctype_js = {
-	"PIM WooCommerce Publication Profile": "public/js/woocommerce_publication_profile.js"
+	"PIM WooCommerce Publication Profile": "public/js/woocommerce_publication_profile.js",
+	"PIM WooCommerce Plan Snapshot": "public/js/woocommerce_plan_snapshot.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}

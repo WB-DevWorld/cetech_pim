@@ -1,0 +1,402 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const review = require("../../public/js/woocommerce_plan_snapshot.js");
+
+const APP_ROOT = path.resolve(__dirname, "..", "..");
+const MARKER = "TRACEBACK_MARKER_DO_NOT_SHOW";
+
+function createDocument() {
+	function matches(node, selector) {
+		const attr = /\[data-plan-review="([^"]+)"\]/.exec(selector);
+		return Boolean(attr && node.attributes["data-plan-review"] === attr[1]);
+	}
+	class Node {
+		constructor(tag) {
+			this.tagName = String(tag).toUpperCase();
+			this.children = [];
+			this.attributes = {};
+			this.listeners = {};
+			this.parent = null;
+			this._text = "";
+		}
+		set textContent(value) {
+			this._text = value == null ? "" : String(value);
+			this.children = [];
+		}
+		get textContent() {
+			return this._text + this.children.map(function (child) { return child.textContent; }).join("");
+		}
+		get firstChild() {
+			return this.children[0] || null;
+		}
+		set innerHTML(_value) {
+			throw new Error("innerHTML is not used for captured text");
+		}
+		setAttribute(name, value) {
+			if (name === "href" || name === "src") {
+				throw new Error("executable link");
+			}
+			this.attributes[name] = String(value);
+		}
+		appendChild(child) {
+			child.parent = this;
+			this.children.push(child);
+			return child;
+		}
+		removeChild(child) {
+			const index = this.children.indexOf(child);
+			if (index >= 0) {
+				this.children.splice(index, 1);
+			}
+			child.parent = null;
+			return child;
+		}
+		addEventListener(type, handler) {
+			this.listeners[type] = this.listeners[type] || [];
+			this.listeners[type].push(handler);
+		}
+		click() {
+			(this.listeners.click || []).forEach(function (handler) { handler(); });
+		}
+		querySelector(selector) {
+			const found = [];
+			walk(this, found);
+			return found.find(function (node) { return matches(node, selector); }) || null;
+		}
+	}
+	function walk(node, found) {
+		node.children.forEach(function (child) {
+			found.push(child);
+			walk(child, found);
+		});
+	}
+	return {
+		createElement(tag) {
+			return new Node(tag);
+		},
+		walk: walk,
+	};
+}
+
+function valueFor(section, label) {
+	const terms = [];
+	section.children.filter(function (node) { return node.tagName === "DL"; }).forEach(function (list) {
+		list.children.forEach(function (child) { terms.push(child); });
+	});
+	for (let index = 0; index < terms.length; index += 1) {
+		if (terms[index].tagName === "DT" && terms[index].textContent === label) {
+			return terms[index + 1].textContent;
+		}
+	}
+	throw new Error("Missing fact " + label);
+}
+
+function tags(section) {
+	const found = [];
+	(function visit(node) {
+		found.push(node.tagName);
+		Object.keys(node.attributes).forEach(function (name) {
+			if (name === "href" || name === "src") {
+				found.push(name);
+			}
+		});
+		node.children.forEach(visit);
+	})(section);
+	return found;
+}
+
+function statusText(view) {
+	return view.element.querySelector('[data-plan-review="status"]').textContent;
+}
+
+function reasonText(view) {
+	return view.element.querySelector('[data-plan-review="reasons"]').textContent;
+}
+
+function plan(overrides) {
+	return Object.assign(
+		{
+			blocking_dependencies: [{ message: "Category CAT-1 has no WooCommerce category id on this instance." }],
+			remote_verified: false,
+			transportable: false,
+			unresolved_dependencies: [{ dependency_type: "media", message: "Media MEDIA-1 is not mapped." }],
+			variations: [],
+			warnings: ["Check the recorded locale copy."],
+			target: { environment: "Training" },
+		},
+		overrides
+	);
+}
+
+function manifest(listings) {
+	return {
+		profile: {
+			name: "PIM-WOO-00001",
+			participating_listings: listings,
+		},
+		target: {
+			instance: { name: "WOO-TRAINING", environment: "Training" },
+			surface: { name: "TRAINING-WEB" },
+		},
+	};
+}
+
+function capture(overrides) {
+	const listings = overrides.listings || ["LIST-1"];
+	const storedPlan = overrides.plan === undefined ? plan() : overrides.plan;
+	const storedManifest = overrides.manifest === undefined ? manifest(listings) : overrides.manifest;
+	return Object.assign(
+		{
+			name: "PIM-WPLAN-00001",
+			woocommerce_profile: "PIM-WOO-00001",
+			product_model: "PUMP-A",
+			locale: "en-GB",
+			topology: "Simple",
+			external_instance: "WOO-TRAINING",
+			sales_surface: "TRAINING-WEB",
+			captured_by: "reviewer@example.com",
+			captured_on: "2026-10-21 12:00:00",
+			provider_plan: storedPlan == null ? storedPlan : JSON.stringify(storedPlan),
+			material_manifest: storedManifest == null ? storedManifest : JSON.stringify(storedManifest),
+		},
+		overrides.doc || {}
+	);
+}
+
+function harness() {
+	const documentRef = createDocument();
+	const calls = [];
+	const routes = [];
+	const buttons = [];
+	const requests = [];
+	return {
+		document: documentRef,
+		calls: calls,
+		routes: routes,
+		buttons: buttons,
+		requests: requests,
+		session: { active: null },
+		call(options) {
+			calls.push(options);
+		},
+		setRoute() {
+			routes.push(Array.from(arguments));
+		},
+		request(url) {
+			requests.push(url);
+			throw new Error("external request");
+		},
+		addSection() {},
+		addButton(label, group, handler) {
+			const button = documentRef.createElement("button");
+			button.setAttribute("type", "button");
+			button.textContent = label;
+			button.addEventListener("click", handler);
+			buttons.push({ label: label, group: group, button: button });
+		},
+	};
+}
+
+function mount(doc, services) {
+	return review.mount({ doc: doc }, services);
+}
+
+test("simple and variable captures render recorded facts and keep review wording", function () {
+	const services = harness();
+	const simpleDoc = capture({ listings: ["LIST-1"] });
+	const simple = mount(simpleDoc, services);
+	assert.equal(simple.element.textContent.includes(review.BANNER), true);
+	assert.equal(valueFor(simple.element, "Profile"), "PIM-WOO-00001");
+	assert.equal(valueFor(simple.element, "Product"), "PUMP-A");
+	assert.equal(valueFor(simple.element, "Locale"), "en-GB");
+	assert.equal(valueFor(simple.element, "Instance"), "WOO-TRAINING");
+	assert.equal(valueFor(simple.element, "Environment"), "Training");
+	assert.equal(valueFor(simple.element, "Surface"), "TRAINING-WEB");
+	assert.equal(valueFor(simple.element, "Topology"), "Simple");
+	assert.equal(valueFor(simple.element, "Participating listings"), "LIST-1");
+	assert.equal(valueFor(simple.element, "Variation count"), "0");
+	assert.equal(valueFor(simple.element, "Captured by"), "reviewer@example.com");
+	assert.equal(valueFor(simple.element, "Captured on"), "2026-10-21 12:00:00");
+	assert.equal(simple.element.textContent.includes("Category CAT-1"), true);
+	assert.equal(simple.element.textContent.includes("Media MEDIA-1"), true);
+	assert.equal(simple.element.textContent.includes("Check the recorded locale copy."), true);
+	assert.equal(simple.element.textContent.includes("Recorded remote verified: No."), true);
+	assert.equal(simple.element.textContent.includes("Recorded transportable flag: No."), true);
+	assert.equal(simple.element.textContent.includes("ready to publish"), true);
+	assert.equal(simple.element.textContent.includes("Technical capture"), true);
+	assert.equal(statusText(simple), review.STATUS.not_checked);
+
+	const variablePlan = plan({
+		variations: [{ listing: "LIST-1" }, { listing: "LIST-2" }],
+		transportable: true,
+		warnings: [],
+	});
+	const variable = mount(
+		capture({
+			listings: ["LIST-1", "LIST-2"],
+			plan: variablePlan,
+			doc: { name: "PIM-WPLAN-00002", topology: "Variable" },
+		}),
+		services
+	);
+	assert.equal(valueFor(variable.element, "Topology"), "Variable");
+	assert.equal(valueFor(variable.element, "Participating listings"), "LIST-1LIST-2");
+	assert.equal(valueFor(variable.element, "Variation count"), "2");
+	assert.equal(variable.element.textContent.includes("Recorded transportable flag: Yes."), true);
+	assert.equal(variable.element.textContent.includes(review.BANNER), true);
+	assert.equal(JSON.stringify(simpleDoc), JSON.stringify(capture({ listings: ["LIST-1"] })));
+});
+
+test("missing and malformed stored JSON stay inert and do not invent counts", function () {
+	const services = harness();
+	const doc = capture({
+		plan: null,
+		manifest: null,
+		doc: {
+			provider_plan: "{not-json<script>",
+			material_manifest: "<img src='https://evil.test/a.png'>",
+			product_model: "",
+			locale: null,
+		},
+	});
+	const before = JSON.stringify(doc);
+	const view = mount(doc, services);
+	assert.equal(view.element.textContent.includes("Stored plan details are unavailable."), true);
+	assert.equal(view.element.textContent.includes("Stored manifest details are unavailable."), true);
+	assert.equal(valueFor(view.element, "Product"), "Not recorded");
+	assert.equal(valueFor(view.element, "Locale"), "Not recorded");
+	assert.equal(valueFor(view.element, "Participating listings"), "Not recorded");
+	assert.equal(valueFor(view.element, "Variation count"), "Not recorded");
+	assert.equal(view.element.textContent.includes("Not recorded"), true);
+	assert.equal(tags(view.element).includes("SCRIPT"), false);
+	assert.equal(tags(view.element).includes("IMG"), false);
+	assert.equal(JSON.stringify(doc), before);
+	assert.equal(services.requests.length, 0);
+	assert.equal(services.calls.length, 0);
+});
+
+test("captured markup and addresses render as text without a request or executable link", function () {
+	const hostile = "<img src=\"https://evil.test/a.png\" onerror=\"alert(1)\"><a href=\"https://evil.test/go\">open</a><script>alert(1)</script>";
+	const services = harness();
+	const view = mount(
+		capture({
+			plan: plan({
+				warnings: [hostile],
+				blocking_dependencies: [{ message: hostile }],
+			}),
+			manifest: {
+				profile: { participating_listings: ["LIST-1"] },
+				target: { instance: { environment: "https://shop.example/secret-path" } },
+			},
+			doc: { product_model: hostile },
+		}),
+		services
+	);
+	const seen = tags(view.element);
+	assert.equal(seen.includes("IMG"), false);
+	assert.equal(seen.includes("A"), false);
+	assert.equal(seen.includes("SCRIPT"), false);
+	assert.equal(seen.includes("href"), false);
+	assert.equal(seen.includes("src"), false);
+	assert.equal(view.element.textContent.includes(hostile), true);
+	assert.equal(view.element.textContent.includes("https://shop.example/secret-path"), true);
+	assert.equal(services.requests.length, 0);
+	assert.equal(services.calls.length, 0);
+});
+
+test("check currentness uses only the accepted method and clears a positive result on failure", function () {
+	const services = harness();
+	const doc = capture({});
+	const before = JSON.stringify(doc);
+	const view = mount(doc, services);
+	const sectionButton = view.element.querySelector('[data-plan-review="check"]');
+	assert.equal(sectionButton.attributes.type, "button");
+	sectionButton.click();
+	sectionButton.click();
+	assert.equal(services.calls.length, 1);
+	assert.equal(services.calls[0].method, review.CURRENTNESS_METHOD);
+	assert.deepEqual(services.calls[0].args, { capture_name: "PIM-WPLAN-00001" });
+	assert.equal(statusText(view), review.STATUS.checking);
+	services.calls[0].callback({ message: { current: true, reasons: [] } });
+	assert.equal(statusText(view), review.STATUS.matches);
+	assert.equal(view.element.textContent.includes("not approval"), true);
+	view.check();
+	assert.equal(services.calls.length, 2);
+	assert.equal(statusText(view), review.STATUS.checking);
+	assert.equal(reasonText(view).includes("not approval"), false);
+	services.calls[0].callback({ message: { current: true, reasons: [] } });
+	assert.equal(statusText(view), review.STATUS.checking);
+	services.calls[1].callback({ exc: "Traceback " + MARKER, message: { current: true, reasons: [] } });
+	assert.equal(statusText(view), review.STATUS.unable);
+	assert.equal(view.element.textContent.includes(review.STATUS.matches), false);
+	assert.equal(view.element.textContent.includes(MARKER), false);
+	view.check();
+	services.calls[2].error({ message: MARKER, stack: MARKER });
+	assert.equal(statusText(view), review.STATUS.unable);
+	assert.equal(view.element.textContent.includes(MARKER), false);
+	view.check();
+	services.calls[3].callback({
+		message: { current: false, reasons: ["plan_changed", "<script>alert(1)</script>"] },
+	});
+	assert.equal(statusText(view), review.STATUS.needs_capture);
+	assert.equal(reasonText(view).includes("provider plan no longer matches"), true);
+	assert.equal(reasonText(view).includes("Another difference was reported."), true);
+	assert.equal(tags(view.element).includes("SCRIPT"), false);
+	assert.equal(services.calls.every(function (call) { return call.method === review.CURRENTNESS_METHOD; }), true);
+	assert.equal(services.requests.length, 0);
+	assert.equal(services.routes.length, 0);
+	assert.equal(JSON.stringify(doc), before);
+});
+
+test("a later mount ignores an older response and starts unchecked", function () {
+	const services = harness();
+	const first = mount(capture({}), services);
+	first.check();
+	const stale = services.calls[0];
+	const secondDoc = capture({ doc: { name: "PIM-WPLAN-00009" } });
+	const second = mount(secondDoc, services);
+	stale.callback({ message: { current: true, reasons: [] } });
+	assert.equal(statusText(second), review.STATUS.not_checked);
+	assert.equal(second.element.textContent.includes(review.STATUS.matches), false);
+	assert.equal(services.calls.length, 1);
+	second.check();
+	assert.equal(services.calls[1].args.capture_name, "PIM-WPLAN-00009");
+	stale.callback({ message: { current: true, reasons: [] } });
+	assert.equal(statusText(second), review.STATUS.checking);
+	services.calls[1].callback({ message: { current: false, reasons: ["source_unreadable"] } });
+	assert.equal(statusText(second), review.STATUS.needs_capture);
+	assert.equal(reasonText(second).includes("cannot be read"), true);
+	const refreshed = mount(secondDoc, services);
+	assert.equal(statusText(refreshed), review.STATUS.not_checked);
+	services.calls[1].callback({ message: { current: true, reasons: [] } });
+	assert.equal(statusText(refreshed), review.STATUS.not_checked);
+});
+
+test("open profile is a desk route and a read-only check adds no other authority", function () {
+	const services = harness();
+	const view = mount(capture({}), services);
+	const open = services.buttons.find(function (button) { return button.label === "Open profile"; });
+	open.button.click();
+	assert.deepEqual(services.routes, [["Form", "PIM WooCommerce Publication Profile", "PIM-WOO-00001"]]);
+	const check = services.buttons.find(function (button) { return button.label === "Check currentness"; });
+	check.button.click();
+	assert.equal(services.calls[0].method, review.CURRENTNESS_METHOD);
+	assert.equal(services.routes.length, 1);
+	const unsafe = harness();
+	mount(capture({ doc: { woocommerce_profile: "https://evil.test/profile" } }), unsafe);
+	assert.equal(unsafe.buttons.some(function (button) { return button.label === "Open profile"; }), false);
+	assert.equal(tags(view.element).includes("A"), false);
+});
+
+test("native hook registers the plan snapshot script that exists on disk", function () {
+	const hooks = fs.readFileSync(path.join(APP_ROOT, "hooks.py"), "utf8");
+	const match = /"PIM WooCommerce Publication Profile": "([^"]+)"[\s\S]*?"PIM WooCommerce Plan Snapshot": "([^"]+)"/.exec(
+		hooks
+	);
+	assert.ok(match);
+	assert.equal(match[2], "public/js/woocommerce_plan_snapshot.js");
+	assert.equal(fs.existsSync(path.join(APP_ROOT, match[1])), true);
+	assert.equal(fs.existsSync(path.join(APP_ROOT, match[2])), true);
+});
