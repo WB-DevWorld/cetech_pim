@@ -52,6 +52,7 @@ def collect_woocommerce_specification(profile_name):
 	allowlisted record of that same read. Callers must not read either side
 	again from a different query.
 	"""
+	require_profile_read(profile_name)
 	profile = frappe.get_doc("PIM WooCommerce Publication Profile", profile_name)
 	spec_snapshots = []
 	manifest_snapshots = []
@@ -220,6 +221,20 @@ def _mapping_bundle(profile, snapshots):
 			selections.append(selection)
 	selections.sort(key=lambda item: (item["purpose"], item["source_code"], item["external_entity_type"]))
 	return selections, {"categories": categories, "media": media, "listings": listings, "products": products}
+
+
+def require_profile_read(profile_name):
+	"""Refuse collection until native profile read, including linked-field permissions, allows it."""
+	if frappe.session.user == "Administrator":
+		return
+	if frappe.permissions.has_permission(
+		"PIM WooCommerce Publication Profile",
+		"read",
+		doc=profile_name,
+		print_logs=False,
+	):
+		return
+	frappe.throw(_("You cannot read this WooCommerce profile."), frappe.PermissionError)
 
 
 def _authorized_latest_snapshot(listing):

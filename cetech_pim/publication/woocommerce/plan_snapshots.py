@@ -18,6 +18,7 @@ from cetech_pim.publication.contract import assert_no_secrets
 from cetech_pim.publication.woocommerce import CAPTURE_CONTRACT
 from cetech_pim.publication.woocommerce.plan import (
 	collect_woocommerce_specification,
+	require_profile_read,
 	snapshot_metadata_readable,
 	snapshot_permission_row,
 )
@@ -32,8 +33,7 @@ DOCTYPE = "PIM WooCommerce Plan Snapshot"
 def capture_woocommerce_plan(profile_name):
 	"""Create or reuse the sealed capture for this profile's current inputs."""
 	_require_preparer()
-	if not frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile_name):
-		frappe.throw(_("You cannot read this WooCommerce profile."), frappe.PermissionError)
+	require_profile_read(profile_name)
 	preview = build_capture_values(profile_name)
 	existing = _existing(preview["capture_key"])
 	if existing:
@@ -187,16 +187,35 @@ def get_permission_query_conditions(user):
 		return ""
 	if not frappe.has_permission("PIM Publication Snapshot", "read", user=user):
 		return "1=0"
+	profile_clause = _native_profile_clause(user)
+	if profile_clause == "1=0":
+		return "1=0"
 	clauses = [_source_exists_clause()]
-	restricted = _restricted_documents(user, "PIM WooCommerce Publication Profile")
-	if restricted is not None:
-		if not restricted:
-			return "1=0"
-		clauses.append(_name_clause("woocommerce_profile", restricted))
+	if profile_clause:
+		clauses.append(profile_clause)
 	sources = _native_snapshot_clause(user)
 	if sources:
 		clauses.append(sources)
 	return " and ".join(clauses)
+
+
+def _native_profile_clause(user):
+	"""Require the linked profile to satisfy native profile permissions."""
+	if not frappe.has_permission("PIM WooCommerce Publication Profile", "read", user=user):
+		return "1=0"
+	from frappe.model.db_query import DatabaseQuery
+
+	try:
+		condition = DatabaseQuery("PIM WooCommerce Publication Profile", user=user).build_match_conditions()
+	except frappe.PermissionError:
+		return "1=0"
+	if not condition:
+		return ""
+	return (
+		f"`tab{DOCTYPE}`.`woocommerce_profile` in ("
+		"select `name` from `tabPIM WooCommerce Publication Profile` where "
+		f"{condition})"
+	)
 
 
 def _source_exists_clause():
@@ -205,11 +224,6 @@ def _source_exists_clause():
 		f"where source_row.parent = `tab{DOCTYPE}`.name "
 		"and ifnull(source_row.publication_snapshot, '') != '')"
 	)
-
-
-def _name_clause(fieldname, names):
-	escaped = ", ".join(frappe.db.escape(name) for name in sorted(names))
-	return f"`tab{DOCTYPE}`.`{fieldname}` in ({escaped})"
 
 
 def _restricted_documents(user, doctype):

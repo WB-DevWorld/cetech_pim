@@ -683,6 +683,81 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 			name = fresh
 		self.assertTrue(http_name)
 
+	def test_profile_link_permission_gates_capture_list_and_currentness(self):
+		helper = self._helper()
+		first = helper._approved("profa", "Profile A Pump")
+		second = helper._approved("profb", "Profile B Pump")
+		profile_a = helper._profile(first, "Simple", [first["listing"].name])
+		profile_b = helper._profile(second, "Simple", [second["listing"].name])
+		capture_a = capture_woocommerce_plan(profile_a.name)
+		capture_b = capture_woocommerce_plan(profile_b.name)
+		snapshot_b = frappe.db.get_value(
+			"PIM WooCommerce Plan Snapshot Source", {"parent": capture_b}, "publication_snapshot"
+		)
+		manager = first["manager"]
+		reader = make_user("woo.profile.reader@example.com", "PIM Viewer")
+		for user in (manager.name, reader.name):
+			self._limit_model_on_profiles(user, first["model"].name)
+			self.assertEqual(
+				frappe.db.get_value(
+					"User Permission",
+					{"user": user, "allow": "PIM Product Model"},
+					"applicable_for",
+				),
+				"PIM WooCommerce Publication Profile",
+			)
+		for user in (manager.name, reader.name):
+			frappe.set_user(user)
+			try:
+				self.assertFalse(
+					frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile_b.name)
+				)
+				self.assertTrue(
+					frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile_a.name)
+				)
+				self.assertTrue(
+					frappe.has_permission("PIM Publication Snapshot", "read", doc=snapshot_b, user=user)
+				)
+				self.assertTrue(frappe.has_permission(DOCTYPE, "read", user=user))
+			finally:
+				frappe.set_user("Administrator")
+		frappe.set_user(reader.name)
+		try:
+			from frappe.desk.form.load import getdoc
+			from frappe.model.db_query import DatabaseQuery
+
+			visible = [row.name for row in frappe.get_list(DOCTYPE, fields=["name"])]
+			self.assertIn(capture_a, visible)
+			self.assertNotIn(capture_b, visible)
+			getdoc(DOCTYPE, capture_a)
+			with self.assertRaises(frappe.PermissionError):
+				getdoc(DOCTYPE, capture_b)
+			exported = [row.name for row in DatabaseQuery(DOCTYPE).execute(fields=["name"])]
+			self.assertIn(capture_a, exported)
+			self.assertNotIn(capture_b, exported)
+			with self.assertRaises(frappe.PermissionError):
+				self._guard_snapshot_payload(lambda: evaluate_woocommerce_plan_currentness(capture_b))
+			self.assertEqual(self._payload_guard, {"snapshots": 0, "payload_sql": 0})
+			self.assertTrue(evaluate_woocommerce_plan_currentness(capture_a)["current"])
+		finally:
+			frappe.set_user("Administrator")
+		before = frappe.db.count(DOCTYPE)
+		frappe.set_user(manager.name)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				self._guard_snapshot_payload(lambda: capture_woocommerce_plan(profile_b.name))
+			self.assertEqual(self._payload_guard, {"snapshots": 0, "payload_sql": 0})
+			with self.assertRaises(frappe.PermissionError):
+				self._guard_snapshot_payload(
+					lambda: frappe.get_doc({"doctype": DOCTYPE, "woocommerce_profile": profile_b.name}).insert()
+				)
+			self.assertEqual(self._payload_guard, {"snapshots": 0, "payload_sql": 0})
+			self.assertEqual(capture_woocommerce_plan(profile_a.name), capture_a)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count(DOCTYPE), before)
+		self.assertTrue(evaluate_woocommerce_plan_currentness(capture_a)["current"])
+
 	def _limit_snapshots(self, user, snapshot):
 		frappe.get_doc(
 			{
@@ -702,6 +777,18 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 				"allow": "PIM Sellable Offer",
 				"for_value": offer,
 				"applicable_for": "PIM Publication Snapshot",
+				"apply_to_all_doctypes": 0,
+			}
+		).insert(ignore_permissions=True)
+
+	def _limit_model_on_profiles(self, user, model):
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "PIM Product Model",
+				"for_value": model,
+				"applicable_for": "PIM WooCommerce Publication Profile",
 				"apply_to_all_doctypes": 0,
 			}
 		).insert(ignore_permissions=True)
