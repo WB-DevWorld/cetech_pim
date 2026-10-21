@@ -2,6 +2,23 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+
+const registered = {};
+global.frappe = {
+	ui: {
+		form: {
+			on(doctype, events) {
+				registered[doctype] = events;
+			},
+		},
+	},
+	call() {
+		throw new Error("call before a test spy");
+	},
+	set_route() {
+		throw new Error("route before a test spy");
+	},
+};
 const review = require("../../public/js/woocommerce_plan_snapshot.js");
 
 const APP_ROOT = path.resolve(__dirname, "..", "..");
@@ -343,6 +360,23 @@ test("check currentness uses only the accepted method and clears a positive resu
 	assert.equal(statusText(view), review.STATUS.needs_capture);
 	assert.equal(reasonText(view).includes("provider plan no longer matches"), true);
 	assert.equal(reasonText(view).includes("Another difference was reported."), true);
+	view.check();
+	services.calls[4].callback({ message: { current: true, reasons: [] } });
+	view.check();
+	services.calls[5].callback({ message: { current: false, reasons: ["source_unreadable"] } });
+	assert.equal(statusText(view), review.STATUS.unable);
+	assert.equal(view.element.textContent.includes(review.STATUS.matches), false);
+	assert.equal(view.element.textContent.includes(review.STATUS.needs_capture), false);
+	assert.equal(reasonText(view).includes("could not be read"), true);
+	assert.equal(reasonText(view).includes("not checked"), true);
+	view.check();
+	services.calls[6].callback({ message: { current: false, reasons: ["missing_capture", "plan_changed"] } });
+	assert.equal(statusText(view), review.STATUS.unable);
+	assert.equal(reasonText(view).includes("provider plan no longer matches"), false);
+	view.check();
+	services.calls[7].callback({ message: { current: false, reasons: ["material_input_changed"] } });
+	assert.equal(statusText(view), review.STATUS.needs_capture);
+	assert.equal(reasonText(view).includes("material inputs no longer match"), true);
 	assert.equal(tags(view.element).includes("SCRIPT"), false);
 	assert.equal(services.calls.every(function (call) { return call.method === review.CURRENTNESS_METHOD; }), true);
 	assert.equal(services.requests.length, 0);
@@ -350,28 +384,85 @@ test("check currentness uses only the accepted method and clears a positive resu
 	assert.equal(JSON.stringify(doc), before);
 });
 
-test("a later mount ignores an older response and starts unchecked", function () {
-	const services = harness();
-	const first = mount(capture({}), services);
-	first.check();
-	const stale = services.calls[0];
-	const secondDoc = capture({ doc: { name: "PIM-WPLAN-00009" } });
-	const second = mount(secondDoc, services);
-	stale.callback({ message: { current: true, reasons: [] } });
-	assert.equal(statusText(second), review.STATUS.not_checked);
-	assert.equal(second.element.textContent.includes(review.STATUS.matches), false);
-	assert.equal(services.calls.length, 1);
-	second.check();
-	assert.equal(services.calls[1].args.capture_name, "PIM-WPLAN-00009");
-	stale.callback({ message: { current: true, reasons: [] } });
-	assert.equal(statusText(second), review.STATUS.checking);
-	services.calls[1].callback({ message: { current: false, reasons: ["source_unreadable"] } });
-	assert.equal(statusText(second), review.STATUS.needs_capture);
-	assert.equal(reasonText(second).includes("cannot be read"), true);
-	const refreshed = mount(secondDoc, services);
-	assert.equal(statusText(refreshed), review.STATUS.not_checked);
-	services.calls[1].callback({ message: { current: true, reasons: [] } });
-	assert.equal(statusText(refreshed), review.STATUS.not_checked);
+test("registered refresh invalidates pending checks on the form", function () {
+	const documentRef = createDocument();
+	const calls = [];
+	const sections = [];
+	const buttons = [];
+	global.document = documentRef;
+	global.frappe.call = function (options) {
+		calls.push(options);
+	};
+	global.frappe.set_route = function () {
+		throw new Error("route is not part of currentness");
+	};
+	const frm = {
+		doc: capture({}),
+		dashboard: {
+			add_section(element) {
+				sections.push(element);
+			},
+		},
+		add_custom_button(label, handler) {
+			const button = documentRef.createElement("button");
+			button.setAttribute("type", "button");
+			button.textContent = label;
+			button.addEventListener("click", handler);
+			buttons.push(button);
+		},
+	};
+	function latestCheck() {
+		const matches = buttons.filter(function (button) {
+			return button.textContent === "Check currentness";
+		});
+		return matches[matches.length - 1];
+	}
+	const refresh = registered["PIM WooCommerce Plan Snapshot"].refresh;
+	assert.equal(typeof refresh, "function");
+	assert.equal(refresh.length, 1);
+
+	refresh(frm);
+	const first = sections[0];
+	const firstCheck = latestCheck();
+	firstCheck.click();
+	firstCheck.click();
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].method, review.CURRENTNESS_METHOD);
+	assert.deepEqual(calls[0].args, { capture_name: "PIM-WPLAN-00001" });
+	assert.equal(statusText({ element: first }), review.STATUS.checking);
+	const staleA = calls[0];
+
+	refresh(frm);
+	const refreshed = sections[1];
+	assert.equal(statusText({ element: refreshed }), review.STATUS.not_checked);
+	staleA.callback({ message: { current: true, reasons: [] }, exc: MARKER });
+	assert.equal(statusText({ element: refreshed }), review.STATUS.not_checked);
+	assert.equal(statusText({ element: first }), review.STATUS.checking);
+	assert.equal(first.textContent.includes(MARKER), false);
+	assert.equal(refreshed.textContent.includes(MARKER), false);
+
+	latestCheck().click();
+	const pendingRefresh = calls[1];
+	frm.doc = capture({ doc: { name: "PIM-WPLAN-00009" } });
+	refresh(frm);
+	const recordB = sections[2];
+	assert.equal(statusText({ element: recordB }), review.STATUS.not_checked);
+	pendingRefresh.callback({ message: { current: true, reasons: [] } });
+	assert.equal(statusText({ element: recordB }), review.STATUS.not_checked);
+	assert.equal(statusText({ element: refreshed }), review.STATUS.checking);
+	latestCheck().click();
+	latestCheck().click();
+	assert.equal(calls.length, 3);
+	assert.equal(calls[2].args.capture_name, "PIM-WPLAN-00009");
+	calls[2].callback({ message: { current: true, reasons: [] } });
+	assert.equal(statusText({ element: recordB }), review.STATUS.matches);
+	latestCheck().click();
+	assert.equal(statusText({ element: recordB }), review.STATUS.checking);
+	calls[2].callback({ message: { current: true, reasons: [] } });
+	assert.equal(statusText({ element: recordB }), review.STATUS.checking);
+	calls[3].callback({ message: { current: false, reasons: ["plan_changed"] } });
+	assert.equal(statusText({ element: recordB }), review.STATUS.needs_capture);
+	assert.equal(calls.every(function (call) { return call.method === review.CURRENTNESS_METHOD; }), true);
 });
 
 test("open profile is a desk route and a read-only check adds no other authority", function () {

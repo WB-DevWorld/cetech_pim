@@ -24,9 +24,9 @@
 		unable: "Unable to check",
 	};
 	const REASON_TEXT = {
-		missing_capture: "The capture record could not be read.",
+		missing_capture: "The capture record could not be read, so currentness was not checked.",
 		dependency_missing: "A required dependency is missing.",
-		source_unreadable: "A source snapshot cannot be read.",
+		source_unreadable: "A required record could not be read, so currentness was not checked.",
 		secret_rejected: "The stored target address is not usable.",
 		family_missing: "The product family is missing.",
 		family_disabled: "The product family is disabled.",
@@ -58,9 +58,13 @@
 
 	function mount(frm, services) {
 		services = services || deskServices(frm);
-		const session = services.session || (services.session = { active: null });
-		const view = createReview(frm.doc || {}, services, session);
-		session.active = view;
+		const owner = ownerFor(frm);
+		if (owner.active) {
+			owner.active.invalidate();
+		}
+		owner.generation += 1;
+		const view = createReview(frm.doc || {}, services, owner, owner.generation);
+		owner.active = view;
 		if (services.addSection) {
 			services.addSection(view.element);
 		}
@@ -96,7 +100,14 @@
 		};
 	}
 
-	function createReview(doc, services, session) {
+	function ownerFor(frm) {
+		if (!frm._cetechPlanReviewState) {
+			frm._cetechPlanReviewState = { generation: 0, active: null };
+		}
+		return frm._cetechPlanReviewState;
+	}
+
+	function createReview(doc, services, owner, generation) {
 		const documentRef = services.document;
 		const parsedPlan = parseStoredObject(doc.provider_plan);
 		const parsedManifest = parseStoredObject(doc.material_manifest);
@@ -110,8 +121,12 @@
 			element: element,
 			serial: 0,
 			pending: false,
+			invalid: false,
 			check: check,
 			openProfile: openProfile,
+			invalidate: function () {
+				view.invalid = true;
+			},
 		};
 		const checkButton = element.querySelector('[data-plan-review="check"]');
 		if (checkButton) {
@@ -121,11 +136,11 @@
 		}
 
 		function stillCurrent(serial) {
-			return session.active === view && view.serial === serial;
+			return !view.invalid && owner.active === view && owner.generation === generation && view.serial === serial;
 		}
 
 		function check() {
-			if (view.pending) {
+			if (view.invalid || view.pending) {
 				return;
 			}
 			view.serial += 1;
@@ -182,6 +197,15 @@
 				setStatus(STATUS.unable, ["The currentness check did not return a usable result."]);
 				return;
 			}
+			const accessReasons = reasonList.filter(function (code) {
+				return Object.prototype.hasOwnProperty.call(ACCESS_REASONS, code);
+			});
+			if (accessReasons.length) {
+				setStatus(STATUS.unable, accessReasons.map(function (code) {
+					return REASON_TEXT[code];
+				}));
+				return;
+			}
 			if (message.current === false || reasonList.length > 0) {
 				setStatus(STATUS.needs_capture, reasonList.map(plainReason));
 				return;
@@ -190,6 +214,9 @@
 		}
 
 		function setStatus(status, reasons) {
+			if (view.invalid) {
+				return;
+			}
 			statusNode.textContent = status;
 			replaceChildren(reasonNode, reasons.map(function (text) {
 				return el(documentRef, "li", { text: text });
@@ -408,6 +435,11 @@
 		}
 		return plan[key] ? "Yes" : "No";
 	}
+
+	const ACCESS_REASONS = {
+		missing_capture: true,
+		source_unreadable: true,
+	};
 
 	function plainReason(code) {
 		if (typeof code === "string" && Object.prototype.hasOwnProperty.call(REASON_TEXT, code)) {
