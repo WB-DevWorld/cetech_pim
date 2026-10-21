@@ -47,7 +47,9 @@ add_to_apps_screen = [
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {
+	"PIM WooCommerce Publication Profile": "public/js/woocommerce_publication_profile.js"
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -120,13 +122,13 @@ after_install = "cetech_pim.install.after_install"
 # -----------
 # Permissions evaluated in scripted ways
 
-# permission_query_conditions = {
-# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
-# }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+permission_query_conditions = {
+	"PIM WooCommerce Plan Snapshot": "cetech_pim.publication.woocommerce.plan_snapshots.get_permission_query_conditions",
+}
+
+has_permission = {
+	"PIM WooCommerce Plan Snapshot": "cetech_pim.publication.woocommerce.plan_snapshots.has_permission",
+}
 
 # Document Events
 # ---------------

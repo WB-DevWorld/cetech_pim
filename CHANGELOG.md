@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+WooCommerce plan snapshot for review. This is not approval and not publication.
+
+- PIM WooCommerce Plan Snapshot stores one sealed provider plan and the material inputs that produced it. PIM Publication Snapshot is unchanged and still means the approved catalogue bytes.
+- The capture contract is `1.0`. `provider_document_hash` stays the adapter plan hash. `material_input_hash` is a separate hash of the allowlisted input manifest. The same inputs return the same capture. A later material change inserts a new row and leaves the old row untouched.
+- The row is captured for review. It is not approved, published, remotely verified, or cleared to send. Unresolved remote mappings stay visible. Unconfigured, untransformable, or stale catalogue inputs create no row.
+- Currentness is computed on read. It does not store a current flag and it does not write a capture, a sync log, or a catalogue document.
+
+Not in this slice: final-plan approval, WooCommerce REST, webhooks, credentials, media upload, price sync, stock sync, and a new app version.
+
 ## 0.8.1 — 2026-10-20
 
 Apps-screen launcher for the existing Product Information Management workspace.

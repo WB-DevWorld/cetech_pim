@@ -9,6 +9,7 @@ publication contract, and it is not a transport client.
 
 ADAPTER_PROVIDER = "woocommerce"
 ADAPTER_CONTRACT = "1.0"
+CAPTURE_CONTRACT = "1.0"
 WOO_API = "wc/v3"
 SAFE_STATUS = "draft"
 SAFE_VISIBILITY = "hidden"

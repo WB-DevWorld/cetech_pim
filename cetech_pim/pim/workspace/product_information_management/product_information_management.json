@@ -271,7 +271,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Publication",
-   "link_count": 3,
+   "link_count": 4,
    "onboard": 0,
    "type": "Card Break"
   },
@@ -301,6 +301,16 @@
    "label": "PIM WooCommerce Publication Profile",
    "link_count": 0,
    "link_to": "PIM WooCommerce Publication Profile",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "PIM WooCommerce Plan Snapshot",
+   "link_count": 0,
+   "link_to": "PIM WooCommerce Plan Snapshot",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
