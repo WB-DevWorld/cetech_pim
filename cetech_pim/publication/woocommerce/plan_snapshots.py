@@ -52,6 +52,12 @@ def evaluate_woocommerce_plan_currentness(capture_name):
 	"""Return current or not-current with reason codes. This writes nothing."""
 	if not frappe.db.exists(DOCTYPE, capture_name):
 		return {"current": False, "reasons": ["missing_capture"]}
+	user = frappe.session.user
+	if user != "Administrator" and not frappe.has_permission(DOCTYPE, "read", user=user):
+		frappe.throw(_("You cannot read this WooCommerce plan capture."), frappe.PermissionError)
+	block = _source_block(user, _source_names_for_parent(capture_name))
+	if block:
+		return {"current": False, "reasons": [block]}
 	if not frappe.has_permission(DOCTYPE, "read", doc=capture_name):
 		frappe.throw(_("You cannot read this WooCommerce plan capture."), frappe.PermissionError)
 	doc = frappe.get_doc(DOCTYPE, capture_name)
@@ -63,7 +69,7 @@ def evaluate_woocommerce_plan_currentness(capture_name):
 	except frappe.PermissionError:
 		return {"current": False, "reasons": ["source_unreadable"]}
 	manifest = _with_plan(collected["manifest"], plan)
-	if _url_has_credentials((manifest.get("target") or {}).get("instance", {}).get("base_url")):
+	if _unsafe_target_url((manifest.get("target") or {}).get("instance", {}).get("base_url")):
 		return {"current": False, "reasons": ["secret_rejected"]}
 	stored = frappe.parse_json(doc.material_manifest) if doc.material_manifest else {}
 	reasons = _reasons(stored, manifest, doc, plan)
@@ -83,6 +89,7 @@ def seal_plan_snapshot(doc):
 
 def build_capture_values(profile_name):
 	"""Collect twice and refuse a capture when the two reads disagree."""
+	_require_sources_before_collect(profile_name)
 	first = collect_woocommerce_specification(profile_name)
 	second = collect_woocommerce_specification(profile_name)
 	plan = WooCommerceAdapter().to_provider_plan(first["spec"])
@@ -95,6 +102,11 @@ def build_capture_values(profile_name):
 			frappe.ValidationError,
 		)
 	_reject_secret_target(first["manifest"])
+	if _absolute_dependency_reasons(first["manifest"]):
+		frappe.throw(
+			_("This WooCommerce plan depends on a disabled or missing input and was not captured."),
+			frappe.ValidationError,
+		)
 	if not plan["transformable"]:
 		frappe.throw(
 			_("This WooCommerce profile cannot be captured for review."),
@@ -129,6 +141,7 @@ def build_capture_values(profile_name):
 		),
 		"provider_plan": canonical_json(plan),
 		"material_manifest": canonical_json(manifest),
+		"source_snapshots": _source_rows(manifest),
 		"captured_by": frappe.session.user,
 		"captured_on": now(),
 	}
@@ -138,18 +151,25 @@ def has_permission(doc, ptype="read", user=None, debug=False):
 	"""Readers need the linked profile. Nobody can write or delete through the app.
 
 	A controller can only refuse access. Returning true leaves the native role
-	permission in place. A user permission on the profile also limits the
-	capture, including when the native link check does not apply it.
+	permission in place. Profile and source-snapshot user permissions both
+	limit the capture, including when the native link check does not apply them.
 	"""
 	if ptype in {"write", "delete", "submit", "cancel", "amend"}:
 		return False
-	if ptype == "create" or not doc or isinstance(doc, str):
+	if ptype == "create" or not doc:
 		return True
-	profile = doc.get("woocommerce_profile")
+	user = user or frappe.session.user
+	if isinstance(doc, str):
+		names = _source_names_for_parent(doc)
+		profile = frappe.db.get_value(DOCTYPE, doc, "woocommerce_profile")
+	else:
+		names = _source_names(doc)
+		profile = doc.get("woocommerce_profile")
+	if _source_block(user, names):
+		return False
 	if not profile:
 		return False
-	user = user or frappe.session.user
-	restricted = _restricted_profiles(user)
+	restricted = _restricted_documents(user, "PIM WooCommerce Publication Profile")
 	if restricted is not None and profile not in restricted:
 		return False
 	return bool(
@@ -158,24 +178,51 @@ def has_permission(doc, ptype="read", user=None, debug=False):
 
 
 def get_permission_query_conditions(user):
-	"""Hide captures whose profile is outside the user's native source permission."""
+	"""Hide captures the user cannot read through the profile and every source snapshot."""
 	user = user or frappe.session.user
 	if user == "Administrator":
 		return ""
-	restricted = _restricted_profiles(user)
-	if not restricted:
-		return ""
-	escaped = ", ".join(frappe.db.escape(name) for name in sorted(restricted))
-	return f"`tab{DOCTYPE}`.`woocommerce_profile` in ({escaped})"
+	if not frappe.has_permission("PIM Publication Snapshot", "read", user=user):
+		return "1=0"
+	clauses = [_source_exists_clause()]
+	restricted = _restricted_documents(user, "PIM WooCommerce Publication Profile")
+	if restricted is not None:
+		if not restricted:
+			return "1=0"
+		clauses.append(_name_clause("woocommerce_profile", restricted))
+	sources = _restricted_documents(user, "PIM Publication Snapshot")
+	if sources is not None:
+		if not sources:
+			return "1=0"
+		escaped = ", ".join(frappe.db.escape(name) for name in sorted(sources))
+		clauses.append(
+			"not exists (select 1 from `tabPIM WooCommerce Plan Snapshot Source` source_row "
+			f"where source_row.parent = `tab{DOCTYPE}`.name "
+			f"and ifnull(source_row.publication_snapshot, '') not in ({escaped}))"
+		)
+	return " and ".join(clauses)
 
 
-def _restricted_profiles(user):
-	"""Profile names this user is limited to, or none when no user permission exists."""
+def _source_exists_clause():
+	return (
+		"exists (select 1 from `tabPIM WooCommerce Plan Snapshot Source` source_row "
+		f"where source_row.parent = `tab{DOCTYPE}`.name "
+		"and ifnull(source_row.publication_snapshot, '') != '')"
+	)
+
+
+def _name_clause(fieldname, names):
+	escaped = ", ".join(frappe.db.escape(name) for name in sorted(names))
+	return f"`tab{DOCTYPE}`.`{fieldname}` in ({escaped})"
+
+
+def _restricted_documents(user, doctype):
+	"""Document names this user is limited to, or none when no user permission exists."""
 	if not user or user == "Administrator":
 		return None
 	from frappe.core.doctype.user_permission.user_permission import get_user_permissions
 
-	allowed = (get_user_permissions(user) or {}).get("PIM WooCommerce Publication Profile") or []
+	allowed = (get_user_permissions(user) or {}).get(doctype) or []
 	names = []
 	for row in allowed:
 		name = row.get("doc") if isinstance(row, dict) else None
@@ -193,20 +240,145 @@ def _with_plan(manifest, plan):
 	return sealed
 
 
-def _reject_secret_target(manifest):
-	base_url = ((manifest.get("target") or {}).get("instance") or {}).get("base_url")
-	if _url_has_credentials(base_url):
+def _require_sources_before_collect(profile_name):
+	"""Resolve snapshot names without loading their payloads, then authorize them."""
+	names = _latest_snapshot_names(profile_name)
+	if not names or any(not name for name in names):
 		frappe.throw(
-			_("Target configuration contains credentials and was not captured."),
+			_("This WooCommerce profile cannot be captured for review."),
+			frappe.ValidationError,
+		)
+	block = _source_block(frappe.session.user, names)
+	if block == "source_unreadable":
+		frappe.throw(_("You cannot read a source publication snapshot."), frappe.PermissionError)
+	if block:
+		frappe.throw(
+			_("This WooCommerce profile cannot be captured for review."),
 			frappe.ValidationError,
 		)
 
 
-def _url_has_credentials(value):
-	if not value:
+def _latest_snapshot_names(profile_name):
+	profile = frappe.get_doc("PIM WooCommerce Publication Profile", profile_name)
+	names = []
+	for row in sorted(profile.participating_listings or [], key=lambda item: item.listing or ""):
+		if not row.listing:
+			continue
+		names.append(
+			frappe.db.get_value(
+				"PIM Publication Snapshot",
+				{"listing": row.listing},
+				"name",
+				order_by="generated_on desc, name desc",
+			)
+		)
+	return names
+
+
+def _source_names(doc):
+	rows = doc.get("source_snapshots") or []
+	names = []
+	for row in rows:
+		name = row.get("publication_snapshot") if hasattr(row, "get") else None
+		if name:
+			names.append(name)
+	if names:
+		return names
+	if doc.get("name") and not doc.get("__islocal"):
+		return _source_names_for_parent(doc.name)
+	return []
+
+
+def _source_names_for_parent(name):
+	if not name:
+		return []
+	return frappe.db.get_all(
+		"PIM WooCommerce Plan Snapshot Source",
+		filters={"parent": name, "parenttype": DOCTYPE},
+		pluck="publication_snapshot",
+		order_by="idx asc",
+	)
+
+
+def _source_block(user, names):
+	"""Return a safe reason when source identities are missing or unreadable."""
+	if not names or any(not name for name in names):
+		return "source_unreadable"
+	if user != "Administrator" and not frappe.has_permission("PIM Publication Snapshot", "read", user=user):
+		return "source_unreadable"
+	for name in names:
+		if not frappe.db.exists("PIM Publication Snapshot", name):
+			return "dependency_missing"
+	restricted = _restricted_documents(user, "PIM Publication Snapshot")
+	if restricted is not None and any(name not in restricted for name in names):
+		return "source_unreadable"
+	return None
+
+
+def _source_rows(manifest):
+	rows = []
+	for row in manifest.get("snapshots") or []:
+		name = row.get("name")
+		if not name:
+			frappe.throw(
+				_("A source publication snapshot is missing and was not captured."),
+				frappe.ValidationError,
+			)
+		rows.append({"publication_snapshot": name, "listing": row.get("listing")})
+	if not rows:
+		frappe.throw(
+			_("A source publication snapshot is missing and was not captured."),
+			frappe.ValidationError,
+		)
+	return rows
+
+
+def _absolute_dependency_reasons(manifest):
+	"""Reasons that make the current inputs invalid even when the hashes still match."""
+	reasons = []
+	family = manifest.get("family") or {}
+	if not family.get("present"):
+		reasons.append("family_missing")
+	elif not int(family.get("enabled") or 0):
+		reasons.append("family_disabled")
+	for row in family.get("variant_dimensions") or []:
+		if not row.get("present") or row.get("enabled") is None:
+			reasons.append("dependency_missing")
+		elif not int(row.get("enabled") or 0):
+			reasons.append("attribute_disabled")
+	target = manifest.get("target") or {}
+	for section in ("system", "instance", "surface"):
+		part = target.get(section) or {}
+		if not part or not part.get("name"):
+			reasons.append("target_missing")
+		elif not int(part.get("enabled") or 0):
+			reasons.append("target_disabled")
+	for row in manifest.get("snapshots") or []:
+		if not row.get("name"):
+			reasons.append("snapshot_missing")
+		elif not row.get("eligible"):
+			reasons.append("snapshot_ineligible")
+	return reasons
+
+
+def _reject_secret_target(manifest):
+	base_url = ((manifest.get("target") or {}).get("instance") or {}).get("base_url")
+	if _unsafe_target_url(base_url):
+		frappe.throw(
+			_("Target URL is not a canonical credential-free value and was not captured."),
+			frappe.ValidationError,
+		)
+
+
+def _unsafe_target_url(value):
+	"""True for userinfo, query, fragment, or other noncanonical stored base URLs."""
+	if value is None or value == "":
 		return False
-	parts = urlsplit(str(value))
-	return bool(parts.username or parts.password)
+	text = str(value)
+	if text.strip() != text or any(mark in text for mark in ("?", "#", "\\")):
+		return True
+	parts = urlsplit(text)
+	return bool(parts.username or parts.password or parts.query or parts.fragment)
 
 
 def _assert_snapshot_reads(manifest):
@@ -220,6 +392,7 @@ def _reasons(stored, current, doc, plan):
 	reasons = []
 	if not isinstance(stored, dict):
 		stored = {}
+	reasons.extend(_absolute_dependency_reasons(current))
 	if doc.provider_document_hash != plan.get("provider_document_hash"):
 		reasons.append("plan_changed")
 	if doc.material_input_hash != payload_hash(current):
@@ -322,7 +495,7 @@ def _target_reasons(stored, current):
 			reasons.append("target_disabled")
 	before_instance = stored.get("instance") or {}
 	after_instance = current.get("instance") or {}
-	if _url_has_credentials(after_instance.get("base_url")):
+	if _unsafe_target_url(after_instance.get("base_url")):
 		reasons.append("secret_rejected")
 	elif (before_instance.get("base_url") or "") != (after_instance.get("base_url") or ""):
 		reasons.append("target_url_changed")

@@ -8,6 +8,8 @@ WooCommerce plan snapshot for review. This is not approval and not publication.
 - The capture contract is `1.0`. `provider_document_hash` stays the adapter plan hash. `material_input_hash` is a separate hash of the allowlisted input manifest. The same inputs return the same capture. A later material change inserts a new row and leaves the old row untouched.
 - The row is captured for review. It is not approved, published, remotely verified, or cleared to send. Unresolved remote mappings stay visible. Unconfigured, untransformable, or stale catalogue inputs create no row.
 - Currentness is computed on read. It does not store a current flag and it does not write a capture, a sync log, or a catalogue document.
+- A reader must be allowed to read the profile and every linked source publication snapshot. Captures without those source links fail closed for non-Administrator list and document access. Currentness checks the source links before it reads snapshot content.
+- A disabled family, a disabled consumed variant attribute, a disabled target, or a stale source snapshot cannot be captured and cannot be reported as current. Credential userinfo and query or fragment URLs are rejected before hashing and are not stored.
 
 Not in this slice: final-plan approval, WooCommerce REST, webhooks, credentials, media upload, price sync, stock sync, and a new app version.
 

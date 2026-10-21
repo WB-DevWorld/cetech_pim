@@ -7,12 +7,19 @@ from unittest.mock import patch
 
 import frappe
 
+from cetech_pim.publication.canonical import canonical_json, payload_hash
 from cetech_pim.publication.snapshots import prepare_publication_snapshot
-from cetech_pim.publication.woocommerce.plan import preflight_woocommerce_plan
+from cetech_pim.publication.woocommerce.plan import (
+	collect_woocommerce_specification,
+	preflight_woocommerce_plan,
+)
+from cetech_pim.publication.woocommerce import CAPTURE_CONTRACT
 from cetech_pim.publication.woocommerce.plan_snapshots import (
+	_with_plan,
 	capture_woocommerce_plan,
 	evaluate_woocommerce_plan_currentness,
 )
+from cetech_pim.publication.woocommerce.transform import WooCommerceAdapter
 from cetech_pim.tests.base import PIMTestCase, validation_errors
 import cetech_pim.tests.test_woocommerce as woo_tests
 from cetech_pim.tests.factories import ensure_language, make_mapping, make_user
@@ -320,14 +327,236 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 				capture_woocommerce_plan(profile.name)
 		self.assertEqual(frappe.db.count(DOCTYPE), 1)
 
+	def test_preparers_seal_direct_inserts_when_sources_are_readable(self):
+		helper = self._helper()
+		built = helper._approved("prep", "Prepared Pump")
+		profile = helper._profile(built, "Simple", [built["listing"].name])
+		other = helper._approved("prep2", "Second Prepared Pump")
+		second = helper._profile(other, "Simple", [other["listing"].name])
+		manager = built["manager"]
+		system_manager = make_user("woo.system.prepare@example.com", "System Manager")
+		frappe.set_user(manager.name)
+		try:
+			captured = capture_woocommerce_plan(profile.name)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value(DOCTYPE, captured, "capture_status"), "Captured for review")
+		frappe.set_user(system_manager.name)
+		try:
+			forged = frappe.get_doc(
+				{
+					"doctype": DOCTYPE,
+					"woocommerce_profile": second.name,
+					"capture_status": "Approved",
+					"provider_document_hash": "ab" * 32,
+				}
+			)
+			forged.insert()
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(forged.capture_status, "Captured for review")
+		self.assertNotEqual(forged.provider_document_hash, "ab" * 32)
+		self.assertTrue(forged.source_snapshots)
+
+	def test_source_snapshot_restriction_hides_payload_and_blocks_currentness(self):
+		helper = self._helper()
+		first = helper._approved("srca", "Source A Pump")
+		second = helper._approved("srcb", "Source B Pump")
+		profile_a = helper._profile(first, "Simple", [first["listing"].name])
+		profile_b = helper._profile(second, "Simple", [second["listing"].name])
+		capture_a = capture_woocommerce_plan(profile_a.name)
+		capture_b = capture_woocommerce_plan(profile_b.name)
+		snapshot_a = frappe.db.get_value(
+			"PIM WooCommerce Plan Snapshot Source", {"parent": capture_a}, "publication_snapshot"
+		)
+		viewer = make_user("woo.source.viewer@example.com", "PIM Viewer")
+		self._limit_snapshots(viewer.name, snapshot_a)
+		frappe.set_user(viewer.name)
+		try:
+			self.assertTrue(
+				frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile_b.name)
+			)
+			visible = frappe.get_list(DOCTYPE, fields=["name", "provider_plan", "material_manifest"])
+			names = [row.name for row in visible]
+			self.assertIn(capture_a, names)
+			self.assertNotIn(capture_b, names)
+			from frappe.desk.form.load import getdoc
+			from frappe.model.db_query import DatabaseQuery
+
+			getdoc(DOCTYPE, capture_a)
+			with self.assertRaises(frappe.PermissionError):
+				getdoc(DOCTYPE, capture_b)
+			exported = DatabaseQuery(DOCTYPE).execute(fields=["name", "provider_plan"])
+			exported_names = [row.name for row in exported]
+			self.assertIn(capture_a, exported_names)
+			self.assertNotIn(capture_b, exported_names)
+			loaded = {"snapshots": 0}
+			original = frappe.get_doc
+
+			def guard(*args, **kwargs):
+				doctype = args[0] if args else kwargs.get("doctype")
+				if doctype == "PIM Publication Snapshot":
+					loaded["snapshots"] += 1
+				return original(*args, **kwargs)
+
+			with patch("frappe.get_doc", side_effect=guard):
+				refused = evaluate_woocommerce_plan_currentness(capture_b)
+			self.assertEqual(refused, {"current": False, "reasons": ["source_unreadable"]})
+			self.assertEqual(loaded["snapshots"], 0)
+			self.assertTrue(evaluate_woocommerce_plan_currentness(capture_a)["current"])
+		finally:
+			frappe.set_user("Administrator")
+		manager = first["manager"]
+		self._limit_snapshots(manager.name, snapshot_a)
+		before = frappe.db.count(DOCTYPE)
+		frappe.set_user(manager.name)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				capture_woocommerce_plan(profile_b.name)
+			with self.assertRaises((frappe.PermissionError, *validation_errors())):
+				frappe.get_doc({"doctype": DOCTYPE, "woocommerce_profile": profile_b.name}).insert()
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count(DOCTYPE), before)
+
+	def test_disabled_inputs_cannot_be_captured_or_reported_current(self):
+		helper = self._helper()
+		built = helper._approved("disable", "Disabled Pump")
+		profile = helper._profile(built, "Simple", [built["listing"].name])
+		family = frappe.db.get_value("PIM Product Model", built["model"].name, "product_family")
+		attribute = frappe.db.get_value(
+			"PIM Family Attribute", {"parent": family, "variant_dimension": 1}, "attribute"
+		)
+		frappe.db.set_value("PIM Product Family", family, "enabled", 0, update_modified=False)
+		before = frappe.db.count(DOCTYPE)
+		with self.assertRaises(validation_errors()):
+			capture_woocommerce_plan(profile.name)
+		self.assertEqual(frappe.db.count(DOCTYPE), before)
+		frappe.db.set_value("PIM Product Family", family, "enabled", 1, update_modified=False)
+		name = capture_woocommerce_plan(profile.name)
+		frappe.db.set_value("PIM Product Family", family, "enabled", 0, update_modified=False)
+		family_state = evaluate_woocommerce_plan_currentness(name)
+		self.assertFalse(family_state["current"])
+		self.assertIn("family_disabled", family_state["reasons"])
+		frappe.db.set_value("PIM Product Family", family, "enabled", 1, update_modified=False)
+		frappe.db.set_value("PIM Attribute", attribute, "enabled", 0, update_modified=False)
+		disabled = evaluate_woocommerce_plan_currentness(name)
+		self.assertFalse(disabled["current"])
+		self.assertIn("attribute_disabled", disabled["reasons"])
+		with self.assertRaises(validation_errors()):
+			capture_woocommerce_plan(profile.name)
+		self.assertEqual(frappe.db.count(DOCTYPE), 1)
+		collected = collect_woocommerce_specification(profile.name)
+		plan = WooCommerceAdapter().to_provider_plan(collected["spec"])
+		manifest = _with_plan(collected["manifest"], plan)
+		material_hash = payload_hash(manifest)
+		provider_hash = plan["provider_document_hash"]
+		frappe.db.set_value(
+			DOCTYPE,
+			name,
+			{
+				"material_manifest": canonical_json(manifest),
+				"material_input_hash": material_hash,
+				"provider_document_hash": provider_hash,
+				"provider_plan": canonical_json(plan),
+				"capture_key": payload_hash(
+					{
+						"capture_contract": CAPTURE_CONTRACT,
+						"profile": profile.name,
+						"material_input_hash": material_hash,
+						"provider_document_hash": provider_hash,
+					}
+				),
+			},
+			update_modified=False,
+		)
+		laundered = evaluate_woocommerce_plan_currentness(name)
+		self.assertFalse(laundered["current"])
+		self.assertIn("attribute_disabled", laundered["reasons"])
+		frappe.db.set_value("PIM Attribute", attribute, "enabled", 1, update_modified=False)
+		restored = capture_woocommerce_plan(profile.name)
+		self.assertNotEqual(restored, name)
+		self.assertTrue(evaluate_woocommerce_plan_currentness(restored)["current"])
+
+	def test_stale_snapshot_rejects_capture_while_profile_stays_configured(self):
+		helper = self._helper()
+		built = helper._approved("stale", "Stale Pump")
+		profile = helper._profile(built, "Simple", [built["listing"].name])
+		name = capture_woocommerce_plan(profile.name)
+		self._act_reopen(helper, built)
+		self.assertEqual(frappe.db.get_value(DOCTYPE, name, "topology"), "Simple")
+		before = frappe.db.count(DOCTYPE)
+		with self.assertRaises(validation_errors()):
+			capture_woocommerce_plan(profile.name)
+		self.assertEqual(frappe.db.count(DOCTYPE), before)
+		reasons = evaluate_woocommerce_plan_currentness(name)["reasons"]
+		self.assertIn("snapshot_ineligible", reasons)
+		self.assertFalse(any("Unconfigured" in reason for reason in reasons))
+
+	def test_unsafe_target_urls_are_rejected_without_being_stored(self):
+		helper = self._helper()
+		built = helper._approved("url", "URL Pump")
+		profile = helper._profile(built, "Simple", [built["listing"].name])
+		name = capture_woocommerce_plan(profile.name)
+		marker = "secretmarker"
+		unsafe = (
+			f"https://user:{marker}@staging.example.test/shop",
+			f"https://staging.example.test/shop?token={marker}",
+			f"https://staging.example.test/shop#{marker}",
+		)
+		for value in unsafe:
+			frappe.db.set_value(
+				"PIM External Instance", built["instance"].name, "base_url", value, update_modified=False
+			)
+			before = frappe.db.count(DOCTYPE)
+			with self.assertRaises(validation_errors()) as caught:
+				capture_woocommerce_plan(profile.name)
+			self.assertNotIn(marker, str(caught.exception))
+			self.assertEqual(frappe.db.count(DOCTYPE), before)
+			current = evaluate_woocommerce_plan_currentness(name)
+			self.assertFalse(current["current"])
+			self.assertIn("secret_rejected", current["reasons"])
+			self.assertNotIn(marker, frappe.as_json(current))
+		stored = " ".join(
+			frappe.get_all(DOCTYPE, filters={"woocommerce_profile": profile.name}, pluck="material_manifest")
+		)
+		self.assertNotIn(marker, stored)
+		frappe.db.set_value(
+			"PIM External Instance",
+			built["instance"].name,
+			"base_url",
+			"https://staging.example.test/shop",
+			update_modified=False,
+		)
+		fresh = capture_woocommerce_plan(profile.name)
+		self.assertNotEqual(fresh, name)
+		self.assertTrue(evaluate_woocommerce_plan_currentness(fresh)["current"])
+		self.assertIn("/shop", frappe.db.get_value(DOCTYPE, fresh, "material_manifest"))
+
+	def _limit_snapshots(self, user, snapshot):
+		frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "PIM Publication Snapshot",
+				"for_value": snapshot,
+				"apply_to_all_doctypes": 0,
+			}
+		).insert(ignore_permissions=True)
+
 	def test_capture_and_currentness_leave_operational_records_unchanged(self):
 		helper = self._helper()
 		built = helper._approved("bound", "Boundary Pump")
 		profile = helper._profile(built, "Simple", [built["listing"].name])
 		before = self._operations(built["item"])
-		name = self._offline(lambda: capture_woocommerce_plan(profile.name))
-		current = self._offline(lambda: evaluate_woocommerce_plan_currentness(name))
-		preflight_woocommerce_plan(profile.name)
+
+		def exercise():
+			captured = capture_woocommerce_plan(profile.name)
+			current_result = evaluate_woocommerce_plan_currentness(captured)
+			preflight_woocommerce_plan(profile.name)
+			return captured, current_result
+
+		name, current = self._offline(exercise)
 		after = self._operations(built["item"])
 		self.assertTrue(current["current"])
 		self.assertEqual(after["captures"], before["captures"] + 1)

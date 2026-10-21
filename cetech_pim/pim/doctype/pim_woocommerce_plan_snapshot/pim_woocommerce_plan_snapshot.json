@@ -23,6 +23,7 @@
   "adapter_contract",
   "publication_contract",
   "capture_key",
+  "source_snapshots",
   "technical_section",
   "provider_plan",
   "material_manifest"
@@ -159,6 +160,13 @@
    "no_copy": 1,
    "read_only": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "source_snapshots",
+   "fieldtype": "Table",
+   "label": "Source Snapshots",
+   "options": "PIM WooCommerce Plan Snapshot Source",
+   "read_only": 1
   },
   {
    "collapsible": 1,
