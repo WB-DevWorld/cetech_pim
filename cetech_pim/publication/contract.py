@@ -15,6 +15,7 @@ import frappe
 from frappe import _
 
 from cetech_pim.publication import CONTRACT_NAME, CONTRACT_VERSION
+from cetech_pim.publication.access import read_authorized
 from cetech_pim.publication.canonical import as_bool, as_decimal, as_integer
 
 FORBIDDEN_SECRET_KEYS = frozenset(
@@ -33,6 +34,15 @@ FORBIDDEN_SECRET_KEYS = frozenset(
 )
 
 
+def authorize_publication_sources(listing_name):
+	"""Read every catalogue record this payload consumes, before eligibility.
+
+	A missing exact-locale content row is left for the builder. An unreadable
+	row raises PermissionError here and does not assemble a payload.
+	"""
+	_walk(listing_name, require_content=False)
+
+
 def build_publication_contract(listing_name):
 	"""Return the canonical dict for an existing Listing.
 
@@ -40,15 +50,34 @@ def build_publication_contract(listing_name):
 	eligibility. This function does not fall back from the listing locale to
 	en-GH, and it does not open a connection.
 	"""
-	listing = frappe.get_doc("PIM Listing", listing_name)
-	offer = frappe.get_doc("PIM Sellable Offer", listing.sellable_offer)
-	sku = frappe.get_doc("PIM SKU", offer.sku)
-	product = frappe.get_doc("PIM Product Model", sku.product_model)
-	surface = frappe.get_doc("PIM Sales Surface", listing.sales_surface)
-	instance = frappe.get_doc("PIM External Instance", surface.external_instance)
-	system = frappe.get_doc("PIM External System", instance.external_system)
-	content = _content_for_locale(product.name, listing.locale)
-	family = frappe.get_doc("PIM Product Family", product.product_family)
+	return _walk(listing_name, require_content=True)
+
+
+def _walk(listing_name, require_content):
+	listing = _required("PIM Listing", listing_name)
+	offer = _required("PIM Sellable Offer", listing.sellable_offer)
+	sku = _required("PIM SKU", offer.sku)
+	product = _required("PIM Product Model", sku.product_model)
+	surface = _required("PIM Sales Surface", listing.sales_surface)
+	instance = _required("PIM External Instance", surface.external_instance)
+	system = _required("PIM External System", instance.external_system)
+	family = _required("PIM Product Family", product.product_family)
+	content = _authorized_content(product.name, listing.locale)
+	_audience_codes(listing)
+	taxonomy = _taxonomy(product)
+	attributes = _attributes(product, family)
+	media = _media(product.name)
+	logistics = _logistics(sku.name, offer.name)
+	erp_reference = _erp_reference(offer)
+	if content is None:
+		if require_content:
+			frappe.throw(
+				_("Listing locale {0} has no localized content. en-GH is not used as a substitute.").format(
+					listing.locale
+				),
+				frappe.ValidationError,
+			)
+		return None
 	return {
 		"contract": {"contract_name": CONTRACT_NAME, "contract_version": CONTRACT_VERSION},
 		"target": _target(system, instance, surface, listing),
@@ -56,12 +85,19 @@ def build_publication_contract(listing_name):
 		"product": _product(product, family),
 		"offer": _offer(offer),
 		"content": _content(content),
-		"taxonomy": _taxonomy(product),
-		"attributes": _attributes(product, family),
-		"media": _media(product.name),
-		"logistics": _logistics(sku.name, offer.name),
-		"erp_reference": _erp_reference(offer),
+		"taxonomy": taxonomy,
+		"attributes": attributes,
+		"media": media,
+		"logistics": logistics,
+		"erp_reference": erp_reference,
 	}
+
+
+def _required(doctype, name):
+	document = read_authorized(doctype, name)
+	if document:
+		return document
+	return frappe.get_doc(doctype, name)
 
 
 def assert_no_secrets(payload):
@@ -136,20 +172,15 @@ def _offer(offer):
 	}
 
 
-def _content_for_locale(product_model, locale):
+def _authorized_content(product_model, locale):
 	name = frappe.db.get_value(
 		"PIM Localized Content",
 		{"product_model": product_model, "locale": locale},
 		"name",
 	)
 	if not name:
-		frappe.throw(
-			_("Listing locale {0} has no localized content. en-GH is not used as a substitute.").format(
-				locale
-			),
-			frappe.ValidationError,
-		)
-	return frappe.get_doc("PIM Localized Content", name)
+		return None
+	return read_authorized("PIM Localized Content", name)
 
 
 def _content(content):
@@ -180,11 +211,15 @@ def _taxonomy(product):
 	for row in product.applications or []:
 		if not row.application:
 			continue
-		code, label = frappe.db.get_value(
-			"PIM Application",
-			row.application,
-			["application_code", "application_name"],
-		)
+		application = read_authorized("PIM Application", row.application)
+		if application:
+			code, label = application.application_code, application.application_name
+		else:
+			code, label = frappe.db.get_value(
+				"PIM Application",
+				row.application,
+				["application_code", "application_name"],
+			)
 		applications.append({"application_code": code, "application_name": label})
 	applications.sort(key=lambda item: item["application_code"])
 	primary = _category_path(product.primary_category) if product.primary_category else []
@@ -202,15 +237,21 @@ def _category_path(name):
 	current = name
 	while current and current not in seen:
 		seen.add(current)
-		nodes.append(_category_node(current))
-		current = frappe.db.get_value("PIM Category", current, "parent_pim_category")
+		category = read_authorized("PIM Category", current)
+		if not category:
+			break
+		nodes.append({"category_code": category.category_code, "category_name": category.category_name})
+		current = category.parent_pim_category
 	nodes.reverse()
 	return nodes
 
 
 def _category_node(name):
-	code, label = frappe.db.get_value("PIM Category", name, ["category_code", "category_name"])
-	return {"category_code": code, "category_name": label}
+	category = read_authorized("PIM Category", name)
+	if not category:
+		code, label = frappe.db.get_value("PIM Category", name, ["category_code", "category_name"])
+		return {"category_code": code, "category_name": label}
+	return {"category_code": category.category_code, "category_name": category.category_name}
 
 
 def _attributes(product, family):
@@ -235,12 +276,7 @@ def _attributes(product, family):
 def _attribute_entries(attribute_name, rows):
 	if not rows:
 		return []
-	meta = frappe.db.get_value(
-		"PIM Attribute",
-		attribute_name,
-		["attribute_code", "attribute_name", "data_type"],
-		as_dict=True,
-	)
+	meta = read_authorized("PIM Attribute", attribute_name)
 	if not meta:
 		return []
 	built = [_one_attribute(meta, row) for row in rows]
@@ -277,13 +313,20 @@ def _typed_value(data_type, row):
 	if data_type in {"Select", "Multi Select"}:
 		option_code = None
 		if row.value_option:
-			option_code = frappe.db.get_value("PIM Attribute Option", row.value_option, "option_code")
+			option = read_authorized("PIM Attribute Option", row.value_option)
+			option_code = option.option_code if option else None
 		return option_code, None, option_code
 	if data_type == "Measurement":
 		return as_decimal(row.measurement_value), row.measurement_uom or None, None
 	if data_type == "Link":
 		if not row.value_link_doctype and not row.value_link_name:
 			return None, None, None
+		if (
+			row.value_link_doctype
+			and row.value_link_name
+			and frappe.db.exists(row.value_link_doctype, row.value_link_name)
+		):
+			read_authorized(row.value_link_doctype, row.value_link_name)
 		return {"doctype": row.value_link_doctype, "name": row.value_link_name}, None, None
 	if data_type == "URL":
 		return row.value_url or None, None, None
@@ -292,34 +335,49 @@ def _typed_value(data_type, row):
 
 def _media(product_model):
 	"""Publish only placements the media service already counts as usable."""
-	from cetech_pim.services.media import load_media_state, placement_counts
+	from cetech_pim.services.media import kind_allowed, placement_counts
 
-	placements, assets, roles = load_media_state(product_model)
+	names = frappe.db.get_all(
+		"PIM Product Media",
+		filters={"product_model": product_model},
+		pluck="name",
+	)
 	entries = []
-	for row in placements:
-		if not int(row.enabled or 0):
+	for name in names:
+		row = read_authorized("PIM Product Media", name)
+		if not row or not int(row.enabled or 0) or not row.media_asset or not row.media_role:
 			continue
-		asset_row = assets.get(row.media_asset)
-		role = roles.get(row.media_role)
-		if not asset_row or not role or not placement_counts(asset_row, role):
+		asset = read_authorized("PIM Media Asset", row.media_asset)
+		role = read_authorized("PIM Media Role", row.media_role)
+		if not asset or not role:
 			continue
-		asset = frappe.db.get_value(
-			"PIM Media Asset",
-			row.media_asset,
-			[
-				"asset_code",
-				"asset_kind",
-				"source_type",
-				"file",
-				"external_url",
-				"file_name",
-				"file_type",
-				"is_private",
-				"content_hash",
-			],
-			as_dict=True,
+		asset_view = frappe._dict(
+			{
+				"enabled": asset.enabled,
+				"asset_kind": asset.asset_kind,
+				"source_type": asset.source_type,
+				"file": asset.file,
+				"external_url": asset.external_url,
+			}
 		)
-		if not asset:
+		role_view = frappe._dict(
+			{
+				"enabled": role.enabled,
+				"allows_image": role.allows_image,
+				"allows_document": role.allows_document,
+				"allows_video": role.allows_video,
+			}
+		)
+		if (
+			int(asset.enabled or 0)
+			and int(role.enabled or 0)
+			and kind_allowed(role_view, asset.asset_kind)
+			and asset.source_type == "Frappe File"
+			and asset.file
+			and frappe.db.exists("File", asset.file)
+		):
+			read_authorized("File", asset.file)
+		if not placement_counts(asset_view, role_view):
 			continue
 		private = bool(int(asset.is_private or 0))
 		file_backed = asset.source_type == "Frappe File"
@@ -355,12 +413,9 @@ def _logistics(sku, offer):
 def _sku_logistics(sku):
 	if not frappe.db.exists("PIM SKU Logistics", sku):
 		return None
-	row = frappe.db.get_value(
-		"PIM SKU Logistics",
-		sku,
-		["length", "width", "height", "dimension_uom"],
-		as_dict=True,
-	)
+	row = read_authorized("PIM SKU Logistics", sku)
+	if not row:
+		return None
 	return {
 		"length": as_decimal(row.length),
 		"width": as_decimal(row.width),
@@ -372,23 +427,9 @@ def _sku_logistics(sku):
 def _offer_logistics(offer):
 	if not frappe.db.exists("PIM Offer Logistics", offer):
 		return None
-	row = frappe.db.get_value(
-		"PIM Offer Logistics",
-		offer,
-		[
-			"package_length",
-			"package_width",
-			"package_height",
-			"dimension_uom",
-			"gross_weight",
-			"weight_uom",
-			"fragile",
-			"fulfillment_class",
-			"special_handling",
-			"special_handling_notes",
-		],
-		as_dict=True,
-	)
+	row = read_authorized("PIM Offer Logistics", offer)
+	if not row:
+		return None
 	return {
 		"package_length": as_decimal(row.package_length),
 		"package_width": as_decimal(row.package_width),
@@ -413,7 +454,11 @@ def _erp_reference(offer):
 
 
 def _audience_codes(listing):
-	return sorted({row.audience for row in listing.listing_audiences or [] if row.audience})
+	codes = sorted({row.audience for row in listing.listing_audiences or [] if row.audience})
+	for code in codes:
+		if frappe.db.exists("PIM Audience", code):
+			read_authorized("PIM Audience", code)
+	return codes
 
 
 def json_sort_key(value):

@@ -13,7 +13,11 @@ from frappe.utils import now
 
 from cetech_pim.publication import CONTRACT_VERSION
 from cetech_pim.publication.canonical import canonical_json, idempotency_key, payload_hash, snapshot_identity
-from cetech_pim.publication.contract import assert_no_secrets, build_publication_contract
+from cetech_pim.publication.contract import (
+	assert_no_secrets,
+	authorize_publication_sources,
+	build_publication_contract,
+)
 from cetech_pim.publication.sync_log import append_sync_log
 from cetech_pim.services.review import evaluate_publication_eligibility
 
@@ -25,6 +29,8 @@ def prepare_publication_snapshot(listing):
 	require_snapshot_create()
 	try:
 		values = compute_snapshot_values(listing)
+	except frappe.PermissionError:
+		raise
 	except frappe.ValidationError as exc:
 		_log_rejection(listing, exc)
 		raise
@@ -34,7 +40,9 @@ def prepare_publication_snapshot(listing):
 		return existing
 	doc = frappe.get_doc({"doctype": "PIM Publication Snapshot", "listing": listing})
 	try:
-		doc.insert(ignore_permissions=True)
+		doc.insert()
+	except frappe.PermissionError:
+		raise
 	except Exception as exc:
 		if not _is_duplicate(exc):
 			raise
@@ -47,17 +55,32 @@ def prepare_publication_snapshot(listing):
 	return doc
 
 
+@frappe.whitelist(methods=["POST"])
+def prepare_listing_snapshot(listing):
+	"""Prepare or reuse the sealed catalogue snapshot for one saved Listing.
+
+	The caller sends the Listing name only. This does not approve a
+	WooCommerce plan and it does not send anything.
+	"""
+	if not isinstance(listing, str) or not listing or listing.strip() != listing:
+		frappe.throw(_("Listing is required."), frappe.ValidationError)
+	snapshot = prepare_publication_snapshot(listing)
+	return {"name": snapshot.name}
+
+
 def seal_snapshot(doc):
 	"""Overwrite client-supplied payload fields from the current eligible Listing."""
 	if not doc.is_new():
 		frappe.throw(_("A publication snapshot cannot be changed."), frappe.ValidationError)
 	if not doc.listing:
 		frappe.throw(_("Listing is required."), frappe.ValidationError)
+	require_snapshot_create()
 	for field, value in compute_snapshot_values(doc.listing).items():
 		doc.set(field, value)
 
 
 def compute_snapshot_values(listing):
+	authorize_publication_sources(listing)
 	eligibility = evaluate_publication_eligibility(listing)
 	if not eligibility.eligible:
 		frappe.throw("\n".join(eligibility.reasons), frappe.ValidationError)
@@ -142,6 +165,8 @@ def snapshot_is_current(snapshot):
 	doc = frappe.get_doc("PIM Publication Snapshot", snapshot) if isinstance(snapshot, str) else snapshot
 	try:
 		current = compute_snapshot_values(doc.listing)
+	except frappe.PermissionError:
+		raise
 	except frappe.ValidationError:
 		return False
 	return (
@@ -153,11 +178,17 @@ def snapshot_is_current(snapshot):
 
 
 def require_snapshot_create():
+	"""Require the preparer role and native snapshot create permission.
+
+	Administrator keeps the native exception. Read-only callers are not
+	required to pass this check.
+	"""
 	if frappe.session.user == "Administrator":
 		return
-	if CREATE_ROLES.intersection(frappe.get_roles()):
-		return
-	frappe.throw(_("Only a PIM Manager can prepare a publication snapshot."), frappe.PermissionError)
+	if not CREATE_ROLES.intersection(frappe.get_roles()):
+		frappe.throw(_("Only a PIM Manager can prepare a publication snapshot."), frappe.PermissionError)
+	if not frappe.has_permission("PIM Publication Snapshot", "create"):
+		frappe.throw(_("Only a PIM Manager can prepare a publication snapshot."), frappe.PermissionError)
 
 
 def _is_duplicate(exc):
@@ -173,7 +204,17 @@ def _existing(snapshot_key):
 	name = frappe.db.get_value("PIM Publication Snapshot", {"snapshot_key": snapshot_key}, "name")
 	if not name:
 		return None
-	return frappe.get_doc("PIM Publication Snapshot", name)
+	return _authorized_snapshot(name)
+
+
+def _authorized_snapshot(name):
+	"""Authorize this snapshot before its payload is read or a reuse is logged."""
+	from cetech_pim.publication.woocommerce.plan import snapshot_metadata_readable, snapshot_permission_row
+
+	row = snapshot_permission_row(name)
+	if not row or not snapshot_metadata_readable(row):
+		frappe.throw(_("You cannot read this publication snapshot."), frappe.PermissionError)
+	return frappe.get_doc("PIM Publication Snapshot", row.name)
 
 
 def _log_snapshot(doc, event_type, status):
