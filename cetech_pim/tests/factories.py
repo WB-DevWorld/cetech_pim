@@ -2,6 +2,7 @@
 # License: MIT. See license.txt
 
 import frappe
+from frappe import _
 
 
 def make_group(code="identity", group_name="Identity", **kwargs):
@@ -310,7 +311,38 @@ def make_media_asset(code, asset_name, kind="Image", **kwargs):
 			**kwargs,
 		}
 	)
-	return doc.insert()
+	doc = doc.insert()
+	if doc.file:
+		attach_fixture_file(doc.file, "PIM Media Asset", doc.name, "file")
+	return doc
+
+
+def attach_fixture_file(file_name, attached_to_doctype, attached_to_name, attached_to_field):
+	"""Explicit test setup for a file the current user already owns or administers.
+
+	Production media save does not call this and does not adopt another owner's file.
+	"""
+	row = frappe.db.get_value("File", file_name, ["owner", "attached_to_doctype"], as_dict=True)
+	if not row:
+		return None
+	user = frappe.session.user
+	if user != "Administrator" and user != row.owner:
+		frappe.throw(_("You cannot read this record."), frappe.PermissionError)
+	if user != "Administrator" and not frappe.has_permission("File", "read", doc=file_name):
+		frappe.throw(_("You cannot read this record."), frappe.PermissionError)
+	if row.attached_to_doctype:
+		return frappe.get_doc("File", file_name)
+	frappe.db.set_value(
+		"File",
+		file_name,
+		{
+			"attached_to_doctype": attached_to_doctype,
+			"attached_to_name": attached_to_name,
+			"attached_to_field": attached_to_field,
+		},
+		update_modified=False,
+	)
+	return frappe.get_doc("File", file_name)
 
 
 def make_product_media(product_model, media_asset, media_role, **kwargs):

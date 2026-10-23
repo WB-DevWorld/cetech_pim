@@ -177,6 +177,118 @@ class TestListingSnapshotPrepare(PIMTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_unparented_private_file_is_not_adopted_or_consumed(self):
+		from cetech_pim.tests.factories import make_private_file
+
+		helper = self._helper()
+		built = helper._approved("snapown")
+		editor = built["people"][0]
+		manager = built["people"][2]
+		listing = built["listing"].name
+		primary = built["primary_file"]
+		self.assertEqual(frappe.db.get_value("File", primary, "attached_to_doctype"), "PIM Media Asset")
+		frappe.set_user(manager.name)
+		try:
+			self.assertTrue(frappe.has_permission("File", "read", doc=primary))
+		finally:
+			frappe.set_user("Administrator")
+		foreign = make_private_file("snapown-foreign.png", content=b"foreign-bytes")
+		frappe.db.set_value("File", foreign.name, "owner", editor.name, update_modified=False)
+		self.assertFalse(frappe.db.get_value("File", foreign.name, "attached_to_doctype"))
+		before = self._file_state(foreign.name)
+		shares = self._file_shares(foreign.name)
+		frappe.set_user(manager.name)
+		try:
+			self.assertFalse(frappe.has_permission("File", "read", doc=foreign.name))
+			try:
+				frappe.get_doc(
+					{
+						"doctype": "PIM Media Asset",
+						"asset_code": "snapown_foreign",
+						"asset_name": "Foreign",
+						"asset_kind": "Image",
+						"source_type": "Frappe File",
+						"enabled": 1,
+						"file": foreign.name,
+					}
+				).insert()
+			except Exception:
+				pass
+			self.assertEqual(self._file_state(foreign.name), before)
+			self.assertEqual(self._file_shares(foreign.name), shares)
+			self.assertFalse(frappe.has_permission("File", "read", doc=foreign.name))
+		finally:
+			frappe.set_user("Administrator")
+		asset_name = frappe.db.get_value("PIM Media Asset", {"file": primary}, "name")
+		frappe.db.set_value("PIM Media Asset", asset_name, "file", foreign.name, update_modified=False)
+		self.assertEqual(self._file_state(foreign.name), before)
+		frappe.set_user(manager.name)
+		try:
+			self.assertFalse(frappe.has_permission("File", "read", doc=foreign.name))
+			self._assert_denied_before_assembly(listing)
+			with patch("cetech_pim.publication.snapshots.evaluate_publication_eligibility") as eligibility:
+				with patch("cetech_pim.publication.snapshots.build_publication_contract") as builder:
+					with self.assertRaises(frappe.PermissionError):
+						frappe.get_doc({"doctype": "PIM Publication Snapshot", "listing": listing}).insert()
+					eligibility.assert_not_called()
+					builder.assert_not_called()
+			self.assertEqual(self._events(listing), [])
+			self.assertFalse(frappe.db.exists("PIM Publication Snapshot", {"listing": listing}))
+			self.assertFalse(frappe.has_permission("File", "read", doc=foreign.name))
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(self._file_state(foreign.name), before)
+		self.assertEqual(self._file_shares(foreign.name), shares)
+
+	def test_unreadable_disabled_placement_is_not_consumed(self):
+		from cetech_pim.tests.factories import make_media_asset, make_private_file, make_product_media
+
+		helper = self._helper()
+		built = helper._catalogue("snapoff")
+		manager = built["people"][2]
+		model = built["model"].name
+		parked_file = make_private_file("snapoff-parked.png", content=b"parked")
+		parked = make_media_asset("snapoff_parked", "Parked", file=parked_file.name)
+		disabled = make_product_media(model, parked.name, "packaging_image", enabled=0)
+		built["listing"] = helper._approve_pair(built)
+		built["model"].reload()
+		listing = built["listing"].name
+		enabled = frappe.get_all(
+			"PIM Product Media",
+			filters={"product_model": model, "enabled": 1},
+			pluck="name",
+		)
+		self.assertTrue(enabled)
+		self.assertNotIn(disabled.name, enabled)
+		for name in enabled:
+			self._limit(manager.name, "PIM Product Media", name)
+		loaded = []
+		original_get_doc = frappe.get_doc
+
+		def guarded(*args, **kwargs):
+			if args and args[0] == "PIM Product Media":
+				loaded.append(args[1] if len(args) > 1 else None)
+			return original_get_doc(*args, **kwargs)
+
+		frappe.set_user(manager.name)
+		try:
+			self.assertTrue(frappe.has_permission("PIM Listing", "read", doc=listing))
+			self.assertTrue(frappe.has_permission("PIM Product Media", "read", doc=enabled[0]))
+			self.assertFalse(frappe.has_permission("PIM Product Media", "read", doc=disabled.name))
+			with patch("frappe.get_doc", side_effect=guarded):
+				created = prepare_publication_snapshot(listing)
+			self.assertNotIn(disabled.name, loaded)
+			for name in enabled:
+				self.assertIn(name, loaded)
+		finally:
+			frappe.set_user("Administrator")
+		payload = frappe.db.get_value("PIM Publication Snapshot", created.name, "canonical_payload")
+		primary_code = frappe.db.get_value("PIM Media Asset", {"file": built["primary_file"]}, "asset_code")
+		self.assertNotIn("snapoff_parked", payload)
+		self.assertIn("snapoff_alt", payload)
+		self.assertIn(primary_code, payload)
+		self.assertEqual(self._events(listing), ["Snapshot Prepared"])
+
 	def test_unreadable_snapshot_is_denied_before_reuse(self):
 		helper = self._helper()
 		first = helper._approved("snapold")
@@ -297,6 +409,25 @@ class TestListingSnapshotPrepare(PIMTestCase):
 		self.assertEqual(self._counts(), counts)
 		self.assertEqual(self._events(listing), [])
 		self.assertFalse(frappe.db.exists("PIM Publication Snapshot", {"listing": listing}))
+
+	def _file_state(self, name):
+		return frappe.db.get_value(
+			"File",
+			name,
+			[
+				"owner",
+				"is_private",
+				"attached_to_doctype",
+				"attached_to_name",
+				"attached_to_field",
+				"modified",
+				"content_hash",
+			],
+			as_dict=True,
+		)
+
+	def _file_shares(self, name):
+		return frappe.db.count("DocShare", {"share_doctype": "File", "share_name": name})
 
 	def _hide_file(self, file_name):
 		frappe.db.set_value(

@@ -64,11 +64,35 @@
 		};
 	}
 
+	function onRequestingListing(listingName, services) {
+		if (!services || typeof services.currentRoute !== "function") {
+			return false;
+		}
+		var route = services.currentRoute() || [];
+		return route[0] === "Form" && route[1] === "PIM Listing" && route[2] === listingName;
+	}
+
 	function requestSnapshot(frm, generation, listingName, services) {
-		if (!frm || frm._pimSnapshotBusy) {
+		if (!frm || frm._pimSnapshotBusy || !services) {
 			return;
 		}
-		if (!frm.doc || frm.doc.name !== listingName) {
+		if (generation !== frm._pimSnapshotGeneration) {
+			return;
+		}
+		var actor = typeof services.user === "function" ? services.user() : null;
+		if (!canShow(frm, actor)) {
+			if (
+				frm.doc &&
+				frm.doc.name === listingName &&
+				typeof frm.is_dirty === "function" &&
+				frm.is_dirty() &&
+				typeof services.msgprint === "function"
+			) {
+				services.msgprint(translate("Save the Listing before preparing a catalogue snapshot."));
+			}
+			return;
+		}
+		if (!frm.doc || frm.doc.name !== listingName || !onRequestingListing(listingName, services)) {
 			return;
 		}
 		frm._pimSnapshotBusy = true;
@@ -81,7 +105,7 @@
 				if (generation !== frm._pimSnapshotGeneration) {
 					return;
 				}
-				if (!frm.doc || frm.doc.name !== listingName) {
+				if (!frm.doc || frm.doc.name !== listingName || !onRequestingListing(listingName, services)) {
 					return;
 				}
 				var name = response && response.message && response.message.name;
@@ -95,9 +119,22 @@
 		});
 	}
 
+	function deskServices() {
+		return {
+			user: deskUser,
+			call: root.frappe.call,
+			route: root.frappe.set_route,
+			msgprint: root.frappe.msgprint,
+			currentRoute: function () {
+				return typeof root.frappe.get_route === "function" ? root.frappe.get_route() : [];
+			},
+		};
+	}
+
 	function mount(frm) {
 		frm._pimSnapshotGeneration = (frm._pimSnapshotGeneration || 0) + 1;
-		if (!canShow(frm, deskUser())) {
+		var services = deskServices();
+		if (!canShow(frm, services.user())) {
 			return;
 		}
 		var generation = frm._pimSnapshotGeneration;
@@ -105,10 +142,7 @@
 		frm.add_custom_button(
 			translate("Prepare catalogue snapshot"),
 			function () {
-				requestSnapshot(frm, generation, listingName, {
-					call: root.frappe.call,
-					route: root.frappe.set_route,
-				});
+				requestSnapshot(frm, generation, listingName, services);
 			},
 			translate("Publication")
 		);

@@ -337,14 +337,16 @@ def _media(product_model):
 	"""Publish only placements the media service already counts as usable."""
 	from cetech_pim.services.media import kind_allowed, placement_counts
 
-	names = frappe.db.get_all(
+	candidates = frappe.db.get_all(
 		"PIM Product Media",
 		filters={"product_model": product_model},
-		pluck="name",
+		fields=["name", "enabled"],
 	)
 	entries = []
-	for name in names:
-		row = read_authorized("PIM Product Media", name)
+	for candidate in candidates:
+		if not int(candidate.enabled or 0):
+			continue
+		row = read_authorized("PIM Product Media", candidate.name)
 		if not row or not int(row.enabled or 0) or not row.media_asset or not row.media_role:
 			continue
 		asset = read_authorized("PIM Media Asset", row.media_asset)
