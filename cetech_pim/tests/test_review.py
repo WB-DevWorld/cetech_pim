@@ -490,15 +490,17 @@ class TestPIMReview(PIMTestCase):
 		)
 		labels = [row.label for row in workspace.links]
 		for label in (
-			"PIM Product Model",
-			"PIM SKU",
-			"PIM Sellable Offer",
-			"PIM Product Review Queue",
-			"PIM Catalogue Health",
-			"PIM Listing Readiness",
-			"PIM Quality Issue Summary",
+			"Product Model",
+			"Product Review Queue",
+			"Catalogue Health",
+			"Listing Readiness",
+			"Quality Issue Summary",
+			"Quality Issue Detail",
+			"Listing",
 		):
 			self.assertIn(label, labels)
+		self.assertNotIn("Commercial Intent", labels)
+		self.assertNotIn("Publication", labels)
 		text = Path(
 			frappe.get_app_path(
 				"cetech_pim",
@@ -511,12 +513,16 @@ class TestPIMReview(PIMTestCase):
 		self.assertNotIn("cetechbpa", text.lower())
 		self.assertNotIn("password", text.lower())
 		self.assertNotIn("api_key", text.lower())
+		sidebar_path = Path(frappe.get_app_path("cetech_pim", "pim", "sidebar", "pim", "pim.json"))
+		self.assertTrue(sidebar_path.exists())
+		self.assertEqual(json.loads(sidebar_path.read_text(encoding="utf-8"))["name"], "PIM")
 
 		for name in (
 			"PIM Catalogue Health",
 			"PIM Product Review Queue",
 			"PIM Listing Readiness",
 			"PIM Quality Issue Summary",
+			"PIM Quality Issue Detail",
 		):
 			self.assertTrue(frappe.db.exists("Report", name))
 			report = frappe.get_doc("Report", name)

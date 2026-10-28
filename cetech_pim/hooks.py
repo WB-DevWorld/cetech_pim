@@ -51,8 +51,12 @@ doctype_js = {
 	"PIM WooCommerce Publication Profile": "public/js/woocommerce_publication_profile.js",
 	"PIM WooCommerce Plan Snapshot": "public/js/woocommerce_plan_snapshot.js",
 	"PIM Listing": "public/js/pim_listing_snapshot.js",
+	"PIM Product Model": "public/js/pim_product_quality.js",
 }
-# doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
+doctype_list_js = {
+	"PIM Publication Snapshot": "public/js/pim_history_list.js",
+	"PIM Sync Log": "public/js/pim_history_list.js",
+}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 

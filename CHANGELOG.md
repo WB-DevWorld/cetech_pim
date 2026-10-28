@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Everyday catalogue navigation. This does not publish or send.
+
+- The PIM module ships a Sidebar named PIM. Daily work, review, setup, channels, and history are sections. No row is hidden: Frappe 16.52.0 applies one hidden flag to every user, and every PIM role can already read these records. Search and direct access stay available.
+- The Product Information Management workspace opens on products, needs-attention reports, review, and listings. Setup, channels, and history stay in the sidebar. Commercial Intent and the Publication card are gone. The listing action sits under Local preparation.
+- Product, SKU, and offer Connections add the missing stock, logistics, and listing links. Snapshot and sync-log history on a listing do not offer a generic New action. Prepare catalogue snapshot is unchanged.
+- A saved product shows open quality findings with a correction route. Opening the product does not recalculate them. Quality Issue Summary stays grouped. Quality Issue Detail lists the message and the entity. Listing Readiness includes the stored readiness summary.
+- The visible base-readiness label is Base Catalogue Readiness. The fieldname and the Ready / Not Ready values are unchanged.
+
 WooCommerce plan snapshot for review. This is not approval and not publication.
 
 - PIM WooCommerce Plan Snapshot stores one sealed provider plan and the material inputs that produced it. PIM Publication Snapshot is unchanged and still means the approved catalogue bytes.

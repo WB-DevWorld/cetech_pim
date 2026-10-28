@@ -31,6 +31,7 @@
   "completeness_state",
   "open_quality_issue_count",
   "blocking_quality_issue_count",
+  "open_quality_findings",
   "base_publication_readiness",
   "last_quality_evaluation",
   "values_section",
@@ -248,9 +249,15 @@
    "default": "0"
   },
   {
+   "fieldname": "open_quality_findings",
+   "fieldtype": "HTML",
+   "label": "Open quality findings",
+   "description": "Read-only messages for this saved product. Opening the form does not recalculate them."
+  },
+  {
    "fieldname": "base_publication_readiness",
    "fieldtype": "Select",
-   "label": "Base Publication Readiness",
+   "label": "Base Catalogue Readiness",
    "options": "Not Ready\nReady",
    "default": "Not Ready",
    "read_only": 1,
@@ -258,7 +265,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1,
-   "description": "Ready only for the base catalogue. It does not mean a channel or WooCommerce listing is ready."
+   "description": "Whether the base catalogue requirements implemented today are satisfied. This is not editorial approval, not approval freshness, and not a live publication."
   },
   {
    "fieldname": "last_quality_evaluation",
@@ -289,6 +296,11 @@
   {
    "group": "Media",
    "link_doctype": "PIM Product Media",
+   "link_fieldname": "product_model"
+  },
+  {
+   "group": "SKU",
+   "link_doctype": "PIM SKU",
    "link_fieldname": "product_model"
   }
  ],

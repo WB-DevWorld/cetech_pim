@@ -235,13 +235,13 @@ test("an error restores the button and a late response does not route", () => {
 	assert.equal(frm._pimSnapshotBusy, false);
 });
 
-test("refresh wires the Publication button for an allowed Listing", () => {
+test("refresh wires local preparation for an allowed Listing", () => {
 	buttons.length = 0;
 	const frm = form();
 	registered["PIM Listing"].refresh(frm);
 	assert.equal(buttons.length, 1);
 	assert.equal(buttons[0].label, "Prepare catalogue snapshot");
-	assert.equal(buttons[0].group, "Publication");
+	assert.equal(buttons[0].group, "Local preparation");
 	buttons.length = 0;
 	const viewerForm = form();
 	global.frappe.session.user = "viewer@example.com";
@@ -338,4 +338,32 @@ test("a late success does not route after Desk leaves the requesting Listing", (
 	assert.notEqual(frm._pimSnapshotGeneration, generation);
 	pending.callback({ message: { name: "PIM-SNAP-00013" } });
 	assert.deepEqual(routes, []);
+});
+
+test("history connections lose a generic New action after dashboard refresh", () => {
+	const removed = [];
+	const frm = form();
+	frm.dashboard = {
+		links_area: {
+			body: {
+				find(selector) {
+					return {
+						remove() {
+							removed.push(selector);
+						},
+					};
+				},
+			},
+		},
+		after_refresh() {},
+	};
+	api.mount(frm);
+	assert.equal(removed.length, 1);
+	assert.match(removed[0], /PIM Publication Snapshot/);
+	assert.match(removed[0], /PIM Sync Log/);
+	frm.dashboard.after_refresh();
+	assert.equal(removed.length, 2);
+	api.mount(frm);
+	assert.equal(frm._pimHistoryGuard, true);
+	assert.equal(removed.length, 3);
 });

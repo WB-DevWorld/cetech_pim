@@ -51,6 +51,12 @@ def execute(filters=None):
 		},
 		{"label": _("Readiness"), "fieldname": "listing_readiness", "fieldtype": "Data", "width": 110},
 		{
+			"label": _("Readiness Summary"),
+			"fieldname": "readiness_summary",
+			"fieldtype": "Small Text",
+			"width": 360,
+		},
+		{
 			"label": _("Blocking Issue Count"),
 			"fieldname": "blocking_issue_count",
 			"fieldtype": "Int",
@@ -97,6 +103,7 @@ def execute(filters=None):
 			instance.environment,
 			listing.locale,
 			listing.listing_readiness,
+			listing.readiness_summary,
 			listing.blocking_issue_count,
 			listing.editorial_state,
 			listing.approval_current,

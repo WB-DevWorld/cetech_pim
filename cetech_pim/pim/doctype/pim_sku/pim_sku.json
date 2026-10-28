@@ -95,6 +95,11 @@
    "group": "Offers",
    "link_doctype": "PIM Sellable Offer",
    "link_fieldname": "sku"
+  },
+  {
+   "group": "Logistics",
+   "link_doctype": "PIM SKU Logistics",
+   "link_fieldname": "sku"
   }
  ],
  "modified": "2026-10-16 00:00:00.000000",

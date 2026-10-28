@@ -15,6 +15,8 @@
 	}
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var METHOD = "cetech_pim.publication.snapshots.prepare_listing_snapshot";
+	var HISTORY_DOCTYPES = ["PIM Publication Snapshot", "PIM Sync Log"];
+	var PREPARATION_GROUP = "Local preparation";
 
 	function translate(text) {
 		return typeof root.__ === "function" ? root.__(text) : text;
@@ -131,8 +133,37 @@
 		};
 	}
 
+	function suppressHistoryCreate(frm) {
+		if (!frm || !frm.dashboard || !frm.dashboard.links_area || !frm.dashboard.links_area.body) {
+			return;
+		}
+		var selector = HISTORY_DOCTYPES.map(function (doctype) {
+			return '.btn-new[data-doctype="' + doctype + '"]';
+		}).join(", ");
+		var matches = frm.dashboard.links_area.body.find(selector);
+		if (matches && typeof matches.remove === "function") {
+			matches.remove();
+		}
+	}
+
+	function guardHistoryCreate(frm) {
+		if (!frm || !frm.dashboard || frm._pimHistoryGuard || typeof frm.dashboard.after_refresh !== "function") {
+			return;
+		}
+		var dashboard = frm.dashboard;
+		var original = dashboard.after_refresh;
+		dashboard.after_refresh = function () {
+			var result = original.apply(dashboard, arguments);
+			suppressHistoryCreate(frm);
+			return result;
+		};
+		frm._pimHistoryGuard = true;
+	}
+
 	function mount(frm) {
 		frm._pimSnapshotGeneration = (frm._pimSnapshotGeneration || 0) + 1;
+		suppressHistoryCreate(frm);
+		guardHistoryCreate(frm);
 		var services = deskServices();
 		if (!canShow(frm, services.user())) {
 			return;
@@ -144,14 +175,17 @@
 			function () {
 				requestSnapshot(frm, generation, listingName, services);
 			},
-			translate("Publication")
+			translate(PREPARATION_GROUP)
 		);
 	}
 
 	return {
 		method: METHOD,
+		preparationGroup: PREPARATION_GROUP,
+		historyDoctypes: HISTORY_DOCTYPES,
 		isPreparer: isPreparer,
 		canShow: canShow,
+		suppressHistoryCreate: suppressHistoryCreate,
 		mount: mount,
 		requestSnapshot: requestSnapshot,
 	};

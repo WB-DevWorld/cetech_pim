@@ -1,0 +1,305 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Static checks for catalogue navigation and quality presentation.
+
+These tests do not boot Frappe, open a site, or touch a preview.
+"""
+
+import json
+import unittest
+from pathlib import Path
+
+from cetech_pim.services.quality_presentation import destination_for, present_findings
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(relative):
+	return json.loads((ROOT / relative).read_text(encoding="utf-8"))
+
+
+class TestQualityPresentation(unittest.TestCase):
+	def test_copy_finding_opens_existing_content_or_a_constrained_new_form(self):
+		row = {
+			"severity": "Error",
+			"message": "Localized Title (en-GH) is missing.",
+			"blocks_readiness": 1,
+			"fieldname": "title",
+			"finding_key": "en-GH:title",
+		}
+		editor = destination_for(
+			row,
+			{
+				"product_model": "pilot-pump",
+				"content_by_locale": {},
+				"creatable": {"PIM Localized Content"},
+				"readable": {"PIM Localized Content"},
+			},
+		)
+		self.assertEqual(editor["kind"], "new")
+		self.assertEqual(editor["doctype"], "PIM Localized Content")
+		self.assertEqual(editor["defaults"], {"product_model": "pilot-pump", "locale": "en-GH"})
+
+		opened = destination_for(
+			row,
+			{
+				"product_model": "pilot-pump",
+				"content_by_locale": {"en-GH": "pilot-pump-en-GH"},
+				"readable": {"PIM Localized Content"},
+				"creatable": set(),
+			},
+		)
+		self.assertEqual(opened, {
+			"kind": "form",
+			"doctype": "PIM Localized Content",
+			"name": "pilot-pump-en-GH",
+			"label": "Open localized content",
+		})
+
+		viewer = destination_for(
+			row,
+			{
+				"product_model": "pilot-pump",
+				"content_by_locale": {},
+				"readable": {"PIM Localized Content"},
+				"creatable": set(),
+			},
+		)
+		self.assertEqual(viewer["kind"], "list")
+		self.assertNotIn("javascript", json.dumps(viewer))
+
+	def test_messages_stay_plain_text_and_the_list_is_bounded(self):
+		note = present_findings(
+			[
+				{
+					"severity": "Info",
+					"message": "Note <script>",
+					"finding_key": "manufacturer_model",
+					"fieldname": "manufacturer_model",
+				}
+			],
+			{"product_model": "pilot-pump", "readable": set(), "creatable": set()},
+		)
+		self.assertEqual(note["findings"][0]["message"], "Note <script>")
+		self.assertEqual(note["findings"][0]["destination"]["kind"], "here")
+		rows = [
+			{
+				"severity": "Error",
+				"message": "Localized Title (en-GH) is missing.",
+				"blocks_readiness": 1,
+				"fieldname": "title",
+				"finding_key": "en-GH:title",
+			}
+		]
+		rows.extend(
+			{
+				"severity": "Warning",
+				"message": f"Extra {index}",
+				"fieldname": "manufacturer_model",
+				"finding_key": "manufacturer_model",
+			}
+			for index in range(25)
+		)
+		payload = present_findings(rows, {"product_model": "pilot-pump", "readable": set(), "creatable": set()})
+		self.assertTrue(payload["truncated"])
+		self.assertEqual(len(payload["findings"]), 20)
+		self.assertEqual(payload["findings"][0]["severity"], "Error")
+		self.assertEqual(payload["findings"][0]["blocks_readiness"], 1)
+
+	def test_bad_locale_and_unknown_doctype_do_not_become_links(self):
+		bad = destination_for(
+			{
+				"fieldname": "title",
+				"finding_key": "en-GH<script>:title",
+				"message": "bad",
+			},
+			{"product_model": "pilot-pump", "creatable": {"PIM Localized Content"}},
+		)
+		self.assertEqual(bad["kind"], "here")
+		media = destination_for(
+			{"fieldname": "media", "finding_key": "media:primary_image", "message": "Primary image is missing."},
+			{"product_model": "pilot-pump", "creatable": {"PIM Product Media"}},
+		)
+		self.assertEqual(media["defaults"], {"product_model": "pilot-pump", "media_role": "primary_image"})
+		self.assertNotIn("message", media["defaults"])
+
+	def test_missing_offer_returns_to_the_sku(self):
+		destination = destination_for(
+			{"finding_key": "sellable_offer", "fieldname": "product_model", "message": "No enabled sellable offer."},
+			{
+				"product_model": "pilot-tape",
+				"sku_names": ["PIM-SKU-00001"],
+				"readable": {"PIM SKU"},
+				"creatable": {"PIM Sellable Offer"},
+			},
+		)
+		self.assertEqual(destination["kind"], "form")
+		self.assertEqual(destination["doctype"], "PIM SKU")
+		self.assertEqual(destination["name"], "PIM-SKU-00001")
+
+
+class TestNavigationMetadata(unittest.TestCase):
+	def test_sidebar_is_organized_and_not_a_global_hide(self):
+		sidebar = load("pim/sidebar/pim/pim.json")
+		self.assertEqual(sidebar["doctype"], "Sidebar")
+		self.assertEqual(sidebar["name"], "PIM")
+		self.assertEqual(sidebar["module"], "PIM")
+		self.assertEqual(sidebar["app"], "cetech_pim")
+		self.assertEqual(sidebar["header_icon"], "retail")
+		labels = [item["label"] for item in sidebar["items"]]
+		self.assertEqual(
+			[label for label in labels if label in ("Daily", "Review", "Setup", "Channels", "History")],
+			["Daily", "Review", "Setup", "Channels", "History"],
+		)
+		self.assertEqual(sidebar["items"][1]["link_to"], "Product Information Management")
+		self.assertEqual(sidebar["items"][1]["link_type"], "Workspace")
+		for item in sidebar["items"]:
+			self.assertEqual(item["hidden"], 0)
+			self.assertNotIn("roles", item)
+		linked = {item.get("link_to") for item in sidebar["items"]}
+		for name in (
+			"PIM Product Model",
+			"PIM Listing",
+			"PIM Product Media",
+			"PIM Attribute Option",
+			"PIM Publication Snapshot",
+			"PIM Sync Log",
+			"PIM Quality Issue Detail",
+		):
+			self.assertIn(name, linked)
+		for name in ("PIM SKU Logistics", "PIM Offer Logistics"):
+			self.assertNotIn(name, linked)
+
+	def test_workspace_landing_prioritises_daily_work(self):
+		workspace = load("pim/workspace/product_information_management/product_information_management.json")
+		labels = [row["label"] for row in workspace["links"]]
+		self.assertEqual(
+			labels,
+			[
+				"Products",
+				"Product Model",
+				"Needs attention",
+				"Catalogue Health",
+				"Quality Issue Summary",
+				"Quality Issue Detail",
+				"Review",
+				"Product Review Queue",
+				"Listing Readiness",
+				"Listings",
+				"Listing",
+			],
+		)
+		self.assertNotIn("Commercial Intent", labels)
+		self.assertNotIn("Publication", labels)
+		self.assertEqual(workspace["charts"], [])
+		cards = [row["number_card_name"] for row in workspace["number_cards"]]
+		self.assertEqual(
+			cards,
+			[
+				"Incomplete Products",
+				"Open Blocking Quality Issues",
+				"Products Ready for Review",
+				"Stale Product Approvals",
+				"Listings Not Ready",
+				"Listings Ready for Review",
+			],
+		)
+		self.assertNotIn("Listings Ready", cards)
+		self.assertNotIn("Base-Ready Products", cards)
+		roles = {row["role"] for row in workspace["roles"]}
+		self.assertEqual(
+			roles,
+			{"PIM Viewer", "PIM Editor", "PIM Reviewer", "PIM Manager", "System Manager"},
+		)
+
+	def test_connections_use_real_link_fields_and_history_has_no_new_action(self):
+		product = load("pim/doctype/pim_product_model/pim_product_model.json")
+		sku = load("pim/doctype/pim_sku/pim_sku.json")
+		offer = load("pim/doctype/pim_sellable_offer/pim_sellable_offer.json")
+		listing = load("pim/doctype/pim_listing/pim_listing.json")
+		self.assertEqual(
+			[(row["link_doctype"], row["link_fieldname"]) for row in product["links"]],
+			[
+				("PIM Localized Content", "product_model"),
+				("PIM Product Media", "product_model"),
+				("PIM SKU", "product_model"),
+			],
+		)
+		self.assertEqual(
+			[(row["link_doctype"], row["link_fieldname"]) for row in sku["links"]],
+			[("PIM Sellable Offer", "sku"), ("PIM SKU Logistics", "sku")],
+		)
+		self.assertEqual(
+			[(row["link_doctype"], row["link_fieldname"]) for row in offer["links"]],
+			[("PIM Listing", "sellable_offer"), ("PIM Offer Logistics", "sellable_offer")],
+		)
+		self.assertEqual(listing["links"], [])
+		product_model = next(field for field in listing["fields"] if field["fieldname"] == "product_model")
+		self.assertEqual(product_model["fieldtype"], "Data")
+		dashboard = (ROOT / "pim/doctype/pim_listing/pim_listing_dashboard.py").read_text(encoding="utf-8")
+		self.assertIn('HISTORY = ("PIM Publication Snapshot", "PIM Sync Log")', dashboard)
+		self.assertIn('{doctype: "listing" for doctype in HISTORY}', dashboard)
+		self.assertIn('"label": "History"', dashboard)
+		script = (ROOT / "public/js/pim_listing_snapshot.js").read_text(encoding="utf-8")
+		self.assertIn('PREPARATION_GROUP = "Local preparation"', script)
+		self.assertIn("prepare_listing_snapshot", script)
+		self.assertNotIn('translate("Publication")', script)
+		history = (ROOT / "public/js/pim_history_list.js").read_text(encoding="utf-8")
+		hooks = (ROOT / "hooks.py").read_text(encoding="utf-8")
+		self.assertIn("clear_primary_action", history)
+		self.assertNotIn("new_doc", history)
+		self.assertNotIn("make_new", history)
+		self.assertIn('"PIM Publication Snapshot": "public/js/pim_history_list.js"', hooks)
+		self.assertIn('"PIM Sync Log": "public/js/pim_history_list.js"', hooks)
+
+	def test_labels_keep_fieldnames_and_separate_states(self):
+		product = load("pim/doctype/pim_product_model/pim_product_model.json")
+		field = next(row for row in product["fields"] if row["fieldname"] == "base_publication_readiness")
+		self.assertEqual(field["label"], "Base Catalogue Readiness")
+		self.assertEqual(field["options"], "Not Ready\nReady")
+		self.assertIn("not a live publication", field["description"])
+		html = next(row for row in product["fields"] if row["fieldname"] == "open_quality_findings")
+		self.assertEqual(html["fieldtype"], "HTML")
+		self.assertIn("open_quality_findings", product["field_order"])
+
+	def test_reader_is_scoped_and_does_not_write(self):
+		source = (ROOT / "services/quality_findings.py").read_text(encoding="utf-8")
+		for forbidden in (
+			"ignore_permissions",
+			"frappe.db.sql",
+			".save(",
+			".insert(",
+			".delete(",
+			"persist_product_findings",
+			"apply_product_health",
+			"sync_findings",
+		):
+			self.assertNotIn(forbidden, source)
+		self.assertIn('"entity_doctype": PRODUCT', source)
+		self.assertIn('"entity_name": product_model', source)
+		self.assertIn('"status": "Open"', source)
+		self.assertIn("has_permission", source)
+		presentation = (ROOT / "services/quality_presentation.py").read_text(encoding="utf-8")
+		self.assertNotIn("import frappe", presentation)
+
+	def test_summary_stays_grouped_and_readiness_exposes_its_summary(self):
+		summary = (ROOT / "pim/report/pim_quality_issue_summary/pim_quality_issue_summary.py").read_text(
+			encoding="utf-8"
+		)
+		detail = (ROOT / "pim/report/pim_quality_issue_detail/pim_quality_issue_detail.py").read_text(
+			encoding="utf-8"
+		)
+		readiness = (ROOT / "pim/report/pim_listing_readiness/pim_listing_readiness.py").read_text(
+			encoding="utf-8"
+		)
+		self.assertIn("group by entity_doctype, quality_rule, severity, status, blocks_readiness", summary)
+		self.assertNotIn("message", summary.split("select", 1)[1].split("from", 1)[0])
+		self.assertIn("message", detail)
+		self.assertNotIn("group by", detail)
+		self.assertIn("listing.readiness_summary", readiness)
+		self.assertIn("require_report", detail)
+
+
+if __name__ == "__main__":
+	unittest.main()
