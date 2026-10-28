@@ -28,6 +28,7 @@ test("history lists clear Add and do not create a document", () => {
 		};
 		settings.onload(listview);
 		settings.refresh(listview);
+		assert.equal(listview.can_create, false);
 		const result = settings.primary_action();
 		assert.equal(result.blocked, true);
 		assert.equal(result.doctype, doctype);

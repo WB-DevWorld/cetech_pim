@@ -95,7 +95,11 @@
 
 	function renderFindings(payload) {
 		var findings = payload && Array.isArray(payload.findings) ? payload.findings : [];
-		var parts = ['<div class="pim-quality-findings">'];
+		var parts = [
+			'<div class="pim-quality-findings" role="region" aria-label="' +
+				escapeHtml(translate("Open quality findings")) +
+				'">',
+		];
 		if (!findings.length) {
 			parts.push("<p>" + escapeHtml(translate("No open quality findings for this product.")) + "</p>");
 		} else {
@@ -109,7 +113,7 @@
 				var destination = finding.destination || {};
 				if (destination.kind && destination.kind !== "here" && destination.label) {
 					parts.push(
-						' <button type="button" class="btn btn-link btn-xs pim-quality-go" data-index="' +
+						' <button type="button" class="btn btn-link pim-quality-go" style="min-height:24px;min-width:24px" data-index="' +
 							String(index) +
 							'">' +
 							escapeHtml(destination.label) +
@@ -124,13 +128,13 @@
 		}
 		if (payload && payload.truncated) {
 			parts.push(
-				'<p><button type="button" class="btn btn-link btn-xs pim-quality-report">' +
+				'<p><button type="button" class="btn btn-link pim-quality-report" style="min-height:24px;min-width:24px">' +
 					escapeHtml(translate("Additional open findings exist. Open the finding list.")) +
 					"</button></p>"
 			);
 		} else if (findings.length) {
 			parts.push(
-				'<p><button type="button" class="btn btn-link btn-xs pim-quality-report">' +
+				'<p><button type="button" class="btn btn-link pim-quality-report" style="min-height:24px;min-width:24px">' +
 					escapeHtml(translate("Open the finding list")) +
 					"</button></p>"
 			);
@@ -166,10 +170,10 @@
 			return true;
 		}
 		if (destination.kind === "new") {
-			if (typeof services.routeOptions === "function") {
-				services.routeOptions(cleanMap(destination.defaults, allowed));
+			if (typeof services.newDoc !== "function") {
+				return false;
 			}
-			services.route("Form", destination.doctype, "new");
+			services.newDoc(destination.doctype, cleanMap(destination.defaults, allowed));
 			return true;
 		}
 		return false;
@@ -220,7 +224,12 @@
 		}
 		frm._pimQualityPayload = payload || { findings: [] };
 		var html;
-		if (payload && payload.unavailable) {
+		if (payload && payload.unsaved) {
+			html =
+				"<p>" +
+				escapeHtml(translate("Save this product before open quality findings can be shown.")) +
+				"</p>";
+		} else if (payload && payload.unavailable) {
 			html = "<p>" + escapeHtml(translate("Open quality findings could not be loaded.")) + "</p>";
 		} else {
 			html = renderFindings(frm._pimQualityPayload);
@@ -239,6 +248,9 @@
 			routeOptions: function (options) {
 				root.frappe.route_options = options;
 			},
+			newDoc: function (doctype, defaults) {
+				return root.frappe.new_doc(doctype, defaults);
+			},
 		};
 	}
 
@@ -246,7 +258,7 @@
 		services = services || deskServices();
 		frm._pimQualityGeneration = (frm._pimQualityGeneration || 0) + 1;
 		if (!saved(frm)) {
-			paint(frm, { findings: [] }, services);
+			paint(frm, { findings: [], unsaved: true }, services);
 			return;
 		}
 		var generation = frm._pimQualityGeneration;
@@ -262,7 +274,12 @@
 				if (!frm.doc || frm.doc.name !== productName) {
 					return;
 				}
-				paint(frm, (response && response.message) || { findings: [] }, services);
+				var message = response && response.message;
+				if (!message || !Array.isArray(message.findings)) {
+					paint(frm, { findings: [], unavailable: true }, services);
+					return;
+				}
+				paint(frm, message, services);
 			},
 			error: function () {
 				if (generation !== frm._pimQualityGeneration) {

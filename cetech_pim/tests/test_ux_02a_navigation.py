@@ -239,8 +239,17 @@ class TestNavigationMetadata(unittest.TestCase):
 		self.assertEqual(product_model["fieldtype"], "Data")
 		dashboard = (ROOT / "pim/doctype/pim_listing/pim_listing_dashboard.py").read_text(encoding="utf-8")
 		self.assertIn('HISTORY = ("PIM Publication Snapshot", "PIM Sync Log")', dashboard)
-		self.assertIn('{doctype: "listing" for doctype in HISTORY}', dashboard)
+		self.assertIn('"fieldname": "listing"', dashboard)
+		self.assertNotIn("internal_links", dashboard.split("def get_data", 1)[1])
 		self.assertIn('"label": "History"', dashboard)
+		for doctype, filename in (
+			("pim_publication_snapshot", "pim_publication_snapshot.json"),
+			("pim_sync_log", "pim_sync_log.json"),
+		):
+			meta = load(f"pim/doctype/{doctype}/{filename}")
+			listing = next(field for field in meta["fields"] if field["fieldname"] == "listing")
+			self.assertEqual(listing["fieldtype"], "Link")
+			self.assertEqual(listing["options"], "PIM Listing")
 		script = (ROOT / "public/js/pim_listing_snapshot.js").read_text(encoding="utf-8")
 		self.assertIn('PREPARATION_GROUP = "Local preparation"', script)
 		self.assertIn("prepare_listing_snapshot", script)
@@ -248,8 +257,9 @@ class TestNavigationMetadata(unittest.TestCase):
 		history = (ROOT / "public/js/pim_history_list.js").read_text(encoding="utf-8")
 		hooks = (ROOT / "hooks.py").read_text(encoding="utf-8")
 		self.assertIn("clear_primary_action", history)
-		self.assertNotIn("new_doc", history)
-		self.assertNotIn("make_new", history)
+		self.assertIn("can_create = false", history)
+		self.assertNotIn("frappe.new_doc", history)
+		self.assertNotIn("make_new_doc", history)
 		self.assertIn('"PIM Publication Snapshot": "public/js/pim_history_list.js"', hooks)
 		self.assertIn('"PIM Sync Log": "public/js/pim_history_list.js"', hooks)
 
@@ -297,8 +307,79 @@ class TestNavigationMetadata(unittest.TestCase):
 		self.assertNotIn("message", summary.split("select", 1)[1].split("from", 1)[0])
 		self.assertIn("message", detail)
 		self.assertNotIn("group by", detail)
+		self.assertNotIn("frappe.db.sql", detail)
+		self.assertIn("frappe.get_list", detail)
+		self.assertIn("read_detail", detail)
 		self.assertIn("listing.readiness_summary", readiness)
 		self.assertIn("require_report", detail)
+
+
+class TestQualityIssueReading(unittest.TestCase):
+	def test_restricted_entity_is_omitted_and_a_further_readable_row_is_signalled(self):
+		from cetech_pim.services.quality_issue_reading import read_detail
+
+		pages = {
+			"Blocking": [
+				_issue("hidden", "PIM Product Model", "secret-product", "Secret message"),
+				_issue("shown", "PIM Product Model", "allowed-product", "Allowed message"),
+				_issue("later", "PIM Product Model", "allowed-product", "Later message"),
+			]
+		}
+
+		def fetch_page(severity, start, limit):
+			rows = pages.get(severity, [])
+			return rows[start : start + limit]
+
+		visible, more_readable, stopped_early = read_detail(
+			fetch_page,
+			lambda doctype, name: name == "allowed-product",
+			lambda name: True,
+			("Blocking",),
+			show_limit=1,
+			examine_limit=10,
+			page_size=2,
+		)
+		self.assertEqual([row["name"] for row in visible], ["shown"])
+		self.assertNotIn("secret-product", str(visible))
+		self.assertNotIn("Secret message", str(visible))
+		self.assertTrue(more_readable)
+		self.assertFalse(stopped_early)
+
+	def test_an_exhausted_scan_does_not_claim_more_readable_rows(self):
+		from cetech_pim.services.quality_issue_reading import read_detail
+
+		def fetch_page(severity, start, limit):
+			if severity != "Error" or start:
+				return []
+			return [_issue("only", "PIM Listing", "listing-a", "Listing needs a locale")][:limit]
+
+		visible, more_readable, stopped_early = read_detail(
+			fetch_page,
+			lambda doctype, name: True,
+			lambda name: name == "only",
+			("Error",),
+			show_limit=5,
+			examine_limit=10,
+			page_size=5,
+		)
+		self.assertEqual(visible[0]["message"], "Listing needs a locale")
+		self.assertFalse(more_readable)
+		self.assertFalse(stopped_early)
+
+
+def _issue(name, doctype, entity, message):
+	return {
+		"name": name,
+		"entity_doctype": doctype,
+		"entity_name": entity,
+		"severity": "Error",
+		"message": message,
+		"fieldname": "",
+		"attribute": None,
+		"status": "Open",
+		"blocks_readiness": 0,
+		"quality_rule": "rule",
+	}
 
 
 if __name__ == "__main__":

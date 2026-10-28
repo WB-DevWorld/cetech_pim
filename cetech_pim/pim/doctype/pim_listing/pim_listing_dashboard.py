@@ -1,16 +1,17 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""Read-only history on a Listing.
+"""History linked from a Listing.
 
-Frappe v16.52.0 draws a New button on a connection unless that DocType is
-named in ``internal_links`` (form_links.html). Publication Snapshot and Sync
-Log both link back through ``listing``. Putting them in ``internal_links``
-omits that generic New action, including for a Manager who can create a
-snapshot. The listing document has no field named ``listing``, so the internal
-count is empty and ``get_open_count`` still counts the external Link.
+Publication Snapshot and Sync Log store the Listing in the Link field
+``listing``. Frappe v16.52.0 counts that external link from ``fieldname``.
+The Connections template omits New only for a DocType named in
+``internal_links``. That map means a field on the parent. The Listing has no
+field named ``listing``, so this dashboard does not use it.
 
-Prepare catalogue snapshot remains the gated action in the client script.
+The listing form script removes the generic New button after the dashboard
+refreshes. The history lists clear Add. Server create permission is unchanged.
+Prepare catalogue snapshot remains the gated action.
 """
 
 HISTORY = ("PIM Publication Snapshot", "PIM Sync Log")
@@ -19,6 +20,5 @@ HISTORY = ("PIM Publication Snapshot", "PIM Sync Log")
 def get_data():
 	return {
 		"fieldname": "listing",
-		"internal_links": {doctype: "listing" for doctype in HISTORY},
 		"transactions": [{"label": "History", "items": list(HISTORY)}],
 	}

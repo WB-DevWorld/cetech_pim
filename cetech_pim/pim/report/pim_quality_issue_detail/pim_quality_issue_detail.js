@@ -1,4 +1,10 @@
 frappe.query_reports["PIM Quality Issue Detail"] = {
+	formatter: function (value, row, column, data, default_formatter) {
+		if (column.fieldname === "message") {
+			return frappe.utils.escape_html(value == null ? "" : String(value));
+		}
+		return default_formatter(value, row, column, data);
+	},
 	filters: [
 		{
 			fieldname: "entity_doctype",

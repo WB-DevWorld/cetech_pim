@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Quality findings, corrections and history stay inside the reader's permissions. This does not publish or send.
+
+- PIM Quality Issue Detail reads with the permission-aware list API and drops a row when the reader cannot open that finding or its product or listing. A failed or unfinished read is not described as an empty catalogue. The grouped summary is unchanged.
+- A correction that creates localized content, Product Media or another allowed record uses Frappe's new-document action, which fills the parent, locale or media role on the new form. Opening a product still does not recalculate quality.
+- Listing history is counted from the snapshot and sync-log Link field `listing`. The generic New and Add actions stay off that history. Prepare catalogue snapshot is unchanged.
+
 Everyday catalogue navigation. This does not publish or send.
 
 - The PIM module ships a Sidebar named PIM. Daily work, review, setup, channels, and history are sections. No row is hidden: Frappe 16.52.0 applies one hidden flag to every user, and every PIM role can already read these records. Search and direct access stay available.

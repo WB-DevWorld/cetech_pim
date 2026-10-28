@@ -86,12 +86,16 @@ test("a same-form correction is text, not a route", () => {
 test("routes stay inside the allowed DocTypes and fields", () => {
 	const routes = [];
 	const options = [];
+	const created = [];
 	const services = {
 		route() {
 			routes.push(Array.from(arguments));
 		},
 		routeOptions(value) {
 			options.push(value);
+		},
+		newDoc(doctype, defaults) {
+			created.push({ doctype, defaults });
 		},
 	};
 	assert.equal(
@@ -106,8 +110,11 @@ test("routes stay inside the allowed DocTypes and fields", () => {
 		),
 		true
 	);
-	assert.deepEqual(options[0], { product_model: "pilot-pump", locale: "en-GH" });
-	assert.deepEqual(routes[0], ["Form", "PIM Localized Content", "new"]);
+	assert.deepEqual(created[0], {
+		doctype: "PIM Localized Content",
+		defaults: { product_model: "pilot-pump", locale: "en-GH" },
+	});
+	assert.equal(routes.length, 0);
 
 	assert.equal(
 		api.openDestination(
@@ -117,15 +124,15 @@ test("routes stay inside the allowed DocTypes and fields", () => {
 		),
 		false
 	);
-	assert.equal(routes.length, 1);
+	assert.equal(routes.length, 0);
 
 	assert.equal(api.openReport(services, "pilot-pump"), true);
-	assert.deepEqual(options[1], {
+	assert.deepEqual(options[0], {
 		entity_doctype: "PIM Product Model",
 		entity_name: "pilot-pump",
 		status: "Open",
 	});
-	assert.deepEqual(routes[1], ["query-report", "PIM Quality Issue Detail"]);
+	assert.deepEqual(routes[0], ["query-report", "PIM Quality Issue Detail"]);
 	assert.equal(api.openReport(services, "<script>"), false);
 });
 
@@ -172,7 +179,20 @@ test("a new product does not request findings", () => {
 		},
 	};
 	api.mount(frm, services);
-	assert.match(frm.calls[0].value, /No open quality findings/);
+	assert.match(frm.calls[0].value, /Save this product before open quality findings can be shown/);
+	assert.doesNotMatch(frm.calls[0].value, /No open quality findings/);
+});
+
+test("a failed findings response is not shown as an empty list", () => {
+	const frm = form();
+	const services = {
+		call(options) {
+			options.error();
+		},
+	};
+	api.mount(frm, services);
+	assert.match(frm.calls[0].value, /could not be loaded/);
+	assert.doesNotMatch(frm.calls[0].value, /No open quality findings/);
 });
 
 test("the script is registered on the product form", () => {

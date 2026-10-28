@@ -24,8 +24,21 @@
 	}
 
 	function blockGenericCreate(listview) {
-		if (listview && listview.page && typeof listview.page.clear_primary_action === "function") {
+		if (!listview) {
+			return;
+		}
+		// Frappe v16.52.0 draws Add whenever listview.can_create is true, including
+		// after a selection is cleared. This list view does not offer that action.
+		// The server create permission is left as it is.
+		listview.can_create = false;
+		if (listview.page && typeof listview.page.clear_primary_action === "function") {
 			listview.page.clear_primary_action();
+		}
+		if (listview.$no_result && typeof listview.$no_result.find === "function") {
+			var button = listview.$no_result.find(".btn-new-doc");
+			if (button && typeof button.remove === "function") {
+				button.remove();
+			}
 		}
 	}
 

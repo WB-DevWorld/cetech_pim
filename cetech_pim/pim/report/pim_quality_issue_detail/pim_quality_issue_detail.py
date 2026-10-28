@@ -1,23 +1,72 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""One quality finding per row. The summary report stays grouped."""
+"""One quality finding per row, limited to records the current user can read.
+
+The grouped summary report is unchanged. This report does not recalculate quality.
+"""
 
 import frappe
 from frappe import _
 
-from cetech_pim.pim.report._queries import add_equals, require_report
+from cetech_pim.pim.report._queries import require_report
+from cetech_pim.services.quality_issue_reading import (
+	ENTITY_DOCTYPES,
+	SEVERITIES,
+	read_detail,
+)
+
+ISSUE = "PIM Quality Issue"
+STATUSES = ("Open", "Resolved")
 
 
 def execute(filters=None):
-	require_report("PIM Quality Issue")
-	filters = filters or {}
-	columns = [
+	require_report(ISSUE)
+	if not frappe.has_permission(ISSUE, "read"):
+		frappe.throw(_("Not permitted to read quality findings."), frappe.PermissionError)
+	base, severities = accepted_filters(filters or {})
+	if base is None:
+		return columns(), [], _("No findings match these filters.")
+
+	def fetch_page(severity, start, limit):
+		query = dict(base)
+		query["severity"] = severity
+		return frappe.get_list(
+			ISSUE,
+			filters=query,
+			fields=[
+				"name",
+				"entity_doctype",
+				"entity_name",
+				"severity",
+				"message",
+				"fieldname",
+				"attribute",
+				"status",
+				"blocks_readiness",
+				"quality_rule",
+			],
+			order_by="last_seen desc, name asc",
+			offset=start,
+			limit=limit,
+		)
+
+	visible, more_readable, stopped_early = read_detail(
+		fetch_page,
+		_can_read_entity,
+		_can_read_issue,
+		severities,
+	)
+	return columns(), visible, _message(visible, more_readable, stopped_early)
+
+
+def columns():
+	return [
 		{
 			"label": _("Finding"),
 			"fieldname": "name",
 			"fieldtype": "Link",
-			"options": "PIM Quality Issue",
+			"options": ISSUE,
 			"width": 140,
 		},
 		{"label": _("Entity Type"), "fieldname": "entity_doctype", "fieldtype": "Data", "width": 160},
@@ -48,47 +97,80 @@ def execute(filters=None):
 			"width": 200,
 		},
 	]
-	conditions = []
-	values = {}
-	for key in (
-		"entity_doctype",
-		"entity_name",
-		"quality_rule",
-		"severity",
-		"status",
-		"blocks_readiness",
-	):
-		add_equals(conditions, values, key, key, filters)
-	where = " and ".join(conditions)
-	if where:
-		where = "where " + where
-	data = frappe.db.sql(
-		f"""
-		select
-			name,
-			entity_doctype,
-			entity_name,
-			severity,
-			message,
-			fieldname,
-			attribute,
-			status,
-			blocks_readiness,
-			quality_rule
-		from `tabPIM Quality Issue`
-		{where}
-		order by
-			case severity
-				when 'Blocking' then 0
-				when 'Error' then 1
-				when 'Warning' then 2
-				when 'Info' then 3
-				else 4
-			end,
-			last_seen desc,
-			name asc
-		""",
-		values,
-		as_dict=True,
-	)
-	return columns, data
+
+
+def accepted_filters(filters):
+	base = {}
+	entity_doctype = _choice(filters.get("entity_doctype"), ENTITY_DOCTYPES)
+	if filters.get("entity_doctype") not in (None, "") and entity_doctype is None:
+		return None, None
+	if entity_doctype:
+		base["entity_doctype"] = entity_doctype
+	entity_name = _plain(filters.get("entity_name"))
+	if filters.get("entity_name") not in (None, "") and entity_name is None:
+		return None, None
+	if entity_name:
+		base["entity_name"] = entity_name
+	quality_rule = _plain(filters.get("quality_rule"))
+	if filters.get("quality_rule") not in (None, "") and quality_rule is None:
+		return None, None
+	if quality_rule:
+		base["quality_rule"] = quality_rule
+	status = _choice(filters.get("status"), STATUSES)
+	if filters.get("status") not in (None, "") and status is None:
+		return None, None
+	if status:
+		base["status"] = status
+	blocks = filters.get("blocks_readiness")
+	if blocks not in (None, ""):
+		if str(blocks) not in {"0", "1"}:
+			return None, None
+		base["blocks_readiness"] = int(blocks)
+	severity = _choice(filters.get("severity"), SEVERITIES)
+	if filters.get("severity") not in (None, "") and severity is None:
+		return None, None
+	return base, (severity,) if severity else SEVERITIES
+
+
+def _choice(value, allowed):
+	if value in (None, ""):
+		return None
+	text = str(value).strip()
+	if text not in allowed:
+		return None
+	return text
+
+
+def _plain(value):
+	if value in (None, ""):
+		return None
+	if not isinstance(value, str):
+		return None
+	text = value.strip()
+	if not text or len(text) > 140 or any(ord(char) < 32 for char in text):
+		return None
+	return text
+
+
+def _can_read_issue(name):
+	return bool(frappe.has_permission(ISSUE, "read", doc=name))
+
+
+def _can_read_entity(doctype, name):
+	if doctype not in ENTITY_DOCTYPES:
+		return False
+	return bool(frappe.has_permission(doctype, "read", doc=name))
+
+
+def _message(visible, more_readable, stopped_early):
+	if more_readable:
+		return _(
+			"More findings you can read are not shown. Narrow the filters to see a smaller set."
+		)
+	if stopped_early:
+		return _(
+			"This list stopped before every matching finding was checked. Narrow the filters to continue."
+		)
+	if not visible:
+		return _("No findings are available for the records you can read.")
+	return None
