@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Guidance stays with the open form. This does not publish or send.
+
+- Specification guidance follows the family and the values currently on the product, including a family chosen before the first save and a change to a multi-select option. An older response cannot replace newer guidance, and a failed response is not described as a complete specification. Rows are still not inserted or cleared.
+- Review sentences name only the workflow actions the signed-in roles hold in the current state. Draft offers Begin Enrichment to a PIM Editor. Submit for Review stays an Enrichment action. A PIM Manager is not treated as an editor. A listing does not receive the product lifecycle explanation, and approval currentness is stated only from a stored flag.
+- Listing audiences sit in their own working section, outside the collapsible review record.
+
 Everyday catalogue entry and search. This does not publish or send.
 
 - A new attribute row can only pick an enabled attribute from the selected family. Rows already stored stay on the form when the family changes, and the server still rejects an attribute the family does not include. Required specifications that have no answered row are listed. They are not added automatically, because a stored row is an answer and there is no safe blank for any current type.

@@ -12,6 +12,8 @@
   "enabled",
   "editorial_state",
   "approval_current",
+  "audiences_section",
+  "listing_audiences",
   "review_record_section",
   "editorial_revision",
   "reviewed_revision",
@@ -20,7 +22,6 @@
   "approved_revision",
   "approved_by",
   "approved_on",
-  "listing_audiences",
   "derived_section",
   "product_model",
   "sku",
@@ -104,6 +105,11 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Whether this listing's own approval still matches its revision and listing checks. It does not speak for the product."
+  },
+  {
+   "fieldname": "audiences_section",
+   "fieldtype": "Section Break",
+   "label": "Audiences"
   },
   {
    "fieldname": "review_record_section",

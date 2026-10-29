@@ -9,7 +9,11 @@ import frappe
 from frappe import _
 
 from cetech_pim.services.attributes import attribute_requirement_met
-from cetech_pim.services.catalogue_guidance import PREFILL_DEFERRED, missing_required, review_lines
+from cetech_pim.services.catalogue_guidance import (
+	PREFILL_DEFERRED,
+	review_lines,
+	specification_assessment,
+)
 
 VALUE_KEYS = (
 	"attribute",
@@ -85,7 +89,12 @@ def family_attribute_query(doctype, txt, searchfield, start, page_len, filters):
 def read_specification_guidance(product_family, value_rows=None):
 	"""Which required specifications have no answered row. This does not save."""
 	if not product_family:
-		return {"missing": [], "prefill": "deferred", "reason": PREFILL_DEFERRED}
+		return {
+			"missing": [],
+			"assessed": False,
+			"prefill": "deferred",
+			"reason": PREFILL_DEFERRED,
+		}
 	if not frappe.has_permission("PIM Product Family", "read", doc=product_family):
 		frappe.throw(_("You cannot read this product family."), frappe.PermissionError)
 	family = frappe.get_doc("PIM Product Family", product_family)
@@ -120,17 +129,43 @@ def read_specification_guidance(product_family, value_rows=None):
 		)
 		if attribute_requirement_met(data_type, grouped.get(schema_row.attribute, [])):
 			answered.add(schema_row.attribute)
+	assessment = specification_assessment(schema, answered, names, attributes.keys())
 	return {
-		"missing": missing_required(schema, answered),
+		"missing": assessment["missing"],
+		"assessed": assessment["assessed"],
 		"prefill": "deferred",
 		"reason": PREFILL_DEFERRED,
 	}
 
 
 @frappe.whitelist()
-def read_review_guidance(editorial_state=None):
-	"""Next review sentence for the signed-in roles. This does not change workflow."""
-	return {"lines": review_lines(editorial_state, frappe.get_roles())}
+def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=None):
+	"""Next review sentence for the signed-in roles. This does not change workflow.
+
+	Roles come from the session. A saved name is read from the document. The
+	client cannot supply a role or an approval-current flag.
+	"""
+	kind = record_kind if record_kind in ("product", "listing") else "product"
+	doctype = "PIM Listing" if kind == "listing" else "PIM Product Model"
+	unsaved = bool(int(is_new or 0))
+	state = editorial_state or "Draft"
+	approval_current = None
+	if name and not unsaved:
+		if not frappe.has_permission(doctype, "read", doc=name):
+			frappe.throw(_("You cannot read this record."), frappe.PermissionError)
+		document = frappe.get_doc(doctype, name)
+		state = document.editorial_state or "Draft"
+		if state == "Approved" and document.meta.has_field("approval_current"):
+			approval_current = bool(document.approval_current)
+	return {
+		"lines": review_lines(
+			state,
+			frappe.get_roles(),
+			record_kind=kind,
+			is_new=unsaved,
+			approval_current=approval_current,
+		)
+	}
 
 
 @frappe.whitelist()

@@ -39,57 +39,91 @@ def missing_required(schema_rows, answered_names):
 	return missing
 
 
-def review_lines(editorial_state, roles):
-	"""Explain the next review action for this state and these roles.
+def specification_assessment(schema_rows, answered_names, family_attribute_names, readable_names):
+	"""Missing visible requirements, without treating an unreadable definition as answered.
 
-	Request Changes and Reopen are different transitions. The text follows the
-	current workflow and does not grant an action.
+	``readable_names`` is the permission-filtered set. Names that are not in it are
+	counted only. They are not copied into the result.
 	"""
+	readable = set(readable_names or [])
+	hidden = 0
+	for name in family_attribute_names or []:
+		if name and name not in readable:
+			hidden += 1
+	return {
+		"missing": missing_required(schema_rows, answered_names),
+		"assessed": hidden == 0,
+	}
+
+
+# Same rows as workflows.PRODUCT_TRANSITIONS. Presentation only; it grants nothing.
+WORKFLOW_ACTIONS = (
+	("Draft", "Begin Enrichment", "Enrichment", "PIM Editor"),
+	("Draft", "Begin Enrichment", "Enrichment", "System Manager"),
+	("Enrichment", "Submit for Review", "Ready for Review", "PIM Editor"),
+	("Enrichment", "Submit for Review", "Ready for Review", "System Manager"),
+	("Ready for Review", "Mark Reviewed", "Reviewed", "PIM Reviewer"),
+	("Ready for Review", "Mark Reviewed", "Reviewed", "System Manager"),
+	("Ready for Review", "Request Changes", "Enrichment", "PIM Reviewer"),
+	("Ready for Review", "Request Changes", "Enrichment", "System Manager"),
+	("Reviewed", "Approve", "Approved", "PIM Manager"),
+	("Reviewed", "Approve", "Approved", "System Manager"),
+	("Reviewed", "Request Changes", "Enrichment", "PIM Manager"),
+	("Reviewed", "Request Changes", "Enrichment", "System Manager"),
+	("Approved", "Reopen", "Enrichment", "PIM Manager"),
+	("Approved", "Reopen", "Enrichment", "System Manager"),
+)
+
+
+def offered_actions(editorial_state, roles):
+	"""Workflow actions these roles hold in this state. Extra roles are not inferred."""
 	state = editorial_state or "Draft"
 	held = set(roles or [])
-	editor = bool(held.intersection({"PIM Editor", "PIM Manager", "System Manager", "Administrator"}))
-	reviewer = bool(held.intersection({"PIM Reviewer", "System Manager", "Administrator"}))
-	manager = bool(held.intersection({"PIM Manager", "System Manager", "Administrator"}))
-	lines = [
-		"Lifecycle Draft describes the catalogue life of the product. Editorial Draft is the review state. They are different fields.",
-		"A normal save stores the working record. People who can read it can open that working copy. It is not a private draft, and it is not the currently approved revision.",
-	]
-	if state in ("Draft", "Enrichment"):
-		if editor:
-			lines.append(
-				"You can keep editing this working copy. Submit for Review when a reviewer should see it."
-			)
-		else:
-			lines.append("An editor continues this working copy. You do not Request Changes or Reopen from this state.")
-		lines.append("Request Changes is for a record in review. Reopen is for an Approved record and is a PIM Manager action.")
-	elif state == "Ready for Review":
-		if reviewer:
-			lines.append(
-				"You can Mark Reviewed or Request Changes. Request Changes sends the working copy back to Enrichment."
-			)
-		else:
-			lines.append("A reviewer can Mark Reviewed or Request Changes from this state.")
-		lines.append("Reopen is not the action here. Reopen is only for an Approved record.")
-		lines.append("Enrichment edits are blocked until the record returns to Draft or Enrichment.")
-	elif state == "Reviewed":
-		if manager:
-			lines.append("You can Approve or Request Changes. Request Changes returns it to Enrichment.")
-		else:
-			lines.append("A PIM Manager can Approve or Request Changes from this state.")
-		lines.append("Reopen is not available until the record is Approved.")
-		lines.append("Enrichment edits are blocked until the record returns to Draft or Enrichment.")
-	elif state == "Approved":
-		if manager:
-			lines.append(
-				"Reopen sends this approved record back to Enrichment. Request Changes is not the action on an Approved record."
-			)
-		else:
-			lines.append(
-				"A PIM Manager has to Reopen this record before enrichment can change it. Request Changes does not reopen an Approved record."
-			)
-		lines.append("The approved revision stays the currently approved information until someone changes this record.")
+	offered = []
+	for source, action, _next_state, role in WORKFLOW_ACTIONS:
+		if source == state and role in held and action not in offered:
+			offered.append(action)
+	return offered
+
+
+def review_lines(editorial_state, roles, record_kind="product", is_new=False, approval_current=None):
+	"""Explain the next review action for this state, these roles, and this record.
+
+	The sentences follow WORKFLOW_ACTIONS. They do not grant a button.
+	Currentness is stated only when a stored approval flag was supplied.
+	"""
+	state = editorial_state or "Draft"
+	kind = record_kind if record_kind in {"product", "listing"} else "product"
+	offered = offered_actions(state, roles)
+	if kind == "listing":
+		lines = [
+			"A listing has its own editorial state, audiences, and listing readiness. It has no catalogue lifecycle field.",
+		]
 	else:
-		lines.append("This review state has no extra action in the current workflow.")
+		lines = [
+			"Lifecycle Draft describes the catalogue life of the product. Editorial Draft is the review state. They are different fields.",
+		]
+	if is_new:
+		lines.append("This record is not saved yet. Saving stores this working copy and does not itself approve it.")
+	else:
+		lines.append("Saving stores this working copy. Saving does not itself approve it, and it is not a private draft.")
+	if offered:
+		lines.append(f"Your actions in {state}: {', '.join(offered)}.")
+	else:
+		lines.append(f"You have no workflow action in {state} with these roles.")
+	known = []
+	for _source, action, _next_state, _role in WORKFLOW_ACTIONS:
+		if action not in known:
+			known.append(action)
+	for action in known:
+		if action not in offered:
+			lines.append(f"{action} is not your action from {state}.")
+	if state == "Approved" and approval_current is True:
+		lines.append(
+			"The stored approval flag says this approval is current. A later change to related content can make it stale."
+		)
+	elif state == "Approved" and approval_current is False:
+		lines.append("The stored approval flag says this approval is not current.")
 	return lines
 
 

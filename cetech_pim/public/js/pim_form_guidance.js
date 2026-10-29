@@ -10,9 +10,25 @@
 	if (root.frappe && root.frappe.ui && root.frappe.ui.form) {
 		root.frappe.ui.form.on("PIM Product Model", {
 			refresh: function (frm) {
-				api.attachProduct(frm);
+				api.scheduleProduct(frm);
+			},
+			product_family: function (frm) {
+				api.scheduleProduct(frm);
+			},
+			attribute_values_add: function (frm) {
+				api.scheduleProduct(frm);
+			},
+			attribute_values_remove: function (frm) {
+				api.scheduleProduct(frm);
 			},
 		});
+		var childEvents = {};
+		api.valueEventFields.forEach(function (fieldname) {
+			childEvents[fieldname] = function (frm) {
+				api.scheduleProduct(frm);
+			};
+		});
+		root.frappe.ui.form.on("PIM Product Attribute Value", childEvents);
 		root.frappe.ui.form.on("PIM Listing", {
 			refresh: function (frm) {
 				api.attachListing(frm);
@@ -24,6 +40,13 @@
 	var REVIEW_METHOD = "cetech_pim.services.form_guidance.read_review_guidance";
 	var LISTING_METHOD = "cetech_pim.services.form_guidance.read_listing_status";
 	var ATTRIBUTE_QUERY = "cetech_pim.services.form_guidance.family_attribute_query";
+	var DEBOUNCE_MS = 200;
+	var SPEC_FAILED =
+		"Specification guidance could not be loaded. Values already on the form stay here. This does not say that every required specification is answered.";
+	var SPEC_PARTIAL =
+		"Some specification definitions could not be read. This does not say that every required specification was assessed.";
+	var REVIEW_FAILED =
+		"Review guidance could not be loaded. Values already on the form stay here.";
 
 	function translate(text) {
 		return typeof root.__ === "function" ? root.__(text) : text;
@@ -65,8 +88,15 @@
 			.join("");
 	}
 
+	function failed(text) {
+		return "<p>" + escapeHtml(translate(text)) + "</p>";
+	}
+
 	function renderMissing(message) {
-		var missing = (message && message.missing) || [];
+		var missing = message && message.missing;
+		if (!Array.isArray(missing)) {
+			return failed(SPEC_FAILED);
+		}
 		var parts = [
 			"<p>" +
 				escapeHtml(
@@ -76,7 +106,8 @@
 				) +
 				"</p>",
 		];
-		if (!missing.length) {
+		var partial = message.assessed === false;
+		if (!missing.length && !partial) {
 			parts.push(
 				"<p>" +
 					escapeHtml(
@@ -86,7 +117,7 @@
 					) +
 					"</p>"
 			);
-		} else {
+		} else if (missing.length) {
 			parts.push("<p>" + escapeHtml(translate("Required specifications still unanswered:")) + "</p><ul>");
 			missing.forEach(function (row) {
 				var label = row.attribute_name || row.attribute;
@@ -94,6 +125,9 @@
 				parts.push("<li>" + escapeHtml(label + " (" + extra + ")") + "</li>");
 			});
 			parts.push("</ul>");
+		}
+		if (partial) {
+			parts.push("<p>" + escapeHtml(translate(SPEC_PARTIAL)) + "</p>");
 		}
 		if (message && message.reason) {
 			parts.push("<p>" + escapeHtml(translate(message.reason)) + "</p>");
@@ -109,8 +143,76 @@
 		};
 	}
 
-	function attachProduct(frm, services) {
+	function productContext(frm) {
+		return JSON.stringify({
+			name: (frm.doc && frm.doc.name) || "",
+			family: (frm.doc && frm.doc.product_family) || "",
+			state: (frm.doc && frm.doc.editorial_state) || "Draft",
+			rows: valueRows(frm.doc || {}),
+		});
+	}
+
+	function current(frm, token, context) {
+		return frm._pimGuidanceToken === token && productContext(frm) === context;
+	}
+
+	function chooseFamily() {
+		return renderLines([
+			"Choose a product family to see which specifications it requires.",
+			"Rows already entered stay on the form when the family changes.",
+		]);
+	}
+
+	function showPending(frm) {
+		if (!frm.doc || !frm.doc.product_family) {
+			frm.set_intro(chooseFamily());
+			return;
+		}
+		frm.set_intro(
+			renderLines([
+				"Checking specifications for the family and values currently on this form.",
+			])
+		);
+	}
+
+	function reviewArgs(frm, kind) {
+		var args = {
+			editorial_state: (frm.doc && frm.doc.editorial_state) || "Draft",
+			record_kind: kind,
+			is_new: frm.is_new && frm.is_new() ? 1 : 0,
+		};
+		var dirty = frm.is_dirty && frm.is_dirty();
+		if (frm.doc && frm.doc.name && !args.is_new && !dirty) {
+			args.name = frm.doc.name;
+		}
+		return args;
+	}
+
+	function scheduleProduct(frm) {
+		var token = (frm._pimGuidanceToken || 0) + 1;
+		frm._pimGuidanceToken = token;
+		var context = productContext(frm);
+		if (frm._pimGuidanceTimer) {
+			root.clearTimeout(frm._pimGuidanceTimer);
+		}
+		showPending(frm);
+		frm._pimGuidanceTimer = root.setTimeout(function () {
+			frm._pimGuidanceTimer = null;
+			attachProduct(frm, null, context, token);
+		}, DEBOUNCE_MS);
+		return token;
+	}
+
+	function attachProduct(frm, services, expectedContext, token) {
 		services = services || desk();
+		var context = expectedContext || productContext(frm);
+		if (token == null) {
+			token = (frm._pimGuidanceToken || 0) + 1;
+			frm._pimGuidanceToken = token;
+		}
+		if (!current(frm, token, context)) {
+			return;
+		}
 		frm.set_df_property(
 			"product_model_code",
 			"description",
@@ -136,15 +238,8 @@
 			var attribute = row && row.attribute ? row.attribute : "";
 			return { filters: { attribute: attribute, enabled: 1 } };
 		});
-		var generation = (frm._pimGuidanceGeneration || 0) + 1;
-		frm._pimGuidanceGeneration = generation;
 		if (!frm.doc.product_family) {
-			frm.set_intro(
-				renderLines([
-					"Choose a product family to see which specifications it requires.",
-					"Rows already entered stay on the form when the family changes.",
-				])
-			);
+			frm.set_intro(chooseFamily());
 			return;
 		}
 		services.call({
@@ -154,21 +249,42 @@
 				value_rows: JSON.stringify(valueRows(frm.doc)),
 			},
 			callback: function (response) {
-				if (generation !== frm._pimGuidanceGeneration) {
+				if (!current(frm, token, context)) {
 					return;
 				}
-				var spec = renderMissing(response && response.message);
+				var message = response && response.message;
+				if (!message || !Array.isArray(message.missing)) {
+					frm.set_intro(failed(SPEC_FAILED));
+					return;
+				}
+				var spec = renderMissing(message);
 				services.call({
 					method: REVIEW_METHOD,
-					args: { editorial_state: frm.doc.editorial_state || "Draft" },
+					args: reviewArgs(frm, "product"),
 					callback: function (review) {
-						if (generation !== frm._pimGuidanceGeneration) {
+						if (!current(frm, token, context)) {
 							return;
 						}
-						var lines = (review && review.message && review.message.lines) || [];
+						var lines = review && review.message && review.message.lines;
+						if (!Array.isArray(lines)) {
+							frm.set_intro(spec + failed(REVIEW_FAILED));
+							return;
+						}
 						frm.set_intro(spec + renderLines(lines));
 					},
+					error: function () {
+						if (!current(frm, token, context)) {
+							return;
+						}
+						frm.set_intro(spec + failed(REVIEW_FAILED));
+					},
 				});
+			},
+			error: function () {
+				if (!current(frm, token, context)) {
+					return;
+				}
+				frm.set_intro(failed(SPEC_FAILED));
 			},
 		});
 	}
@@ -189,17 +305,30 @@
 				"Whether this listing's own approval still matches its revision and listing checks. It does not speak for the product."
 			)
 		);
-		var generation = (frm._pimListingGuidanceGeneration || 0) + 1;
-		frm._pimListingGuidanceGeneration = generation;
+		var token = (frm._pimListingGuidanceToken || 0) + 1;
+		frm._pimListingGuidanceToken = token;
+		var context = JSON.stringify({
+			name: (frm.doc && frm.doc.name) || "",
+			state: (frm.doc && frm.doc.editorial_state) || "Draft",
+			local: frm.is_new && frm.is_new() ? 1 : 0,
+		});
 		services.call({
 			method: REVIEW_METHOD,
-			args: { editorial_state: frm.doc.editorial_state || "Draft" },
+			args: reviewArgs(frm, "listing"),
 			callback: function (review) {
-				if (generation !== frm._pimListingGuidanceGeneration) {
+				if (frm._pimListingGuidanceToken !== token) {
 					return;
 				}
-				var lines = (review && review.message && review.message.lines) || [];
+				var lines = review && review.message && review.message.lines;
+				if (!Array.isArray(lines)) {
+					frm.set_intro(failed(REVIEW_FAILED));
+					return;
+				}
 				if (frm.is_new && frm.is_new()) {
+					frm.set_intro(renderLines(lines));
+					return;
+				}
+				if (!frm.doc || !frm.doc.name) {
 					frm.set_intro(renderLines(lines));
 					return;
 				}
@@ -207,15 +336,32 @@
 					method: LISTING_METHOD,
 					args: { name: frm.doc.name },
 					callback: function (status) {
-						if (generation !== frm._pimListingGuidanceGeneration) {
+						if (frm._pimListingGuidanceToken !== token) {
 							return;
 						}
-						var statusLines = (status && status.message && status.message.lines) || [];
+						var statusLines = status && status.message && status.message.lines;
+						if (!Array.isArray(statusLines)) {
+							frm.set_intro(renderLines(lines) + failed(REVIEW_FAILED));
+							return;
+						}
 						frm.set_intro(renderLines(lines.concat(statusLines)));
+					},
+					error: function () {
+						if (frm._pimListingGuidanceToken !== token) {
+							return;
+						}
+						frm.set_intro(renderLines(lines) + failed(REVIEW_FAILED));
 					},
 				});
 			},
+			error: function () {
+				if (frm._pimListingGuidanceToken !== token) {
+					return;
+				}
+				frm.set_intro(failed(REVIEW_FAILED));
+			},
 		});
+		return context;
 	}
 
 	return {
@@ -223,8 +369,24 @@
 		renderLines: renderLines,
 		renderMissing: renderMissing,
 		valueRows: valueRows,
+		scheduleProduct: scheduleProduct,
 		attachProduct: attachProduct,
 		attachListing: attachListing,
 		attributeQuery: ATTRIBUTE_QUERY,
+		debounceMs: DEBOUNCE_MS,
+		valueEventFields: [
+			"attribute",
+			"value_text",
+			"value_long_text",
+			"value_integer",
+			"value_decimal",
+			"value_boolean",
+			"value_date",
+			"value_option",
+			"measurement_value",
+			"measurement_uom",
+			"value_link_name",
+			"value_url",
+		],
 	};
 });

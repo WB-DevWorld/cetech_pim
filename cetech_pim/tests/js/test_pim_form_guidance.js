@@ -115,10 +115,12 @@ test("listing guidance asks for status without saving", () => {
 	const frm = productForm();
 	frm.doc = { name: "PIM-LIST-00001", editorial_state: "Approved" };
 	const methods = [];
+	let reviewArgs;
 	api.attachListing(frm, {
 		call(options) {
 			methods.push(options.method);
 			if (options.method.endsWith("read_review_guidance")) {
+				reviewArgs = options.args;
 				options.callback({ message: { lines: ["Reopen sends this approved record back to Enrichment."] } });
 				return;
 			}
@@ -139,6 +141,258 @@ test("listing guidance asks for status without saving", () => {
 	const intro = frm.actions.find((item) => String(item).includes("Combined preparation"));
 	assert.match(intro, /Reopen/);
 	assert.match(intro, /Combined preparation is not allowed/);
+	assert.equal(reviewArgs.record_kind, "listing");
+	assert.equal(reviewArgs.name, "PIM-LIST-00001");
+	assert.equal(reviewArgs.is_new, 0);
+});
+
+function lastIntro(frm) {
+	const html = frm.actions.filter((item) => typeof item === "string" && item.includes("<p>"));
+	return html[html.length - 1] || "";
+}
+
+function installTimers() {
+	const queued = [];
+	const prevTimeout = global.setTimeout;
+	const prevClear = global.clearTimeout;
+	global.setTimeout = (fn) => {
+		queued.push(fn);
+		return queued.length;
+	};
+	global.clearTimeout = () => {};
+	return {
+		flush() {
+			const batch = queued.splice(0, queued.length);
+			batch.forEach((fn) => fn());
+		},
+		restore() {
+			global.setTimeout = prevTimeout;
+			global.clearTimeout = prevClear;
+		},
+	};
+}
+
+test("guidance follows family selection, answers, and removal without writing", () => {
+	const timers = installTimers();
+	const calls = [];
+	global.frappe.call = (options) => {
+		calls.push(options);
+	};
+	try {
+		assert.equal(typeof registered["PIM Product Model"].product_family, "function");
+		assert.equal(typeof registered["PIM Product Model"].attribute_values_add, "function");
+		assert.equal(typeof registered["PIM Product Model"].attribute_values_remove, "function");
+		for (const fieldname of api.valueEventFields) {
+			assert.equal(typeof registered["PIM Product Attribute Value"][fieldname], "function");
+		}
+		const frm = productForm();
+		frm.doc.product_family = "";
+		frm.doc.attribute_values = [];
+		const before = JSON.stringify(frm.doc);
+		registered["PIM Product Model"].product_family(frm);
+		assert.match(lastIntro(frm), /Choose a product family/);
+		frm.doc.product_family = "family_b";
+		registered["PIM Product Model"].product_family(frm);
+		assert.match(lastIntro(frm), /Checking specifications/);
+		timers.flush();
+		assert.equal(calls.length, 1);
+		assert.equal(calls[0].args.product_family, "family_b");
+		assert.deepEqual(JSON.parse(calls[0].args.value_rows), []);
+		calls[0].callback({
+			message: {
+				missing: [{ attribute: "voltage", attribute_name: "Voltage", data_type: "Integer", enabled: 1 }],
+			},
+		});
+		assert.equal(calls[1].args.record_kind, "product");
+		assert.equal(calls[1].args.is_new, 0);
+		assert.equal(Object.prototype.hasOwnProperty.call(calls[1].args, "name"), false);
+		calls[1].callback({ message: { lines: ["Your actions in Draft: Begin Enrichment."] } });
+		assert.match(lastIntro(frm), /Voltage/);
+		assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+
+		frm.doc.attribute_values = [{ attribute: "voltage", value_integer: 0, value_boolean: 0 }];
+		registered["PIM Product Attribute Value"].value_integer(frm);
+		registered["PIM Product Attribute Value"].value_boolean(frm);
+		registered["PIM Product Attribute Value"].value_option(frm);
+		timers.flush();
+		const answered = calls.filter((call) => call.method.endsWith("read_specification_guidance")).at(-1);
+		const sent = JSON.parse(answered.args.value_rows);
+		assert.equal(sent.length, 1);
+		assert.equal(sent[0].value_integer, 0);
+		assert.equal(sent[0].value_boolean, 0);
+		answered.callback({ message: { missing: [], reason: "There is no safe empty placeholder." } });
+		calls.at(-1).callback({ message: { lines: ["Your actions in Draft: Begin Enrichment."] } });
+		assert.match(lastIntro(frm), /No required family specification is unanswered/);
+		assert.match(lastIntro(frm), /zero|placeholder|false|empty/i);
+
+		const removedDoc = JSON.parse(JSON.stringify(frm.doc));
+		frm.doc.attribute_values = [];
+		registered["PIM Product Model"].attribute_values_remove(frm);
+		frm.doc.attribute_values = [{ attribute: "colour", value_option: "red" }];
+		registered["PIM Product Attribute Value"].attribute(frm);
+		timers.flush();
+		const changed = calls.filter((call) => call.method.endsWith("read_specification_guidance")).at(-1);
+		const changedRows = JSON.parse(changed.args.value_rows);
+		assert.equal(changedRows.length, 1);
+		assert.equal(changedRows[0].attribute, "colour");
+		assert.equal(changedRows[0].value_option, "red");
+		assert.equal(Object.prototype.hasOwnProperty.call(changedRows[0], "value_integer"), false);
+		assert.equal(Object.prototype.hasOwnProperty.call(changedRows[0], "value_boolean"), false);
+		assert.equal(JSON.stringify(frm.doc.attribute_values), JSON.stringify([{ attribute: "colour", value_option: "red" }]));
+		assert.notEqual(JSON.stringify(frm.doc), before);
+		assert.equal(removedDoc.attribute_values[0].value_integer, 0);
+	} finally {
+		timers.restore();
+		global.frappe.call = () => {
+			throw new Error("unexpected call");
+		};
+	}
+});
+
+test("a delayed family response cannot replace the family now on the form", () => {
+	const timers = installTimers();
+	const calls = [];
+	global.frappe.call = (options) => {
+		calls.push(options);
+	};
+	try {
+		const frm = productForm();
+		frm.doc.product_family = "family_a";
+		frm.doc.attribute_values = [{ attribute: "voltage", value_integer: 0 }];
+		api.scheduleProduct(frm);
+		timers.flush();
+		const familyA = calls[0];
+		frm.doc.product_family = "family_b";
+		frm.doc.attribute_values = [];
+		api.scheduleProduct(frm);
+		familyA.callback({
+			message: {
+				missing: [{ attribute: "old", attribute_name: "Old family", data_type: "Text", enabled: 1 }],
+			},
+		});
+		assert.doesNotMatch(lastIntro(frm), /Old family/);
+		assert.match(lastIntro(frm), /Checking specifications/);
+		timers.flush();
+		const familyB = calls.filter((call) => call.args && call.args.product_family === "family_b").at(-1);
+		familyB.callback({
+			message: {
+				missing: [{ attribute: "new", attribute_name: "New family", data_type: "Text", enabled: 1 }],
+			},
+		});
+		calls.at(-1).callback({ message: { lines: ["Your actions in Draft: Begin Enrichment."] } });
+		assert.match(lastIntro(frm), /New family/);
+		familyA.callback({
+			message: {
+				missing: [{ attribute: "old", attribute_name: "Old family", data_type: "Text", enabled: 1 }],
+			},
+		});
+		assert.match(lastIntro(frm), /New family/);
+		assert.doesNotMatch(lastIntro(frm), /Old family/);
+		assert.equal(frm.doc.product_family, "family_b");
+		assert.deepEqual(frm.doc.attribute_values, []);
+	} finally {
+		timers.restore();
+		global.frappe.call = () => {
+			throw new Error("unexpected call");
+		};
+	}
+});
+
+test("clearing the family ignores a requirement list that arrives later", () => {
+	const timers = installTimers();
+	const calls = [];
+	global.frappe.call = (options) => {
+		calls.push(options);
+	};
+	try {
+		const frm = productForm();
+		frm.doc.product_family = "family_a";
+		frm.doc.attribute_values = [{ attribute: "note", value_text: "kept" }];
+		api.scheduleProduct(frm);
+		timers.flush();
+		const pending = calls[0];
+		frm.doc.product_family = "";
+		api.scheduleProduct(frm);
+		assert.match(lastIntro(frm), /Choose a product family/);
+		pending.callback({
+			message: {
+				missing: [{ attribute: "old", attribute_name: "Old family", data_type: "Text", enabled: 1 }],
+			},
+		});
+		pending.error();
+		assert.match(lastIntro(frm), /Choose a product family/);
+		assert.doesNotMatch(lastIntro(frm), /Old family/);
+		assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+		const before = calls.length;
+		timers.flush();
+		assert.equal(calls.length, before);
+		assert.equal(frm.doc.attribute_values[0].value_text, "kept");
+	} finally {
+		timers.restore();
+		global.frappe.call = () => {
+			throw new Error("unexpected call");
+		};
+	}
+});
+
+test("a failed or malformed specification response is not a complete specification", () => {
+	const frm = productForm();
+	frm.doc.attribute_values = [{ attribute: "voltage", value_integer: 0, value_boolean: 0 }];
+	const original = JSON.parse(JSON.stringify(frm.doc));
+	api.attachProduct(frm, {
+		call(options) {
+			options.error();
+		},
+	});
+	assert.match(lastIntro(frm), /could not be loaded/);
+	assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+	assert.deepEqual(frm.doc, original);
+	api.attachProduct(frm, {
+		call(options) {
+			options.callback({ message: { missing: "denied" } });
+		},
+	});
+	assert.match(lastIntro(frm), /could not be loaded/);
+	assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+	assert.deepEqual(frm.doc, original);
+	api.attachProduct(frm, {
+		call(options) {
+			options.callback({});
+		},
+	});
+	assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+	assert.deepEqual(frm.doc, original);
+});
+
+test("opening and rendering guidance does not save or change values", () => {
+	const timers = installTimers();
+	let specifications = 0;
+	global.frappe.call = (options) => {
+		if (options.method.endsWith("read_specification_guidance")) {
+			specifications += 1;
+			options.callback({ message: { missing: [] } });
+			return;
+		}
+		options.callback({ message: { lines: ["Your actions in Draft: Begin Enrichment."] } });
+	};
+	try {
+		const frm = productForm();
+		frm.doc.attribute_values = [{ attribute: "voltage", value_integer: 0, value_boolean: 0 }];
+		const before = JSON.stringify(frm.doc);
+		registered["PIM Product Model"].refresh(frm);
+		registered["PIM Product Model"].refresh(frm);
+		timers.flush();
+		assert.equal(specifications, 1);
+		assert.equal(JSON.stringify(frm.doc), before);
+		assert.match(lastIntro(frm), /No required family specification is unanswered/);
+		assert.equal(frm.doc.attribute_values[0].value_integer, 0);
+		assert.equal(frm.doc.attribute_values[0].value_boolean, 0);
+	} finally {
+		timers.restore();
+		global.frappe.call = () => {
+			throw new Error("unexpected call");
+		};
+	}
 });
 
 test("hooks keep the quality script and load guidance separately", () => {
@@ -161,4 +415,30 @@ test("list indicators do not use one green Ready or Approved claim", () => {
 	assert.doesNotMatch(listing, /__\("Ready"\)/);
 	assert.match(product, /Base catalogue ready/);
 	assert.doesNotMatch(product, /__\("Ready"\)/);
+});
+
+test("an unreadable specification definition is not a complete assessment", () => {
+	const frm = productForm();
+	const original = JSON.parse(JSON.stringify(frm.doc));
+	api.attachProduct(frm, {
+		call(options) {
+			if (options.method.endsWith("read_specification_guidance")) {
+				options.callback({
+					message: {
+						missing: [],
+						assessed: false,
+						reason: "There is no safe empty placeholder.",
+					},
+				});
+				return;
+			}
+			options.callback({ message: { lines: ["Your actions in Draft: Begin Enrichment."] } });
+		},
+	});
+	const intro = lastIntro(frm);
+	assert.match(intro, /could not be read/);
+	assert.match(intro, /was assessed/);
+	assert.doesNotMatch(intro, /No required family specification is unanswered/);
+	assert.doesNotMatch(intro, /restricted/);
+	assert.deepEqual(frm.doc, original);
 });
