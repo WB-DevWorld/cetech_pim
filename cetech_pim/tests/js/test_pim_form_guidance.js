@@ -180,8 +180,8 @@ test("guidance follows family selection, answers, and removal without writing", 
 	};
 	try {
 		assert.equal(typeof registered["PIM Product Model"].product_family, "function");
-		assert.equal(typeof registered["PIM Product Model"].attribute_values_add, "function");
-		assert.equal(typeof registered["PIM Product Model"].attribute_values_remove, "function");
+		assert.equal(registered["PIM Product Model"].attribute_values_add, undefined);
+		assert.equal(registered["PIM Product Model"].attribute_values_remove, undefined);
 		for (const fieldname of api.valueEventFields) {
 			assert.equal(typeof registered["PIM Product Attribute Value"][fieldname], "function");
 		}
@@ -226,8 +226,6 @@ test("guidance follows family selection, answers, and removal without writing", 
 		assert.match(lastIntro(frm), /zero|placeholder|false|empty/i);
 
 		const removedDoc = JSON.parse(JSON.stringify(frm.doc));
-		frm.doc.attribute_values = [];
-		registered["PIM Product Model"].attribute_values_remove(frm);
 		frm.doc.attribute_values = [{ attribute: "colour", value_option: "red" }];
 		registered["PIM Product Attribute Value"].attribute(frm);
 		timers.flush();
@@ -441,4 +439,155 @@ test("an unreadable specification definition is not a complete assessment", () =
 	assert.doesNotMatch(intro, /No required family specification is unanswered/);
 	assert.doesNotMatch(intro, /restricted/);
 	assert.deepEqual(frm.doc, original);
+});
+
+function dispatchChild(eventName, frm) {
+	const handler = registered["PIM Product Attribute Value"][eventName];
+	if (typeof handler === "function") {
+		handler(frm);
+	}
+}
+
+function finishReview(calls) {
+	calls.at(-1).callback({ message: { lines: ["Your actions in Draft: Begin Enrichment."] } });
+}
+
+test("child-table add and remove are registered on the attribute row", () => {
+	const child = registered["PIM Product Attribute Value"];
+	const parent = registered["PIM Product Model"];
+	assert.equal(typeof child.attribute_values_add, "function");
+	assert.equal(typeof child.attribute_values_remove, "function");
+	assert.equal(parent.attribute_values_add, undefined);
+	assert.equal(parent.attribute_values_remove, undefined);
+	assert.equal(typeof parent.refresh, "function");
+	assert.equal(typeof parent.product_family, "function");
+});
+
+test("child-table removal of the last answered row requests the empty specification", () => {
+	const timers = installTimers();
+	const calls = [];
+	global.frappe.call = (options) => {
+		calls.push(options);
+	};
+	try {
+		const frm = productForm();
+		frm.doc.product_family = "family_b";
+		frm.doc.attribute_values = [{ attribute: "voltage", value_integer: 0, value_boolean: 0 }];
+		api.scheduleProduct(frm);
+		timers.flush();
+		const answered = calls.at(-1);
+		const sent = JSON.parse(answered.args.value_rows);
+		assert.equal(sent.length, 1);
+		assert.equal(sent[0].value_integer, 0);
+		assert.equal(sent[0].value_boolean, 0);
+		answered.callback({ message: { missing: [], assessed: true } });
+		finishReview(calls);
+		assert.match(lastIntro(frm), /No required family specification is unanswered/);
+
+		const beforeRemove = calls.length;
+		frm.doc.attribute_values = [];
+		dispatchChild("attribute_values_remove", frm);
+		assert.match(lastIntro(frm), /Checking specifications/);
+		assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+		timers.flush();
+		assert.equal(calls.length, beforeRemove + 1);
+		const removed = calls.at(-1);
+		assert.equal(removed.args.product_family, "family_b");
+		assert.deepEqual(JSON.parse(removed.args.value_rows), []);
+		removed.callback({
+			message: {
+				missing: [{ attribute: "voltage", attribute_name: "Voltage", data_type: "Integer", enabled: 1 }],
+				assessed: true,
+			},
+		});
+		finishReview(calls);
+		assert.match(lastIntro(frm), /Voltage/);
+		assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+		assert.deepEqual(frm.doc.attribute_values, []);
+	} finally {
+		timers.restore();
+		global.frappe.call = () => {
+			throw new Error("unexpected call");
+		};
+	}
+});
+
+test("child-table add schedules the current row without writing product facts", () => {
+	const timers = installTimers();
+	const calls = [];
+	global.frappe.call = (options) => {
+		calls.push(options);
+	};
+	try {
+		const frm = productForm();
+		frm.doc.product_family = "family_b";
+		frm.doc.attribute_values = [];
+		api.scheduleProduct(frm);
+		timers.flush();
+		calls.at(-1).callback({ message: { missing: [], assessed: true } });
+		finishReview(calls);
+		assert.match(lastIntro(frm), /No required family specification is unanswered/);
+
+		frm.doc.attribute_values = [{}];
+		const snapshot = JSON.stringify(frm.doc);
+		const beforeAdd = calls.length;
+		dispatchChild("attribute_values_add", frm);
+		assert.match(lastIntro(frm), /Checking specifications/);
+		assert.equal(JSON.stringify(frm.doc), snapshot);
+		timers.flush();
+		assert.equal(calls.length, beforeAdd + 1);
+		const added = JSON.parse(calls.at(-1).args.value_rows);
+		assert.equal(added.length, 1);
+		assert.equal(added[0].attribute, undefined);
+		assert.equal(JSON.stringify(frm.doc), snapshot);
+	} finally {
+		timers.restore();
+		global.frappe.call = () => {
+			throw new Error("unexpected call");
+		};
+	}
+});
+
+test("child-table removal ignores a response started before the row was removed", () => {
+	const timers = installTimers();
+	const calls = [];
+	global.frappe.call = (options) => {
+		calls.push(options);
+	};
+	try {
+		const frm = productForm();
+		frm.doc.product_family = "family_b";
+		frm.doc.attribute_values = [{ attribute: "voltage", value_integer: 0, value_boolean: 0 }];
+		api.scheduleProduct(frm);
+		timers.flush();
+		const pending = calls.at(-1);
+		frm.doc.attribute_values = [];
+		dispatchChild("attribute_values_remove", frm);
+		const beforeLate = calls.length;
+		pending.callback({ message: { missing: [], assessed: true } });
+		if (calls.length > beforeLate) {
+			finishReview(calls);
+		}
+		assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+		assert.match(lastIntro(frm), /Checking specifications/);
+		timers.flush();
+		const current = calls.filter((call) => call.method.endsWith("read_specification_guidance")).at(-1);
+		assert.notEqual(current, pending);
+		assert.deepEqual(JSON.parse(current.args.value_rows), []);
+		current.callback({
+			message: {
+				missing: [{ attribute: "voltage", attribute_name: "Voltage", data_type: "Integer", enabled: 1 }],
+				assessed: true,
+			},
+		});
+		finishReview(calls);
+		assert.match(lastIntro(frm), /Voltage/);
+		assert.doesNotMatch(lastIntro(frm), /No required family specification is unanswered/);
+		assert.deepEqual(frm.doc.attribute_values, []);
+	} finally {
+		timers.restore();
+		global.frappe.call = () => {
+			throw new Error("unexpected call");
+		};
+	}
 });

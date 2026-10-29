@@ -15,14 +15,15 @@
 			product_family: function (frm) {
 				api.scheduleProduct(frm);
 			},
+		});
+		var childEvents = {
 			attribute_values_add: function (frm) {
 				api.scheduleProduct(frm);
 			},
 			attribute_values_remove: function (frm) {
 				api.scheduleProduct(frm);
 			},
-		});
-		var childEvents = {};
+		};
 		api.valueEventFields.forEach(function (fieldname) {
 			childEvents[fieldname] = function (frm) {
 				api.scheduleProduct(frm);

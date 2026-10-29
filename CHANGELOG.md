@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Child-table guidance follows Frappe's row events. This does not publish or send.
+
+- Adding or removing a specification row schedules guidance from the attribute-row DocType, which is where Frappe sends those events. Removing the last answered row no longer leaves the previous complete-specification sentence in place.
+
 Guidance stays with the open form. This does not publish or send.
 
 - Specification guidance follows the family and the values currently on the product, including a family chosen before the first save and a change to a multi-select option. An older response cannot replace newer guidance, and a failed response is not described as a complete specification. Rows are still not inserted or cleared.
