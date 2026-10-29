@@ -36,7 +36,8 @@
    "label": "Display Label",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "Customer-facing package name, such as Roll of 5. This is not a price or a discount."
+   "description": "Customer-facing package name, such as Roll of 5. This is not a price or a discount.",
+   "in_global_search": 1
   },
   {
    "fieldname": "sku",
@@ -114,7 +115,8 @@
    "label": "Item Code",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Snapshot of the SKU's ERPNext Item code. Not a second item relationship."
+   "description": "Snapshot of the SKU's ERPNext Item code. Not a second item relationship.",
+   "in_global_search": 1
   },
   {
    "fieldname": "constraints_section",
@@ -218,7 +220,8 @@
  "autoname": "field:offer_code",
  "naming_rule": "By fieldname",
  "title_field": "display_label",
- "search_fields": "display_label,sku",
+ "search_fields": "display_label,sku,item_code",
  "show_title_field_in_link": 1,
+ "show_name_in_global_search": 1,
  "description": "A package or unit in which one PIM SKU can be sold. Not a stock identity, variant, barcode, or price."
 }

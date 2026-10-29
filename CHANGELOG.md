@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Everyday catalogue entry and search. This does not publish or send.
+
+- A new attribute row can only pick an enabled attribute from the selected family. Rows already stored stay on the form when the family changes, and the server still rejects an attribute the family does not include. Required specifications that have no answered row are listed. They are not added automatically, because a stored row is an answer and there is no safe blank for any current type.
+- Review text follows the current transitions. A reviewer at Ready for Review is told to Request Changes, not to Reopen. Reopen stays a PIM Manager action on an Approved record. Lifecycle Draft and editorial Draft are named as different fields. A normal save remains the working copy.
+- A listing list row with a current listing approval says Listing approved. The form states listing readiness, product freshness, and combined preparation separately. An empty readiness summary is not a publication claim.
+- Product name, manufacturer model, item code, localized title, and offer label can be indexed. Listing search includes the cached product and item code without turning that cache into a Link. List search, Link search, and the Awesomebar remain separate checks.
+- Review revisions, snapshot hashes and payloads, sync-log hashes, and media file metadata sit in collapsible sections. The fields stay on the form.
+
 Quality findings, corrections and history stay inside the reader's permissions. This does not publish or send.
 
 - PIM Quality Issue Detail reads with the permission-aware list API and drops a row when the reader cannot open that finding or its product or listing. A failed or unfinished read is not described as an empty catalogue. The grouped summary is unchanged.

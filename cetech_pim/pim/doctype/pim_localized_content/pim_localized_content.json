@@ -45,7 +45,8 @@
    "fieldtype": "Data",
    "label": "Localized Title",
    "in_list_view": 1,
-   "description": "Customer-facing title for this locale. Product Model Name stays the canonical internal name."
+   "description": "Customer-facing title for this locale. Product Model Name stays the canonical internal name.",
+   "in_global_search": 1
   },
   {
    "fieldname": "slug",
@@ -184,5 +185,6 @@
  "title_field": "title",
  "search_fields": "title,slug,locale",
  "show_title_field_in_link": 1,
+ "show_name_in_global_search": 1,
  "description": "Customer-facing copy for one product and one locale. Not a sales surface."
 }

@@ -17,7 +17,7 @@ frappe.listview_settings["PIM Product Model"] = {
 			return editorial[doc.editorial_state];
 		}
 		if (doc.base_publication_readiness === "Ready") {
-			return [__("Ready"), "green", "base_publication_readiness,=,Ready"];
+			return [__("Base catalogue ready"), "green", "base_publication_readiness,=,Ready"];
 		}
 		return [__("Incomplete"), "red", "base_publication_readiness,=,Not Ready"];
 	},

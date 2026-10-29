@@ -12,6 +12,7 @@
   "enabled",
   "editorial_state",
   "approval_current",
+  "review_record_section",
   "editorial_revision",
   "reviewed_revision",
   "reviewed_by",
@@ -49,7 +50,8 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "search_index": 1
+   "search_index": 1,
+   "in_global_search": 1
   },
   {
    "fieldname": "sales_surface",
@@ -68,7 +70,8 @@
    "options": "Language",
    "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "Content locale for this listing. It is not the Desk language, not the audience, and not the sales surface."
   },
   {
    "fieldname": "enabled",
@@ -77,7 +80,8 @@
    "default": "1",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "search_index": 1
+   "search_index": 1,
+   "description": "Turning this off stores a local disable. It does not remove the listing from a remote shop."
   },
   {
    "fieldname": "editorial_state",
@@ -98,7 +102,15 @@
    "no_copy": 1,
    "default": "0",
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "Whether this listing's own approval still matches its revision and listing checks. It does not speak for the product."
+  },
+  {
+   "fieldname": "review_record_section",
+   "fieldtype": "Section Break",
+   "label": "Review record",
+   "collapsible": 1,
+   "description": "Who reviewed or approved this working listing, and which revision they saw. These fields stay available."
   },
   {
    "fieldname": "editorial_revision",
@@ -174,7 +186,8 @@
    "read_only": 1,
    "in_standard_filter": 1,
    "search_index": 1,
-   "description": "Cache copied from the offer's SKU. Not an independent relationship."
+   "description": "Cache copied from the offer's SKU. Not an independent relationship and not a Link.",
+   "in_global_search": 1
   },
   {
    "fieldname": "sku",
@@ -188,7 +201,8 @@
    "fieldtype": "Data",
    "label": "Item Code",
    "read_only": 1,
-   "description": "Copied from the ERPNext Item. Not written back."
+   "description": "Copied from the ERPNext Item. Not written back.",
+   "in_global_search": 1
   },
   {
    "fieldname": "listing_key",
@@ -228,7 +242,8 @@
    "fieldname": "readiness_summary",
    "fieldtype": "Small Text",
    "label": "Readiness Summary",
-   "read_only": 1
+   "read_only": 1,
+   "description": "This listing's own failed checks. An empty summary is not publication, and a disabled rule is not proof of readiness."
   },
   {
    "fieldname": "last_readiness_evaluation",
@@ -311,5 +326,5 @@
  "naming_rule": "By \"Naming Series\" field",
  "title_field": "sellable_offer",
  "show_title_field_in_link": 1,
- "search_fields": "sellable_offer,sales_surface,locale"
+ "search_fields": "sellable_offer,sales_surface,locale,product_model,item_code"
 }

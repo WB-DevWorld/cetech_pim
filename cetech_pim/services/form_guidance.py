@@ -1,0 +1,177 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Read-only Desk guidance. Nothing here saves a catalogue record."""
+
+import json
+
+import frappe
+from frappe import _
+
+from cetech_pim.services.attributes import attribute_requirement_met
+from cetech_pim.services.catalogue_guidance import PREFILL_DEFERRED, missing_required, review_lines
+
+VALUE_KEYS = (
+	"attribute",
+	"value_text",
+	"value_long_text",
+	"value_integer",
+	"value_decimal",
+	"value_boolean",
+	"value_date",
+	"value_option",
+	"measurement_value",
+	"measurement_uom",
+	"value_link_name",
+	"value_url",
+)
+
+
+def _parse_rows(value_rows):
+	if isinstance(value_rows, str):
+		if not value_rows:
+			return []
+		value_rows = json.loads(value_rows)
+	if not isinstance(value_rows, list):
+		return []
+	cleaned = []
+	for row in value_rows:
+		if not isinstance(row, dict):
+			continue
+		item = {}
+		for key in VALUE_KEYS:
+			if key in row:
+				item[key] = row.get(key)
+		if item.get("attribute"):
+			cleaned.append(item)
+	return cleaned
+
+
+@frappe.whitelist()
+def family_attribute_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Link query for a new attribute row. Existing rows are not removed."""
+	filters = frappe._dict(filters or {})
+	family_name = filters.get("product_family")
+	if not family_name or not frappe.has_permission("PIM Product Family", "read", doc=family_name):
+		return []
+	family = frappe.get_doc("PIM Product Family", family_name)
+	names = []
+	seen = set()
+	for row in family.family_attributes or []:
+		if row.attribute and row.attribute not in seen:
+			seen.add(row.attribute)
+			names.append(row.attribute)
+	if not names:
+		return []
+	query_filters = {"name": ["in", names], "enabled": 1}
+	text = (txt or "").replace("%", "").strip()
+	list_kwargs = {
+		"filters": query_filters,
+		"fields": ["name", "attribute_name", "data_type"],
+		"order_by": "attribute_name asc",
+		"start": int(start or 0),
+		"page_length": int(page_len or 20),
+	}
+	if text:
+		list_kwargs["or_filters"] = [
+			["PIM Attribute", "name", "like", f"%{text}%"],
+			["PIM Attribute", "attribute_name", "like", f"%{text}%"],
+		]
+	rows = frappe.get_list("PIM Attribute", **list_kwargs)
+	return [[row.name, row.attribute_name, row.data_type] for row in rows]
+
+
+@frappe.whitelist()
+def read_specification_guidance(product_family, value_rows=None):
+	"""Which required specifications have no answered row. This does not save."""
+	if not product_family:
+		return {"missing": [], "prefill": "deferred", "reason": PREFILL_DEFERRED}
+	if not frappe.has_permission("PIM Product Family", "read", doc=product_family):
+		frappe.throw(_("You cannot read this product family."), frappe.PermissionError)
+	family = frappe.get_doc("PIM Product Family", product_family)
+	names = [row.attribute for row in family.family_attributes or [] if row.attribute]
+	attributes = {}
+	if names:
+		for row in frappe.get_list(
+			"PIM Attribute",
+			filters={"name": ["in", names]},
+			fields=["name", "attribute_name", "data_type", "enabled"],
+		):
+			attributes[row.name] = row
+	present = _parse_rows(value_rows)
+	grouped = {}
+	for row in present:
+		grouped.setdefault(row["attribute"], []).append(row)
+	schema = []
+	answered = set()
+	for schema_row in family.family_attributes or []:
+		attribute = attributes.get(schema_row.attribute)
+		if not attribute:
+			continue
+		data_type = attribute.data_type
+		schema.append(
+			{
+				"attribute": schema_row.attribute,
+				"required": int(schema_row.required or 0),
+				"attribute_name": attribute.attribute_name,
+				"data_type": data_type,
+				"enabled": int(attribute.enabled or 0),
+			}
+		)
+		if attribute_requirement_met(data_type, grouped.get(schema_row.attribute, [])):
+			answered.add(schema_row.attribute)
+	return {
+		"missing": missing_required(schema, answered),
+		"prefill": "deferred",
+		"reason": PREFILL_DEFERRED,
+	}
+
+
+@frappe.whitelist()
+def read_review_guidance(editorial_state=None):
+	"""Next review sentence for the signed-in roles. This does not change workflow."""
+	return {"lines": review_lines(editorial_state, frappe.get_roles())}
+
+
+@frappe.whitelist()
+def read_listing_status(name):
+	"""Separate listing approval, product freshness, and combined preparation."""
+	if not name or not frappe.has_permission("PIM Listing", "read", doc=name):
+		frappe.throw(_("You cannot read this listing."), frappe.PermissionError)
+	listing = frappe.get_doc("PIM Listing", name)
+	from cetech_pim.services.listings import listing_readiness
+
+	readiness = listing_readiness(listing)
+	listing_current = (
+		listing.editorial_state == "Approved"
+		and int(listing.approved_revision or 0) == int(listing.editorial_revision or 0)
+		and readiness.ready
+	)
+	facts = {
+		"editorial_state": listing.editorial_state,
+		"listing_approval_current": listing_current,
+		"listing_readiness": readiness.state,
+		"product_unreadable": True,
+		"product_approval_current": False,
+		"eligible": False,
+		"reasons": [],
+	}
+	if listing.product_model and frappe.has_permission(
+		"PIM Product Model", "read", doc=listing.product_model
+	):
+		from cetech_pim.services.review import evaluate_publication_eligibility
+
+		result = evaluate_publication_eligibility(listing.name)
+		facts.update(
+			{
+				"product_unreadable": False,
+				"product_approval_current": bool(result.product_approval_current),
+				"listing_approval_current": bool(result.listing_approval_current),
+				"listing_readiness": result.listing_readiness,
+				"eligible": bool(result.eligible),
+				"reasons": [str(reason) for reason in result.reasons],
+			}
+		)
+	from cetech_pim.services.catalogue_guidance import listing_status_lines
+
+	return {"lines": listing_status_lines(facts), "facts": facts}

@@ -4,11 +4,11 @@ frappe.listview_settings["PIM Listing"] = {
 			return [__("Approval Stale"), "orange", "editorial_state,=,Approved|approval_current,=,0"];
 		}
 		if (cint(doc.approval_current)) {
-			return [__("Approved"), "green", "approval_current,=,1"];
+			return [__("Listing approved"), "green", "approval_current,=,1"];
 		}
 		if (doc.listing_readiness !== "Ready") {
-			return [__("Not Ready"), "red", "listing_readiness,=,Not Ready"];
+			return [__("Listing not ready"), "red", "listing_readiness,=,Not Ready"];
 		}
-		return [__("Ready"), "green", "listing_readiness,=,Ready"];
+		return [__("Listing checks passed"), "blue", "listing_readiness,=,Ready"];
 	},
 };

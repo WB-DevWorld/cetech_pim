@@ -15,6 +15,7 @@
   "editorial_section",
   "editorial_state",
   "approval_current",
+  "review_record_section",
   "editorial_revision",
   "reviewed_revision",
   "reviewed_by",
@@ -44,7 +45,9 @@
    "label": "Product Model Code",
    "reqd": 1,
    "unique": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "in_global_search": 1,
+   "description": "Stable lowercase identifier such as gsb_18v_50. This code is the record name. One Save writes this product only."
   },
   {
    "fieldname": "product_name",
@@ -52,7 +55,8 @@
    "label": "Product Name",
    "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "in_global_search": 1
   },
   {
    "fieldname": "product_family",
@@ -73,7 +77,8 @@
   {
    "fieldname": "manufacturer_model",
    "fieldtype": "Data",
-   "label": "Manufacturer Model"
+   "label": "Manufacturer Model",
+   "in_global_search": 1
   },
   {
    "fieldname": "lifecycle_status",
@@ -82,7 +87,8 @@
    "options": "Draft\nActive\nDiscontinued\nArchived",
    "default": "Draft",
    "reqd": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "Catalogue life: Draft, Active, Discontinued, or Archived. This is not the editorial review state."
   },
   {
    "fieldname": "enabled",
@@ -90,7 +96,8 @@
    "label": "Enabled",
    "default": "1",
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "Turning this off stores a local disable. It does not remove the product from a remote shop."
   },
   {
    "fieldname": "editorial_section",
@@ -118,6 +125,13 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Approved, the approved revision matches the current revision, and base readiness is Ready."
+  },
+  {
+   "fieldname": "review_record_section",
+   "fieldtype": "Section Break",
+   "label": "Review record",
+   "collapsible": 1,
+   "description": "Who reviewed or approved this working copy, and which revision they saw. These fields stay available."
   },
   {
    "fieldname": "editorial_revision",
@@ -376,5 +390,6 @@
  "title_field": "product_name",
  "search_fields": "product_name,manufacturer_model",
  "show_title_field_in_link": 1,
+ "show_name_in_global_search": 1,
  "description": "Manufacturer product concept above ERPNext stock SKUs."
 }

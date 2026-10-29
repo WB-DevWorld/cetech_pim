@@ -70,7 +70,8 @@
    "fetch_from": "erp_item.item_code",
    "read_only": 1,
    "in_list_view": 1,
-   "description": "Fetched from the ERPNext Item. Not an independently editable item code."
+   "description": "Fetched from the ERPNext Item. Not an independently editable item code.",
+   "in_global_search": 1
   },
   {
    "fieldname": "item_name",

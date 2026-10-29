@@ -163,7 +163,8 @@
    "fieldname": "cache_section",
    "fieldtype": "Section Break",
    "label": "File Metadata",
-   "description": "Read from Frappe File on save. Not a second copy that can be edited."
+   "collapsible": 1,
+   "description": "Read from Frappe File on save, including the content hash. Not a second copy that can be edited."
   },
   {
    "fieldname": "file_name",

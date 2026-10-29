@@ -30,7 +30,7 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/cetech_pim/css/cetech_pim.css"
-# app_include_js = "/assets/cetech_pim/js/cetech_pim.js"
+app_include_js = "/assets/cetech_pim/js/pim_form_guidance.js"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/cetech_pim/css/cetech_pim.css"

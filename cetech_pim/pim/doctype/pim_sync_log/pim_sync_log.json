@@ -16,8 +16,10 @@
   "publication_snapshot",
   "external_entity_type",
   "external_id",
+  "technical_section",
   "payload_hash",
   "idempotency_key",
+  "event_timing_section",
   "started_on",
   "completed_on",
   "retryable",
@@ -118,7 +120,15 @@
    "fieldtype": "Data",
    "label": "External ID",
    "length": 140,
-   "read_only": 1
+   "read_only": 1,
+   "description": "A stored remote id is not proof that the remote object still exists."
+  },
+  {
+   "fieldname": "technical_section",
+   "fieldtype": "Section Break",
+   "label": "Technical record",
+   "collapsible": 1,
+   "description": "Local hash and idempotency key. These stay available and do not mean a remote update."
   },
   {
    "fieldname": "payload_hash",
@@ -133,6 +143,11 @@
    "label": "Idempotency Key",
    "length": 64,
    "read_only": 1
+  },
+  {
+   "fieldname": "event_timing_section",
+   "fieldtype": "Section Break",
+   "label": "Event timing"
   },
   {
    "fieldname": "started_on",
