@@ -853,7 +853,9 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 			"item_price": frappe.db.count("Item Price"),
 			"stock_ledger": frappe.db.count("Stock Ledger Entry"),
 			"gl_entry": frappe.db.count("GL Entry"),
-			"salary_slip": frappe.db.count("Salary Slip"),
+			"salary_slip": (
+				frappe.db.count("Salary Slip") if frappe.db.exists("DocType", "Salary Slip") else None
+			),
 			"employee": frappe.db.count("Employee"),
 			"captures": frappe.db.count(DOCTYPE),
 			"sync_logs": frappe.db.count("PIM Sync Log"),
