@@ -1,0 +1,36 @@
+/* Scoped to PIM guidance; native workflow alerts retain their own styling. */
+.pim-working-guidance {
+	padding: 12px 14px;
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md, 8px);
+	background: var(--fg-color);
+	color: var(--text-color);
+	overflow-wrap: anywhere;
+}
+.pim-working-guidance p,
+.pim-specification-guidance p {
+	margin: 0 0 6px;
+	font-size: var(--text-sm, 13px);
+	line-height: 1.55;
+}
+.pim-working-guidance p:last-child { margin-bottom: 0; }
+.pim-guidance-warning { font-weight: 500; }
+.pim-guidance-details { margin-top: 8px; font-size: var(--text-sm, 13px); line-height: 1.55; }
+.pim-guidance-details > summary {
+	width: fit-content;
+	max-width: 100%;
+	color: var(--primary);
+	cursor: pointer;
+}
+.pim-guidance-details > summary:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 3px;
+	border-radius: 2px;
+}
+.pim-guidance-details[open] > summary { margin-bottom: 8px; }
+.pim-guidance-help-body { color: var(--text-muted); }
+.pim-guidance-help-body p { margin: 0 0 8px; }
+.pim-guidance-help-body p:last-child { margin-bottom: 0; }
+.pim-guidance-requirements { margin: 4px 0 8px; padding-left: 20px; }
+.pim-specification-guidance { padding-bottom: 4px; overflow-wrap: anywhere; }
+@media (max-width: 575px) { .pim-working-guidance { padding: 10px 12px; } }

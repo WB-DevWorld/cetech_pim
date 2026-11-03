@@ -11,6 +11,7 @@ from frappe import _
 from cetech_pim.services.attributes import attribute_requirement_met
 from cetech_pim.services.catalogue_guidance import (
 	PREFILL_DEFERRED,
+	offered_actions,
 	review_lines,
 	specification_assessment,
 )
@@ -157,10 +158,14 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 		state = document.editorial_state or "Draft"
 		if state == "Approved" and document.meta.has_field("approval_current"):
 			approval_current = bool(document.approval_current)
+	roles = frappe.get_roles()
 	return {
+		"state": state,
+		"actions": offered_actions(state, roles),
+		"approval_current": approval_current,
 		"lines": review_lines(
 			state,
-			frappe.get_roles(),
+			roles,
 			record_kind=kind,
 			is_new=unsaved,
 			approval_current=approval_current,

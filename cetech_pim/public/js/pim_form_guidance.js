@@ -42,6 +42,8 @@
 	var LISTING_METHOD = "cetech_pim.services.form_guidance.read_listing_status";
 	var ATTRIBUTE_QUERY = "cetech_pim.services.form_guidance.family_attribute_query";
 	var DEBOUNCE_MS = 200;
+	var WORKING_FIELD = "pim_working_guidance";
+	var SPEC_FIELD = "pim_specification_guidance";
 	var SPEC_FAILED =
 		"Specification guidance could not be loaded. Values already on the form stay here. This does not say that every required specification is answered.";
 	var SPEC_PARTIAL =
@@ -93,33 +95,21 @@
 		return "<p>" + escapeHtml(translate(text)) + "</p>";
 	}
 
+
+	function disclosure(key, label, body) {
+		return '<details class="pim-guidance-details" data-pim-help="' + key + '"><summary>' +
+			escapeHtml(translate(label)) + '</summary><div class="pim-guidance-help-body">' + body + '</div></details>';
+	}
+
 	function renderMissing(message) {
 		var missing = message && message.missing;
-		if (!Array.isArray(missing)) {
-			return failed(SPEC_FAILED);
-		}
-		var parts = [
-			"<p>" +
-				escapeHtml(
-					translate(
-						"Changing the family does not remove specification rows already on this product. A new row can only use an enabled attribute from the selected family. Saving still rejects an attribute the family does not include."
-					)
-				) +
-				"</p>",
-		];
-		var partial = message.assessed === false;
-		if (!missing.length && !partial) {
-			parts.push(
-				"<p>" +
-					escapeHtml(
-						translate(
-							"No required family specification is unanswered. That is not the same as catalogue readiness or editorial approval."
-						)
-					) +
-					"</p>"
-			);
+		if (!Array.isArray(missing)) return failed(SPEC_FAILED);
+		var parts = [];
+		if (!missing.length && message.assessed !== false) {
+			parts.push(renderLines(["No required family specification is unanswered. Catalogue readiness and editorial approval are separate."]));
 		} else if (missing.length) {
-			parts.push("<p>" + escapeHtml(translate("Required specifications still unanswered:")) + "</p><ul>");
+			parts.push(renderLines(["Required specifications still unanswered:"]));
+			parts.push('<ul class="pim-guidance-requirements">');
 			missing.forEach(function (row) {
 				var label = row.attribute_name || row.attribute;
 				var extra = row.enabled ? row.data_type : row.data_type + ", disabled";
@@ -127,13 +117,142 @@
 			});
 			parts.push("</ul>");
 		}
-		if (partial) {
-			parts.push("<p>" + escapeHtml(translate(SPEC_PARTIAL)) + "</p>");
+		if (message.assessed === false) parts.push(failed(SPEC_PARTIAL));
+		var help = renderLines([
+			"Changing the family does not remove specification rows already on this product. A new row can only use an enabled attribute from the selected family. Saving still rejects an attribute the family does not include.",
+		]);
+		if (message.reason) help += renderLines([message.reason]);
+		parts.push(disclosure("specifications", "How to enter specifications", help));
+		return '<div class="pim-specification-guidance">' + parts.join("") + "</div>";
+	}
+
+	function fieldControl(frm, name) {
+		return (typeof frm.get_field === "function" && frm.get_field(name)) ||
+			(frm.fields_dict && frm.fields_dict[name]) || null;
+	}
+
+	function writePanel(frm, name, html) {
+		var control = fieldControl(frm, name);
+		if (!control) return false;
+		var element = control.$wrapper && control.$wrapper[0];
+		var context = name + "|" + ((frm.doc && frm.doc.name) || "new") + "|" + ((frm.doc && frm.doc.product_family) || "");
+		var states = frm._pimHelpOpen || (frm._pimHelpOpen = {});
+		var contexts = frm._pimHelpContext || (frm._pimHelpContext = {});
+		var previousContext = contexts[name];
+		var focused = "";
+		if (previousContext && element && element.querySelectorAll) {
+			var previousOpened = states[previousContext] || (states[previousContext] = {});
+			Array.prototype.forEach.call(element.querySelectorAll("details[data-pim-help]"), function (detail) {
+				var key = detail.getAttribute("data-pim-help");
+				if (/^[a-z0-9_-]+$/.test(key)) {
+					previousOpened[key] = detail.open;
+					if (previousContext === context && element.ownerDocument &&
+						detail.firstElementChild === element.ownerDocument.activeElement) focused = key;
+				}
+			});
 		}
-		if (message && message.reason) {
-			parts.push("<p>" + escapeHtml(translate(message.reason)) + "</p>");
+		var opened = states[context] || (states[context] = {});
+		contexts[name] = context;
+		html = html.replace(/(<details\b[^>]*data-pim-help="([a-z0-9_-]+)")/g, function (match, prefix, key) {
+			return prefix + (opened[key] ? " open" : "");
+		});
+		// Refresh this HTML control only, never the specification grid.
+		frm.set_df_property(name, "options", html);
+		if (focused) {
+			var next = control.$wrapper && control.$wrapper[0];
+			var summary = next && next.querySelector('details[data-pim-help="' + focused + '"] > summary');
+			if (summary) summary.focus({ preventScroll: true });
 		}
-		return parts.join("");
+		return true;
+	}
+
+	function isDirty(frm) { return Boolean(frm.is_dirty && frm.is_dirty()); }
+	function isNew(frm) { return Boolean(frm.is_new && frm.is_new()); }
+
+	function workflowLock(frm) {
+		if (!frm.read_only) return "";
+		var roles = [];
+		try {
+			var workflow = root.frappe && root.frappe.workflow;
+			if (workflow && typeof workflow.get_document_state_roles === "function" && frm.doc.doctype) {
+				roles = workflow.get_document_state_roles(frm.doc.doctype, frm.doc.editorial_state || "Draft") || [];
+			}
+		} catch (ignore) { roles = []; }
+		roles = roles.filter(function (role) { return typeof role === "string" && role.length <= 140; });
+		var line = roles.length ?
+			translate("Workflow editing role for this stage:") + " " + roles.map(translate).join(", ") + ". " +
+				translate("Ask your PIM administrator to check your role assignment.") :
+			"Editing is locked by this workflow state. Ask your PIM administrator to check your role assignment.";
+		return '<p class="pim-guidance-warning">' + escapeHtml(translate(line)) + "</p>";
+	}
+
+	function renderReview(review, frm) {
+		if (review && review.needs_family) return renderLines(["Choose a product family to begin."]);
+		if (!review || review.pending) return renderLines(["Loading the next review step…"]);
+		if (review.error) return failed(REVIEW_FAILED);
+		var actions = Array.isArray(review.actions) ? review.actions.filter(function (action) {
+			return typeof action === "string" && action.length > 0;
+		}) : null;
+		var next;
+		if (isNew(frm)) {
+			next = "Save this new working copy before using review actions.";
+		} else if (isDirty(frm)) {
+			next = "Save your changes before using review actions. Saved approvals do not assess unsaved edits.";
+		} else if (actions && actions.length) {
+			next = translate("Next step:") + " " + translate("Actions") + " → " + actions.map(translate).join(" / ") + ".";
+		} else if (actions) {
+			next = "No review action is available to this account in the current stage. Check your PIM role or wait for the next reviewer.";
+		} else {
+			next = "Use the Actions menu for the review steps available to this account.";
+		}
+		var html = renderLines([next]) + workflowLock(frm);
+		if (!isDirty(frm) && !isNew(frm) && review.approval_current === false && review.state === "Approved") {
+			html += renderLines(["The stored approval is no longer current. Review the changes before preparing a catalogue snapshot."]);
+		}
+		if (Array.isArray(review.lines) && review.lines.length) {
+			html += disclosure("review", "Saving and review help", renderLines(review.lines));
+		}
+		return html;
+	}
+
+	function paintProduct(frm, spec, review) {
+		var hasSpec = writePanel(frm, SPEC_FIELD, spec);
+		var html = renderReview(review, frm);
+		// Retain guidance if a browser still has the earlier DocType metadata cached.
+		if (!hasSpec) html += disclosure("legacy-specifications", "Specification guidance", spec);
+		html = '<div class="pim-working-guidance" role="status" aria-live="polite">' + html + "</div>";
+		if (!writePanel(frm, WORKING_FIELD, html)) frm.set_intro(html, "white");
+	}
+
+	function paintListing(frm, review, status) {
+		var html = renderReview(review, frm);
+		if (status && status.error) html += failed("Listing checks could not be loaded. No current readiness claim is available.");
+		if (status && Array.isArray(status.lines)) {
+			if (status.facts) {
+				html += renderLines([
+					translate("Saved listing readiness:") + " " + translate(status.facts.listing_readiness || "Not Ready") + ". " +
+					translate(status.facts.eligible ?
+						"Local catalogue snapshot checks are satisfied; action permissions still apply." :
+						"Local catalogue snapshot preparation is blocked."),
+				]);
+			}
+			html += disclosure("listing-checks", "Listing checks and preparation details", renderLines(status.lines));
+		}
+		html = '<div class="pim-working-guidance" role="status" aria-live="polite">' + html + "</div>";
+		if (!writePanel(frm, WORKING_FIELD, html)) frm.set_intro(html, "white");
+	}
+
+	function listingContext(frm) {
+		return JSON.stringify({
+			name: (frm.doc && frm.doc.name) || "", state: (frm.doc && frm.doc.editorial_state) || "Draft",
+			local: isNew(frm), dirty: isDirty(frm), offer: frm.doc && frm.doc.sellable_offer,
+			surface: frm.doc && frm.doc.sales_surface, locale: frm.doc && frm.doc.locale,
+			audiences: (frm.doc && frm.doc.listing_audiences) || [],
+		});
+	}
+
+	function listingCurrent(frm, token, context) {
+		return frm._pimListingGuidanceToken === token && listingContext(frm) === context;
 	}
 
 	function desk() {
@@ -149,6 +268,7 @@
 			name: (frm.doc && frm.doc.name) || "",
 			family: (frm.doc && frm.doc.product_family) || "",
 			state: (frm.doc && frm.doc.editorial_state) || "Draft",
+			dirty: isDirty(frm),
 			rows: valueRows(frm.doc || {}),
 		});
 	}
@@ -166,14 +286,10 @@
 
 	function showPending(frm) {
 		if (!frm.doc || !frm.doc.product_family) {
-			frm.set_intro(chooseFamily());
+			paintProduct(frm, chooseFamily(), { needs_family: true });
 			return;
 		}
-		frm.set_intro(
-			renderLines([
-				"Checking specifications for the family and values currently on this form.",
-			])
-		);
+		paintProduct(frm, renderLines(["Checking specifications for the family and values currently on this form."]), { pending: true });
 	}
 
 	function reviewArgs(frm, kind) {
@@ -218,14 +334,14 @@
 			"product_model_code",
 			"description",
 			translate(
-				"Stable lowercase identifier such as gsb_18v_50. This code is the record name. One Save writes this product only."
+				"Stable product identifier, for example demo_scissors_200."
 			)
 		);
 		frm.set_df_property(
 			"lifecycle_status",
 			"description",
 			translate(
-				"Catalogue life: Draft, Active, Discontinued, or Archived. This is not the editorial review state."
+				"Catalogue life, separate from editorial review."
 			)
 		);
 		frm.set_query("attribute", "attribute_values", function (doc) {
@@ -240,7 +356,7 @@
 			return { filters: { attribute: attribute, enabled: 1 } };
 		});
 		if (!frm.doc.product_family) {
-			frm.set_intro(chooseFamily());
+			paintProduct(frm, chooseFamily(), { needs_family: true });
 			return;
 		}
 		services.call({
@@ -255,10 +371,11 @@
 				}
 				var message = response && response.message;
 				if (!message || !Array.isArray(message.missing)) {
-					frm.set_intro(failed(SPEC_FAILED));
+					paintProduct(frm, failed(SPEC_FAILED), { error: true });
 					return;
 				}
 				var spec = renderMissing(message);
+				paintProduct(frm, spec, { pending: true });
 				services.call({
 					method: REVIEW_METHOD,
 					args: reviewArgs(frm, "product"),
@@ -268,16 +385,16 @@
 						}
 						var lines = review && review.message && review.message.lines;
 						if (!Array.isArray(lines)) {
-							frm.set_intro(spec + failed(REVIEW_FAILED));
+							paintProduct(frm, spec, { error: true });
 							return;
 						}
-						frm.set_intro(spec + renderLines(lines));
+						paintProduct(frm, spec, review.message);
 					},
 					error: function () {
 						if (!current(frm, token, context)) {
 							return;
 						}
-						frm.set_intro(spec + failed(REVIEW_FAILED));
+						paintProduct(frm, spec, { error: true });
 					},
 				});
 			},
@@ -285,7 +402,7 @@
 				if (!current(frm, token, context)) {
 					return;
 				}
-				frm.set_intro(failed(SPEC_FAILED));
+				paintProduct(frm, failed(SPEC_FAILED), { error: true });
 			},
 		});
 	}
@@ -308,58 +425,55 @@
 		);
 		var token = (frm._pimListingGuidanceToken || 0) + 1;
 		frm._pimListingGuidanceToken = token;
-		var context = JSON.stringify({
-			name: (frm.doc && frm.doc.name) || "",
-			state: (frm.doc && frm.doc.editorial_state) || "Draft",
-			local: frm.is_new && frm.is_new() ? 1 : 0,
-		});
+		var context = listingContext(frm);
+		paintListing(frm, { pending: true });
 		services.call({
 			method: REVIEW_METHOD,
 			args: reviewArgs(frm, "listing"),
 			callback: function (review) {
-				if (frm._pimListingGuidanceToken !== token) {
+				if (!listingCurrent(frm, token, context)) {
 					return;
 				}
 				var lines = review && review.message && review.message.lines;
 				if (!Array.isArray(lines)) {
-					frm.set_intro(failed(REVIEW_FAILED));
+					paintListing(frm, { error: true });
 					return;
 				}
-				if (frm.is_new && frm.is_new()) {
-					frm.set_intro(renderLines(lines));
+				if (isNew(frm) || isDirty(frm)) {
+					paintListing(frm, review.message);
 					return;
 				}
 				if (!frm.doc || !frm.doc.name) {
-					frm.set_intro(renderLines(lines));
+					paintListing(frm, review.message);
 					return;
 				}
 				services.call({
 					method: LISTING_METHOD,
 					args: { name: frm.doc.name },
 					callback: function (status) {
-						if (frm._pimListingGuidanceToken !== token) {
+						if (!listingCurrent(frm, token, context)) {
 							return;
 						}
 						var statusLines = status && status.message && status.message.lines;
 						if (!Array.isArray(statusLines)) {
-							frm.set_intro(renderLines(lines) + failed(REVIEW_FAILED));
+							paintListing(frm, review.message, { error: true });
 							return;
 						}
-						frm.set_intro(renderLines(lines.concat(statusLines)));
+						paintListing(frm, review.message, status.message);
 					},
 					error: function () {
-						if (frm._pimListingGuidanceToken !== token) {
+						if (!listingCurrent(frm, token, context)) {
 							return;
 						}
-						frm.set_intro(renderLines(lines) + failed(REVIEW_FAILED));
+						paintListing(frm, review.message, { error: true });
 					},
 				});
 			},
 			error: function () {
-				if (frm._pimListingGuidanceToken !== token) {
+				if (!listingCurrent(frm, token, context)) {
 					return;
 				}
-				frm.set_intro(failed(REVIEW_FAILED));
+				paintListing(frm, { error: true });
 			},
 		});
 		return context;
@@ -367,6 +481,12 @@
 
 	return {
 		escapeHtml: escapeHtml,
+		renderReview: renderReview,
+		paintProduct: paintProduct,
+		paintListing: paintListing,
+		writePanel: writePanel,
+		workingField: WORKING_FIELD,
+		specificationField: SPEC_FIELD,
 		renderLines: renderLines,
 		renderMissing: renderMissing,
 		valueRows: valueRows,

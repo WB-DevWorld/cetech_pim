@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.8.2 candidate — concise form guidance
+
+- Product and Listing forms show a compact next-step panel. Review explanations stay available in an expandable section; specification requirements and entry help sit beside the specification table.
+- Native workflow locks remain visible. The panel explains the role required by the active workflow state without changing access or performing a transition.
+- Read-only review guidance includes structured action labels from session roles. Existing lines remain available for older clients. Unsaved work, partial reads and failed reads are not presented as approved or assessed.
+- Two presentation-only HTML fields on Product Model and one on Listing need metadata sync in a newly built/tested candidate. No business data, DocPerm, workflow definition, operational record or channel transport is changed.
+- These source changes need a newly built and accepted image before they appear on the practice site.
+
 Child-table guidance follows Frappe's row events. This does not publish or send.
 
 - Adding or removing a specification row schedules guidance from the attribute-row DocType, which is where Frappe sends those events. Removing the last answered row no longer leaves the previous complete-specification sentence in place.

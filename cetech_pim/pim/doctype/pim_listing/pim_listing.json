@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "pim_working_guidance",
   "naming_series",
   "sellable_offer",
   "sales_surface",
@@ -34,6 +35,13 @@
   "last_readiness_evaluation"
  ],
  "fields": [
+  {
+   "fieldname": "pim_working_guidance",
+   "fieldtype": "HTML",
+   "label": "Next step",
+   "read_only": 1,
+   "no_copy": 1
+  },
   {
    "fieldname": "naming_series",
    "fieldtype": "Select",
