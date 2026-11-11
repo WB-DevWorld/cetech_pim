@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a and 4 are done on branch `pilot/0.9`. Steps 0 to 3a are on both remotes. Step 4 is committed locally and waits for Frank's yes to push. Next is step 5, identity. Left after that: 6 packs, 7 approval, 8 pilot data and guide, 9 practice site.
+Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a, 4 and 5 are done on branch `pilot/0.9`. Steps 0 to 4 are on both remotes. Step 5 is committed locally and waits for Frank's yes to push. Next is step 6, packs. Left after that: 7 approval, 8 pilot data and guide, 9 practice site. The GitHub check has not passed since the step 3 push; see "Step 5 results".
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -148,6 +148,20 @@ Evidence: `../Claude outputs/pilot_step4_variants_2026-11-11/`.
 - Not done: entering many SKUs at once (finding 8); a first-class way to remove the old product-level values (the Editor deletes the two rows by hand while the product is in Enrichment); restricting which units a measurement accepts (finding 10).
 - The drill and its listing on the laptop are still "Product approval stale" from the step 2 screen check. Left as they are.
 
+## Step 5 results (11 Nov, laptop stack)
+
+Evidence: `../Claude outputs/pilot_step5_codes_2026-11-11/`.
+
+- Every SKU has a permanent PIM code, `CT-000001` and up, in `PIM SKU.sku_code`. Given at the first save, read-only, unique in the database, never changed, never given again after a disable or delete. Code: `services/sku_codes.py`.
+- The store SKU is the PIM code. The snapshot carries it (`identity.store_sku`); the plan reads it. The ERPNext Item code stays in the snapshot under `erp_reference` and is no longer what the shop is told. Contract versions stay 1.1 because 0.9.0 is not released; snapshots are judged by their content, so every earlier one is out of date and is prepared again.
+- Seen in the browser. Manager: prepared the four paint listings again, captured a plan, and the plan review screen lists each variation with its code (CT-000002 to CT-000005) and no Item code. Editor: the SKU list has a PIM Code column and filter; a new SKU (20 l / Grey) was saved and came back as CT-000010; an attempt to set the code to CT-999999 around the form left CT-000010; typing CT-000003 in the SKU box of an offer finds the right item. Reviewer: sees the code, cannot edit.
+- On the laptop the nine existing SKUs received CT-000001 to CT-000009 in the order they were created.
+- Two saves at the same instant. MariaDB 11.8 has `innodb_snapshot_isolation` on. A save that had to wait for another is refused with error 1020; Frappe shows "Another transaction is blocking this one. Please try again in a few seconds." This is Frappe's own behaviour for any numbered document on this database, and it happens at Frappe's document number, before our counter. It was found because the first version of the test expected every save to succeed at once. What the tests now prove: saved from eight connections at once, with Save pressed again when told to, every SKU ends with a different code, none is lost, and there are no holes. For the pilot this means two Editors saving a new SKU in the same second may see that message once; nothing is lost and no code is shared.
+- Frappe's document name (`PIM-SKU-00001`) is not the permanent code. Frappe gives a document name again after the newest document is deleted. The CT code is never given again.
+- A piece and a box of one item in the same variable product still block each other, now with the words "Two variations would use the same store SKU". That is step 6.
+- Laptop data after the walk: the paint has a seventh SKU (CT-000010, 20 l / Grey) and its approval is out of date again because an item was added. Plan `PIM-WPLAN-00005` was captured before that.
+- GitHub check. The run on the step 4 push (started 15:48 UTC) was stuck at the package download again when read at 16:21, like the three runs before it on the step 3a pushes (from 13:54 UTC). Looked into it instead of running it again: the runner image and the recipe are the same as in the last run that passed (12:58 UTC); the runner cannot look up Ubuntu's three package server names while it reaches packages.microsoft.com; the same names answer from the laptop; GitHub reports no incident. So the fault is in name lookup on GitHub's runners, not in this repository. The recipe now checks the lookup first, prints the runner's resolver settings, and switches the job to public resolvers when its own does not answer. This is untested until it is pushed. If it still fails, the printed settings say why, and the next option is to stop using Ubuntu's servers in the job (the database image already contains the client program).
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -241,3 +255,9 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Docker Desktop stopped by itself once during the session and was started again; the stack and its data were intact. Cause not known.
   - Next: Frank's yes to push; then step 5, identity (CT-000001).
   - Frank said "Yes, push both" for step 4 the same night. This line went out in that push, so both remotes and the laptop hold the same commits. CI on the step 3a push had failed a third time at the package download, after 37 minutes and before any test ran; read the result of this push before starting step 5, and if it fails there again, investigate instead of re-running.
+- 2026-11-11 (Claude Code on the laptop, late night): Step 5 done and committed locally on `pilot/0.9`; not pushed. Nothing changed on the practice site.
+  - Built: see "Step 5 results". Files: `services/sku_codes.py`, `PIM SKU.sku_code`, patch `backfill_sku_codes`, `publication/contract.py` (`identity`), `publication/woocommerce/transform.py` (store SKU), `tests/test_sku_codes.py`, walk script `dev/walk/steps/21_step5_codes.js`, CI package step.
+  - Ran on the final code: 260 Python tests pass (213 + 47), 77 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged. Browser check as Manager, Editor and Reviewer on `pilot.localhost`.
+  - The simultaneous-save tests commit to the test database and clean up after themselves. The first versions left quality findings behind for a deleted test product, which broke a later test; found in the full run, fixed, leftovers removed.
+  - Could not run: the GitHub check on step 5 (not pushed); the changed CI package step (it only runs on GitHub).
+  - Next: Frank's yes to push; read the check; then step 6, packs.
