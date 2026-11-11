@@ -67,6 +67,7 @@ def _walk(listing_name, require_content):
 	taxonomy = _taxonomy(product)
 	attributes = _attributes(product, family)
 	variant = _variant(sku, family)
+	identity = _identity(sku, offer)
 	media = _media(product.name)
 	logistics = _logistics(sku.name, offer.name)
 	erp_reference = _erp_reference(offer)
@@ -89,6 +90,7 @@ def _walk(listing_name, require_content):
 		"taxonomy": taxonomy,
 		"attributes": attributes,
 		"variant": variant,
+		"identity": identity,
 		"media": media,
 		"logistics": logistics,
 		"erp_reference": erp_reference,
@@ -299,6 +301,18 @@ def _one_attribute(meta, row):
 		"option_code": option_code,
 		"option_label": _option_label(row) if option_code else None,
 	}
+
+
+def _identity(sku, offer):
+	"""The item's permanent PIM code, and the SKU a shop is given for this offer.
+
+	The ERPNext Item code stays under `erp_reference`: it is where stock and price
+	come from, and it is no longer what the shop is told.
+	"""
+	from cetech_pim.services.sku_codes import store_sku_for
+
+	sku_code = (sku.get("sku_code") or "").strip() or None
+	return {"sku_code": sku_code, "store_sku": store_sku_for(sku_code, offer)}
 
 
 def _unit_symbol(unit):

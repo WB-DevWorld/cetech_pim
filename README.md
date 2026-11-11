@@ -30,7 +30,7 @@ CETECH PIM owns product-information concepts:
 - SKU physical dimensions and offer package dimensions
 - The enrichment link from a product model to an existing ERPNext Item
 
-PIM SKU stores `erp_item` as the authoritative relationship. `item_code`, `item_name`, and `stock_uom` are fetched from that Item and are read-only. Saving a PIM document reads the Item so the PIM row can show the current identity. It does not save the Item, post a Stock Ledger Entry, or post a GL Entry.
+PIM SKU stores `erp_item` as the authoritative relationship. `item_code`, `item_name`, and `stock_uom` are fetched from that Item and are read-only. On `pilot/0.9` each PIM SKU also carries its own permanent code, `sku_code`; see Identity below. Saving a PIM document reads the Item so the PIM row can show the current identity. It does not save the Item, post a Stock Ledger Entry, or post a GL Entry.
 
 Brand is the ERPNext Brand master. This app does not create a second brand list.
 
@@ -208,6 +208,7 @@ Frappe's field flag `search_index` creates a single column. Catalogue filters ne
 | `pim_pav_attribute_boolean` | PIM Product Attribute Value | `attribute`, `value_boolean` | Boolean filters |
 | `pim_pav_attribute_measurement` | PIM Product Attribute Value | `attribute`, `measurement_value` | Measurement filters |
 | `pim_sku_item_enabled` | PIM SKU | `erp_item`, `enabled` | Lookup of the active PIM SKU for an ERPNext Item. On `pilot/0.9` the rule itself is the unique column `active_item_key` |
+| `sku_code` (unique) | PIM SKU | `sku_code` | One permanent PIM code per SKU (`pilot/0.9`) |
 | `pim_sku_model_enabled` | PIM SKU | `product_model`, `enabled` | Whether a product has an active ERP link |
 | `pim_option_attr_code` | PIM Attribute Option | `attribute`, `option_code` | Unique option codes within an attribute |
 | `pim_qr_scope_enabled` | PIM Quality Rule | `scope`, `enabled` | Load the enabled rules for a document type |
@@ -436,6 +437,17 @@ Global requirements live on PIM Settings. Install and the 0.4.0 patch each offer
 ### Adding a picture in one step (pilot/0.9)
 
 Up to 0.8.2 a picture took three records made by hand: attach the file somewhere, create a Media Asset and pick the file by its record id, then create a Product Media placement. On `pilot/0.9` a saved product has a Pictures menu with Add main picture and Add another picture. The upload attaches the file to the product, and `cetech_pim.services.media.add_product_picture` creates the Media Asset and the placement in one transaction under the caller's permissions. It accepts only a JPG, PNG, WebP, or GIF file attached to that same product, uses the roles `primary_image` and `alternate_image`, and names the asset from the product code (`drill_main`, `drill_picture`, `drill_picture_2`). The Media Asset and Product Media forms are unchanged and remain the route for every other kind and role.
+
+## Identity (pilot/0.9)
+
+Each PIM SKU has a permanent code issued by the PIM, `CT-` plus six digits (`cetech_pim.services.sku_codes`). The ERPNext Item is still created in ERPNext and linked on the SKU. The PIM does not create or rename Items, and the Item code is still what ERPNext uses for stock and price.
+
+- `PIM SKU.sku_code` is read-only, unique, and not copied. It is set once, at the first save, after every other check has passed. A submitted value is ignored and a changed value is put back.
+- The number is `current + 1` of the `tabSeries` row `CETECH-PIM-SKU-CODE`, read with `SELECT ... FOR UPDATE`. The row is created by install and migrate (`ensure_code_counter`), which never lowers it. Nothing reverts it when a SKU is deleted, so a code is not issued twice. Frappe's own name for the document (`PIM-SKU-00001`) is a different thing and can be reused by Frappe after a delete.
+- A save that fails rolls its number back with everything else. A number that is already on a SKU is stepped over. After `CT-999999` allocation stops with a message.
+- Concurrency: the counter row stays locked until the save commits. MariaDB 11.8 runs with `innodb_snapshot_isolation` on, so a save that waited may be refused with error 1020, which Frappe turns into HTTP 508 and the "try again" message. The same already holds for Frappe's naming series on that database. `tests/test_sku_codes.py` saves from several connections at once and checks that every SKU ends with a different code.
+- `store_sku_for(sku_code, offer)` is the one place that decides what a shop is given as SKU. The snapshot stores its answer under `identity.store_sku`; the WooCommerce transform only reads it and falls back to `erp_reference.item_code` for a snapshot that has no `identity`. Today the answer is the SKU's code for every offer. Pack offers get a suffix in plan step 6.
+- Patch `v0_9.backfill_sku_codes` gives codes to existing SKUs in order of creation and does not change `modified`.
 
 ## Variants (pilot/0.9)
 

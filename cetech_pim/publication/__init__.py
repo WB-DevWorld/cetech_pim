@@ -8,7 +8,8 @@ the canonical payload must change CONTRACT_VERSION on purpose.
 """
 
 CONTRACT_NAME = "cetech_pim_publication"
-# 1.1 (app 0.9.0): adds `variant` (the SKU's label and typed variant values), and on every
-# attribute entry `unit_symbol` and `option_label`. Nothing was removed or renamed, so a reader
-# of 1.0 payloads keeps working; a 1.0 payload simply has no `variant` and no symbol or label.
+# 1.1 (app 0.9.0): adds `variant` (the SKU's label and typed variant values), `identity` (the
+# SKU's permanent PIM code and the SKU the shop is given), and on every attribute entry
+# `unit_symbol` and `option_label`. Nothing was removed or renamed, so a reader of 1.0 payloads
+# keeps working; a 1.0 payload simply has none of these.
 CONTRACT_VERSION = "1.1"

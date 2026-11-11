@@ -258,6 +258,46 @@ class TestWooCommerceVariants(unittest.TestCase):
 		self.assertEqual(selectors["Volume"], ["10 L", "4 L"])
 		self.assertTrue(all(row["name"] != "Volume" for row in parent["attributes"] if not row["variation"]))
 
+	def test_the_store_sku_is_the_pim_code_the_snapshot_carries(self):
+		payloads = [
+			_variant_payload("PIM-LIST-1", "PAINT-1", "1 bucket", 4.0, "Cream"),
+			_variant_payload("PIM-LIST-2", "PAINT-2", "1 bucket", 4.0, "Grey"),
+		]
+		payloads[0]["identity"] = {"sku_code": "CT-000041", "store_sku": "CT-000041"}
+		payloads[1]["identity"] = {"sku_code": "CT-000042", "store_sku": "CT-000042"}
+		plan = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))
+		self.assertEqual(plan["blocking_dependencies"], [])
+		self.assertEqual(
+			[variation["document"]["sku"] for variation in plan["variations"]], ["CT-000041", "CT-000042"]
+		)
+		simple = build_woocommerce_plan(_spec("Simple", payloads[:1]))
+		self.assertEqual(simple["simple_product"]["document"]["sku"], "CT-000041")
+
+	def test_a_snapshot_made_before_pim_codes_keeps_the_item_code(self):
+		payloads = [
+			_variant_payload("PIM-LIST-1", "PAINT-1", "1 bucket", 4.0, "Cream"),
+			_variant_payload("PIM-LIST-2", "PAINT-2", "1 bucket", 4.0, "Grey"),
+		]
+		payloads[1]["identity"] = {"sku_code": None, "store_sku": None}
+		plan = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))
+		self.assertEqual(
+			[variation["document"]["sku"] for variation in plan["variations"]], ["PAINT-1", "PAINT-2"]
+		)
+
+	def test_two_listings_of_one_item_would_share_a_store_sku_and_block(self):
+		"""A piece and a box of the same item, until pack offers get their own suffix."""
+		payloads = [
+			_variant_payload("PIM-LIST-1", "PAINT-1", "1 bucket", 4.0, "Cream"),
+			_variant_payload("PIM-LIST-2", "PAINT-1", "Box of 4", 4.0, "Grey"),
+		]
+		for payload in payloads:
+			payload["identity"] = {"sku_code": "CT-000041", "store_sku": "CT-000041"}
+		plan = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))
+		self.assertEqual(
+			[(row["dependency_type"], row["code"], row["message"]) for row in plan["blocking_dependencies"]],
+			[("sku", "CT-000041", "Two variations would use the same store SKU.")],
+		)
+
 	def test_a_snapshot_made_before_variants_still_plans_as_it_did(self):
 		"""Contract 1.0: no `variant` key, values on the product, offers told apart by label."""
 		dimension = {"attribute_code": "volume", "attribute_name": "Volume"}

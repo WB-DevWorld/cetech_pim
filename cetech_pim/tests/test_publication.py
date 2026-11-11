@@ -89,6 +89,7 @@ class TestPublicationContract(PIMTestCase):
 				"taxonomy",
 				"attributes",
 				"variant",
+				"identity",
 				"media",
 				"logistics",
 				"erp_reference",
@@ -147,6 +148,9 @@ class TestPublicationContract(PIMTestCase):
 		self.assertEqual(payload["logistics"]["offer"]["fragile"], False)
 		self.assertEqual(payload["erp_reference"]["item_code"], built["item"].item_code)
 		self.assertEqual(payload["erp_reference"]["stock_uom"], built["offer"].base_uom)
+		sku_code = frappe.db.get_value("PIM SKU", built["sku"].name, "sku_code")
+		self.assertRegex(sku_code, r"^CT-\d{6}$")
+		self.assertEqual(payload["identity"], {"sku_code": sku_code, "store_sku": sku_code})
 		self.assertFalse(_keys(payload) & FORBIDDEN_KEYS)
 
 	def test_same_state_is_byte_stable_and_ignores_operational_noise(self):

@@ -109,7 +109,10 @@ class TestWooCommerceProvider(PIMTestCase):
 		self.assertEqual(document["catalog_visibility"], "hidden")
 		self.assertEqual(document["name"], "SD-50 Hand Test Pump")
 		self.assertNotEqual(document["name"], "Pompe")
-		self.assertEqual(document["sku"], built["item"].item_code)
+		sku_code = frappe.db.get_value("PIM SKU", built["sku"].name, "sku_code")
+		self.assertRegex(sku_code, r"^CT-\d{6}$")
+		self.assertEqual(document["sku"], sku_code)
+		self.assertNotEqual(document["sku"], built["item"].item_code)
 		self.assertFalse(contains_price_or_stock(first))
 		self.assertEqual(first["simple_product"]["remote_identity"]["verified"], False)
 		self.assertEqual(self._review(built), before)
@@ -158,7 +161,9 @@ class TestWooCommerceProvider(PIMTestCase):
 		self.assertEqual(len(plan["variations"]), 2)
 		self.assertEqual(
 			sorted(row["document"]["sku"] for row in plan["variations"]),
-			sorted([built["item"].item_code, second.item_code]),
+			sorted(
+				frappe.db.get_value("PIM SKU", name, "sku_code") for name in (built["sku"].name, second.sku)
+			),
 		)
 		self.assertEqual(plan["variable_parent"]["remote_identity"]["internal_doctype"], "PIM Product Model")
 		self.assertEqual(plan["variations"][0]["remote_identity"]["entity_type"], "variation")

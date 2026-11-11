@@ -38,6 +38,17 @@ Variants (plan step 4). Nothing here publishes or sends, and nothing writes an I
 - Listings have a title, written from the product name, the item's variant and the offer, and a Variant column in the list. Locale and Enabled left the list columns and stay as filters. One patch fills both on existing listings.
 - Measurements read without trailing zeros everywhere they are shown: `4 L`, not `4.0 Litre`.
 
+Identity (plan step 5). Nothing here publishes or sends, and nothing writes an Item.
+
+- Every PIM SKU has a permanent PIM code in the read-only field `sku_code`: `CT-` and six digits, `CT-000001` and up. The PIM gives it at the first save. A value sent with a new SKU is ignored, a later change is undone, and a duplicated SKU gets a code of its own. The code is in the SKU list and form, and a SKU can be found by it in any SKU box.
+- The number comes from one counter row that only moves up, so a code is not given again after its SKU is disabled or deleted. A refused save takes no number. The column is unique in the database, and a number already on a SKU is stepped over if the counter was ever set back.
+- Two saves at the same instant never share a code. The second waits for the first; on MariaDB 11.8 it can instead be refused with Frappe's usual "Another transaction is blocking this one. Please try again in a few seconds", and gets the next code when saved again. Frappe's own document numbering behaves the same way there.
+- One patch gives existing SKUs their codes, oldest first. Install and migrate create the counter and never lower it.
+- The publication payload gains `identity` (`sku_code` and `store_sku`), still under contract `1.1`, which has not been released. Snapshots made before are no longer current and are prepared again.
+- The WooCommerce plan uses `identity.store_sku` as the SKU of a product or variation, where it used the ERPNext Item code. The Item code stays in the snapshot under `erp_reference`. A snapshot without `identity` plans with the Item code, as before.
+- Two listings of one SKU in one variable product still block, now with "Two variations would use the same store SKU". Pack offers get their own store SKU in plan step 6.
+- The ERPNext Item is as it was: created in ERPNext, linked on the SKU, never written by the PIM.
+
 ### 0.8.2 candidate — concise form guidance
 
 - Product and Listing forms show a compact next-step panel. Review explanations stay available in an expandable section; specification requirements and entry help sit beside the specification table.

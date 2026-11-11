@@ -39,6 +39,14 @@ class PIMSKU(Document):
 					_("ERPNext Item {0} is already linked to an active PIM SKU.").format(self.erp_item),
 					frappe.ValidationError,
 				)
+			if "sku_code" in text:
+				frappe.clear_last_message()
+				frappe.throw(
+					_(
+						"The PIM code {0} is already on another SKU. Save again to receive the next code."
+					).format(self.sku_code),
+					frappe.ValidationError,
+				)
 			if "variant_key" in text:
 				frappe.clear_last_message()
 				frappe.throw(

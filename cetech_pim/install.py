@@ -156,6 +156,9 @@ def ensure_pim_setup():
 	ensure_roles()
 	ensure_catalogue_read_permissions()
 	ensure_indexes()
+	from cetech_pim.services.sku_codes import ensure_code_counter
+
+	ensure_code_counter()
 	# Seeding a rule must not enqueue a catalogue rebuild. A release that
 	# changes health semantics adds a patch which calls
 	# enqueue_catalogue_health_refresh. Ordinary migrate does not.

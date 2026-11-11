@@ -27,6 +27,10 @@ def validate_sku(doc):
 	doc.stock_uom = item.stock_uom
 	_reject_duplicate_active_mapping(doc)
 	doc.active_item_key = active_item_key_for(doc.erp_item, doc.enabled)
+	# Last, so a save refused above does not take a number.
+	from cetech_pim.services.sku_codes import assign_sku_code
+
+	assign_sku_code(doc)
 
 
 def copy_item_snapshot(doc):

@@ -6,6 +6,7 @@
  "engine": "InnoDB",
  "field_order": [
   "naming_series",
+  "sku_code",
   "product_model",
   "variant_values",
   "variant_label",
@@ -27,6 +28,20 @@
    "default": "PIM-SKU-.#####",
    "reqd": 1,
    "set_only_once": 1
+  },
+  {
+   "fieldname": "sku_code",
+   "fieldtype": "Data",
+   "label": "PIM Code",
+   "read_only": 1,
+   "unique": 1,
+   "no_copy": 1,
+   "bold": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "in_global_search": 1,
+   "length": 20,
+   "description": "The permanent CETECH code for this item, given by the PIM when the SKU is first saved. It never changes and is never given to another item. The shop uses it as the SKU."
   },
   {
    "fieldname": "product_model",
@@ -201,7 +216,7 @@
  "autoname": "naming_series:",
  "naming_rule": "By \"Naming Series\" field",
  "title_field": "item_name",
- "search_fields": "item_code,variant_label",
+ "search_fields": "sku_code,item_code,variant_label",
  "show_title_field_in_link": 1,
  "description": "PIM enrichment link between a product model and one ERPNext Item."
 }

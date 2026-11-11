@@ -15,3 +15,4 @@ cetech_pim.patches.v0_9.backfill_listing_product_approval
 cetech_pim.patches.v0_9.backfill_sku_active_item_key
 cetech_pim.patches.v0_9.backfill_listing_title
 cetech_pim.patches.v0_9.enqueue_variant_health_refresh
+cetech_pim.patches.v0_9.backfill_sku_codes

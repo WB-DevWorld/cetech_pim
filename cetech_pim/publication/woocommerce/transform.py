@@ -154,7 +154,7 @@ def _simple(spec, payload, meta):
 			"catalog_visibility": SAFE_VISIBILITY,
 			"categories": [row["category"] for row in taxonomy if row["resolved"]],
 			"images": [row["image"] for row in media if row["image"]],
-			"sku": (payload.get("erp_reference") or {}).get("item_code"),
+			"sku": _store_sku(payload),
 			"status": SAFE_STATUS,
 			"type": "simple",
 		}
@@ -203,7 +203,7 @@ def _variable(spec, payloads, warnings):
 	for meta, payload in zip(snapshots_meta(spec), payloads, strict=True):
 		chosen = [_axis_option(payload, axis, use_labels) for axis in axes]
 		label = (payload.get("offer") or {}).get("display_label")
-		sku = (payload.get("erp_reference") or {}).get("item_code")
+		sku = _store_sku(payload)
 		missing = [axis for axis, option in zip(axes, chosen, strict=True) if not option]
 		combination = tuple(chosen)
 		if missing and use_labels:
@@ -241,7 +241,11 @@ def _variable(spec, payloads, warnings):
 				{
 					"dependency_type": "sku",
 					"code": sku or "",
-					"message": "Two variations would reuse one ERP item code.",
+					"message": (
+						"Two variations would use the same store SKU."
+						if (payload.get("identity") or {}).get("store_sku")
+						else "Two variations would reuse one ERP item code."
+					),
 				}
 			)
 		elif sku:
@@ -315,6 +319,18 @@ def _variable(spec, payloads, warnings):
 		"unresolved": tax_unresolved + media_unresolved,
 		"blocking": blocking,
 	}
+
+
+def _store_sku(payload):
+	"""The SKU the shop is given. The snapshot decides it; this only reads it.
+
+	A snapshot made before the PIM issued its own codes has no `identity`, and
+	falls back to the ERPNext Item code it was planned with at the time.
+	"""
+	store_sku = (payload.get("identity") or {}).get("store_sku")
+	if isinstance(store_sku, str) and store_sku.strip():
+		return store_sku.strip()
+	return (payload.get("erp_reference") or {}).get("item_code")
 
 
 def _copy_fields(payload):
