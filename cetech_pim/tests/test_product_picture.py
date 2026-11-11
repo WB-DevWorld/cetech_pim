@@ -1,0 +1,189 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Adding a picture to a product in one step.
+
+The product page uploads a file as an attachment of the product, then calls
+`add_product_picture`. Each check runs as the role named in it.
+"""
+
+import frappe
+
+from cetech_pim.services.media import add_product_picture, has_main_picture
+from cetech_pim.services.quality_presentation import destination_for
+from cetech_pim.tests.base import PIMTestCase
+from cetech_pim.tests.factories import make_attribute, make_family, make_group, make_model, make_user
+
+
+class TestProductPicture(PIMTestCase):
+	def setUp(self):
+		super().setUp()
+		group = make_group("pic_group", "Picture")
+		note = make_attribute("pic_note", "Note", group.name, "Text")
+		family = make_family("pic_family", "Picture Family", [{"attribute": note.name}])
+		self.model = make_model(
+			"pic_drill", "Picture Drill", family.name, [{"attribute": note.name, "value_text": "x"}]
+		)
+		self.other = make_model(
+			"pic_saw", "Picture Saw", family.name, [{"attribute": note.name, "value_text": "y"}]
+		)
+		self.editor = make_user("pic.editor@example.com", "PIM Editor")
+		self.reviewer = make_user("pic.reviewer@example.com", "PIM Reviewer")
+		self.viewer = make_user("pic.viewer@example.com", "PIM Viewer")
+		self.manager = make_user("pic.manager@example.com", "PIM Manager")
+		frappe.clear_cache()
+
+	def _upload(self, file_name="drill.png", product=None, attached=True, owner=None):
+		"""Stands for the upload box: a private file attached to the product, owned by the person adding it."""
+		fields = {
+			"doctype": "File",
+			"file_name": file_name,
+			"content": b"pim-test-picture-" + file_name.encode(),
+			"is_private": 1,
+			"decode": False,
+		}
+		if attached:
+			fields["attached_to_doctype"] = "PIM Product Model"
+			fields["attached_to_name"] = (product or self.model).name
+		file_doc = frappe.get_doc(fields)
+		file_doc.insert(ignore_permissions=True)
+		if owner:
+			frappe.db.set_value("File", file_doc.name, "owner", owner, update_modified=False)
+		return file_doc
+
+	def _as(self, user):
+		frappe.set_user(user.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_editor_adds_the_main_picture_in_one_call(self):
+		picture = self._upload(owner=self.editor.name)
+		self.assertTrue(self._open_media_issue())
+		self._as(self.editor)
+		result = add_product_picture(self.model.name, picture.name)
+		frappe.set_user("Administrator")
+
+		asset = frappe.get_doc("PIM Media Asset", result["media_asset"])
+		self.assertEqual(asset.asset_code, "pic_drill_main")
+		self.assertEqual(asset.asset_name, "Picture Drill (Primary Image)")
+		self.assertEqual(asset.asset_kind, "Image")
+		self.assertEqual(asset.source_type, "Frappe File")
+		self.assertEqual(asset.file, picture.name)
+		self.assertEqual(asset.owner, self.editor.name)
+		placement = frappe.get_doc("PIM Product Media", result["product_media"])
+		self.assertEqual(placement.product_model, self.model.name)
+		self.assertEqual(placement.media_asset, asset.name)
+		self.assertEqual(placement.media_role, "primary_image")
+		self.assertEqual(placement.enabled, 1)
+		self.assertEqual(result["media_role"], "primary_image")
+		self.assertTrue(has_main_picture(self.model.name))
+		# The product's own check for a missing primary image is satisfied by it.
+		self.assertFalse(self._open_media_issue())
+		# The file was not adopted, moved, or made public.
+		row = frappe.db.get_value(
+			"File",
+			picture.name,
+			["is_private", "attached_to_doctype", "attached_to_name", "owner"],
+			as_dict=True,
+		)
+		self.assertEqual(row.is_private, 1)
+		self.assertEqual(row.attached_to_doctype, "PIM Product Model")
+		self.assertEqual(row.attached_to_name, self.model.name)
+		self.assertEqual(row.owner, self.editor.name)
+
+	def test_a_second_main_picture_is_refused_and_leaves_nothing_behind(self):
+		self._as(self.editor)
+		add_product_picture(self.model.name, self._upload("first.png").name)
+		assets = frappe.db.count("PIM Media Asset")
+		placements = frappe.db.count("PIM Product Media")
+		with self.assertRaises(frappe.ValidationError) as caught:
+			add_product_picture(self.model.name, self._upload("second.png").name)
+		self.assertIn("already has a main picture", str(caught.exception))
+		self.assertEqual(frappe.db.count("PIM Media Asset"), assets)
+		self.assertEqual(frappe.db.count("PIM Product Media"), placements)
+
+	def test_more_pictures_get_their_own_codes(self):
+		self._as(self.editor)
+		first = add_product_picture(self.model.name, self._upload("a.png").name, "alternate_image")
+		second = add_product_picture(self.model.name, self._upload("b.gif").name, "alternate_image")
+		self.assertEqual(first["media_asset"], "pic_drill_picture")
+		self.assertEqual(second["media_asset"], "pic_drill_picture_2")
+		self.assertFalse(has_main_picture(self.model.name))
+		roles = frappe.get_all(
+			"PIM Product Media", filters={"product_model": self.model.name}, pluck="media_role"
+		)
+		self.assertEqual(roles, ["alternate_image", "alternate_image"])
+
+	def test_only_a_picture_attached_to_this_product_is_accepted(self):
+		loose = self._upload("loose.png", attached=False)
+		elsewhere = self._upload("elsewhere.png", product=self.other)
+		document = self._upload("notes.txt")
+		self._as(self.editor)
+		before = frappe.db.count("PIM Media Asset")
+		for file_name, words in (
+			(loose.name, "this product's own page"),
+			(elsewhere.name, "this product's own page"),
+			(document.name, "Choose a picture file"),
+			("no-such-file", "was not uploaded"),
+		):
+			with self.subTest(file=file_name):
+				with self.assertRaises(frappe.ValidationError) as caught:
+					add_product_picture(self.model.name, file_name)
+				self.assertIn(words, str(caught.exception))
+		with self.assertRaises(frappe.ValidationError):
+			add_product_picture(self.model.name, self._upload("role.png").name, "datasheet")
+		with self.assertRaises(frappe.ValidationError):
+			add_product_picture("no-such-product", self._upload("ghost.png").name)
+		self.assertEqual(frappe.db.count("PIM Media Asset"), before)
+
+	def test_viewer_and_reviewer_cannot_add_a_picture_and_manager_can(self):
+		picture = self._upload("refused.png")
+		for user in (self.viewer, self.reviewer):
+			frappe.set_user(user.name)
+			try:
+				with self.subTest(user=user.name):
+					with self.assertRaises(frappe.PermissionError):
+						add_product_picture(self.model.name, picture.name)
+			finally:
+				frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count("PIM Product Media", {"product_model": self.model.name}), 0)
+		self._as(self.manager)
+		result = add_product_picture(self.model.name, picture.name)
+		self.assertEqual(result["media_asset"], "pic_drill_main")
+
+	def test_the_missing_picture_finding_points_at_the_one_step_route(self):
+		context = {
+			"product_model": self.model.name,
+			"creatable": {"PIM Product Media", "PIM Media Asset"},
+			"readable": {"PIM Product Media"},
+		}
+		main = destination_for({"fieldname": "media", "finding_key": "media:primary_image"}, context)
+		self.assertEqual(main["kind"], "here")
+		self.assertIn("Add main picture", main["label"])
+		# Other media roles keep the full form, and a reader who cannot create is not sent to a button they lack.
+		sheet = destination_for({"fieldname": "media", "finding_key": "media:datasheet"}, context)
+		self.assertEqual(sheet["kind"], "new")
+		self.assertEqual(sheet["label"], "Add Product Media")
+		# Someone who may place media but not create an asset cannot use the one-step route.
+		placer = destination_for(
+			{"fieldname": "media", "finding_key": "media:primary_image"},
+			{"product_model": self.model.name, "creatable": {"PIM Product Media"}, "readable": set()},
+		)
+		self.assertEqual(placer["kind"], "new")
+		reader = destination_for(
+			{"fieldname": "media", "finding_key": "media:primary_image"},
+			{"product_model": self.model.name, "creatable": set(), "readable": {"PIM Product Media"}},
+		)
+		self.assertEqual(reader["kind"], "list")
+
+	def _open_media_issue(self):
+		return bool(
+			frappe.db.exists(
+				"PIM Quality Issue",
+				{
+					"entity_doctype": "PIM Product Model",
+					"entity_name": self.model.name,
+					"quality_rule": "missing_required_media",
+					"status": "Open",
+				},
+			)
+		)

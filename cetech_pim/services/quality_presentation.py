@@ -181,6 +181,10 @@ def _media_destination(key, context):
 		defaults["media_role"] = role
 		filters["media_role"] = role
 	if _allowed(context, "creatable", "PIM Product Media"):
+		if role == "primary_image" and _allowed(context, "creatable", "PIM Media Asset"):
+			# The product page adds a picture in one step for someone who may create both records.
+			# Everyone else, and every other role, keeps the Product Media form.
+			return _here("Use Pictures, Add main picture, at the top of this product")
 		return _new("PIM Product Media", defaults, "Add Product Media")
 	if _allowed(context, "readable", "PIM Product Media"):
 		return _list("PIM Product Media", filters, "Open Product Media")

@@ -713,3 +713,105 @@ def _refresh_named(names):
 
 	for name in sorted({name for name in names if name}):
 		refresh_product(name, update_modified=False)
+
+
+PICTURE_ROLES = (PRIMARY_IMAGE_ROLE, "alternate_image")
+PICTURE_FILE_TYPES = frozenset({"jpg", "jpeg", "png", "webp", "gif"})
+PICTURE_CODE_SUFFIX = {PRIMARY_IMAGE_ROLE: "main", "alternate_image": "picture"}
+
+
+@frappe.whitelist()
+def add_product_picture(product_model, file, media_role=PRIMARY_IMAGE_ROLE):
+	"""Place one uploaded picture on a product in a single step.
+
+	The product page uploads the file as an attachment of the product and then
+	calls this. It creates the Media Asset and the Product Media placement that
+	an editor otherwise makes by hand, under the caller's own permissions, in
+	one transaction: if the placement is refused, no asset is left behind. It
+	accepts only a file attached to this same product, so it cannot adopt a file
+	that belongs to another record or person.
+	"""
+	if media_role not in PICTURE_ROLES:
+		frappe.throw(
+			_("Pictures can be added as the main picture or as another picture."), frappe.ValidationError
+		)
+	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
+		frappe.throw(_("Product Model is required."), frappe.ValidationError)
+	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
+		frappe.throw(_("You cannot read this product."), frappe.PermissionError)
+	for doctype in ("PIM Media Asset", "PIM Product Media"):
+		if not frappe.has_permission(doctype, "create"):
+			frappe.throw(_("You cannot add pictures to products."), frappe.PermissionError)
+
+	row = frappe.db.get_value(
+		"File",
+		file,
+		[
+			"name",
+			"file_name",
+			"file_type",
+			"file_url",
+			"is_folder",
+			"attached_to_doctype",
+			"attached_to_name",
+		],
+		as_dict=True,
+	)
+	if not row or int(row.is_folder or 0) or not row.file_url:
+		frappe.throw(_("The picture was not uploaded. Try again."), frappe.ValidationError)
+	if row.attached_to_doctype != "PIM Product Model" or row.attached_to_name != product_model:
+		frappe.throw(_("Add the picture from this product's own page."), frappe.ValidationError)
+	file_type = (row.file_type or (row.file_name or "").rpartition(".")[2]).lower()
+	if file_type not in PICTURE_FILE_TYPES:
+		frappe.throw(_("Choose a picture file: JPG, PNG, WebP or GIF."), frappe.ValidationError)
+	if media_role == PRIMARY_IMAGE_ROLE and has_main_picture(product_model):
+		frappe.throw(
+			_(
+				"This product already has a main picture. Add this one as another picture, or disable the current main picture first."
+			),
+			frappe.ValidationError,
+		)
+
+	product_name = frappe.db.get_value("PIM Product Model", product_model, "product_name") or product_model
+	role_name = frappe.db.get_value("PIM Media Role", media_role, "role_name") or media_role
+	asset = frappe.get_doc(
+		{
+			"doctype": "PIM Media Asset",
+			"asset_code": _next_picture_code(product_model, media_role),
+			"asset_name": f"{product_name} ({role_name})"[:140],
+			"asset_kind": "Image",
+			"source_type": SOURCE_FRAPPE_FILE,
+			"file": row.name,
+			"enabled": 1,
+		}
+	).insert()
+	placement = frappe.get_doc(
+		{
+			"doctype": "PIM Product Media",
+			"product_model": product_model,
+			"media_asset": asset.name,
+			"media_role": media_role,
+			"enabled": 1,
+		}
+	).insert()
+	return {"media_asset": asset.name, "product_media": placement.name, "media_role": media_role}
+
+
+def has_main_picture(product_model):
+	return bool(
+		frappe.db.exists(
+			"PIM Product Media",
+			{"product_model": product_model, "media_role": PRIMARY_IMAGE_ROLE, "enabled": 1},
+		)
+	)
+
+
+def _next_picture_code(product_model, media_role):
+	"""A stable asset code from the product code: `drill_main`, then `drill_picture`, `drill_picture_2`."""
+	base = f"{product_model[:110]}_{PICTURE_CODE_SUFFIX[media_role]}"
+	code = base
+	number = 1
+	while frappe.db.exists("PIM Media Asset", code):
+		number += 1
+		code = f"{base}_{number}"
+	return code
