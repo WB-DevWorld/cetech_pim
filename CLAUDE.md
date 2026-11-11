@@ -240,3 +240,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Could not run: CI on step 4 (not pushed). CI on the step 3a push was stuck on GitHub's package download when last read.
   - Docker Desktop stopped by itself once during the session and was started again; the stack and its data were intact. Cause not known.
   - Next: Frank's yes to push; then step 5, identity (CT-000001).
+  - Frank said "Yes, push both" for step 4 the same night. This line went out in that push, so both remotes and the laptop hold the same commits. CI on the step 3a push had failed a third time at the package download, after 37 minutes and before any test ran; read the result of this push before starting step 5, and if it fails there again, investigate instead of re-running.
