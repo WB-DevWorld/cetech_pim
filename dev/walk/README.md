@@ -31,4 +31,6 @@ Set these in the shell, then run a step. Passwords are read from the environment
 node steps/16_indicator_screens.js
 ```
 
+`probe_item_access.sh` is separate from the browser steps: it asks the site for one Item's cost through every door a desk user has, as each pilot login, and prints LEAK or closed for each. Its header says how to mark the Item first.
+
 `lib.js` holds sign-in, field entry, Save, the Actions menu and screenshots. `common.js` holds "create one record" and the picture route an Editor has to take today.

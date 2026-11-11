@@ -100,7 +100,7 @@ bench --site cetech.localhost set-config allow_tests true
 
 `install-app cetech_pim` is refused until ERPNext is installed, because of `required_apps`.
 
-Installation creates the roles PIM Viewer, PIM Editor, PIM Reviewer, and PIM Manager, read-only Custom DocPerm rows on Item, Brand, UOM, Language, and File, and the catalogue indexes described below. Adding those Custom DocPerm rows copies ERPNext's existing Item, Brand, and UOM permissions first, then adds read access for the PIM roles. It does not grant stock, accounting, or payroll rights.
+Installation creates the roles PIM Viewer, PIM Editor, PIM Reviewer, and PIM Manager, read-only Custom DocPerm rows on Brand, UOM, Language, and File, a pick-only row on Item (see Permissions), and the catalogue indexes described below. Adding those Custom DocPerm rows copies ERPNext's existing Item, Brand, and UOM permissions first, then adds read access for the PIM roles. It does not grant stock, accounting, or payroll rights.
 
 ### Laptop stack in Docker
 
@@ -207,7 +207,7 @@ Frappe's field flag `search_index` creates a single column. Catalogue filters ne
 | `pim_pav_attribute_decimal` | PIM Product Attribute Value | `attribute`, `value_decimal` | Decimal filters |
 | `pim_pav_attribute_boolean` | PIM Product Attribute Value | `attribute`, `value_boolean` | Boolean filters |
 | `pim_pav_attribute_measurement` | PIM Product Attribute Value | `attribute`, `measurement_value` | Measurement filters |
-| `pim_sku_item_enabled` | PIM SKU | `erp_item`, `enabled` | One active PIM SKU per ERPNext Item |
+| `pim_sku_item_enabled` | PIM SKU | `erp_item`, `enabled` | Lookup of the active PIM SKU for an ERPNext Item. On `pilot/0.9` the rule itself is the unique column `active_item_key` |
 | `pim_sku_model_enabled` | PIM SKU | `product_model`, `enabled` | Whether a product has an active ERP link |
 | `pim_option_attr_code` | PIM Attribute Option | `attribute`, `option_code` | Unique option codes within an attribute |
 | `pim_qr_scope_enabled` | PIM Quality Rule | `scope`, `enabled` | Load the enabled rules for a document type |
@@ -762,11 +762,24 @@ Rank Math, WPML, B2BKing, Woodmart, and CETECH plugin meta are named in `deferre
 | PIM Reviewer | Read catalogue. Write a product or listing only to take a review action | Read | Read |
 | PIM Manager | Create, edit, and delete | Create, edit, and delete | Read |
 
-System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles, and none can write Item Group. PIM users receive read access to Item, Brand, UOM, Language, and File so they can link those records. They do not receive File write or File delete.
+System Manager retains full access to PIM documents. PIM roles cannot edit a quality issue, so a user cannot type a resolved status or a ready score. None of these roles are granted Stock Manager, Accounts Manager, or HR roles, and none can write Item Group. PIM users receive read access to Brand, UOM, Language, and File so they can link those records. Up to 0.8.2 that included Item; on `pilot/0.9` Item is pick-only (next section). They do not receive File write or File delete.
 
 PIM Editor can classify a product, create localized content, create media assets and placements, create SKU or offer logistics, and create listings. PIM Manager maintains categories, applications, media roles, media requirements, PIM Settings, external systems, instances, surfaces, audiences, and external mappings. Editors and viewers cannot create taxonomy, media-role, or external-configuration records.
 
 PIM Manager can create a Publication Snapshot and cannot edit it. System Manager can create one too. Both still need the native create permission. PIM Editor, Reviewer, and Viewer can read snapshots and sync log rows. They cannot create a snapshot or write a sync log row. A readable catalogue is not enough to create a snapshot, and create permission is not enough to read a catalogue record the user cannot otherwise read. A private Frappe File follows Frappe's own rule. The preparer can read it when they own it, when it is already shared with them, or when it is already attached to a catalogue record they can read. Saving a media asset does not attach, share, or adopt a file, and it does not change the file's owner or privacy. An unattached private file owned by someone else stops preparation before a snapshot or a preparation log is written. The application inserts sync log rows. A completed log row cannot be edited. PIM Manager maintains WooCommerce publication profiles. PIM Editor, Reviewer, and Viewer can read a profile and cannot change its topology.
+
+### Item access for catalogue staff (pilot/0.9)
+
+Up to 0.8.2 the PIM roles could read every Item field, including `valuation_rate` and `standard_rate`. On `pilot/0.9` catalogue staff can pick an Item and cannot read one:
+
+- The PIM rule on Item grants `select` only. A site that granted read before loses it on the next migrate.
+- ERPNext itself gives every desk user `select`, `report`, `export`, and `print` on Item without `read`. Frappe accepts `print` in place of `read` for the print view and PDF, and a list can be filtered, sorted, or counted on a field the user cannot see, which is enough to work out a cost. Two deny-only hooks in `cetech_pim.permissions` close this for a user who holds a PIM role and has no role that reads Items: every permission-checked Item list, count, and search is empty for them, and nothing but `select` is allowed on an Item document. A user who also holds an Item-reading role, and every user without a PIM role, is not touched.
+- The ERPNext Item box on a PIM SKU uses the PIM's own lookup, `cetech_pim.services.sku.item_link_query`, which returns the code and the name and takes no filter or sort from the caller. The three read-only Item fields on the SKU are filled by `read_item_snapshot`.
+- `dev/walk/probe_item_access.sh` asks the laptop site for a marked cost through 29 doors as each pilot login. `cetech_pim/tests/test_item_access.py` checks the same rules as each PIM role.
+
+The PIM does not change ERPNext's rule for other desk users. On a site with other apps, a desk user with no PIM role can still print an Item and filter the Item list by cost unless the site owner removes that rule.
+
+One active PIM SKU per ERPNext Item is now also enforced by the database: `PIM SKU.active_item_key` holds the Item while the SKU is enabled and is unique.
 
 ## Forbidden operational mutations
 

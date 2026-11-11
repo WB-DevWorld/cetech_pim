@@ -74,4 +74,5 @@ docker compose --env-file <private>/stack.env -f dev/laptop/compose.yml stop
 - Services do not restart with Docker Desktop. Start them when you need them.
 - The network uses the fixed subnet 10.209.9.0/24, because Docker's default address pools were used up on the laptop this was first built on.
 - There is no scheduler service. The app has no scheduled jobs.
+- If the site answers 502 after `backend` was restarted, restart `frontend` as well: its proxy keeps the backend's old address.
 - Realtime is not wired for this stack: the browser console shows a refused socket connection (HTTP 400) on each page. Forms, lists, reports, and workflow actions work without it.

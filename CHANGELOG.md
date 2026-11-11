@@ -12,6 +12,14 @@ Small fixes found while three test logins (Editor, Reviewer, Manager) walked rea
 - The list Status column and the form header now use the app's own indicators. Both review workflows set "Don't Override Status", because with it off Frappe showed the workflow state there and never called the indicators, so Approval Stale and Listing approved were written but never displayed. The Editorial State column still shows the workflow state.
 - CI runs the JS tests. `dev/laptop/` holds a Docker stack on the CI versions for local runs and browser checks.
 
+Access (plan step 3). Nothing here publishes or sends, and nothing writes an Item.
+
+- Catalogue staff can pick an ERPNext Item and can no longer read one. The PIM rule on Item is `select` only, and a site that granted read loses it on migrate. Cost and price were readable by every PIM role before this.
+- Two deny-only hooks close what ERPNext leaves open to every desk user: the Item print view and PDF, and filtering, sorting, or counting the Item list on a cost field. They apply only to a user with a PIM role and no Item-reading role.
+- The ERPNext Item box on a PIM SKU uses a PIM lookup that returns code and name. The SKU form shows the Item's code, name, and stock unit as soon as it is picked. The three fields no longer use Frappe's client fetch, which staff can no longer be given; the server still replaces any submitted value for them before it checks links, as before.
+- The database refuses a second enabled PIM SKU for one Item through the unique column `active_item_key`. One patch fills it and stops with the SKU names if a site already holds a conflict.
+- Field help says who creates families, brands, units, and Items where staff meet an empty box.
+
 ### 0.8.2 candidate — concise form guidance
 
 - Product and Listing forms show a compact next-step panel. Review explanations stay available in an expandable section; specification requirements and entry help sit beside the specification table.
