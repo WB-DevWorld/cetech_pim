@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.9.0 pilot — in progress on branch `pilot/0.9`
+
+Small fixes found while three test logins (Editor, Reviewer, Manager) walked real products to an approved listing. Nothing here publishes or sends.
+
+- Store text keeps the unit of a measurement. A specification or variation option built from a measurement reads `18 V` or `4.5 Litre` instead of `18` or `4.500000`. The unit is the ERPNext UOM name already stored in the snapshot, so the publication contract stays `1.0`. A plan captured before this change reports as not current when it is checked.
+- A product in a family that lists no attributes gets a non-blocking warning, `family_without_attributes`. The product form says the family has no attributes and whom to ask, where it used to say that no required specification is unanswered. Saving a family with no attributes shows a notice. One patch seeds the rule and queues a catalogue rebuild.
+- A listing stores `product_approval_current`. When the listing's own approval is current and the product needs approval again, the list shows Product approval stale and the form names that as the reason preparation is blocked. The listing's own approval and revision are untouched. One patch fills the flag for existing listings.
+- The list Status column and the form header now use the app's own indicators. Both review workflows set "Don't Override Status", because with it off Frappe showed the workflow state there and never called the indicators, so Approval Stale and Listing approved were written but never displayed. The Editorial State column still shows the workflow state.
+- CI runs the JS tests. `dev/laptop/` holds a Docker stack on the CI versions for local runs and browser checks.
+
 ### 0.8.2 candidate — concise form guidance
 
 - Product and Listing forms show a compact next-step panel. Review explanations stay available in an expandable section; specification requirements and entry help sit beside the specification table.

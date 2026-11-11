@@ -4,6 +4,10 @@ Product Information Management and product-platform integration for CETECH Ghana
 
 The catalogue foundation stores attribute definitions, product families, product models, typed attribute values, and a safe link from a PIM SKU to an ERPNext Item. Completeness, quality, and base catalogue readiness sit on that foundation. This is not a stock, pricing, or accounting system, and it does not publish to a channel.
 
+## Status
+
+`main` is version 0.8.2. The practice site runs 0.8.2 (checked on 11 November 2026). Branch `pilot/0.9` carries the pilot work towards 0.9.0 and is not released; `CHANGELOG.md` lists what it has changed so far, and `CLAUDE.md` holds the pilot plan, decisions, and progress log. Sections below describe `pilot/0.9` where they say so, and 0.8.2 otherwise.
+
 ## Architecture boundary
 
 ERPNext remains the system of record for operational and commercial data:
@@ -58,7 +62,7 @@ required_apps = ["erpnext"]
 
 Candidate 0.8.1 adds one launcher entry for the existing Product Information Management workspace. The apps-screen route and `app_home` are `/desk/product-information-management`. The workspace document is not replaced.
 
-A System User sees the entry only when that workspace is visible to them. Guest, Website Users, and users who have blocked the PIM module do not get a route. The installed preview remains on 0.8.0 until a later image is built from this candidate.
+A System User sees the entry only when that workspace is visible to them. Guest, Website Users, and users who have blocked the PIM module do not get a route. The entry shipped in 0.8.1 and is on the practice site.
 
 ## Requirements
 
@@ -96,7 +100,11 @@ bench --site cetech.localhost set-config allow_tests true
 
 `install-app cetech_pim` is refused until ERPNext is installed, because of `required_apps`.
 
-Installation creates the roles PIM Viewer, PIM Editor, and PIM Manager, read-only Custom DocPerm rows on Item, Brand, and UOM, and the catalogue indexes described below. Adding those Custom DocPerm rows copies ERPNext's existing Item, Brand, and UOM permissions first, then adds read access for the PIM roles. It does not grant stock, accounting, or payroll rights.
+Installation creates the roles PIM Viewer, PIM Editor, PIM Reviewer, and PIM Manager, read-only Custom DocPerm rows on Item, Brand, UOM, Language, and File, and the catalogue indexes described below. Adding those Custom DocPerm rows copies ERPNext's existing Item, Brand, and UOM permissions first, then adds read access for the PIM roles. It does not grant stock, accounting, or payroll rights.
+
+### Laptop stack in Docker
+
+`dev/laptop/` holds a Compose stack on the same versions as CI: the official `frappe/erpnext:v16.51.1` image (Frappe 16.52.0, Python 3.14, Node 24), MariaDB 11.8, and Redis 8.6. The working tree is mounted read-only over the app, so a code change needs no rebuild. It creates `test_site` for the suite and `pilot.localhost` for browser work at `http://localhost:8090`. Passwords come from an env file kept outside the project folder. See `dev/laptop/README.md`.
 
 ## Testing
 
@@ -105,6 +113,14 @@ From the bench directory:
 ```bash
 bench --site cetech.localhost run-tests --app cetech_pim
 ```
+
+The browser scripts have their own tests, which need only Node 24 and no bench. From the repository root:
+
+```bash
+node --test cetech_pim/tests/js/*.js
+```
+
+CI runs Ruff, the JS tests, and the bench suite on every pull request and on pushes to `main`.
 
 The suite covers attribute groups, attributes, options, families, product models, typed values, select and multi-select options, SKU linking, duplicate Item mapping, role permissions, completeness, quality issues, base readiness, and the stock/GL safety boundary.
 
@@ -288,6 +304,7 @@ Built-in rules, restored on migrate if deleted:
 | Rule | Severity | Blocks base readiness |
 | --- | --- | --- |
 | `required_family_attribute_missing` | Error | Yes, one issue per missing attribute |
+| `family_without_attributes` (pilot/0.9) | Warning | No. Raised when the product's family lists no attributes, so staff are not told that nothing is unanswered |
 | `missing_manufacturer_model` | Warning | No |
 | `missing_active_sku` | Warning | No |
 | `missing_active_sellable_offer` | Warning | No |
@@ -331,7 +348,7 @@ bench --site <site> execute cetech_pim.services.health.refresh_all
 
 Each rebuild walks products in name order, in pages of 100, using `name > last_processed_name`. Pass `after_name` to `refresh_all` or `refresh_family` to resume after the last completed name. Health writes PIM summary fields and PIM Quality Issue rows only.
 
-`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, media roles, and the built-in quality rules. A release that changes completeness or quality semantics adds its own patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command. The 0.2.0 patch covers the sellable-offer rule. The 0.4.0 patch covers media completeness. The 0.6.0 patch fills blank editorial defaults. The 0.7.0 patch sets a blank External Instance outbound mode to Disabled. None of those patches calls `refresh_all`. The 0.6.0 and 0.7.0 patches do not refresh products or listings. The 0.8.0 release adds the WooCommerce publication profile and does not add a patch, so migrate does not set a topology and does not refresh products or listings.
+`bench migrate` does not run that rebuild. It only ensures roles, read permissions, indexes, the primary language, PIM Settings, media roles, and the built-in quality rules. A release that changes completeness or quality semantics adds its own patch which calls `cetech_pim.services.health.enqueue_catalogue_health_refresh`. That queues the rebuild. It does not save every product inside the migrate command. The 0.2.0 patch covers the sellable-offer rule. The 0.4.0 patch covers media completeness. The 0.6.0 patch fills blank editorial defaults. The 0.7.0 patch sets a blank External Instance outbound mode to Disabled. None of those patches calls `refresh_all`. The 0.6.0 and 0.7.0 patches do not refresh products or listings. The 0.8.0 release adds the WooCommerce publication profile and does not add a patch, so migrate does not set a topology and does not refresh products or listings. On `pilot/0.9`, one patch seeds the `family_without_attributes` rule and queues a rebuild, and one fills the listing flag `product_approval_current` with a single update; neither calls `refresh_all`.
 
 `cetech_pim.patches.v0_2.enqueue_offer_health_refresh` is the one-shot request for the sellable-offer rule introduced in 0.2.0. Frappe runs it once. Later migrates do not.
 
@@ -554,6 +571,10 @@ Donut charts group products by completeness, products by editorial state, listin
 
 List indicators on Product Model and Listing show Approval Stale, Approved, the editorial state, or Incomplete / Ready from the stored readiness fields.
 
+Up to 0.8.2 those indicators were not actually displayed: the review workflows left Frappe's "Don't Override Status" off, so the Status column and the form header showed the workflow state. On `pilot/0.9` both workflows set it, the Status column and form header use the indicators, and the Editorial State column keeps the workflow state.
+
+On `pilot/0.9` a listing also stores `product_approval_current`, a copy of its product's approval flag. A listing whose own approval is current while the product needs approval again shows Product approval stale in the list, and the form names that as the reason preparation is blocked. The listing's own approval, revision, and `modified` are not changed by this flag.
+
 The reviewer and the approver are still separated by role, not by person. A production decision to require a different person for review and approval is available later. Phase 8 does not add that rule.
 
 ## Publication contract
@@ -659,7 +680,7 @@ Future transport
 WooCommerce REST
 ```
 
-The PIM contract stays `1.0`. The WooCommerce adapter contract is its own `1.0`. The app version is `0.8.0`. Changing how the adapter writes a desired document changes the adapter contract, not the PIM contract.
+The PIM contract stays `1.0`. The WooCommerce adapter contract is its own `1.0`. The app version is `0.8.2`. Changing how the adapter writes a desired document changes the adapter contract, not the PIM contract.
 
 The adapter is registered in application code under the provider code `woocommerce`. A profile cannot store a Python path. `PublicationTransport` is a protocol only. There is no sender, no credential field, and no WooCommerce client.
 
@@ -709,7 +730,7 @@ Official WooCommerce REST API `wc/v3` product and variation fields used here:
 | `sku` | `erp_reference.item_code` on a simple product or a variation. Omitted on a variable parent |
 | `categories` | Resolved numeric ids only |
 | `images` | Resolved attachment id, or a public URL when the snapshot already has one |
-| `attributes` | Variant dimension as a selector. Other attributes as visible specifications |
+| `attributes` | Variant dimension as a selector. Other attributes as visible specifications. On `pilot/0.9` a measurement keeps its unit, so 18 with unit V reads `18 V`; the unit text is the ERPNext UOM name stored in the snapshot |
 | `default_attributes` | First variation option, on a variable parent |
 
 SEO title and meta description stay in `catalogue_seo` on the plan. They are not written as Rank Math keys. Locale stays on the target. Translation linkage is `unresolved`.
