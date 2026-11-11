@@ -312,7 +312,7 @@ def _specification_attributes(payload, selector_codes):
 	for attribute in payload.get("attributes") or []:
 		if attribute.get("attribute_code") in selector_codes:
 			continue
-		text = _option_text(attribute.get("value"))
+		text = _option_text(attribute.get("value"), attribute.get("unit"))
 		if text is None:
 			continue
 		rows.append(
@@ -331,8 +331,7 @@ def _split_dimensions(payloads, dimensions):
 	varying = []
 	shared = []
 	for dim in sorted(dimensions, key=lambda row: row.get("attribute_code") or ""):
-		values = [_attribute_value(payload, dim["attribute_code"]) for payload in payloads]
-		texts = [_option_text(value) for value in values]
+		texts = [_attribute_text(payload, dim["attribute_code"]) for payload in payloads]
 		if all(text is not None for text in texts) and len(set(texts)) > 1:
 			varying.append(dim)
 		else:
@@ -343,26 +342,28 @@ def _split_dimensions(payloads, dimensions):
 def _axis_option(payload, axis, use_labels):
 	if use_labels:
 		return (payload.get("offer") or {}).get("display_label") or None
-	return _option_text(_attribute_value(payload, axis["attribute_code"]))
+	return _attribute_text(payload, axis["attribute_code"])
 
 
-def _attribute_value(payload, code):
+def _attribute_text(payload, code):
 	for attribute in payload.get("attributes") or []:
 		if attribute.get("attribute_code") == code:
-			return attribute.get("value")
+			return _option_text(attribute.get("value"), attribute.get("unit"))
 	return None
 
 
-def _option_text(value):
+def _option_text(value, unit=None):
+	"""Store text for one value. A measurement keeps its unit: 18 with unit V reads "18 V"."""
 	if value is None or isinstance(value, dict):
 		return None
 	if isinstance(value, bool):
 		return "true" if value else "false"
 	if isinstance(value, float):
-		if value.is_integer():
-			return str(int(value))
-		return format(value, "f")
-	return str(value)
+		text = str(int(value)) if value.is_integer() else format(value, "f").rstrip("0").rstrip(".")
+	else:
+		text = str(value)
+	unit = unit.strip() if isinstance(unit, str) else ""
+	return f"{text} {unit}" if unit else text
 
 
 def _taxonomy(payload, spec):
