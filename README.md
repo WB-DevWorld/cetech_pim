@@ -433,6 +433,10 @@ Asset kind is Image, Document, or Video. The role decides which kinds fit. Prima
 
 Global requirements live on PIM Settings. Install and the 0.4.0 patch each offer Primary Image with minimum 1 once. A manager can remove that row; later migrates do not put it back. Family requirements add roles such as Manual or SDS. The same role uses the higher minimum rather than two requirements. A disabled role is not counted, so it cannot permanently block the catalogue. Future publication must decide which private files are eligible to leave the site. This phase does not publish them.
 
+### Adding a picture in one step (pilot/0.9)
+
+Up to 0.8.2 a picture took three records made by hand: attach the file somewhere, create a Media Asset and pick the file by its record id, then create a Product Media placement. On `pilot/0.9` a saved product has a Pictures menu with Add main picture and Add another picture. The upload attaches the file to the product, and `cetech_pim.services.media.add_product_picture` creates the Media Asset and the placement in one transaction under the caller's permissions. It accepts only a JPG, PNG, WebP, or GIF file attached to that same product, uses the roles `primary_image` and `alternate_image`, and names the asset from the product code (`drill_main`, `drill_picture`, `drill_picture_2`). The Media Asset and Product Media forms are unchanged and remain the route for every other kind and role.
+
 ## Logistics
 
 ERPNext v16 Item owns `weight_per_unit` and `weight_uom`. It has no length, width, height, or package-dimension fields. UOM has a `category` link to UOM Category, and the standard data includes Length and Weight. A UOM whose category is blank is not accepted as a dimension or a weight, because the framework does not otherwise classify units.

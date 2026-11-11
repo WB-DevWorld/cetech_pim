@@ -20,6 +20,13 @@ Access (plan step 3). Nothing here publishes or sends, and nothing writes an Ite
 - The database refuses a second enabled PIM SKU for one Item through the unique column `active_item_key`. One patch fills it and stops with the SKU names if a site already holds a conflict.
 - Field help says who creates families, brands, units, and Items where staff meet an empty box.
 
+Picture entry in one step (plan step 3a). Nothing here publishes or sends.
+
+- A saved product has a Pictures menu with Add main picture and Add another picture, for anyone who may create media. One upload places the picture: the PIM creates the Media Asset and the Product Media placement in a single transaction, under the person's own permissions. The person never picks a File record by its id.
+- Only a picture file attached to that same product is accepted, so the step cannot adopt a file that belongs to another record or person. The file's privacy and owner are not changed.
+- Add main picture is offered only while the product has none. A second main picture is refused in plain words and leaves no half-made record.
+- The finding for a missing primary image points at the menu. Media Asset and Product Media forms are unchanged and remain the route for documents, videos, external addresses, and the other media roles.
+
 ### 0.8.2 candidate — concise form guidance
 
 - Product and Listing forms show a compact next-step panel. Review explanations stay available in an expandable section; specification requirements and entry help sit beside the specification table.
