@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a, 4 and 5 are done on branch `pilot/0.9`. Steps 0 to 4 are on both remotes. Step 5 went to both remotes the same night. Next is step 6, packs. Left after that: 7 approval, 8 pilot data and guide, 9 practice site. The GitHub check has not passed since the step 3 push; see "Step 5 results".
+Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a, 4, 5 and 6 are done on branch `pilot/0.9`. Steps 0 to 5 are on both remotes. Step 6 is committed locally and waits for Frank's yes to push. Next is step 7, approval. Left after that: 8 pilot data and guide, 9 practice site. The GitHub check passed again on the step 5 push; see "Step 6 results".
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -162,6 +162,21 @@ Evidence: `../Claude outputs/pilot_step5_codes_2026-11-11/`.
 - Laptop data after the walk: the paint has a seventh SKU (CT-000010, 20 l / Grey) and its approval is out of date again because an item was added. Plan `PIM-WPLAN-00005` was captured before that.
 - GitHub check. The run on the step 4 push (started 15:48 UTC) was stuck at the package download again when read at 16:21, like the three runs before it on the step 3a pushes (from 13:54 UTC). Looked into it instead of running it again: the runner image and the recipe are the same as in the last run that passed (12:58 UTC); the runner cannot look up Ubuntu's three package server names while it reaches packages.microsoft.com; the same names answer from the laptop; GitHub reports no incident. So the fault is in name lookup on GitHub's runners, not in this repository. The recipe now checks the lookup first, prints the runner's resolver settings, and switches the job to public resolvers when its own does not answer. This is untested until it is pushed. If it still fails, the printed settings say why, and the next option is to stop using Ubuntu's servers in the job (the database image already contains the client program).
 
+## Step 6 results (11 Nov, laptop stack)
+
+Evidence: `../Claude outputs/pilot_step6_packs_2026-11-11/`.
+
+- Every offer has its own Store SKU, written by the PIM. One unit of an item: the item's code (CT-000007). A pack: the code, a short pack unit and the quantity (CT-000007-CTN1000). Rule in `services/sku_codes.py` (`store_sku_for`, `PACK_UNITS`).
+- New optional box Pack Unit on the offer, a fixed list of sixteen names with fixed short codes (Box BX, Carton CTN, Pack PK, Bag BG, Roll RL, Bundle BDL, Set ST, Pair PR, Dozen DZ, Case CS, Drum DR, Bucket BKT, Tin TN, Bottle BTL, Sachet SCH, Pallet PLT). No unit chosen reads PK.
+- Fixed once approved (D2): when a listing of the offer is approved, the offer's SKU, quantity and pack unit can no longer change in a way that would change the Store SKU. The message says to create a new offer. The label can still change. This replaces the earlier behaviour, where a quantity change after approval only made the approval out of date; two older tests were adjusted for it (`test_review`, `test_publication`). The safety test is unchanged.
+- Store plan: a piece, a half box and a box of one item are now three choices under "Pack size", smallest first, each with its own Store SKU and no blockers. This is the screws plan that could not be captured at all in the first walk (finding 18). It also works together with Colour or Volume, and for a family that has no variant dimension.
+- Plan messages (finding 18): a refused capture now names the listings that are not prepared or out of date and says what to do. Two listings that would be the same choice, or the same Store SKU, are named.
+- Seen in the browser. Manager: capture of the screws plan refused with the three listings named; prepared them; captured; the plan review screen lists "Pack size: 1 piece (CT-000007)", "Half box (100 pieces) (CT-000007-PK100)", "Box (200 pieces) (CT-000007-PK200)". Editor: the offer list shows the Store SKU; changing the approved box from 200 to 250, or choosing a pack unit for it, is refused in plain words; a new Carton (1,000 pieces) offer came back as CT-000007-CTN1000 and followed a quantity change while not approved; typing "CT-000007-" in a listing's offer box finds the packs. Reviewer: sees it, cannot edit.
+- Laptop data: the two screw packs were approved before Pack Unit existed, so they are fixed as PK100 and PK200 although their labels say box. The practice site has no offers, so nothing is fixed there yet.
+- Choices made under D2's default, for Frank to change if he wants (see D12): the list of pack names and their letters; PK when no unit is chosen; "Pack size" as the name of the choice (the live store calls its own "Quantity").
+- Not done: no check stops two enabled offers of one item from being the same pack under two labels (allowed since 0.2); the store plan refuses them together. A listing does not show the Store SKU itself; the offer and the plan do.
+- GitHub check. The run on the step 5 push passed in 8 minutes: 213 + 47 Python tests, JS tests, lint. Its log shows the workaround being used: the runner's own resolver (168.63.129.16) could not look up Ubuntu's servers, the public resolvers could, and the download went through. So the cause was name lookup on GitHub's runner, as found, and the recipe now copes with it.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -201,6 +216,7 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
 | D8 | Who adds Items, Brands and units for the pilot | None of the three pilot roles can, and that stays so. Whoever holds ERPNext rights loads them once from the import files of step 8, before staff start. Default: as recommended; no new rights for PIM roles. |
 | D9 | Add step 3a, picture entry in one step | Yes: every product needs a picture and the Editor cannot find the route today. Default: add it after step 3. |
 | D11 | ERPNext lets every desk user print an Item and filter the Item list by cost, without read access. The PIM now blocks this for catalogue staff only. Close it for everyone else on the site too? | Yes, before real cost data and non-stock users share a site: in ERPNext's Role Permission Manager, take `print`, `report` and `export` on Item away from the role "Desk User" (keeping `select`), and test that other apps' Item boxes still work. This is a site setting, not PIM code, and on the practice site it needs Frank's go-ahead. Sorting and filtering by cost would still be possible for those users; closing that as well means removing `select`, which other apps may rely on. Default: leave ERPNext's rule as it is for the pilot, since the practice site holds demo Items only. |
+| D12 | Words in a pack's Store SKU, and the name of the pack choice on the store (step 6). Once real listings are approved the Store SKU letters are fixed for those offers. | Keep what is built: Box BX, Carton CTN, Pack PK and the rest of the list in "Step 6 results"; PK when no pack unit is chosen; the choice is called "Pack size". Say so before real products are approved if the store should use other words, for example "Quantity" as on the live store. Default: as built. |
 | D10 | CI on the pilot branch | Settled 11 Nov, Frank said yes: draft pull request 9 on `origin` (`pilot/0.9` into `main`) is open so each push is tested. It uses GitHub Actions minutes on a private repository. |
 
 ## Pilot inputs
@@ -262,3 +278,10 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Could not run: the GitHub check on step 5 (not pushed); the changed CI package step (it only runs on GitHub).
   - Next: Frank's yes to push; read the check; then step 6, packs.
   - Frank said "Yes, push both" for step 5 the same night. This line went out in that push, so both remotes and the laptop hold the same commits. It is the first run of the changed CI package step: read its result before starting step 6. If it stops there again, the step now prints the runner's resolver settings; use them, and consider taking the database client from the MariaDB image instead of Ubuntu's servers.
+- 2026-11-11 (Claude Code on the laptop, late night): Step 6 done and committed locally on `pilot/0.9`; not pushed. Nothing changed on the practice site.
+  - Built: see "Step 6 results". Files: `services/sku_codes.py` (store SKU rule, pack units), `services/offers.py` (write and fix the Store SKU), `PIM Sellable Offer.pack_unit`, `store_sku`, `store_sku_locked`, `services/review.py` (fix on listing approval), patch `backfill_offer_store_sku`, `publication/contract.py`, `publication/woocommerce/transform.py` (Pack size, messages), `publication/woocommerce/plan_snapshots.py` (refusal says why), `tests/test_offer_store_sku.py`, walk script `dev/walk/steps/22_step6_packs.js`.
+  - Ran on the final code: 279 Python tests pass (221 + 58), 77 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged. Browser check as Manager, Editor and Reviewer on `pilot.localhost`.
+  - The GitHub check on the step 5 push passed, with the name-lookup workaround seen working in its log.
+  - New owner decision put to Frank with its default: D12.
+  - Could not run: the GitHub check on step 6 (not pushed).
+  - Next: Frank's yes to push; then step 7, approval.
