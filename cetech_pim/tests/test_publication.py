@@ -150,7 +150,10 @@ class TestPublicationContract(PIMTestCase):
 		self.assertEqual(payload["erp_reference"]["stock_uom"], built["offer"].base_uom)
 		sku_code = frappe.db.get_value("PIM SKU", built["sku"].name, "sku_code")
 		self.assertRegex(sku_code, r"^CT-\d{6}$")
-		self.assertEqual(payload["identity"], {"sku_code": sku_code, "store_sku": sku_code})
+		self.assertEqual(
+			payload["identity"],
+			{"sku_code": sku_code, "store_sku": sku_code, "pack_unit": None, "pack_code": None},
+		)
 		self.assertFalse(_keys(payload) & FORBIDDEN_KEYS)
 
 	def test_same_state_is_byte_stable_and_ignores_operational_noise(self):
@@ -213,8 +216,9 @@ class TestPublicationContract(PIMTestCase):
 		value.value_decimal = 240
 		value.save()
 		offer = frappe.get_doc("PIM Sellable Offer", built["offer"].name)
+		# The listing is approved, so the offer's quantity can no longer change (its Store SKU
+		# is fixed). Its label still can, and is part of the payload.
 		offer.display_label = "Carton"
-		offer.quantity = 6
 		offer.save()
 		self.assertNotEqual(payload_hash(canonical_json(build_publication_contract(listing))), before)
 

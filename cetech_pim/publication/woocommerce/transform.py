@@ -58,20 +58,20 @@ def build_woocommerce_plan(spec):
 	topology = spec.get("topology") or "Unconfigured"
 	reasons = []
 	warnings = []
+	payloads = [row.get("payload") or {} for row in snapshots]
 	if topology == "Unconfigured":
 		reasons.append("WooCommerce topology is unconfigured.")
 	elif topology == "Simple" and len(snapshots) != 1:
 		reasons.append("Simple topology needs exactly one participating listing.")
 	elif topology == "Variable" and len(snapshots) < 2:
 		reasons.append("Variable topology needs at least two participating listings.")
-	elif topology == "Variable" and not spec.get("variant_dimensions"):
-		reasons.append("Variable topology needs a family attribute marked as a variant dimension.")
+	elif topology == "Variable" and not spec.get("variant_dimensions") and not _packs_differ(payloads):
+		reasons.append(NOTHING_TO_CHOOSE)
 	elif topology not in {"Simple", "Variable"}:
 		reasons.append("WooCommerce topology is not Simple or Variable.")
 	missing = [row for row in snapshots if not row.get("current") or not row.get("payload")]
 	if missing and topology in {"Simple", "Variable"}:
 		reasons.append("Every participating listing needs a current publication snapshot.")
-	payloads = [row.get("payload") or {} for row in snapshots]
 	if payloads and _targets_differ(payloads):
 		reasons.append("Participating snapshots do not share one target.")
 	transformable = not reasons
@@ -175,35 +175,44 @@ def _simple(spec, payload, meta):
 
 def _variable(spec, payloads, warnings):
 	dimensions = list(spec.get("variant_dimensions") or [])
-	if not dimensions:
+	packs = _packs_differ(payloads)
+	if not dimensions and not packs:
 		blocking = [
 			{
 				"dependency_type": "variation",
 				"code": "variant_dimension",
-				"message": "Variable topology needs a family attribute marked as a variant dimension.",
+				"message": NOTHING_TO_CHOOSE,
 			}
 		]
 		empty = _empty_documents()
 		empty["blocking"] = blocking
 		return empty
 	varying, shared = _split_dimensions(payloads, dimensions)
-	# Every dimension that differs between the items is a selector. When none differs, the
-	# items are told apart by their offer labels under the first dimension's name, as before.
-	axes = varying if varying else [dimensions[0]]
-	use_labels = not varying
+	# Every dimension that differs between the items is a selector, and so is the pack when
+	# one item is offered in more than one. When nothing differs, the items are told apart by
+	# their offer labels under the first dimension's name, as before.
+	axes = list(varying)
+	if packs:
+		axes.append(PACK_AXIS)
+	use_labels = not axes
 	if use_labels:
+		axes = [dimensions[0]]
 		warnings.append(
 			f"{axes[0]['attribute_code']} does not vary on the product model. "
 			"Variation options use each offer display label."
 		)
 	variations = []
 	blocking = []
-	seen = set()
-	skus = set()
+	seen = {}
+	skus = {}
+	pack_order = {}
 	for meta, payload in zip(snapshots_meta(spec), payloads, strict=True):
 		chosen = [_axis_option(payload, axis, use_labels) for axis in axes]
 		label = (payload.get("offer") or {}).get("display_label")
 		sku = _store_sku(payload)
+		listing = payload.get("listing", {}).get("listing")
+		if label and label not in pack_order:
+			pack_order[label] = _pack_quantity(payload)
 		missing = [axis for axis, option in zip(axes, chosen, strict=True) if not option]
 		combination = tuple(chosen)
 		if missing and use_labels:
@@ -231,26 +240,31 @@ def _variable(spec, payloads, warnings):
 				{
 					"dependency_type": "variation",
 					"code": " / ".join(combination),
-					"message": "Variation attribute combination is not unique.",
+					"message": (
+						f"Listings {seen[combination]} and {listing} would be the same choice for the "
+						f"customer: {' / '.join(combination)}. Their items need different variant "
+						"values, or their offers must be different packs."
+					),
 				}
 			)
 		else:
-			seen.add(combination)
+			seen[combination] = listing
 		if sku in skus:
 			blocking.append(
 				{
 					"dependency_type": "sku",
 					"code": sku or "",
 					"message": (
-						"Two variations would use the same store SKU."
+						f"Listings {skus[sku]} and {listing} would both use store SKU {sku}. They are "
+						"the same pack of the same item. Keep one of them on this profile, or give "
+						"one offer a different quantity or pack unit."
 						if (payload.get("identity") or {}).get("store_sku")
 						else "Two variations would reuse one ERP item code."
 					),
 				}
 			)
 		elif sku:
-			skus.add(sku)
-		listing = payload.get("listing", {}).get("listing")
+			skus[sku] = listing
 		variations.append(
 			{
 				"document": {
@@ -277,7 +291,9 @@ def _variable(spec, payloads, warnings):
 		attributes.append(
 			{
 				"name": axis["attribute_name"],
-				"options": sorted({combination[index] for combination in combinations}),
+				"options": _ordered_options(
+					axis, {combination[index] for combination in combinations}, pack_order
+				),
 				"position": len(attributes),
 				"variation": True,
 				"visible": True,
@@ -319,6 +335,15 @@ def _variable(spec, payloads, warnings):
 		"unresolved": tax_unresolved + media_unresolved,
 		"blocking": blocking,
 	}
+
+
+# The customer's choice between packs of one item: a piece, a box of 50, a carton of 500.
+# It is not a family attribute. Its options are the offers' display labels.
+PACK_AXIS = {"attribute_code": "_pack", "attribute_name": "Pack size", "pack": True}
+NOTHING_TO_CHOOSE = (
+	"A variable product needs something for the customer to choose between: a variant dimension "
+	"on the family, such as Colour, or listings that are different packs of one item."
+)
 
 
 def _store_sku(payload):
@@ -391,8 +416,37 @@ def _split_dimensions(payloads, dimensions):
 	return varying, shared
 
 
+def _packs_differ(payloads):
+	"""True when the participating offers are not all the same pack.
+
+	A snapshot made before offers carried a pack code says nothing about packs, and
+	then nothing changes for that plan.
+	"""
+	codes = set()
+	for payload in payloads:
+		identity = payload.get("identity") or {}
+		if "pack_code" not in identity:
+			return False
+		codes.add(identity.get("pack_code"))
+	return len(codes) > 1
+
+
+def _pack_quantity(payload):
+	try:
+		return float((payload.get("offer") or {}).get("quantity") or 0)
+	except (TypeError, ValueError):
+		return 0.0
+
+
+def _ordered_options(axis, options, pack_order):
+	"""Packs read smallest first. Everything else reads in text order, as before."""
+	if axis.get("pack"):
+		return sorted(options, key=lambda label: (pack_order.get(label, 0.0), label))
+	return sorted(options)
+
+
 def _axis_option(payload, axis, use_labels):
-	if use_labels:
+	if use_labels or axis.get("pack"):
 		return (payload.get("offer") or {}).get("display_label") or None
 	return _attribute_text(payload, axis["attribute_code"])
 

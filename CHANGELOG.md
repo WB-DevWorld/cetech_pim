@@ -49,6 +49,16 @@ Identity (plan step 5). Nothing here publishes or sends, and nothing writes an I
 - Two listings of one SKU in one variable product still block, now with "Two variations would use the same store SKU". Pack offers get their own store SKU in plan step 6.
 - The ERPNext Item is as it was: created in ERPNext, linked on the SKU, never written by the PIM.
 
+Packs (plan step 6). Nothing here publishes or sends, and nothing writes an Item.
+
+- Every offer has a Store SKU, written by the PIM on save (`PIM Sellable Offer.store_sku`, read-only). One stock unit of an item carries the item's PIM code. Any other pack carries the code, a short pack unit and the quantity: `CT-000123-BX50` is a box of 50, `CT-000123-CTN500` a carton of 500.
+- New optional field Pack Unit on the offer, a fixed list (Box, Carton, Pack, Bag, Roll, and so on), each with a fixed short code. It names the pack in the Store SKU only and claims no ERPNext conversion. With none chosen, an offer mapped to an ERP UOM uses that unit's name, and any other pack reads `PK`.
+- The Store SKU is fixed once a listing of the offer is approved (`store_sku_locked`). After that the offer's SKU, quantity and pack unit cannot change in a way that would change it; the message says to create a new offer. The label, the limits and Enabled can still change. Before 0.9 a quantity could be changed on an approved listing's offer and only made the approval stale.
+- One patch gives existing offers their Store SKU and fixes it where a listing was already approved.
+- The publication payload's `identity` gains `pack_unit` and `pack_code`, and `store_sku` is now the offer's stored value. Still contract `1.1`. Snapshots made before are no longer current and are prepared again.
+- WooCommerce plan: when the participating listings are not all the same pack, the pack is a choice for the customer, named Pack size, with the offers' labels as options, smallest pack first. It combines with variant dimensions (Colour and Pack size). A family without a variant dimension can now be a variable product when its listings are different packs of one item. A piece, a box and a carton of one Item plan as three variations with three Store SKUs. A plan whose snapshots carry no pack code is built as before.
+- Plan messages say which listings and what to do. Two listings that would be the same choice, or would use the same Store SKU, are named. A capture that is refused names the listings that are not prepared or are out of date and says how to prepare them, where it said only that the profile cannot be captured.
+
 ### 0.8.2 candidate — concise form guidance
 
 - Product and Listing forms show a compact next-step panel. Review explanations stay available in an expandable section; specification requirements and entry help sit beside the specification table.

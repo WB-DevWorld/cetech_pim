@@ -22,10 +22,14 @@ next try gets the next number. Frappe's own document numbering behaves the
 same way on that database, and it runs before this code does.
 
 ``store_sku_for`` is the one place that decides what a shop is given as SKU.
-The publication contract carries its answer; the provider plan only reads it.
+The single stock unit of a SKU answers with the SKU's own code. Every other
+pack of it answers with the code, a short pack unit and the quantity:
+``CT-000123-BX50`` is a box of 50. The offer stores the answer, the
+publication contract carries it, and the provider plan only reads it.
 """
 
 import re
+from decimal import Decimal, InvalidOperation
 
 import frappe
 from frappe import _
@@ -37,6 +41,30 @@ CODE_PATTERN = re.compile(r"^CT-\d{6}$")
 # Not "CT-": a naming series with that prefix would share the row.
 SERIES_KEY = "CETECH-PIM-SKU-CODE"
 HIGHEST_NUMBER = 10**CODE_DIGITS - 1
+
+# What a pack can be called on an offer, and how that reads in a store SKU. The Select on
+# PIM Sellable Offer lists exactly these names. They are words for a pack, not ERPNext UOMs,
+# and choosing one claims no stock conversion.
+PACK_UNITS = {
+	"Box": "BX",
+	"Carton": "CTN",
+	"Pack": "PK",
+	"Bag": "BG",
+	"Roll": "RL",
+	"Bundle": "BDL",
+	"Set": "ST",
+	"Pair": "PR",
+	"Dozen": "DZ",
+	"Case": "CS",
+	"Drum": "DR",
+	"Bucket": "BKT",
+	"Tin": "TN",
+	"Bottle": "BTL",
+	"Sachet": "SCH",
+	"Pallet": "PLT",
+}
+DEFAULT_PACK_CODE = "PK"
+_PACK_CODES_BY_LOWER_NAME = {name.lower(): code for name, code in PACK_UNITS.items()}
 
 
 def format_sku_code(number):
@@ -106,8 +134,59 @@ def assign_sku_code(doc):
 def store_sku_for(sku_code, offer=None):
 	"""The SKU a shop is given for one offer of one PIM SKU.
 
-	Today every offer of a SKU answers with the SKU's own code. Pack offers get
-	their own suffix in plan step 6; that rule belongs here and nowhere else.
+	``offer`` is anything with ``get``: an offer document or a plain dict with
+	``quantity``, ``pack_unit``, ``erp_uom`` and ``base_uom``.
 	"""
-	del offer
-	return sku_code or None
+	if not sku_code:
+		return None
+	pack = pack_code_for(offer)
+	return f"{sku_code}-{pack}" if pack else sku_code
+
+
+def pack_code_for(offer):
+	"""The part after the SKU code: ``BX50``. None for the single stock unit.
+
+	The unit is the offer's Pack Unit when one is chosen, else its ERP UOM when
+	that is not the stock unit itself, else ``PK``. One stock unit with no pack
+	unit is the item as it is, and has no suffix.
+	"""
+	if not offer:
+		return None
+	quantity = _quantity_text(offer.get("quantity"))
+	unit = (offer.get("pack_unit") or "").strip()
+	erp_uom = (offer.get("erp_uom") or "").strip()
+	if erp_uom and erp_uom == (offer.get("base_uom") or "").strip():
+		erp_uom = ""
+	if not unit and not erp_uom and quantity in ("", "1"):
+		return None
+	if unit or erp_uom:
+		code = unit_code(unit or erp_uom)
+	else:
+		code = DEFAULT_PACK_CODE
+	return f"{code}{quantity}"
+
+
+def unit_code(name):
+	"""Short capital letters for a pack or unit name: Box is BX, Half Yard is HY, Yard is YRD."""
+	known = _PACK_CODES_BY_LOWER_NAME.get((name or "").strip().lower())
+	if known:
+		return known
+	words = re.findall(r"[A-Za-z0-9]+", name or "")
+	if not words:
+		return DEFAULT_PACK_CODE
+	if len(words) > 1:
+		return "".join(word[0] for word in words)[:3].upper()
+	word = words[0].upper()
+	return (word[0] + re.sub(r"[AEIOU]", "", word[1:]))[:3]
+
+
+def _quantity_text(value):
+	"""A quantity as it reads in a code: 50, 0.5. No trailing zeros."""
+	if value is None or value == "":
+		return ""
+	try:
+		number = Decimal(str(value))
+	except (InvalidOperation, ValueError):
+		return ""
+	text = format(number.normalize(), "f")
+	return text.rstrip("0").rstrip(".") if "." in text else text

@@ -107,12 +107,20 @@ def build_capture_values(profile_name):
 	_reject_secret_target(first["manifest"])
 	if _absolute_dependency_reasons(first["manifest"]):
 		frappe.throw(
-			_("This WooCommerce plan depends on a disabled or missing input and was not captured."),
+			" ".join(
+				[
+					_("This WooCommerce plan depends on a disabled or missing input and was not captured."),
+					*_dependency_words(first["manifest"]),
+				]
+			),
 			frappe.ValidationError,
 		)
 	if not plan["transformable"]:
+		reasons = [
+			row.get("message") for row in plan.get("blocking_dependencies") or [] if row.get("message")
+		]
 		frappe.throw(
-			_("This WooCommerce profile cannot be captured for review."),
+			" ".join([_("This WooCommerce profile cannot be captured for review."), *reasons]),
 			frappe.ValidationError,
 		)
 	_assert_snapshot_reads(first["manifest"])
@@ -348,6 +356,46 @@ def _absolute_dependency_reasons(manifest):
 		elif not row.get("eligible"):
 			reasons.append("snapshot_ineligible")
 	return reasons
+
+
+def _dependency_words(manifest):
+	"""Say which input stopped the capture, and what to do, in the Manager's words.
+
+	Listings come first. Until every listing is prepared the family cannot be read
+	at all, so a "missing family" then only repeats that a listing is not prepared.
+	"""
+	snapshots = manifest.get("snapshots") or []
+	not_prepared = [row.get("listing") for row in snapshots if not row.get("name")]
+	out_of_date = [row.get("listing") for row in snapshots if row.get("name") and not row.get("eligible")]
+	words = []
+	if not_prepared:
+		words.append(
+			_("Not prepared yet: {0}. Open each listing and use Local preparation, Prepare.").format(
+				", ".join(filter(None, not_prepared))
+			)
+		)
+	if out_of_date:
+		words.append(
+			_(
+				"Prepared, but changed or no longer approved since: {0}. Approve what is waiting, "
+				"then prepare each listing again."
+			).format(", ".join(filter(None, out_of_date)))
+		)
+	if words:
+		return words
+	sentences = {
+		"family_missing": _("The product's family no longer exists."),
+		"family_disabled": _("The product's family is disabled."),
+		"dependency_missing": _("A variant dimension of the family no longer exists."),
+		"attribute_disabled": _("A variant dimension of the family is disabled."),
+		"target_missing": _("The sales surface, external instance or external system is missing."),
+		"target_disabled": _("The sales surface, external instance or external system is disabled."),
+	}
+	for reason in _absolute_dependency_reasons(manifest):
+		sentence = sentences.get(reason)
+		if sentence and sentence not in words:
+			words.append(sentence)
+	return words
 
 
 def _reject_secret_target(manifest):

@@ -41,6 +41,7 @@ def validate_offer(doc):
 		frappe.throw(_("Display Label is required."), frappe.ValidationError)
 	_apply_uom_mapping(doc, item)
 	_reject_duplicate_active_mapping(doc)
+	_apply_store_sku(doc, sku)
 
 
 def _validate_code(doc):
@@ -63,7 +64,7 @@ def _read_sku(doc):
 	sku = frappe.db.get_value(
 		"PIM SKU",
 		doc.sku,
-		["name", "enabled", "erp_item", "product_model"],
+		["name", "enabled", "erp_item", "product_model", "sku_code"],
 		as_dict=True,
 	)
 	if not sku:
@@ -188,6 +189,42 @@ def _reject_duplicate_active_mapping(doc):
 			),
 			frappe.ValidationError,
 		)
+
+
+def _apply_store_sku(doc, sku):
+	"""Write the Store SKU, and keep it once a listing of this offer has been approved.
+
+	Neither the Store SKU nor the fixed flag can be sent from the form. The flag
+	is set by `fix_store_sku` when a listing is approved.
+	"""
+	from cetech_pim.services.sku_codes import store_sku_for
+
+	wanted = store_sku_for(sku.sku_code, doc)
+	previous = doc.get_doc_before_save()
+	fixed = bool(previous and int(previous.store_sku_locked or 0) and previous.store_sku)
+	doc.store_sku_locked = 1 if fixed else 0
+	if fixed and wanted != previous.store_sku:
+		frappe.throw(
+			_(
+				"The Store SKU of this offer is {0} and can no longer change, because a listing of it "
+				"has been approved. With this change it would become {1}. A different item, quantity "
+				"or pack unit is a different product in the shop: create a new offer for it, and "
+				"disable this one if it is no longer sold."
+			).format(previous.store_sku, wanted or _("empty")),
+			frappe.ValidationError,
+		)
+	doc.store_sku = wanted
+
+
+def fix_store_sku(offer_name):
+	"""A listing of this offer was approved: from now on its Store SKU stays as it is."""
+	if not offer_name:
+		return
+	row = frappe.db.get_value(
+		"PIM Sellable Offer", offer_name, ["store_sku", "store_sku_locked"], as_dict=True
+	)
+	if row and row.store_sku and not int(row.store_sku_locked or 0):
+		frappe.db.set_value("PIM Sellable Offer", offer_name, "store_sku_locked", 1, update_modified=False)
 
 
 def _decimal_or_none(value):

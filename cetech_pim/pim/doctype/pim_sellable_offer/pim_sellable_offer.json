@@ -11,6 +11,9 @@
   "enabled",
   "quantity",
   "base_uom",
+  "pack_unit",
+  "store_sku",
+  "store_sku_locked",
   "mapping_section",
   "offer_mapping",
   "erp_uom",
@@ -75,6 +78,34 @@
    "no_copy": 1,
    "in_list_view": 1,
    "description": "Copied from the ERPNext Item stock UOM. A value typed here is overwritten and is not written back to the Item."
+  },
+  {
+   "fieldname": "pack_unit",
+   "fieldtype": "Select",
+   "label": "Pack Unit",
+   "options": "\nBox\nCarton\nPack\nBag\nRoll\nBundle\nSet\nPair\nDozen\nCase\nDrum\nBucket\nTin\nBottle\nSachet\nPallet",
+   "description": "Optional. What this pack is, such as Box or Carton. It is used only in the Store SKU, for example BX50 for a box of 50. Leave empty for a single unit. A pack with no unit chosen reads PK."
+  },
+  {
+   "fieldname": "store_sku",
+   "fieldtype": "Data",
+   "label": "Store SKU",
+   "read_only": 1,
+   "no_copy": 1,
+   "bold": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "length": 60,
+   "description": "The SKU the shop is given for this offer, written by the PIM when you save: the item's PIM code, and for a pack the pack unit and quantity. It stays as it is once a listing of this offer has been approved."
+  },
+  {
+   "fieldname": "store_sku_locked",
+   "fieldtype": "Check",
+   "label": "Store SKU Is Fixed",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0",
+   "description": "Ticked by the PIM when a listing of this offer is approved. From then on the SKU, quantity and pack unit of this offer cannot change in a way that would change the Store SKU."
   },
   {
    "fieldname": "mapping_section",
@@ -220,7 +251,7 @@
  "autoname": "field:offer_code",
  "naming_rule": "By fieldname",
  "title_field": "display_label",
- "search_fields": "display_label,sku,item_code",
+ "search_fields": "display_label,store_sku,sku,item_code",
  "show_title_field_in_link": 1,
  "show_name_in_global_search": 1,
  "description": "A package or unit in which one PIM SKU can be sold. Not a stock identity, variant, barcode, or price."

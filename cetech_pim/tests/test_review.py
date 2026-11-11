@@ -355,7 +355,12 @@ class TestPIMReview(PIMTestCase):
 		restored = self._approve_listing(reopened, editor, reviewer, manager)
 		self.assertEqual(restored.approval_current, 1)
 
+		# Since 0.9 the quantity of an offer cannot change once a listing of it was approved,
+		# because the Store SKU is fixed then. The label still can, and is material.
 		offer.quantity = 50
+		with self.assertRaises(frappe.ValidationError):
+			offer.save()
+		offer.reload()
 		offer.display_label = "Box of 50"
 		offer.save()
 		restored.reload()

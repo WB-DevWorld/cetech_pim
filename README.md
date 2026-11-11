@@ -387,7 +387,7 @@ PIM reads those rows. Ordinary offer create, edit, enable, and disable do not wr
 
 `quantity` is a decimal count of the stock UOM. `0.5` yard is valid when Yard has `must_be_whole_number` clear. Piece with that flag set cannot be offered as `0.5`, because ERPNext treats the stock unit as indivisible. PIM reads the flag and does not change the UOM master. When `erp_uom` is set, that quantity must equal the Item's conversion factor for that UOM. A mismatch is rejected. When `erp_uom` is empty, `offer_mapping` is `PIM Package`: the package is catalogue metadata and does not pretend ERPNext can sell that unit operationally. `base_uom` and `item_code` are overwritten from the Item.
 
-Enabled offers may share a quantity when they are PIM packages with different labels. Two enabled offers cannot claim the same ERP UOM on the same SKU. Disabled offers do not collide.
+Enabled offers may share a quantity when they are PIM packages with different labels. Two enabled offers cannot claim the same ERP UOM on the same SKU. Disabled offers do not collide. On `pilot/0.9` two offers that are the same pack of the same item also have the same Store SKU, and a store plan refuses them together; see Packs below.
 
 `minimum_quantity` and `multiple_of` are optional counts of the offer itself. Zero means unset. They are not price breaks.
 
@@ -446,8 +446,20 @@ Each PIM SKU has a permanent code issued by the PIM, `CT-` plus six digits (`cet
 - The number is `current + 1` of the `tabSeries` row `CETECH-PIM-SKU-CODE`, read with `SELECT ... FOR UPDATE`. The row is created by install and migrate (`ensure_code_counter`), which never lowers it. Nothing reverts it when a SKU is deleted, so a code is not issued twice. Frappe's own name for the document (`PIM-SKU-00001`) is a different thing and can be reused by Frappe after a delete.
 - A save that fails rolls its number back with everything else. A number that is already on a SKU is stepped over. After `CT-999999` allocation stops with a message.
 - Concurrency: the counter row stays locked until the save commits. MariaDB 11.8 runs with `innodb_snapshot_isolation` on, so a save that waited may be refused with error 1020, which Frappe turns into HTTP 508 and the "try again" message. The same already holds for Frappe's naming series on that database. `tests/test_sku_codes.py` saves from several connections at once and checks that every SKU ends with a different code.
-- `store_sku_for(sku_code, offer)` is the one place that decides what a shop is given as SKU. The snapshot stores its answer under `identity.store_sku`; the WooCommerce transform only reads it and falls back to `erp_reference.item_code` for a snapshot that has no `identity`. Today the answer is the SKU's code for every offer. Pack offers get a suffix in plan step 6.
+- `store_sku_for(sku_code, offer)` is the one place that decides what a shop is given as SKU. The snapshot stores its answer under `identity.store_sku`; the WooCommerce transform only reads it and falls back to `erp_reference.item_code` for a snapshot that has no `identity`. The single stock unit answers with the SKU's code; a pack adds its unit and quantity. See Packs below.
 - Patch `v0_9.backfill_sku_codes` gives codes to existing SKUs in order of creation and does not change `modified`.
+
+## Packs (pilot/0.9)
+
+One Item is often sold several ways: by the piece, by the box, by the carton. Each is a PIM Sellable Offer on the same PIM SKU, and each has its own Store SKU.
+
+- `PIM Sellable Offer.store_sku` is written on every save by `cetech_pim.services.sku_codes.store_sku_for`. Quantity 1 with no pack unit is the SKU's code, `CT-000123`. Anything else is `CT-000123-<unit><quantity>`: `CT-000123-BX50`. Quantities read without trailing zeros (`PK0.5`).
+- The unit comes from `pack_unit` when one is chosen (a Select; names and codes are `PACK_UNITS` in the same module), else from `erp_uom` when that is not the stock UOM, else it is `PK`. An ERP UOM that is not in the list is shortened by rule (`Half Yard` is `HY`).
+- `store_sku_locked` is set by `services.offers.fix_store_sku` when a listing of the offer reaches Approved. From then on a save that would change the Store SKU is refused. The flag and the Store SKU cannot be sent from the form.
+- Uniqueness is not enforced on the offer: two enabled offers may be the same pack under two labels, as before. The store plan refuses them together and names both listings.
+- The snapshot carries `identity.store_sku` (the stored value), `identity.pack_unit` and `identity.pack_code` (`BX50`, or null for the single unit).
+- The WooCommerce transform adds one selector, `Pack size`, when the participating snapshots do not all have the same `pack_code`. Its options are the offer display labels in order of quantity. It is not a family attribute and needs no variant dimension. Snapshots without `pack_code` leave the plan as it was.
+- Patch `v0_9.backfill_offer_store_sku` fills existing offers and fixes those with an approved listing.
 
 ## Variants (pilot/0.9)
 

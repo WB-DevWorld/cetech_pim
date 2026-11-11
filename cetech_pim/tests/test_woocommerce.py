@@ -218,6 +218,78 @@ class TestWooCommerceProvider(PIMTestCase):
 		self.assertNotIn(roll_listing.name, text)
 		self.assertEqual(plan["variations"], [])
 
+	def test_piece_box_and_carton_of_one_item_are_three_choices(self):
+		"""One Item sold three ways: the customer picks the pack, and each pack has its own SKU."""
+		from cetech_pim.publication.woocommerce.plan_snapshots import capture_woocommerce_plan
+
+		built = self._catalogue("screw", title="Bronze Wood Screw")
+		built["offer"].display_label = "Single screw"
+		built["offer"].save()
+		box = make_offer(f"{built['code']}-box", built["sku"].name, "Box of 50", quantity=50, pack_unit="Box")
+		carton = make_offer(
+			f"{built['code']}-carton", built["sku"].name, "Carton of 500", quantity=500, pack_unit="Carton"
+		)
+		listings = [built["listing"]]
+		for offer in (carton, box):
+			listings.append(
+				make_listing(offer.name, built["surface"].name, locale="en-GH", audiences=["retail"])
+			)
+		built["model"] = self._approve(built["model"], built["editor"], built["reviewer"], built["manager"])
+		names = []
+		for listing in listings:
+			approved = self._approve(listing, built["editor"], built["reviewer"], built["manager"])
+			names.append(approved.name)
+		profile = self._profile(built, "Variable", names)
+
+		# Before the listings are prepared, the refusal says why.
+		frappe.set_user(built["manager"].name)
+		with self.assertRaises(frappe.ValidationError) as caught:
+			capture_woocommerce_plan(profile.name)
+		frappe.set_user("Administrator")
+		self.assertIn("was not captured", str(caught.exception))
+		self.assertIn("Not prepared yet: " + ", ".join(sorted(names)), str(caught.exception))
+		self.assertIn("Local preparation, Prepare", str(caught.exception))
+		self.assertNotIn("family", str(caught.exception))
+
+		for name in names:
+			prepare_publication_snapshot(name)
+		# An offer label changed after preparing: the refusal names that listing.
+		frappe.db.set_value(
+			"PIM Sellable Offer", box.name, "display_label", "Box (50)", update_modified=False
+		)
+		frappe.set_user(built["manager"].name)
+		with self.assertRaises(frappe.ValidationError) as caught:
+			capture_woocommerce_plan(profile.name)
+		frappe.set_user("Administrator")
+		self.assertIn("Prepared, but changed or no longer approved since: " + names[2], str(caught.exception))
+		frappe.db.set_value(
+			"PIM Sellable Offer", box.name, "display_label", "Box of 50", update_modified=False
+		)
+		plan = preflight_woocommerce_plan(profile.name)
+		code = frappe.db.get_value("PIM SKU", built["sku"].name, "sku_code")
+		self.assertTrue(plan["transformable"])
+		self.assertEqual(plan["blocking_dependencies"], [])
+		selectors = [row for row in plan["variable_parent"]["document"]["attributes"] if row["variation"]]
+		self.assertEqual(
+			[(row["name"], row["options"]) for row in selectors],
+			[("Pack size", ["Single screw", "Box of 50", "Carton of 500"])],
+		)
+		self.assertEqual(
+			plan["variable_parent"]["document"]["default_attributes"],
+			[{"name": "Pack size", "option": "Box of 50"}],
+		)
+		by_pack = {
+			row["document"]["attributes"][0]["option"]: row["document"]["sku"] for row in plan["variations"]
+		}
+		self.assertEqual(
+			by_pack,
+			{"Single screw": code, "Box of 50": f"{code}-BX50", "Carton of 500": f"{code}-CTN500"},
+		)
+		self.assertFalse(contains_price_or_stock(plan))
+		for offer in (built["offer"], box, carton):
+			self.assertEqual(frappe.db.get_value("PIM Sellable Offer", offer.name, "store_sku_locked"), 1)
+		self.assertEqual(frappe.db.count("Item", {"name": built["item"].name}), 1)
+
 	def test_dependencies_block_transport_without_touching_the_snapshot(self):
 		built = self._approved("pump", title="Surface Pump")
 		profile = self._profile(built, "Simple", [built["listing"].name])

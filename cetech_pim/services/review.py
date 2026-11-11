@@ -47,7 +47,7 @@ CONTENT_FIELDS = (
 	"locale",
 	"product_model",
 )
-OFFER_FIELDS = ("display_label", "quantity", "erp_uom", "enabled")
+OFFER_FIELDS = ("display_label", "quantity", "erp_uom", "pack_unit", "store_sku", "enabled")
 ASSET_FIELDS = ("asset_name", "asset_kind", "file", "external_url", "description", "content_hash")
 PLACEMENT_FIELDS = ("product_model", "media_asset", "media_role", "enabled")
 
@@ -431,6 +431,9 @@ def _apply_transition(doc, previous, kind):
 			)
 		if kind == "listing":
 			_require_current_product_approval(doc)
+			from cetech_pim.services.offers import fix_store_sku
+
+			fix_store_sku(doc.sellable_offer)
 		doc.approved_by = frappe.session.user
 		doc.approved_on = frappe.utils.now()
 		doc.approved_revision = doc.editorial_revision

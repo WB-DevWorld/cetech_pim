@@ -245,7 +245,12 @@ class TestWooCommerceVariants(unittest.TestCase):
 		plan = self._paint([(4.0, "Cream"), (4.0, "Cream"), (10.0, "Grey")])
 		blocking = plan["blocking_dependencies"]
 		self.assertEqual(
-			[row["message"] for row in blocking], ["Variation attribute combination is not unique."]
+			[row["message"] for row in blocking],
+			[
+				"Listings PIM-LIST-1 and PIM-LIST-2 would be the same choice for the customer: "
+				"Cream / 4 L. Their items need different variant values, or their offers must be "
+				"different packs."
+			],
 		)
 		self.assertEqual(blocking[0]["code"], "Cream / 4 L")
 
@@ -284,19 +289,138 @@ class TestWooCommerceVariants(unittest.TestCase):
 			[variation["document"]["sku"] for variation in plan["variations"]], ["PAINT-1", "PAINT-2"]
 		)
 
-	def test_two_listings_of_one_item_would_share_a_store_sku_and_block(self):
-		"""A piece and a box of the same item, until pack offers get their own suffix."""
+	def test_two_listings_with_one_store_sku_block_and_are_named(self):
+		"""The same pack of the same item listed twice under two labels."""
 		payloads = [
 			_variant_payload("PIM-LIST-1", "PAINT-1", "1 bucket", 4.0, "Cream"),
-			_variant_payload("PIM-LIST-2", "PAINT-1", "Box of 4", 4.0, "Grey"),
+			_variant_payload("PIM-LIST-2", "PAINT-1", "One bucket", 4.0, "Grey"),
 		]
 		for payload in payloads:
 			payload["identity"] = {"sku_code": "CT-000041", "store_sku": "CT-000041"}
 		plan = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))
 		self.assertEqual(
 			[(row["dependency_type"], row["code"], row["message"]) for row in plan["blocking_dependencies"]],
-			[("sku", "CT-000041", "Two variations would use the same store SKU.")],
+			[
+				(
+					"sku",
+					"CT-000041",
+					"Listings PIM-LIST-1 and PIM-LIST-2 would both use store SKU CT-000041. They are "
+					"the same pack of the same item. Keep one of them on this profile, or give one "
+					"offer a different quantity or pack unit.",
+				)
+			],
 		)
+
+
+def _pack_payload(listing, label, quantity, pack_code, colour=None, sku_code="CT-000007"):
+	payload = _variant_payload(listing, "SCREW-1", label, None, colour)
+	payload["offer"]["quantity"] = quantity
+	payload["identity"] = {
+		"sku_code": sku_code,
+		"store_sku": f"{sku_code}-{pack_code}" if pack_code else sku_code,
+		"pack_unit": None,
+		"pack_code": pack_code,
+	}
+	return payload
+
+
+class TestWooCommercePacks(unittest.TestCase):
+	"""One item sold as a piece, a box and a carton."""
+
+	def _three(self):
+		# Given out of order on purpose: the plan lists packs smallest first.
+		return [
+			_pack_payload("PIM-LIST-3", "Carton of 500", "500", "CTN500"),
+			_pack_payload("PIM-LIST-1", "Single screw", "1", None),
+			_pack_payload("PIM-LIST-2", "Box of 50", "50", "BX50"),
+		]
+
+	def test_packs_of_one_item_are_a_choice_in_a_family_without_variant_dimensions(self):
+		plan = build_woocommerce_plan(_spec("Variable", self._three()))
+		self.assertTrue(plan["transformable"])
+		self.assertEqual(plan["blocking_dependencies"], [])
+		self.assertEqual(plan["warnings"], [])
+		parent = plan["variable_parent"]["document"]
+		selectors = [(row["name"], row["options"]) for row in parent["attributes"] if row["variation"]]
+		self.assertEqual(selectors, [("Pack size", ["Single screw", "Box of 50", "Carton of 500"])])
+		self.assertEqual(
+			[
+				(row["listing"], row["document"]["attributes"], row["document"]["sku"])
+				for row in plan["variations"]
+			],
+			[
+				("PIM-LIST-3", [{"name": "Pack size", "option": "Carton of 500"}], "CT-000007-CTN500"),
+				("PIM-LIST-1", [{"name": "Pack size", "option": "Single screw"}], "CT-000007"),
+				("PIM-LIST-2", [{"name": "Pack size", "option": "Box of 50"}], "CT-000007-BX50"),
+			],
+		)
+
+	def test_packs_combine_with_a_variant_dimension(self):
+		payloads = [
+			_pack_payload("PIM-LIST-1", "Single", "1", None, "Cream", "CT-000001"),
+			_pack_payload("PIM-LIST-2", "Box of 6", "6", "BX6", "Cream", "CT-000001"),
+			_pack_payload("PIM-LIST-3", "Single", "1", None, "Grey", "CT-000002"),
+			_pack_payload("PIM-LIST-4", "Box of 6", "6", "BX6", "Grey", "CT-000002"),
+		]
+		plan = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))
+		self.assertEqual(plan["blocking_dependencies"], [])
+		parent = plan["variable_parent"]["document"]
+		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
+		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Pack size": ["Single", "Box of 6"]})
+		self.assertEqual(
+			[row["document"]["sku"] for row in plan["variations"]],
+			["CT-000001", "CT-000001-BX6", "CT-000002", "CT-000002-BX6"],
+		)
+		self.assertEqual(
+			plan["variations"][1]["document"]["attributes"],
+			[{"name": "Colour", "option": "Cream"}, {"name": "Pack size", "option": "Box of 6"}],
+		)
+
+	def test_one_pack_for_every_item_adds_no_choice(self):
+		payloads = [
+			_pack_payload("PIM-LIST-1", "1 bucket", "1", None, "Cream", "CT-000001"),
+			_pack_payload("PIM-LIST-2", "1 bucket", "1", None, "Grey", "CT-000002"),
+		]
+		plan = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))
+		parent = plan["variable_parent"]["document"]
+		self.assertEqual([row["name"] for row in parent["attributes"] if row["variation"]], ["Colour"])
+
+	def test_the_same_pack_under_two_labels_blocks_and_names_both(self):
+		payloads = self._three()
+		payloads.append(_pack_payload("PIM-LIST-4", "Fifty in a box", "50", "BX50"))
+		plan = build_woocommerce_plan(_spec("Variable", payloads))
+		self.assertEqual(
+			[row["message"] for row in plan["blocking_dependencies"]],
+			[
+				"Listings PIM-LIST-2 and PIM-LIST-4 would both use store SKU CT-000007-BX50. They are "
+				"the same pack of the same item. Keep one of them on this profile, or give one offer "
+				"a different quantity or pack unit."
+			],
+		)
+
+	def test_nothing_to_choose_between_is_said_in_plain_words(self):
+		payloads = [
+			_pack_payload("PIM-LIST-1", "Single", "1", None),
+			_pack_payload("PIM-LIST-2", "One", "1", None),
+		]
+		plan = build_woocommerce_plan(_spec("Variable", payloads))
+		self.assertFalse(plan["transformable"])
+		self.assertEqual(
+			[row["message"] for row in plan["blocking_dependencies"]],
+			[
+				"A variable product needs something for the customer to choose between: a variant "
+				"dimension on the family, such as Colour, or listings that are different packs of one item."
+			],
+		)
+
+	def test_a_snapshot_made_before_packs_changes_nothing(self):
+		payloads = self._three()
+		del payloads[0]["identity"]["pack_code"]
+		plan = build_woocommerce_plan(_spec("Variable", payloads))
+		self.assertFalse(plan["transformable"])
+		plan = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))
+		parent = plan["variable_parent"]["document"]
+		self.assertNotIn("Pack size", [row["name"] for row in parent["attributes"]])
 
 	def test_a_snapshot_made_before_variants_still_plans_as_it_did(self):
 		"""Contract 1.0: no `variant` key, values on the product, offers told apart by label."""
