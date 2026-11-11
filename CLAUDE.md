@@ -35,9 +35,21 @@ A pilot build of `cetech_pim` in about one week (started 11 Nov 2026). Pass test
 - SKU→Item uniqueness is app code plus a non-unique index (`pim_sku_item_enabled`). Confirmed by reading.
 - No `scheduler_events`; CI runs only the Python suite; README describes 0.8.0. Confirmed by reading.
 
+Added on 11 Nov from the laptop (Claude Code session):
+
+- Baseline re-run in Docker on the laptop at `e466915`: 184 Python tests pass (154 + 30) on Frappe 16.52.0, ERPNext 16.51.1, Python 3.14.8, MariaDB 11.8.9, Redis 8.6; 54 JS tests pass on Node 24.22 (container) and Node 25.9 (laptop).
+- Correction to the staleness line above: up to 0.8.2 the list indicators in `pim_listing_list.js` and `pim_product_model_list.js` were never displayed. The workflows set `override_status = 0`, and Frappe then shows the workflow state in the list Status column and the form header and never calls `get_indicator` (`frappe/public/js/frappe/model/indicator.js`). "Approval Stale" and "Listing approved" existed only in code. Seen on screen and read in the installed source.
+- CI on `main` has failed since 30 Oct (`a06cf5c`, `78bf884`, `e466915`): the tests job passes, the Lint and format job fails (3 Ruff errors, 10 files unformatted). Read from GitHub and reproduced with Ruff 0.14.10.
+- List bulk actions: the listing list offers the workflow action for all ticked rows only when every ticked row is in the same state. Ticking a mixed selection shows no workflow action and no explanation. With one state ticked, Reopen, Submit for Review, Mark Reviewed and Approve each moved eight listings at once for the right login.
+- Select values reach the store text as the option code (`brushless`), not the label (`Brushless`): the snapshot carries only the code. Needs the label in the payload (contract 1.1, step 4).
+- ERPNext v16 UOM has a `symbol` field. The snapshot's `unit` is the UOM name.
+- Access on 11 Nov: Docker Desktop 4.82 works (Engine 29.6.1, 4 CPUs, 9.7 GB). GitHub: `gh` holds both accounts; `janelove-tech` has admin and push on `janelove-tech/cetech_pim`, `wbdevworld` has admin and push on `WB-DevWorld/cetech_pim`; `main` is unprotected on both and both are at `e466915`. Practice server: `erpnext.benuel.dedyn.io` is 49.13.152.39, port 22 answers, and none of the three likely keys on the laptop (`id_ed25519`, `DevHetznerServer`, `cetech-deploy`) is accepted for `root`; no further keys were tried. No Dokploy address or API token is on the laptop; port 3000 on that host does not answer from here.
+
 ## Plan (status: agreed with Frank 11 Nov; decisions as in the table below)
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
+
+Status on 11 Nov: steps 0, 1 and 2 are done on branch `pilot/0.9`, committed locally, not pushed. Step 3 is next. A new step 3a (picture entry in one step) is proposed in "Step 1 findings" and waits for Frank (D9).
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -54,12 +66,55 @@ Steps 0–2 need no owner decision. Steps marked D follow the decision table. St
 
 Deferred until after the pilot: WooCommerce import of the ~5,000 existing products; bulk editing beyond Frappe's own list actions and Data Import; new fields for GTIN/barcode, related products and fact provenance (warranty and country of origin are entered as family attributes during the pilot); AI refinement steps; Google Product Taxonomy mapping; markets; PIM-created Items; company-owned GitHub organisation and image base; realtime.
 
+## Step 1 findings (walk of 11 Nov, laptop stack, 0.8.2)
+
+Products 9, 1 (four of its nine variants) and 6 each reached approved listings through the three pilot logins. Screenshots and raw logs: `../Claude outputs/pilot_step1_walk_2026-11-11/` (start with `00_READ_ME_FIRST.md`). Every place a role was stuck or slowed, with the step that should deal with it:
+
+Before anyone can start
+
+1. Nobody among the three roles can create an ERPNext Item, Brand or unit. The Manager opening New Item, New Brand or New UOM gets a form shell with no Save and no message; Item Group gives a raw "No permission for Page" error. Two units the first product needed (Newton Meter, Volt) are not among ERPNext's 239 units. Intended under D1, but staff are not told. → step 8 (masters as import files) and open decision D8.
+2. Editor on an empty site: New Product needs a family and none is offered. Opening New Product Family, Attribute, Category or Sales Surface from the sidebar shows a blank form with one tick-box, no Save and no message saying a Manager does this. → step 3.
+3. The Editor's home shows the ERPNext tile, and the Stock workspace and Item form open (cost exposure, already known). → step 3 (D5).
+
+Editor entering a product
+
+4. Picture: the biggest blocker. A Media Asset cannot be saved without a file ("Frappe File is required for this asset."), the form has no upload button, and the file box offers nothing. The route that works is not discoverable: attach the picture to the product in the side panel, then make a Media Asset and pick the file, which is listed by a record id such as `3809f522ec` (same-named files are indistinguishable), then make a Product Media record. Three records for one picture. Uploads default to Private. → new step 3a.
+5. Variant dimensions are demanded on the product: for the paint, the form blocks readiness until one Volume and one Colour are entered for the whole product, which is wrong for every other variant. → step 4.
+6. `variant_label` is free text and a second SKU with the same label on a different Item was accepted. → step 4.
+7. Listings and offers are named only by the offer label: four listings all called "1 bucket". Reviewer and Manager cannot tell them apart in the list, the form title, or a link box. → step 4.
+8. Each sellable thing is three records on three forms (SKU, offer, listing); four variants were twelve forms. → step 4 for the SKU part; bulk create is deferred.
+9. The Editor invents the product code by hand in lowercase-with-underscores. Friction, not a blocker. → step 5 may give this a sensible default.
+10. Specification rows are not pre-filled; the unit box offers all 241 units for any measurement, so torque in litres is accepted. → later; note in the staff guide (step 8).
+11. "Manufacturer model is missing" stays open as a warning on unbranded goods such as screws. → later.
+
+Review and approval
+
+12. The Manager's home has no count of what is waiting for approval (cards exist for Ready for Review only). The Product Review Queue report has the filter, but nothing points to it; there is no equivalent queue for listings awaiting approval. → step 7.
+13. After approval the panel reads "Next step: Actions → Reopen", which reads as an instruction. → step 7.
+14. A mixed selection in a list shows no bulk workflow action and does not say why (see Verified). → staff guide (step 8).
+15. While a product's approval is stale, the listing form still shows the Local preparation button. → small follow-up with step 7.
+
+Manager preparing the plan
+
+16. "Capture plan for review" answers "depends on a disabled or missing input" when any participating listing has no snapshot. It does not name the listing or say to prepare it; snapshots are prepared one listing at a time. → step 6.
+17. Paint plan (product 1): captured but unusable. Three "Variation attribute combination is not unique" blockers, because every option is the offer label "1 bucket", plus warnings that neither dimension varies. → step 4.
+18. Screws plan (product 6): "This WooCommerce profile cannot be captured for review." with no reason. The cause is three listings on one Item. → steps 5 and 6.
+19. Store text: units were dropped (fixed in step 2), a Select shows its code not its label (step 4), and the store SKU is the Item code (step 5).
+
+What worked without help: the Manager's setup of attributes, families, categories and the sales surface; text, SKU, offer and listing entry; every workflow step for the right login; the Reviewer's workspace counts; the specification row editor; snapshot and plan capture for the simple product.
+
+Proposed order for the rest, changed by this list: 3 Access, then 3a Picture entry in one step (new), 4 Variants (with listing names), 5 Identity, 6 Packs (with plan messages), 7 Approval (with the Manager's queue and the "Reopen" wording), 8 Pilot data and guide. Nothing else moves. Waiting for Frank's yes on adding 3a.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
 - Contract: add the SKU's variant values to the snapshot payload and raise the contract version; keep 1.0 snapshots readable.
 - Store SKU: one function decides it (offer → code); the transform only reads the result from the payload.
 - Version this work 0.9.0; one patch per schema change; `after_migrate` stays idempotent.
+- Step 2 left `ADAPTER_CONTRACT` at 1.0 although the store text changed. A plan captured earlier reports `plan_changed` when checked, so nothing stale passes. Raise it once, with the step 4 transform change.
+- Units: step 2 prints the snapshot's `unit` as it is (the UOM name, "66 Newton Meter"). If Frank chooses short symbols (open decision D7), add the UOM symbol to the payload in contract 1.1 at step 4.
+- Both review workflows now set "Don't Override Status" (`override_status = 1`) so the list Status column and form header use the app's indicators. The Editorial State column still shows the workflow state.
+- Laptop stack and how to run everything: `dev/laptop/README.md`. Its private env file is `C:\Users\Jane\CETECH-Private\pilot09\stack.env`, outside the project. Stack name `cetech-pilot09`, site `pilot.localhost` at http://localhost:8090, holding the walk data for products 9, 1 and 6. The older `cetech-pim082-rehearsal-local` stack on this laptop belongs to earlier work and was left alone.
 
 ## Bench recipe gotchas (learned 11 Nov)
 
@@ -79,7 +134,16 @@ Frank replied on 11 Nov. Where he did not comment, the recommendation stands as 
 | D3 | Different-person approval | On: whoever submits for review cannot review or approve the same record. Switch in PIM Settings, default on. | Default |
 | D4 | Pilot staff and products | Three test logins stand in for staff (see Pilot inputs). Products: the sample set in `../pilot_data/`. Real staff names come later. | Frank |
 | D5 | May catalogue staff see cost and standard rate | No. | Default |
-| D6 | Practice-site deployment route | Frank expects Claude Code on the laptop to have the access it needs (Docker, both GitHub accounts, the server). Check each on day 1 and report what is missing. Having access is not a go-ahead: rule 3 still applies to every change. | Frank |
+| D6 | Practice-site deployment route | Frank expects Claude Code on the laptop to have the access it needs (Docker, both GitHub accounts, the server). Check each on day 1 and report what is missing. Having access is not a go-ahead: rule 3 still applies to every change. Checked 11 Nov: Docker and both GitHub accounts work; SSH to the server and any Dokploy access are missing (see Verified). Needed only at step 9. | Frank |
+
+Open, put to Frank on 11 Nov. Each has a default that applies if he does not comment.
+
+| ID | Question | Recommendation and default |
+|----|----------|----------------------------|
+| D7 | How a unit reads on the store | Use the short symbol from ERPNext's unit record when it is filled ("66 Nm", "18 V"), otherwise the unit's name ("66 Newton Meter"). Staff keep the symbols in ERPNext. Built at step 4. Default: as recommended. |
+| D8 | Who adds Items, Brands and units for the pilot | None of the three pilot roles can, and that stays so. Whoever holds ERPNext rights loads them once from the import files of step 8, before staff start. Default: as recommended; no new rights for PIM roles. |
+| D9 | Add step 3a, picture entry in one step | Yes: every product needs a picture and the Editor cannot find the route today. Default: add it after step 3. |
+| D10 | CI on the pilot branch | CI runs on pull requests and on `main` only. Open a draft pull request from `pilot/0.9` on `origin` at the first confirmed push so each later push is tested. It uses GitHub Actions minutes on a private repository. Default: open the draft pull request. |
 
 ## Pilot inputs
 
@@ -97,3 +161,11 @@ Frank replied on 11 Nov. Where he did not comment, the recommendation stands as 
 
 - 2026-11-11 (Cowork): Orientation. Baseline suite run in a cloud bench (see Verified). Practice site inspected read-only as Administrator through the browser. No code changed, nothing committed, nothing changed on the practice site. This file written to the working tree, uncommitted. Left behind: `../_claude_transfer/cetech_pim_main.bundle` (a copy of `main` used to move the code; safe to delete). Next: Frank's reply to the kickoff message, then step 0 in Claude Code.
 - 2026-11-11 (Cowork, second pass): Frank answered. CT-000001 confirmed; test logins and a sample product set stand in for staff and products; Claude Code is expected to have laptop, GitHub and server access. Decision table updated. Sample set written to `../pilot_data/` after reading 18 public product pages on cetechbpa.com/gh in the browser (read only; the store's API and scripted fetches are refused with 403, so pages were opened one at a time). Still no code changed and nothing committed. Next: step 0 in Claude Code.
+- 2026-11-11 (Claude Code on the laptop): Steps 0, 1 and 2 done on branch `pilot/0.9`. Nothing pushed. Nothing changed on the practice site; the only contact with its server was three refused SSH logins while checking access.
+  - Access: Docker and both GitHub accounts work; SSH and Dokploy access to the practice server are missing (see Verified).
+  - Step 0: laptop stack `cetech-pilot09` built from `dev/laptop/` on the CI versions. Baseline at `e466915` re-run there: 184 Python and 54 JS tests pass. The three pilot logins were created on `pilot.localhost` only, one PIM role each, welcome email off, passwords passed through environment variables; each login was confirmed to sign in. The ERPNext setup wizard was completed by script (company "CETECH Pilot", Ghana, GHS). As Administrator I added what no pilot role can: Brands TOTAL and AZAR, units Newton Meter and Volt, and 11 Items for products 9, 1 and 6.
+  - Step 1: products 9, 1 (four of nine variants) and 6 walked to approved listings as the three logins; 19 findings recorded above; screenshots in `../Claude outputs/pilot_step1_walk_2026-11-11/`. Placeholder picture used; nothing downloaded from the store.
+  - Step 2: units kept in store text; warning and wording for a family with no attributes; listings store and show "Product approval stale"; both workflows leave the list Status and form header to the app's indicators (found during the screen check: they had never been displayed); JS tests added to CI; README and changelog brought up to date; lint and format debt on `main` cleared so CI can go green. Final tree: 196 Python tests pass (160 + 36), 57 JS tests pass, Ruff check and format clean, `test_safety_boundary.py` unchanged. Each fix was looked at on screen as the Editor or Manager.
+  - Could not run: CI itself (the branch is not pushed, and CI runs on pull requests and `main` only); a migrate from a real 0.8.2 site with existing listings (the two new patches ran on the laptop sites, which were installed fresh at 0.8.2 and then migrated); anything on the practice site.
+  - Left on the laptop: stack `cetech-pilot09` running with the walk data; private env file at `C:\Users\Jane\CETECH-Private\pilot09\stack.env`. Noticed and not touched: `../Claude outputs/CETECH_pilot_logins_2026-11-11.txt` holds the three passwords inside the project folder, against rule 4; Frank to move it to a password manager.
+  - Next: Frank's answers on D7–D10 and on pushing `pilot/0.9` to both remotes; then step 3.
