@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a, 4, 5 and 6 are done on branch `pilot/0.9`. Steps 0 to 5 are on both remotes. Step 6 is committed locally and waits for Frank's yes to push. Next is step 7, approval. Left after that: 8 pilot data and guide, 9 practice site. The GitHub check passed again on the step 5 push; see "Step 6 results".
+Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a, 4, 5 and 6 are done on branch `pilot/0.9`. Steps 0 to 5 are on both remotes. Step 6 went to both remotes the same night. Next is step 7, approval. Left after that: 8 pilot data and guide, 9 practice site. The GitHub check passed again on the step 5 push; see "Step 6 results".
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -285,3 +285,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - New owner decision put to Frank with its default: D12.
   - Could not run: the GitHub check on step 6 (not pushed).
   - Next: Frank's yes to push; then step 7, approval.
+  - Frank said "Yes, push both" for step 6 the same night. This line went out in that push, so both remotes and the laptop hold the same commits. He has not commented on D12; its default stands. Read the check on this push before starting step 7.
