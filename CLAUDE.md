@@ -216,3 +216,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Frank asked that every report say what was done, what is next and what is left, in plain English (rule 10).
   - Could not run: CI on step 3a (not pushed); anything on the practice site.
   - Next: Frank's yes to push; then step 4, variants.
+  - Frank said "Yes, push both" for step 3a the same evening. This line went out in that push, so both remotes and the laptop hold the same commits. Read the CI result on pull request 9 before starting step 4; it is the first run with the retry in the package step.
