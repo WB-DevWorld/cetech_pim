@@ -328,6 +328,7 @@ def _overwrite_derived_identity(doc, offer):
 	doc.sku = sku.name
 	doc.product_model = sku.product_model
 	doc.item_code = item_code
+	doc.variant_label = frappe.db.get_value("PIM SKU", sku.name, "variant_label") or None
 	doc.listing_title = listing_title_for(sku.product_model, sku.name, offer)
 
 

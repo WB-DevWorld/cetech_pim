@@ -8,6 +8,7 @@
   "pim_working_guidance",
   "naming_series",
   "listing_title",
+  "variant_label",
   "sellable_offer",
   "sales_surface",
   "locale",
@@ -65,6 +66,15 @@
    "description": "Written from the product name, the item's variant and the offer, so listings can be told apart."
   },
   {
+   "fieldname": "variant_label",
+   "fieldtype": "Data",
+   "label": "Variant",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "description": "The item's variant, copied from its SKU, for example 4 L / Cream."
+  },
+  {
    "fieldname": "sellable_offer",
    "fieldtype": "Link",
    "label": "Sellable Offer",
@@ -91,7 +101,6 @@
    "label": "Locale",
    "options": "Language",
    "reqd": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Content locale for this listing. It is not the Desk language, not the audience, and not the sales surface."
   },
@@ -100,7 +109,6 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1,
    "description": "Turning this off stores a local disable. It does not remove the listing from a remote shop."

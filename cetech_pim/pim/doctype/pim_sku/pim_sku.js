@@ -72,8 +72,19 @@
 		);
 	}
 
+	// A table's description is drawn once, by its grid. Setting the property alone does not redraw it.
+	function describe(frm, text) {
+		frm.set_df_property(VARIANT_TABLE, "description", text);
+		var field = typeof frm.get_field === "function" ? frm.get_field(VARIANT_TABLE) : null;
+		var grid = field && field.grid;
+		if (grid && typeof grid.set_grid_description === "function") {
+			if (grid.df) grid.df.description = text;
+			grid.set_grid_description();
+		}
+	}
+
 	function paintDimensions(frm, dimensions) {
-		frm.set_df_property(VARIANT_TABLE, "description", dimensionText(dimensions));
+		describe(frm, dimensionText(dimensions));
 		// The label is typed by hand only where the family has no variant dimensions to write it from.
 		frm.set_df_property("variant_label", "read_only", dimensions.length ? 1 : 0);
 	}
@@ -81,7 +92,7 @@
 	function showVariantDimensions(frm, desk) {
 		var product = frm.doc && frm.doc.product_model;
 		if (!product) {
-			frm.set_df_property(VARIANT_TABLE, "description", translate(CHOOSE_PRODUCT));
+			describe(frm, translate(CHOOSE_PRODUCT));
 			return;
 		}
 		desk.call({

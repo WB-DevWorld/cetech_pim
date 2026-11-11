@@ -634,17 +634,22 @@ class TestVariantsReachTheStorePlan(PIMTestCase):
 		surface = make_surface("title_surface", "Title", instance.name, audiences=["retail"])
 		listing = make_listing(offer.name, surface.name, locale="en-GH", audiences=["retail"])
 		self.assertEqual(listing.listing_title, "Safety Boot - 42 - 1 pair")
+		self.assertEqual(listing.variant_label, "42")
 		revision = listing.editorial_revision
 
 		sku.variant_values[0].value_text = "43"
 		sku.save()
 		listing.reload()
 		self.assertEqual(listing.listing_title, "Safety Boot - 43 - 1 pair")
+		self.assertEqual(listing.variant_label, "43")
 		self.assertEqual(listing.editorial_revision, revision)
 
-		frappe.db.set_value("PIM Listing", listing.name, "listing_title", None, update_modified=False)
+		frappe.db.set_value(
+			"PIM Listing", listing.name, {"listing_title": None, "variant_label": None}, update_modified=False
+		)
 		modified = frappe.db.get_value("PIM Listing", listing.name, "modified")
 		execute()
+		self.assertEqual(frappe.db.get_value("PIM Listing", listing.name, "variant_label"), "43")
 		self.assertEqual(
 			frappe.db.get_value("PIM Listing", listing.name, "listing_title"), "Safety Boot - 43 - 1 pair"
 		)
@@ -655,6 +660,11 @@ class TestVariantsReachTheStorePlan(PIMTestCase):
 		plain_offer = make_offer("title-cable-yard", plain_sku.name, "1 yard", quantity=1)
 		plain_listing = make_listing(plain_offer.name, surface.name, locale="en-GH", audiences=["retail"])
 		self.assertEqual(plain_listing.listing_title, "Welding Cable - 1 yard")
+		self.assertIsNone(plain_listing.variant_label)
+		# The list shows what tells listings apart, and not the columns every row shares.
+		columns = [df.fieldname for df in frappe.get_meta("PIM Listing").fields if df.in_list_view]
+		self.assertEqual(columns[:3], ["listing_title", "variant_label", "sellable_offer"])
+		self.assertNotIn("locale", columns)
 
 
 def make_item_as_admin(code):

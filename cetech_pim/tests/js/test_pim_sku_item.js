@@ -174,3 +174,26 @@ test("no product yet asks for one, and a late answer for another product is igno
 	answer({ message: [{ attribute: "size", attribute_name: "Size" }] });
 	assert.equal(frm.properties["variant_values.description"], undefined);
 });
+
+test("the form redraws the hint under the variant table, not only its stored text", () => {
+	const drawn = [];
+	const frm = variantForm({ product_model: "paint" });
+	frm.get_field = function (fieldname) {
+		const grid = {
+			df: {},
+			set_grid_description() {
+				drawn.push([fieldname, grid.df.description]);
+			},
+		};
+		return { grid: grid };
+	};
+	api.showVariantDimensions(frm, {
+		call(options) {
+			options.callback({ message: [{ attribute: "size", attribute_name: "Size" }] });
+		},
+	});
+	assert.equal(drawn.length, 1);
+	assert.equal(drawn[0][0], "variant_values");
+	assert.match(drawn[0][1], /differ by: Size\./);
+	assert.equal(frm.properties["variant_values.description"], drawn[0][1]);
+});
