@@ -143,7 +143,7 @@ Open, put to Frank on 11 Nov. Each has a default that applies if he does not com
 | D7 | How a unit reads on the store | Use the short symbol from ERPNext's unit record when it is filled ("66 Nm", "18 V"), otherwise the unit's name ("66 Newton Meter"). Staff keep the symbols in ERPNext. Built at step 4. Default: as recommended. |
 | D8 | Who adds Items, Brands and units for the pilot | None of the three pilot roles can, and that stays so. Whoever holds ERPNext rights loads them once from the import files of step 8, before staff start. Default: as recommended; no new rights for PIM roles. |
 | D9 | Add step 3a, picture entry in one step | Yes: every product needs a picture and the Editor cannot find the route today. Default: add it after step 3. |
-| D10 | CI on the pilot branch | CI runs on pull requests and on `main` only. Open a draft pull request from `pilot/0.9` on `origin` at the first confirmed push so each later push is tested. It uses GitHub Actions minutes on a private repository. Default: open the draft pull request. |
+| D10 | CI on the pilot branch | Settled 11 Nov, Frank said yes: draft pull request 9 on `origin` (`pilot/0.9` into `main`) is open so each push is tested. It uses GitHub Actions minutes on a private repository. |
 
 ## Pilot inputs
 
@@ -170,3 +170,4 @@ Open, put to Frank on 11 Nov. Each has a default that applies if he does not com
   - Left on the laptop: stack `cetech-pilot09` running with the walk data; private env file at `C:\Users\Jane\CETECH-Private\pilot09\stack.env`. Noticed and not touched: `../Claude outputs/CETECH_pilot_logins_2026-11-11.txt` holds the three passwords inside the project folder, against rule 4; Frank to move it to a password manager.
   - Next: Frank's answers on D7–D10 and on pushing `pilot/0.9` to both remotes; then step 3.
   - Later the same day, on Frank's "Yes, push both": `pilot/0.9` pushed to `origin` and to `wbdevworld`, both at `56a1998`, no force, `origin` set as the tracking remote, active account switched back to `janelove-tech`. `main` is untouched on both (`e466915`). No CI run started, because CI runs on pull requests and `main` only; the draft pull request (D10) is not opened yet and waits for Frank's yes. This log line is a local commit that goes out with the next confirmed push.
+  - Then, on Frank's "Yes, open draft PR" (D10 settled): draft pull request 9 opened on `origin`, `pilot/0.9` into `main`, https://github.com/janelove-tech/cetech_pim/pull/9. It is not for merging before step 8. CI started on `56a1998`; its result was not in when this line was written, so read it at the start of the next session. No pull request on `WB-DevWorld`: one CI run per push is enough.
