@@ -7,6 +7,7 @@
  "field_order": [
   "naming_series",
   "product_model",
+  "variant_values",
   "variant_label",
   "enabled",
   "erp_section",
@@ -14,7 +15,8 @@
   "item_code",
   "item_name",
   "stock_uom",
-  "active_item_key"
+  "active_item_key",
+  "variant_key"
  ],
  "fields": [
   {
@@ -36,10 +38,18 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "variant_values",
+   "fieldtype": "Table",
+   "label": "Variant Values",
+   "options": "PIM Product Attribute Value",
+   "description": "What makes this item different from the other items of the same product, for example Volume 4 L and Colour Cream. One row for each variant dimension of the product's family. Two items of one product cannot have the same values."
+  },
+  {
    "fieldname": "variant_label",
    "fieldtype": "Data",
    "label": "Variant Label",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "Written from the variant values above when there are any, for example 4 L / Cream."
   },
   {
    "fieldname": "enabled",
@@ -96,6 +106,17 @@
    "hidden": 1,
    "no_copy": 1,
    "description": "The ERPNext Item while this SKU is enabled, otherwise SQL NULL. Unique, so the database refuses a second enabled SKU for one Item."
+  },
+  {
+   "fieldname": "variant_key",
+   "fieldtype": "Data",
+   "label": "Variant Key",
+   "read_only": 1,
+   "unique": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "length": 64,
+   "description": "A fingerprint of the product and this SKU's variant values while the SKU is enabled and has values, otherwise SQL NULL. Unique, so the database refuses the same combination twice on one product."
   }
  ],
  "index_web_pages_for_search": 0,

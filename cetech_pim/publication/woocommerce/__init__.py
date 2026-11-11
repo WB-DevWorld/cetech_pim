@@ -8,7 +8,9 @@ publication contract, and it is not a transport client.
 """
 
 ADAPTER_PROVIDER = "woocommerce"
-ADAPTER_CONTRACT = "1.0"
+# 1.1 (app 0.9.0): store text keeps units and option labels; a variable product gets one
+# selector for every variant dimension that differs between its items, not only the first.
+ADAPTER_CONTRACT = "1.1"
 CAPTURE_CONTRACT = "1.0"
 WOO_API = "wc/v3"
 SAFE_STATUS = "draft"

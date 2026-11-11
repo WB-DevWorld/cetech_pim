@@ -328,6 +328,21 @@ def _overwrite_derived_identity(doc, offer):
 	doc.sku = sku.name
 	doc.product_model = sku.product_model
 	doc.item_code = item_code
+	doc.listing_title = listing_title_for(sku.product_model, sku.name, offer)
+
+
+def listing_title_for(product_model, sku_name, offer):
+	"""What the listing is, in words: product, the item's variant, and the offer.
+
+	"Azar Paint - 4 L / Cream - 1 bucket" instead of four rows that all read "1 bucket".
+	"""
+	product_name = (
+		frappe.db.get_value("PIM Product Model", product_model, "product_name") if product_model else None
+	)
+	variant_label = frappe.db.get_value("PIM SKU", sku_name, "variant_label") if sku_name else None
+	offer_label = frappe.db.get_value("PIM Sellable Offer", offer.name, "display_label")
+	parts = [product_name or product_model, variant_label, offer_label]
+	return " - ".join(str(part).strip() for part in parts if part and str(part).strip())[:300]
 
 
 def _reject_duplicate_listing(doc):

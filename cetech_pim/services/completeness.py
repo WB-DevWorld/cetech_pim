@@ -39,6 +39,8 @@ class Requirement:
 	weight: int
 	is_satisfied: bool
 	missing_reason: str | None = None
+	# Where the answer is entered when it is not on the product itself, for example "variant_values".
+	fieldname: str | None = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,8 @@ class EvaluationContext:
 	media_placements: tuple = ()
 	media_assets: dict = field(default_factory=dict)
 	media_roles: dict = field(default_factory=dict)
+	sku_names: tuple = ()
+	sku_variant_rows: dict = field(default_factory=dict)
 
 
 _PROVIDERS = []
@@ -111,8 +115,10 @@ def build_context(product):
 	locales = required_locales()
 	from cetech_pim.services.content import load_localized_content
 	from cetech_pim.services.media import load_media_state, merged_media_requirements
+	from cetech_pim.services.variants import sku_variant_state
 
 	placements, assets, roles = load_media_state(product.name)
+	sku_names, sku_variant_rows = sku_variant_state(product.name)
 	return EvaluationContext(
 		family=family,
 		attributes=attributes,
@@ -122,6 +128,8 @@ def build_context(product):
 		media_placements=tuple(placements),
 		media_assets=assets,
 		media_roles=roles,
+		sku_names=sku_names,
+		sku_variant_rows=sku_variant_rows,
 	)
 
 
@@ -223,10 +231,13 @@ def family_attribute_requirements(product, context):
 		attribute = context.attributes.get(schema_row.attribute)
 		label = attribute.attribute_name if attribute else schema_row.attribute
 		data_type = attribute.data_type if attribute else None
-		satisfied = attribute_requirement_met(data_type, grouped.get(schema_row.attribute, []))
 		weight = int(getattr(schema_row, "weight", 0) or 1)
 		if weight < 1:
 			weight = 1
+		if int(getattr(schema_row, "variant_dimension", 0) or 0):
+			requirements.append(_variant_requirement(schema_row.attribute, label, data_type, weight, context))
+			continue
+		satisfied = attribute_requirement_met(data_type, grouped.get(schema_row.attribute, []))
 		requirements.append(
 			Requirement(
 				key=schema_row.attribute,
@@ -240,6 +251,42 @@ def family_attribute_requirements(product, context):
 			)
 		)
 	return requirements
+
+
+def _variant_requirement(attribute, label, data_type, weight, context):
+	"""A required variant dimension differs by item, so every enabled SKU must hold it.
+
+	A value typed on the product does not answer it: one Volume cannot be true
+	of every tin. With no enabled SKU there is nothing to hold the value yet.
+	"""
+	names = tuple(context.sku_names or ())
+	missing = [
+		name
+		for name in names
+		if not attribute_requirement_met(
+			data_type, (context.sku_variant_rows.get(name) or {}).get(attribute, [])
+		)
+	]
+	satisfied = bool(names) and not missing
+	reason = None
+	if not names:
+		reason = _(
+			"{0} differs by item and is entered on each SKU. This product has no enabled SKU yet."
+		).format(label)
+	elif missing:
+		shown = ", ".join(missing[:5])
+		if len(missing) > 5:
+			shown += _(" and {0} more").format(len(missing) - 5)
+		reason = _("{0} differs by item and is missing on: {1}").format(label, shown)
+	return Requirement(
+		key=attribute,
+		dimension=DIMENSION_TECHNICAL,
+		label=label,
+		weight=weight,
+		is_satisfied=satisfied,
+		missing_reason=reason,
+		fieldname="variant_values",
+	)
 
 
 def content_requirements(product, context):

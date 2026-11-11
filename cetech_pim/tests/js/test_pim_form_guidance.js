@@ -687,3 +687,14 @@ test("the listing form names a stale product approval as the reason preparation 
 	assert.match(lastIntro(other), /Local catalogue snapshot preparation is blocked\./);
 });
 
+test("the product form says which values are entered on each SKU instead", () => {
+	const html = api.renderMissing({
+		missing: [],
+		assessed: true,
+		family_attributes: 1,
+		variant_dimensions: ["Volume", "Colour"],
+	});
+	assert.match(html, /differ from item to item, so they are entered on each SKU and not here: Volume, Colour\./);
+	const none = api.renderMissing({ missing: [], assessed: true, family_attributes: 1, variant_dimensions: [] });
+	assert.doesNotMatch(none, /entered on each SKU/);
+});

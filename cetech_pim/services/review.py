@@ -374,11 +374,16 @@ def asset_source_is_material(doc):
 
 
 def sku_relationship_is_material(doc):
-	"""The SKU's ERP Item or product assignment. Fetched Item fields are not enrichment."""
+	"""The SKU's ERP Item, product assignment, or variant values. Fetched Item fields are not enrichment."""
 	previous = doc.get_doc_before_save()
 	if not previous:
 		return True
-	return previous.erp_item != doc.erp_item or previous.product_model != doc.product_model
+	if previous.erp_item != doc.erp_item or previous.product_model != doc.product_model:
+		return True
+	# Variant values are customer-facing: 4 L becoming 10 L needs a fresh approval.
+	from cetech_pim.services.variants import variant_signature
+
+	return variant_signature(previous) != variant_signature(doc)
 
 
 def offer_presentation_is_material(doc):

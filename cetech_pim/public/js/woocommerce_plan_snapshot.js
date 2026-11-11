@@ -256,6 +256,7 @@
 				fact("Topology", recordedText(doc.topology)),
 				fact("Participating listings", recordedList(profile && profile.participating_listings)),
 				fact("Variation count", recordedCount(plan && plan.variations)),
+				...variationRows(plan),
 				fact("Captured by", recordedText(doc.captured_by)),
 				fact("Captured on", recordedText(doc.captured_on)),
 			],
@@ -377,6 +378,32 @@
 		}
 		const text = String(value).trim();
 		return text ? text : "Not recorded";
+	}
+
+	// One line per variation: what the customer would choose, and the item behind it.
+	function variationLines(plan) {
+		if (!plan || !Array.isArray(plan.variations) || !plan.variations.length) {
+			return null;
+		}
+		return plan.variations.map(function (variation) {
+			const body = variation && isPlainObject(variation.document) ? variation.document : {};
+			const choices = Array.isArray(body.attributes)
+				? body.attributes
+						.filter(function (row) { return row && typeof row.name === "string"; })
+						.map(function (row) {
+							const option = typeof row.option === "string" && row.option.trim() ? row.option.trim() : "no value";
+							return row.name.trim() + ": " + option;
+						})
+						.join(", ")
+				: "";
+			const item = typeof body.sku === "string" && body.sku.trim() ? " (" + body.sku.trim() + ")" : "";
+			return (choices || "no choices recorded") + item;
+		});
+	}
+
+	function variationRows(plan) {
+		const lines = variationLines(plan);
+		return lines ? [fact("Variations", recordedList(lines))] : [];
 	}
 
 	function recordedList(value) {

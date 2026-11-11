@@ -123,6 +123,12 @@
 			});
 			parts.push("</ul>");
 		}
+		if (Array.isArray(message.variant_dimensions) && message.variant_dimensions.length) {
+			parts.push(renderLines([
+				translate("These differ from item to item, so they are entered on each SKU and not here:") + " " +
+				message.variant_dimensions.join(", ") + ".",
+			]));
+		}
 		if (message.assessed === false) parts.push(failed(SPEC_PARTIAL));
 		var help = renderLines([
 			"Changing the family does not remove specification rows already on this product. A new row can only use an enabled attribute from the selected family. Saving still rejects an attribute the family does not include.",

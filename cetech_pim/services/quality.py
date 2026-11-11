@@ -451,6 +451,7 @@ def evaluate_required_family_attributes(rule, product, context):
 				severity=rule.severity,
 				blocks_readiness=int(rule.blocks_readiness or 0),
 				attribute=requirement.key,
+				fieldname=requirement.fieldname,
 			)
 		)
 	return findings

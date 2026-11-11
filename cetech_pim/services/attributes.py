@@ -182,6 +182,31 @@ def attribute_requirement_met(data_type, rows):
 	return False
 
 
+def format_number(value):
+	"""A number as staff would write it: 4, 4.5, 0.25. No trailing zeros."""
+	if value is None or value == "":
+		return ""
+	number = float(value)
+	if number.is_integer():
+		return str(int(number))
+	return format(number, "f").rstrip("0").rstrip(".")
+
+
+def unit_text(uom):
+	"""How a unit reads next to a number: its ERPNext symbol when one is set, otherwise its name."""
+	if not uom:
+		return ""
+	symbol = None
+	if frappe.get_meta("UOM").has_field("symbol"):
+		symbol = frappe.db.get_value("UOM", uom, "symbol", cache=True)
+	return (symbol or "").strip() or str(uom)
+
+
+def format_measurement(value, uom):
+	"""A measurement as one piece of text, for example "4 L" or "66 Newton Meter"."""
+	return f"{format_number(value)} {unit_text(uom)}".strip()
+
+
 def inactive_field_is_blank(fieldname, value):
 	if fieldname in ZERO_DEFAULT_FIELDS:
 		return value in (None, 0, 0.0)
@@ -394,7 +419,7 @@ def _display_value(row, data_type, option):
 			return label or row.value_option
 		return row.value_option or ""
 	if data_type == "Measurement":
-		return f"{row.measurement_value} {row.measurement_uom}"
+		return format_measurement(row.measurement_value, row.measurement_uom)
 	if data_type == "Link":
 		return row.value_link_name or ""
 	if data_type == "URL":

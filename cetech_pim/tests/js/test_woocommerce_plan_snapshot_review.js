@@ -491,3 +491,37 @@ test("native hook registers the plan snapshot script that exists on disk", funct
 	assert.equal(fs.existsSync(path.join(APP_ROOT, match[1])), true);
 	assert.equal(fs.existsSync(path.join(APP_ROOT, match[2])), true);
 });
+
+test("the review names each variation by what the customer chooses", () => {
+	const services = harness();
+	const paint = plan({
+		variations: [
+			{
+				listing: "LIST-1",
+				document: {
+					sku: "PAINT-4-CREAM",
+					attributes: [
+						{ name: "Colour", option: "Cream" },
+						{ name: "Volume", option: "4 L" },
+					],
+				},
+			},
+			{
+				listing: "LIST-2",
+				document: { sku: "PAINT-10-GREY", attributes: [{ name: "Colour", option: "Grey" }, { name: "Volume", option: null }] },
+			},
+		],
+	});
+	const view = mount(
+		capture({ listings: ["LIST-1", "LIST-2"], plan: paint, doc: { name: "PIM-WPLAN-00009", topology: "Variable" } }),
+		services
+	);
+	assert.equal(valueFor(view.element, "Variation count"), "2");
+	assert.equal(
+		valueFor(view.element, "Variations"),
+		"Colour: Cream, Volume: 4 L (PAINT-4-CREAM)Colour: Grey, Volume: no value (PAINT-10-GREY)"
+	);
+
+	const single = mount(capture({ listings: ["LIST-1"] }), services);
+	assert.throws(() => valueFor(single.element, "Variations"), /Missing fact Variations/);
+});

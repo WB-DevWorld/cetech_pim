@@ -17,6 +17,9 @@ ITEM_SNAPSHOT_FIELDS = ("item_code", "item_name", "stock_uom")
 
 def validate_sku(doc):
 	_validate_product_model(doc)
+	from cetech_pim.services.variants import validate_variant_values
+
+	validate_variant_values(doc)
 	item = _read_item(doc.erp_item)
 	# Copy the operational identity onto the PIM row. This does not write the Item.
 	doc.item_code = item.item_code

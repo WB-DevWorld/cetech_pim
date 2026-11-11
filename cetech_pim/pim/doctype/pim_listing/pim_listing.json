@@ -7,6 +7,7 @@
  "field_order": [
   "pim_working_guidance",
   "naming_series",
+  "listing_title",
   "sellable_offer",
   "sales_surface",
   "locale",
@@ -51,6 +52,17 @@
    "default": "PIM-LIST-.#####",
    "reqd": 1,
    "set_only_once": 1
+  },
+  {
+   "fieldname": "listing_title",
+   "fieldtype": "Data",
+   "label": "Listing",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_global_search": 1,
+   "length": 300,
+   "description": "Written from the product name, the item's variant and the offer, so listings can be told apart."
   },
   {
    "fieldname": "sellable_offer",
@@ -348,7 +360,7 @@
  "description": "One sellable offer on one sales surface in one locale. Audiences are not a separate listing.",
  "autoname": "naming_series:",
  "naming_rule": "By \"Naming Series\" field",
- "title_field": "sellable_offer",
+ "title_field": "listing_title",
  "show_title_field_in_link": 1,
- "search_fields": "sellable_offer,sales_surface,locale,product_model,item_code"
+ "search_fields": "listing_title,sellable_offer,sales_surface,locale,product_model,item_code"
 }

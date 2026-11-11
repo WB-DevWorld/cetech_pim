@@ -187,41 +187,55 @@ def _variable(spec, payloads, warnings):
 		empty["blocking"] = blocking
 		return empty
 	varying, shared = _split_dimensions(payloads, dimensions)
-	axis = varying[0] if varying else dimensions[0]
+	# Every dimension that differs between the items is a selector. When none differs, the
+	# items are told apart by their offer labels under the first dimension's name, as before.
+	axes = varying if varying else [dimensions[0]]
 	use_labels = not varying
 	if use_labels:
 		warnings.append(
-			f"{axis['attribute_code']} does not vary on the product model. "
+			f"{axes[0]['attribute_code']} does not vary on the product model. "
 			"Variation options use each offer display label."
 		)
-	options = []
 	variations = []
 	blocking = []
 	seen = set()
 	skus = set()
 	for meta, payload in zip(snapshots_meta(spec), payloads, strict=True):
-		option = _axis_option(payload, axis, use_labels)
+		chosen = [_axis_option(payload, axis, use_labels) for axis in axes]
 		label = (payload.get("offer") or {}).get("display_label")
 		sku = (payload.get("erp_reference") or {}).get("item_code")
-		if not option:
+		missing = [axis for axis, option in zip(axes, chosen, strict=True) if not option]
+		combination = tuple(chosen)
+		if missing and use_labels:
 			blocking.append(
 				{
 					"dependency_type": "variation",
-					"code": axis["attribute_code"],
+					"code": axes[0]["attribute_code"],
 					"message": f"Listing {payload.get('listing', {}).get('listing')} has no variation option.",
 				}
 			)
-		elif option in seen:
+		elif missing:
+			for axis in missing:
+				blocking.append(
+					{
+						"dependency_type": "variation",
+						"code": axis["attribute_code"],
+						"message": (
+							f"Listing {payload.get('listing', {}).get('listing')} has no value for "
+							f"{axis['attribute_name']}. Enter it on the SKU."
+						),
+					}
+				)
+		elif combination in seen:
 			blocking.append(
 				{
 					"dependency_type": "variation",
-					"code": option,
+					"code": " / ".join(combination),
 					"message": "Variation attribute combination is not unique.",
 				}
 			)
 		else:
-			seen.add(option)
-			options.append(option)
+			seen.add(combination)
 		if sku in skus:
 			blocking.append(
 				{
@@ -236,7 +250,10 @@ def _variable(spec, payloads, warnings):
 		variations.append(
 			{
 				"document": {
-					"attributes": [{"name": axis["attribute_name"], "option": option}],
+					"attributes": [
+						{"name": axis["attribute_name"], "option": option}
+						for axis, option in zip(axes, chosen, strict=True)
+					],
 					"description": label,
 					"sku": sku,
 					"status": SAFE_STATUS,
@@ -246,23 +263,24 @@ def _variable(spec, payloads, warnings):
 				"snapshot": meta.get("name"),
 			}
 		)
-	options = sorted(set(options))
+	combinations = sorted(seen)
 	parent_payload = payloads[0]
 	taxonomy, tax_unresolved = _taxonomy(parent_payload, spec)
 	media, media_unresolved = _images(parent_payload, spec)
-	selector_codes = {axis["attribute_code"]}
+	selector_codes = {axis["attribute_code"] for axis in axes}
 	attributes = _specification_attributes(parent_payload, selector_codes)
-	attributes.append(
-		{
-			"name": axis["attribute_name"],
-			"options": options,
-			"position": len(attributes),
-			"variation": True,
-			"visible": True,
-		}
-	)
+	for index, axis in enumerate(axes):
+		attributes.append(
+			{
+				"name": axis["attribute_name"],
+				"options": sorted({combination[index] for combination in combinations}),
+				"position": len(attributes),
+				"variation": True,
+				"visible": True,
+			}
+		)
 	for dim in shared:
-		if dim["attribute_code"] == axis["attribute_code"]:
+		if dim["attribute_code"] in selector_codes:
 			continue
 		warnings.append(f"{dim['attribute_code']} is marked as a variant dimension but does not vary.")
 	parent_document = _copy_fields(parent_payload)
@@ -271,7 +289,13 @@ def _variable(spec, payloads, warnings):
 			"attributes": attributes,
 			"catalog_visibility": SAFE_VISIBILITY,
 			"categories": [row["category"] for row in taxonomy if row["resolved"]],
-			"default_attributes": [{"name": axis["attribute_name"], "option": options[0]}] if options else [],
+			# The first combination that really exists, so a gap is never the pre-selected choice.
+			"default_attributes": [
+				{"name": axis["attribute_name"], "option": combinations[0][index]}
+				for index, axis in enumerate(axes)
+			]
+			if combinations
+			else [],
 			"images": [row["image"] for row in media if row["image"]],
 			"status": SAFE_STATUS,
 			"type": "variable",
@@ -308,13 +332,23 @@ def _copy_fields(payload):
 
 
 def _specification_attributes(payload, selector_codes):
+	"""Visible specifications: the product's own values, then the item's variant values.
+
+	A variant value that is a selector is left out. One that every item shares,
+	or the only item's own value on a simple product, is shown as a specification.
+	"""
 	rows = []
-	for attribute in payload.get("attributes") or []:
-		if attribute.get("attribute_code") in selector_codes:
+	seen = set()
+	entries = list(payload.get("attributes") or [])
+	entries.extend((payload.get("variant") or {}).get("values") or [])
+	for attribute in entries:
+		code = attribute.get("attribute_code")
+		if code in selector_codes or code in seen:
 			continue
-		text = _option_text(attribute.get("value"), attribute.get("unit"))
+		text = _entry_text(attribute)
 		if text is None:
 			continue
+		seen.add(code)
 		rows.append(
 			{
 				"name": attribute.get("attribute_name"),
@@ -332,7 +366,9 @@ def _split_dimensions(payloads, dimensions):
 	shared = []
 	for dim in sorted(dimensions, key=lambda row: row.get("attribute_code") or ""):
 		texts = [_attribute_text(payload, dim["attribute_code"]) for payload in payloads]
-		if all(text is not None for text in texts) and len(set(texts)) > 1:
+		# A dimension varies as soon as two items differ. An item with no value for it is then
+		# reported as a blocker, not allowed to hide the dimension.
+		if len({text for text in texts if text is not None}) > 1:
 			varying.append(dim)
 		else:
 			shared.append(dim)
@@ -346,10 +382,23 @@ def _axis_option(payload, axis, use_labels):
 
 
 def _attribute_text(payload, code):
-	for attribute in payload.get("attributes") or []:
-		if attribute.get("attribute_code") == code:
-			return _option_text(attribute.get("value"), attribute.get("unit"))
+	"""The item's own value for a dimension. A 1.0 snapshot, or a product that still keeps
+	the value on the model, falls back to the product's attributes."""
+	for source in ((payload.get("variant") or {}).get("values") or [], payload.get("attributes") or []):
+		for attribute in source:
+			if attribute.get("attribute_code") == code:
+				return _entry_text(attribute)
 	return None
+
+
+def _entry_text(entry):
+	"""Store text for one attribute entry: the option's label, or the value with its unit."""
+	if not entry:
+		return None
+	label = entry.get("option_label")
+	if isinstance(label, str) and label.strip():
+		return label.strip()
+	return _option_text(entry.get("value"), entry.get("unit_symbol") or entry.get("unit"))
 
 
 def _option_text(value, unit=None):

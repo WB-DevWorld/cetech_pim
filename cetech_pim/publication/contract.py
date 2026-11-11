@@ -66,6 +66,7 @@ def _walk(listing_name, require_content):
 	_audience_codes(listing)
 	taxonomy = _taxonomy(product)
 	attributes = _attributes(product, family)
+	variant = _variant(sku, family)
 	media = _media(product.name)
 	logistics = _logistics(sku.name, offer.name)
 	erp_reference = _erp_reference(offer)
@@ -87,6 +88,7 @@ def _walk(listing_name, require_content):
 		"content": _content(content),
 		"taxonomy": taxonomy,
 		"attributes": attributes,
+		"variant": variant,
 		"media": media,
 		"logistics": logistics,
 		"erp_reference": erp_reference,
@@ -293,8 +295,50 @@ def _one_attribute(meta, row):
 		"data_type": meta.data_type,
 		"value": value,
 		"unit": unit,
+		"unit_symbol": _unit_symbol(unit),
 		"option_code": option_code,
+		"option_label": _option_label(row) if option_code else None,
 	}
+
+
+def _unit_symbol(unit):
+	"""The short form ERPNext keeps for a unit, such as L or V. None when it has none."""
+	if not unit or not frappe.get_meta("UOM").has_field("symbol"):
+		return None
+	symbol = frappe.db.get_value("UOM", unit, "symbol")
+	return (symbol or "").strip() or None
+
+
+def _option_label(row):
+	"""The words staff chose for a Select option. The code stays the stable identity."""
+	if not row.value_option:
+		return None
+	option = read_authorized("PIM Attribute Option", row.value_option)
+	label = (option.option_label or "").strip() if option else ""
+	return label or None
+
+
+def _variant(sku, family):
+	"""What makes this item different from the product's other items.
+
+	One typed entry for each of the family's variant dimensions the SKU has a
+	value for, in the family's order. A product without variants has an empty
+	list and whatever label was typed.
+	"""
+	rows = {row.attribute: row for row in sku.get("variant_values") or [] if row.attribute}
+	ordered = sorted(
+		(row for row in family.family_attributes or [] if row.attribute and int(row.variant_dimension or 0)),
+		key=lambda row: (int(row.sort_order or 0), row.attribute),
+	)
+	values = []
+	for schema in ordered:
+		row = rows.get(schema.attribute)
+		if not row:
+			continue
+		meta = read_authorized("PIM Attribute", schema.attribute)
+		if meta:
+			values.append(_one_attribute(meta, row))
+	return {"label": (sku.variant_label or "").strip() or None, "values": values}
 
 
 def _typed_value(data_type, row):

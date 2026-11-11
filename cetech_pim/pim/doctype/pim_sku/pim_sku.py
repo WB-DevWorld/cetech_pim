@@ -31,14 +31,23 @@ class PIMSKU(Document):
 		try:
 			return write(*args, **kwargs)
 		except (frappe.DuplicateEntryError, frappe.UniqueValidationError) as exc:
-			if "active_item_key" not in str(exc):
-				raise
-			# Frappe has already queued "Active Item Key must be unique"; staff should see one message.
-			frappe.clear_last_message()
-			frappe.throw(
-				_("ERPNext Item {0} is already linked to an active PIM SKU.").format(self.erp_item),
-				frappe.ValidationError,
-			)
+			text = str(exc)
+			if "active_item_key" in text:
+				# Frappe has already queued "Active Item Key must be unique"; staff should see one message.
+				frappe.clear_last_message()
+				frappe.throw(
+					_("ERPNext Item {0} is already linked to an active PIM SKU.").format(self.erp_item),
+					frappe.ValidationError,
+				)
+			if "variant_key" in text:
+				frappe.clear_last_message()
+				frappe.throw(
+					_(
+						"Another item of this product already has {0}. Two items of one product cannot have the same variant values."
+					).format(self.variant_label or _("these values")),
+					frappe.ValidationError,
+				)
+			raise
 
 	def on_update(self):
 		# Do not bump the product timestamp. The caller may still be saving it.

@@ -63,6 +63,9 @@ def family_attribute_query(doctype, txt, searchfield, start, page_len, filters):
 	names = []
 	seen = set()
 	for row in family.family_attributes or []:
+		# A variant dimension differs by item and is entered on each SKU, so it is not offered here.
+		if int(row.variant_dimension or 0):
+			continue
 		if row.attribute and row.attribute not in seen:
 			seen.add(row.attribute)
 			names.append(row.attribute)
@@ -114,9 +117,14 @@ def read_specification_guidance(product_family, value_rows=None):
 		grouped.setdefault(row["attribute"], []).append(row)
 	schema = []
 	answered = set()
+	variant_dimensions = []
 	for schema_row in family.family_attributes or []:
 		attribute = attributes.get(schema_row.attribute)
 		if not attribute:
+			continue
+		if int(schema_row.variant_dimension or 0):
+			# Asked of each SKU, not of the product. The product's own check reports a SKU that lacks it.
+			variant_dimensions.append(attribute.attribute_name or schema_row.attribute)
 			continue
 		data_type = attribute.data_type
 		schema.append(
@@ -135,6 +143,7 @@ def read_specification_guidance(product_family, value_rows=None):
 		"missing": assessment["missing"],
 		"assessed": assessment["assessed"],
 		"family_attributes": len(names),
+		"variant_dimensions": variant_dimensions,
 		"prefill": "deferred",
 		"reason": PREFILL_DEFERRED,
 	}

@@ -93,3 +93,84 @@ test("the SKU fields no longer ask Frappe to fetch from the Item", () => {
 		assert.equal(df.read_only, 1, fieldname);
 	}
 });
+
+function variantForm(doc) {
+	const queries = {};
+	const properties = {};
+	return {
+		doc: doc,
+		queries: queries,
+		properties: properties,
+		set_query(fieldname, tableOrFn, maybeFn) {
+			if (typeof tableOrFn === "function") queries[fieldname] = tableOrFn;
+			else queries[tableOrFn + "." + fieldname] = maybeFn;
+		},
+		set_df_property(fieldname, property, value) {
+			properties[fieldname + "." + property] = value;
+		},
+	};
+}
+
+test("a new variant row is offered only this product's variant dimensions", () => {
+	const frm = variantForm({ product_model: "paint" });
+	api.setVariantQueries(frm, { locals: { "PIM Product Attribute Value": { row1: { attribute: "colour" } } } });
+	assert.deepEqual(frm.queries["variant_values.attribute"]({ product_model: "paint" }), {
+		query: "cetech_pim.services.variants.variant_dimension_query",
+		filters: { product_model: "paint" },
+	});
+	assert.deepEqual(frm.queries["variant_values.value_option"]({}, "PIM Product Attribute Value", "row1"), {
+		filters: { attribute: "colour", enabled: 1 },
+	});
+});
+
+test("the form says what the product's items differ by, and locks the label", () => {
+	const frm = variantForm({ product_model: "paint" });
+	const calls = [];
+	api.showVariantDimensions(frm, {
+		call(options) {
+			calls.push(options);
+			options.callback({
+				message: [
+					{ attribute: "volume", attribute_name: "Volume" },
+					{ attribute: "colour", attribute_name: "Colour" },
+				],
+			});
+		},
+	});
+	assert.equal(calls[0].method, "cetech_pim.services.variants.read_variant_dimensions");
+	assert.deepEqual(calls[0].args, { product_model: "paint" });
+	assert.match(frm.properties["variant_values.description"], /differ by: Volume, Colour\./);
+	assert.equal(frm.properties["variant_label.read_only"], 1);
+});
+
+test("a family without variant dimensions says so and leaves the label to be typed", () => {
+	const frm = variantForm({ product_model: "cable" });
+	api.showVariantDimensions(frm, {
+		call(options) {
+			options.callback({ message: [] });
+		},
+	});
+	assert.equal(frm.properties["variant_values.description"], api.noDimensions);
+	assert.equal(frm.properties["variant_label.read_only"], 0);
+});
+
+test("no product yet asks for one, and a late answer for another product is ignored", () => {
+	const empty = variantForm({});
+	api.showVariantDimensions(empty, {
+		call() {
+			throw new Error("no call expected");
+		},
+	});
+	assert.match(empty.properties["variant_values.description"], /Choose the product first/);
+
+	const frm = variantForm({ product_model: "first" });
+	let answer;
+	api.showVariantDimensions(frm, {
+		call(options) {
+			answer = options.callback;
+		},
+	});
+	frm.doc.product_model = "second";
+	answer({ message: [{ attribute: "size", attribute_name: "Size" }] });
+	assert.equal(frm.properties["variant_values.description"], undefined);
+});

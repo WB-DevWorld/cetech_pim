@@ -73,7 +73,7 @@ def collect_references(rows):
 			name = _name(key)
 			if name:
 				refs["applications"].add(name)
-		elif key in ("active_sku", "sellable_offer"):
+		elif key in ("active_sku", "sellable_offer") or fieldname == "variant_values":
 			refs["needs_skus"] = True
 	return refs
 
@@ -133,6 +133,8 @@ def destination_for(row, context):
 		return _known_form(key, context, "categories", "PIM Category", "Open the category")
 	if fieldname == "applications":
 		return _known_form(key, context, "applications", "PIM Application", "Open the product use")
+	if fieldname == "variant_values":
+		return _sku_destination(context, empty_label="Add a SKU", list_label="Enter it on each SKU")
 	if fieldname == "manufacturer_model":
 		return _here("Enter the manufacturer model on this product")
 	if fieldname == "product_family":

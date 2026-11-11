@@ -100,7 +100,7 @@ class TestWooCommerceProvider(PIMTestCase):
 		second = preflight_woocommerce_plan(profile.name)
 		self.assertEqual(first["provider_document_hash"], second["provider_document_hash"])
 		self.assertEqual(first["adapter"]["adapter_contract"], ADAPTER_CONTRACT)
-		self.assertEqual(first["inputs"]["publication_contract"], "1.0")
+		self.assertEqual(first["inputs"]["publication_contract"], "1.1")
 		self.assertIn("adapter_contract", first["adapter"])
 		self.assertIn("publication_contract", first["inputs"])
 		document = first["simple_product"]["document"]
@@ -325,7 +325,7 @@ class TestWooCommerceProvider(PIMTestCase):
 		)
 		changed = dict(training)
 		spec = {
-			"adapter_contract": "1.1",
+			"adapter_contract": "0.9-another-adapter",
 			"topology": "Simple",
 			"profile": left.name,
 			"variant_dimensions": [],
