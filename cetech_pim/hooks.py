@@ -130,10 +130,14 @@ after_install = "cetech_pim.install.after_install"
 
 permission_query_conditions = {
 	"PIM WooCommerce Plan Snapshot": "cetech_pim.publication.woocommerce.plan_snapshots.get_permission_query_conditions",
+	# Deny-only, and only for a user with a PIM role and no role that reads Items.
+	"Item": "cetech_pim.permissions.item_query_conditions",
 }
 
 has_permission = {
 	"PIM WooCommerce Plan Snapshot": "cetech_pim.publication.woocommerce.plan_snapshots.has_permission",
+	# Deny-only, same users: Frappe accepts `print` in place of `read`, and ERPNext gives it to every desk user.
+	"Item": "cetech_pim.permissions.item_has_permission",
 }
 
 # Document Events

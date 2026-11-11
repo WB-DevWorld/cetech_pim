@@ -12,3 +12,4 @@ cetech_pim.patches.v0_5.backfill_editorial_defaults
 cetech_pim.patches.v0_6.backfill_outbound_mode
 cetech_pim.patches.v0_9.enqueue_family_attribute_health_refresh
 cetech_pim.patches.v0_9.backfill_listing_product_approval
+cetech_pim.patches.v0_9.backfill_sku_active_item_key

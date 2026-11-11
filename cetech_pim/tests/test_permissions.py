@@ -78,10 +78,14 @@ class TestPIMPermissions(PIMTestCase):
 		item_perm = frappe.db.get_value(
 			"Custom DocPerm",
 			{"parent": "Item", "role": "PIM Manager", "permlevel": 0, "if_owner": 0},
-			["read", "write", "create", "delete", "submit"],
+			["select", "read", "report", "print", "export", "write", "create", "delete", "submit"],
 			as_dict=True,
 		)
-		self.assertEqual(item_perm.read, 1)
+		self.assertEqual(item_perm.select, 1)
+		self.assertEqual(item_perm.read, 0)
+		self.assertEqual(item_perm.report, 0)
+		self.assertEqual(item_perm.print, 0)
+		self.assertEqual(item_perm.export, 0)
 		self.assertEqual(item_perm.write, 0)
 		self.assertEqual(item_perm.create, 0)
 		self.assertEqual(item_perm.delete, 0)

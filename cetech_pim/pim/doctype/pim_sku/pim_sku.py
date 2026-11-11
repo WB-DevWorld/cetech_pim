@@ -1,15 +1,44 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
+import frappe
+from frappe import _
 from frappe.model.document import Document
 
 from cetech_pim.services.health import refresh_product
-from cetech_pim.services.sku import validate_sku
+from cetech_pim.services.sku import copy_item_snapshot, validate_sku
 
 
 class PIMSKU(Document):
+	def _validate_links(self):
+		# Frappe checks links before `validate` runs. Until 0.8.2 the three Item fields used
+		# `fetch_from`, which replaced a submitted value at this point. Catalogue staff can no
+		# longer read Items, so the fetch is gone from the form and is done here instead.
+		copy_item_snapshot(self)
+		super()._validate_links()
+
 	def validate(self):
 		validate_sku(self)
+
+	def db_insert(self, *args, **kwargs):
+		self._one_active_sku_per_item(super().db_insert, *args, **kwargs)
+
+	def db_update(self, *args, **kwargs):
+		self._one_active_sku_per_item(super().db_update, *args, **kwargs)
+
+	def _one_active_sku_per_item(self, write, *args, **kwargs):
+		"""Turn the database's refusal of a second enabled SKU into the message staff already know."""
+		try:
+			return write(*args, **kwargs)
+		except (frappe.DuplicateEntryError, frappe.UniqueValidationError) as exc:
+			if "active_item_key" not in str(exc):
+				raise
+			# Frappe has already queued "Active Item Key must be unique"; staff should see one message.
+			frappe.clear_last_message()
+			frappe.throw(
+				_("ERPNext Item {0} is already linked to an active PIM SKU.").format(self.erp_item),
+				frappe.ValidationError,
+			)
 
 	def on_update(self):
 		# Do not bump the product timestamp. The caller may still be saving it.

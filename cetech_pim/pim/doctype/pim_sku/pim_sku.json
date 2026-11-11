@@ -13,7 +13,8 @@
   "erp_item",
   "item_code",
   "item_name",
-  "stock_uom"
+  "stock_uom",
+  "active_item_key"
  ],
  "fields": [
   {
@@ -61,23 +62,21 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Authoritative ERPNext Item. Saving this PIM SKU does not change the item's stock, price, or accounts."
+   "description": "Type part of the item code or name and pick the Item. Items are created in ERPNext, not here: if the Item is not offered, ask whoever looks after ERPNext Items to add it. Saving this PIM SKU does not change the item's stock, price, or accounts."
   },
   {
    "fieldname": "item_code",
    "fieldtype": "Data",
    "label": "Item Code",
-   "fetch_from": "erp_item.item_code",
    "read_only": 1,
    "in_list_view": 1,
-   "description": "Fetched from the ERPNext Item. Not an independently editable item code.",
+   "description": "Copied from the ERPNext Item. Not an independently editable item code.",
    "in_global_search": 1
   },
   {
    "fieldname": "item_name",
    "fieldtype": "Data",
    "label": "Item Name",
-   "fetch_from": "erp_item.item_name",
    "read_only": 1
   },
   {
@@ -85,9 +84,18 @@
    "fieldtype": "Link",
    "label": "Stock UOM",
    "options": "UOM",
-   "fetch_from": "erp_item.stock_uom",
    "read_only": 1,
-   "description": "Fetched from the ERPNext Item."
+   "description": "Copied from the ERPNext Item."
+  },
+  {
+   "fieldname": "active_item_key",
+   "fieldtype": "Data",
+   "label": "Active Item Key",
+   "read_only": 1,
+   "unique": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "The ERPNext Item while this SKU is enabled, otherwise SQL NULL. Unique, so the database refuses a second enabled SKU for one Item."
   }
  ],
  "index_web_pages_for_search": 0,

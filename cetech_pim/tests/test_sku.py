@@ -75,3 +75,54 @@ class TestPIMSKU(PIMTestCase):
 		replacement = make_sku(second.name, item.name, variant_label="Replacement")
 		self.assertEqual(replacement.erp_item, item.name)
 		self.assertTrue(replacement.enabled)
+
+	def test_active_item_key_follows_the_enabled_flag(self):
+		model = self._model()
+		item = make_item("PIM-KEY-001", stock_uom=default_uom())
+		sku = make_sku(model.name, item.name)
+		self.assertEqual(sku.active_item_key, item.name)
+		sku.enabled = 0
+		sku.save()
+		self.assertIsNone(frappe.db.get_value("PIM SKU", sku.name, "active_item_key"))
+		# Disabled SKUs for one Item can repeat; only one enabled SKU can hold the key.
+		second = make_sku(model.name, item.name, enabled=0)
+		self.assertIsNone(frappe.db.get_value("PIM SKU", second.name, "active_item_key"))
+		sku.enabled = 1
+		sku.save()
+		self.assertEqual(frappe.db.get_value("PIM SKU", sku.name, "active_item_key"), item.name)
+
+	def test_database_refuses_a_second_enabled_sku_when_the_app_check_is_passed(self):
+		"""Two saves racing past the application check: the unique key still stops the second."""
+		from unittest.mock import patch
+
+		model = self._model()
+		item = make_item("PIM-RACE-001", stock_uom=default_uom())
+		make_sku(model.name, item.name, variant_label="First")
+		with patch("cetech_pim.services.sku._reject_duplicate_active_mapping", lambda doc: None):
+			with self.assertRaises(frappe.ValidationError) as caught:
+				make_sku(model.name, item.name, variant_label="Second")
+		self.assertIn("already linked to an active PIM SKU", str(caught.exception))
+		self.assertEqual(frappe.db.count("PIM SKU", {"erp_item": item.name, "enabled": 1}), 1)
+
+	def test_backfill_patch_fills_the_key_and_names_a_conflict(self):
+		from cetech_pim.patches.v0_9.backfill_sku_active_item_key import execute
+
+		model = self._model()
+		item = make_item("PIM-FILL-001", stock_uom=default_uom())
+		other = make_item("PIM-FILL-002", stock_uom=default_uom())
+		enabled = make_sku(model.name, item.name)
+		disabled = make_sku(model.name, other.name, enabled=0)
+		frappe.db.sql("update `tabPIM SKU` set active_item_key = null")
+		execute()
+		self.assertEqual(frappe.db.get_value("PIM SKU", enabled.name, "active_item_key"), item.name)
+		self.assertIsNone(frappe.db.get_value("PIM SKU", disabled.name, "active_item_key"))
+		# A site that somehow holds two enabled SKUs on one Item is told which, and nothing is changed.
+		frappe.db.sql("update `tabPIM SKU` set active_item_key = null")
+		frappe.db.sql(
+			"update `tabPIM SKU` set enabled = 1, erp_item = %s where name = %s", (item.name, disabled.name)
+		)
+		with self.assertRaises(frappe.ValidationError) as caught:
+			execute()
+		self.assertIn(item.name, str(caught.exception))
+		self.assertIn(enabled.name, str(caught.exception))
+		self.assertIsNone(frappe.db.get_value("PIM SKU", enabled.name, "active_item_key"))

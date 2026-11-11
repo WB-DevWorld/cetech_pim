@@ -23,6 +23,76 @@ def validate_sku(doc):
 	doc.item_name = item.item_name
 	doc.stock_uom = item.stock_uom
 	_reject_duplicate_active_mapping(doc)
+	doc.active_item_key = active_item_key_for(doc.erp_item, doc.enabled)
+
+
+def copy_item_snapshot(doc):
+	"""Put the Item's own code, name, and stock unit on the SKU, if the Item exists.
+
+	The three fields are derived, never entered. The controller calls this before
+	Frappe checks links, so a typed or forged value is replaced and is not itself
+	validated. A missing Item is left for the link check and `validate_sku` to report.
+	"""
+	if not doc.erp_item:
+		return
+	item = frappe.db.get_value("Item", doc.erp_item, ITEM_SNAPSHOT_FIELDS, as_dict=True)
+	if not item:
+		return
+	for fieldname in ITEM_SNAPSHOT_FIELDS:
+		doc.set(fieldname, item.get(fieldname))
+
+
+def active_item_key_for(erp_item, enabled):
+	"""The Item while the SKU is enabled, otherwise NULL so disabled SKUs can repeat.
+
+	The column is unique. The check above gives the friendly message; this key makes
+	the database refuse the second row when two saves race past that check.
+	"""
+	if not erp_item or not int(enabled or 0):
+		return None
+	return erp_item
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def item_link_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Items for the SKU form's ERPNext Item box: the code and the name, nothing else.
+
+	Catalogue staff cannot list Items, so this lookup reads the two identifying
+	columns directly. It takes no filter and no sort from the caller, so it cannot
+	be used to ask a question about cost or price. An exact code is listed first,
+	which is how Frappe confirms a typed value.
+	"""
+	del doctype, searchfield, filters
+	if not frappe.has_permission("PIM SKU", "read"):
+		return []
+	text = (txt or "").strip()
+	return frappe.db.sql(
+		"""
+		select name, item_name
+		from `tabItem`
+		where name like %(like)s or item_name like %(like)s
+		order by (name = %(exact)s) desc, item_name asc, name asc
+		limit %(start)s, %(page_len)s
+		""",
+		{
+			"like": f"%{text}%",
+			"exact": text,
+			"start": int(start or 0),
+			"page_len": int(page_len or 20),
+		},
+	)
+
+
+@frappe.whitelist()
+def read_item_snapshot(erp_item=None):
+	"""Code, name, and stock unit of one Item, shown on the SKU form before it is saved."""
+	if not frappe.has_permission("PIM SKU", "read"):
+		frappe.throw(_("You cannot read PIM SKUs."), frappe.PermissionError)
+	if not erp_item:
+		return {}
+	row = frappe.db.get_value("Item", erp_item, ITEM_SNAPSHOT_FIELDS, as_dict=True)
+	return dict(row) if row else {}
 
 
 def _validate_product_model(doc):

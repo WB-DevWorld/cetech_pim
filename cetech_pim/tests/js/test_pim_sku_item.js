@@ -1,0 +1,95 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const path = require("path");
+
+const registered = {};
+global.frappe = {
+	ui: {
+		form: {
+			on(doctype, events) {
+				registered[doctype] = events;
+			},
+		},
+	},
+};
+
+const api = require("../../pim/doctype/pim_sku/pim_sku.js");
+const root = path.join(__dirname, "..", "..");
+
+function form(doc) {
+	const queries = {};
+	const refreshed = [];
+	return {
+		doc: doc,
+		queries: queries,
+		refreshed: refreshed,
+		set_query(fieldname, fn) {
+			queries[fieldname] = fn;
+		},
+		refresh_field(fieldname) {
+			refreshed.push(fieldname);
+		},
+	};
+}
+
+test("the Item box uses the PIM lookup and registers on the SKU form", () => {
+	assert.ok(registered["PIM SKU"].setup);
+	assert.ok(registered["PIM SKU"].erp_item);
+	const frm = form({});
+	registered["PIM SKU"].setup(frm);
+	assert.deepEqual(frm.queries.erp_item(), { query: "cetech_pim.services.sku.item_link_query" });
+});
+
+test("picking an Item shows its code, name and stock unit and asks for nothing else", () => {
+	const frm = form({ erp_item: "DRILL-1" });
+	const calls = [];
+	api.showItemSnapshot(frm, {
+		call(options) {
+			calls.push(options);
+			options.callback({ message: { item_code: "DRILL-1", item_name: "Drill", stock_uom: "Nos", valuation_rate: 9 } });
+		},
+	});
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].method, "cetech_pim.services.sku.read_item_snapshot");
+	assert.deepEqual(calls[0].args, { erp_item: "DRILL-1" });
+	assert.equal(frm.doc.item_code, "DRILL-1");
+	assert.equal(frm.doc.item_name, "Drill");
+	assert.equal(frm.doc.stock_uom, "Nos");
+	assert.equal(frm.doc.valuation_rate, undefined);
+	assert.deepEqual(frm.refreshed, ["item_code", "item_name", "stock_uom"]);
+});
+
+test("clearing the Item clears the three fields without a call", () => {
+	const frm = form({ erp_item: "", item_code: "OLD", item_name: "Old", stock_uom: "Nos" });
+	api.showItemSnapshot(frm, {
+		call() {
+			throw new Error("no call expected");
+		},
+	});
+	assert.equal(frm.doc.item_code, null);
+	assert.equal(frm.doc.item_name, null);
+	assert.equal(frm.doc.stock_uom, null);
+});
+
+test("an answer for an Item that is no longer chosen is ignored", () => {
+	const frm = form({ erp_item: "FIRST" });
+	let answer;
+	api.showItemSnapshot(frm, {
+		call(options) {
+			answer = options.callback;
+		},
+	});
+	frm.doc.erp_item = "SECOND";
+	answer({ message: { item_code: "FIRST", item_name: "First", stock_uom: "Nos" } });
+	assert.equal(frm.doc.item_code, undefined);
+});
+
+test("the SKU fields no longer ask Frappe to fetch from the Item", () => {
+	const meta = JSON.parse(fs.readFileSync(path.join(root, "pim", "doctype", "pim_sku", "pim_sku.json"), "utf8"));
+	for (const fieldname of api.snapshotFields) {
+		const df = meta.fields.find((row) => row.fieldname === fieldname);
+		assert.equal(df.fetch_from, undefined, fieldname);
+		assert.equal(df.read_only, 1, fieldname);
+	}
+});

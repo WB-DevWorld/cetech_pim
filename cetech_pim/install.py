@@ -4,16 +4,43 @@
 """Install-time roles, read access, and catalogue indexes.
 
 PIM roles do not receive stock, accounting, or payroll permissions.
-Read access on Item, Brand, and UOM lets catalogue users link those ERPNext
-masters. It does not grant stock or accounting transactions.
+Read access on Brand and UOM lets catalogue users link those ERPNext masters.
+Item is pick-only: a catalogue user can choose an Item in a link box and
+cannot open the Item or read its cost and price fields.
 """
 
 import frappe
 
 PIM_ROLES = ("PIM Viewer", "PIM Editor", "PIM Reviewer", "PIM Manager")
 
-# Read-only so a PIM user can select an Item, Brand, or UOM. Write stays off.
-READ_ONLY_ERP_DOCTYPES = ("Item", "Brand", "UOM", "Language", "File")
+# Read-only so a PIM user can select and open a Brand, UOM, Language, or File. Write stays off.
+READ_ONLY_ERP_DOCTYPES = ("Brand", "UOM", "Language", "File")
+
+# Pick-only. Frappe's `select` permission lets a link box search and name the record and
+# exposes only the name, title, and search fields. The Item form, list, and reports stay
+# closed, so `valuation_rate`, `standard_rate`, and every other Item field are not readable.
+PICK_ONLY_ERP_DOCTYPES = ("Item",)
+
+ERP_GRANTS = {
+	"read": ("select", "read", "report", "print"),
+	"pick": ("select",),
+}
+ERP_PERMISSION_TYPES = (
+	"select",
+	"read",
+	"report",
+	"print",
+	"write",
+	"create",
+	"delete",
+	"submit",
+	"cancel",
+	"amend",
+	"export",
+	"import",
+	"share",
+	"email",
+)
 
 # Composite indexes for catalogue filters. Frappe field `search_index` is
 # single-column, so these are created explicitly. See README for the rationale.
@@ -163,25 +190,27 @@ def ensure_roles():
 
 
 def ensure_catalogue_read_permissions():
-	"""Grant PIM roles read access to Item, Brand, and UOM.
+	"""Give PIM roles their access to the ERPNext masters the catalogue links to.
 
 	Frappe switches a DocType to custom permissions as soon as any Custom DocPerm
 	exists, so this uses ``add_permission``. That copies the standard ERPNext
-	rules first and then adds a read-only PIM rule. It does not grant stock,
-	pricing, or accounting permissions.
+	rules first and then adds the PIM rule. Every run sets each permission type
+	to its intended value, so a site that granted Item read in an earlier
+	version loses it on the next migrate. It does not grant stock, pricing, or
+	accounting permissions.
 	"""
 	from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
 	from frappe.permissions import add_permission, update_permission_property
 
 	perm_meta = frappe.get_meta("Custom DocPerm")
-	granted = ("read", "report", "print")
-	if perm_meta.has_field("select"):
-		granted = ("select", *granted)
-	denied = ("write", "create", "delete", "submit", "cancel", "amend", "export", "import", "share", "email")
+	plan = [(doctype, "read") for doctype in READ_ONLY_ERP_DOCTYPES]
+	plan += [(doctype, "pick") for doctype in PICK_ONLY_ERP_DOCTYPES]
 
-	for doctype in READ_ONLY_ERP_DOCTYPES:
+	for doctype, level in plan:
 		if not frappe.db.exists("DocType", doctype):
 			continue
+		granted = ERP_GRANTS[level]
+		first = "select" if perm_meta.has_field("select") else "read"
 		for role in PIM_ROLES:
 			exists = frappe.db.get_value(
 				"Custom DocPerm",
@@ -189,13 +218,12 @@ def ensure_catalogue_read_permissions():
 				"name",
 			)
 			if not exists:
-				add_permission(doctype, role, 0, "read")
-			for ptype in granted:
-				if perm_meta.has_field(ptype):
-					update_permission_property(doctype, role, 0, ptype, 1, validate=False)
-			for ptype in denied:
-				if perm_meta.has_field(ptype):
-					update_permission_property(doctype, role, 0, ptype, 0, validate=False)
+				add_permission(doctype, role, 0, first)
+			for ptype in ERP_PERMISSION_TYPES:
+				if not perm_meta.has_field(ptype):
+					continue
+				value = 1 if ptype in granted else 0
+				update_permission_property(doctype, role, 0, ptype, value, validate=False)
 		validate_permissions_for_doctype(doctype)
 	frappe.clear_cache()
 
