@@ -591,3 +591,99 @@ test("child-table removal ignores a response started before the row was removed"
 		};
 	}
 });
+
+test("a family with no attributes says so instead of claiming nothing is unanswered", () => {
+	const empty = api.renderMissing({ missing: [], assessed: true, family_attributes: 0 });
+	assert.match(empty, /This product family has no attributes yet/);
+	assert.match(empty, /Ask a PIM Manager/);
+	assert.doesNotMatch(empty, /No required family specification is unanswered/);
+
+	const optionalOnly = api.renderMissing({ missing: [], assessed: true, family_attributes: 2 });
+	assert.match(optionalOnly, /No required family specification is unanswered/);
+	assert.doesNotMatch(optionalOnly, /has no attributes yet/);
+
+	// An older server response without the count keeps the earlier sentence.
+	const legacy = api.renderMissing({ missing: [], assessed: true });
+	assert.match(legacy, /No required family specification is unanswered/);
+});
+
+function listingIndicator(doc) {
+	const settings = {};
+	const source = fs.readFileSync(
+		path.join(root, "pim", "doctype", "pim_listing", "pim_listing_list.js"),
+		"utf8"
+	);
+	const cint = (value) => parseInt(value, 10) || 0;
+	new Function("frappe", "cint", "__", source)({ listview_settings: settings }, cint, (text) => text);
+	assert.ok(settings["PIM Listing"].add_fields.includes("product_approval_current"));
+	return settings["PIM Listing"].get_indicator(doc);
+}
+
+test("an approved listing whose product needs approval again is not shown green", () => {
+	const stale = listingIndicator({
+		editorial_state: "Approved",
+		approval_current: 1,
+		product_approval_current: 0,
+		listing_readiness: "Ready",
+	});
+	assert.equal(stale[0], "Product approval stale");
+	assert.equal(stale[1], "orange");
+	assert.equal(stale[2], "approval_current,=,1|product_approval_current,=,0");
+
+	const current = listingIndicator({
+		editorial_state: "Approved",
+		approval_current: 1,
+		product_approval_current: 1,
+		listing_readiness: "Ready",
+	});
+	assert.deepEqual(current.slice(0, 2), ["Listing approved", "green"]);
+
+	// The listing's own stale approval is still reported first, in its own words.
+	const own = listingIndicator({
+		editorial_state: "Approved",
+		approval_current: 0,
+		product_approval_current: 0,
+		listing_readiness: "Ready",
+	});
+	assert.equal(own[0], "Approval Stale");
+
+	// A listing that is not approved yet says nothing about the product's approval.
+	const draft = listingIndicator({
+		editorial_state: "Draft",
+		approval_current: 0,
+		product_approval_current: 0,
+		listing_readiness: "Ready",
+	});
+	assert.equal(draft[0], "Listing checks passed");
+});
+
+test("the listing form names a stale product approval as the reason preparation is blocked", () => {
+	const facts = {
+		listing_readiness: "Ready",
+		listing_approval_current: true,
+		product_approval_current: false,
+		product_unreadable: false,
+		eligible: false,
+	};
+	assert.equal(api.productApprovalStale(facts), true);
+	const frm = productForm();
+	frm.doc = { name: "PIM-LIST-00009", editorial_state: "Approved" };
+	api.paintListing(frm, { lines: [] }, { facts: facts, lines: ["The product approval is missing or stale."] });
+	assert.match(lastIntro(frm), /Product approval stale: the product changed after it was approved/);
+	assert.match(lastIntro(frm), /until the product is approved again/);
+
+	// Not claimed when the product cannot be read, when the listing is not approved, or when all is well.
+	assert.equal(api.productApprovalStale(Object.assign({}, facts, { product_unreadable: true })), false);
+	assert.equal(api.productApprovalStale(Object.assign({}, facts, { listing_approval_current: false })), false);
+	assert.equal(api.productApprovalStale(Object.assign({}, facts, { product_approval_current: true })), false);
+	assert.equal(api.productApprovalStale(null), false);
+	const other = productForm();
+	other.doc = { name: "PIM-LIST-00010", editorial_state: "Draft" };
+	api.paintListing(other, { lines: [] }, {
+		facts: Object.assign({}, facts, { listing_approval_current: false }),
+		lines: ["This listing does not have a current approval."],
+	});
+	assert.doesNotMatch(lastIntro(other), /Product approval stale/);
+	assert.match(lastIntro(other), /Local catalogue snapshot preparation is blocked\./);
+});
+

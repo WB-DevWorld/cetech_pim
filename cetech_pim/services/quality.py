@@ -25,6 +25,7 @@ ISSUE_STATUSES = ("Open", "Resolved")
 
 BUILT_IN_RULES = (
 	"required_family_attribute_missing",
+	"family_without_attributes",
 	"missing_manufacturer_model",
 	"missing_active_sku",
 	"missing_active_sellable_offer",
@@ -210,6 +211,19 @@ def default_quality_rules():
 			"description": (
 				"Opens one blocking issue for each required family attribute that has no value. "
 				"False, 0, and 0.0 are values."
+			),
+		},
+		{
+			"rule_code": "family_without_attributes",
+			"rule_name": "Product Family Has No Attributes",
+			"scope": SCOPE_PRODUCT_MODEL,
+			"evaluator_key": "family_without_attributes",
+			"severity": "Warning",
+			"blocks_readiness": 0,
+			"sort_order": 15,
+			"description": (
+				"Warns when the product's family lists no attributes. Nothing is asked of the "
+				"product's specifications until a PIM Manager adds attributes to the family."
 			),
 		},
 		{
@@ -440,6 +454,27 @@ def evaluate_required_family_attributes(rule, product, context):
 			)
 		)
 	return findings
+
+
+def evaluate_family_without_attributes(rule, product, context):
+	del product
+	family = context.family
+	if not family:
+		return []
+	if any(row.attribute for row in family.family_attributes or []):
+		return []
+	return [
+		Finding(
+			rule=rule.name,
+			finding_key="family_attributes",
+			message=_(
+				"Product family {0} has no attributes yet, so no specification is checked for this product."
+			).format(family.family_name or family.name),
+			severity=rule.severity,
+			blocks_readiness=int(rule.blocks_readiness or 0),
+			fieldname="product_family",
+		)
+	]
 
 
 def evaluate_missing_manufacturer_model(rule, product, context):
@@ -729,6 +764,7 @@ def evaluate_listing_rule(rule, listing, context):
 
 
 register_evaluator("required_family_attribute_missing", evaluate_required_family_attributes)
+register_evaluator("family_without_attributes", evaluate_family_without_attributes)
 register_evaluator("missing_manufacturer_model", evaluate_missing_manufacturer_model)
 register_evaluator("missing_active_sku", evaluate_missing_active_sku)
 register_evaluator("missing_active_sellable_offer", evaluate_missing_active_sellable_offer)

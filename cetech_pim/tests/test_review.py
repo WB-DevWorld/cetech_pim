@@ -453,6 +453,77 @@ class TestPIMReview(PIMTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self._act(reviewed, "Approve", manager.name)
 
+	def test_listing_shows_when_its_product_approval_goes_stale(self):
+		editor, reviewer, manager = self._people("prodstale")
+		model, _sku, offer, _item = self._ready("prodstale_pump")
+		surface = self._surface("prodstale_pump")
+		listing = make_listing(offer.name, surface.name, audiences=["retail"])
+		self.assertEqual(listing.product_approval_current, 0)
+
+		self._approve(model, editor, reviewer, manager)
+		listing.reload()
+		self.assertEqual(listing.product_approval_current, 1)
+		listing = self._approve_listing(listing, editor, reviewer, manager)
+		self.assertEqual(listing.approval_current, 1)
+		self.assertEqual(listing.product_approval_current, 1)
+		modified = listing.modified
+		revision = listing.editorial_revision
+
+		# Customer copy belongs to the product revision: the product goes stale, the listing does not.
+		content = frappe.get_doc("PIM Localized Content", {"product_model": model.name, "locale": "en-GH"})
+		content.long_description = "A longer description written after approval."
+		content.save()
+		self.assertEqual(frappe.db.get_value("PIM Product Model", model.name, "approval_current"), 0)
+		listing.reload()
+		self.assertEqual(listing.editorial_state, "Approved")
+		self.assertEqual(listing.approval_current, 1)
+		self.assertEqual(listing.product_approval_current, 0)
+		self.assertEqual(listing.editorial_revision, revision)
+		self.assertEqual(listing.approved_revision, revision)
+		self.assertFalse(evaluate_publication_eligibility(listing.name).eligible)
+
+		# Approving the product again clears the flag without touching the listing's approval.
+		model.reload()
+		reopened = self._act(model, "Reopen", manager.name)
+		self._approve(reopened, editor, reviewer, manager)
+		listing.reload()
+		self.assertEqual(listing.product_approval_current, 1)
+		self.assertEqual(listing.approval_current, 1)
+		self.assertEqual(listing.editorial_revision, revision)
+		self.assertTrue(evaluate_publication_eligibility(listing.name).eligible)
+		self.assertTrue(modified)
+
+	def test_workflows_leave_the_list_status_to_the_app_indicators(self):
+		from cetech_pim.services.workflows import ensure_review_workflows
+
+		ensure_review_workflows()
+		for name in ("PIM Product Review", "PIM Listing Review"):
+			workflow = frappe.get_doc("Workflow", name)
+			self.assertEqual(workflow.override_status, 1)
+			self.assertEqual(workflow.is_active, 1)
+			self.assertEqual(workflow.workflow_state_field, "editorial_state")
+
+	def test_bumping_a_product_revision_marks_its_listings_without_a_listing_save(self):
+		editor, reviewer, manager = self._people("bumpflag")
+		model, _sku, offer, _item = self._ready("bumpflag_pump")
+		self._approve(model, editor, reviewer, manager)
+		surface = self._surface("bumpflag_pump")
+		listing = self._approve_listing(
+			make_listing(offer.name, surface.name, audiences=["retail"]), editor, reviewer, manager
+		)
+		self.assertEqual(listing.product_approval_current, 1)
+		modified = frappe.db.get_value("PIM Listing", listing.name, "modified")
+		bump_product_revision(model.name)
+		row = frappe.db.get_value(
+			"PIM Listing",
+			listing.name,
+			["product_approval_current", "approval_current", "modified"],
+			as_dict=True,
+		)
+		self.assertEqual(row.product_approval_current, 0)
+		self.assertEqual(row.approval_current, 1)
+		self.assertEqual(row.modified, modified)
+
 	def test_product_and_listing_workflows_do_not_invent_each_others_readiness(self):
 		editor, reviewer, manager = self._people("independent")
 		model, _sku, offer, _item = self._ready("independent")

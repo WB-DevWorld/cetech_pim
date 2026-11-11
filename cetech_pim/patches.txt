@@ -10,3 +10,5 @@ cetech_pim.patches.v0_3.enqueue_media_health_refresh
 cetech_pim.patches.v0_4.backfill_media_single_slot_keys
 cetech_pim.patches.v0_5.backfill_editorial_defaults
 cetech_pim.patches.v0_6.backfill_outbound_mode
+cetech_pim.patches.v0_9.enqueue_family_attribute_health_refresh
+cetech_pim.patches.v0_9.backfill_listing_product_approval

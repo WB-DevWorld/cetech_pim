@@ -27,6 +27,15 @@ def validate_family(doc):
 		if row.sort_order is not None and int(row.sort_order) < 0:
 			frappe.throw(_("Sort Order cannot be negative."), frappe.ValidationError)
 
+	if not seen:
+		# Saving is allowed: a manager may create the family first and add attributes next.
+		frappe.msgprint(
+			_(
+				"This family has no attributes yet. Products in it are not asked for any specification until you add some."
+			),
+			indicator="orange",
+			alert=True,
+		)
 	_reject_newly_assigned_disabled_attributes(doc, seen)
 	_reject_schema_removals_in_use(doc, seen)
 	from cetech_pim.services.media import validate_family_media_requirements

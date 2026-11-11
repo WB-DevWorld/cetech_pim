@@ -98,6 +98,7 @@ def apply_listing_review(doc):
 			doc.editorial_revision = int(previous.editorial_revision or 0) + 1
 		_apply_transition(doc, previous, kind="listing")
 	doc.approval_current = cached_listing_approval(doc)
+	doc.product_approval_current = stored_product_approval(doc.product_model)
 
 
 def cached_product_approval(doc):
@@ -115,6 +116,36 @@ def cached_listing_approval(doc):
 		doc.editorial_revision,
 		doc.approved_revision,
 		doc.listing_readiness,
+	)
+
+
+def stored_product_approval(product_model):
+	"""The product's saved approval flag, as its own list and form show it."""
+	if not product_model:
+		return 0
+	return int(frappe.db.get_value("PIM Product Model", product_model, "approval_current") or 0)
+
+
+def sync_listing_product_approval(product_model, flag=None):
+	"""Copy the product's approval flag onto its listings.
+
+	A listing keeps its own approval. This flag only lets the listing list and
+	form say that the product behind it needs approval again. It is a cache:
+	it does not change a revision, an approval, or ``modified``.
+	"""
+	if not product_model or not frappe.db.exists("DocType", "PIM Listing"):
+		return
+	if not frappe.db.has_column("PIM Listing", "product_approval_current"):
+		return
+	if flag is None:
+		flag = stored_product_approval(product_model)
+	frappe.db.sql(
+		"""
+		update `tabPIM Listing`
+		set product_approval_current = %s
+		where product_model = %s and ifnull(product_approval_current, 0) != %s
+		""",
+		(int(flag), product_model, int(flag)),
 	)
 
 
@@ -152,6 +183,7 @@ def bump_product_revision(name):
 		},
 		update_modified=False,
 	)
+	sync_listing_product_approval(name)
 
 
 def bump_products(names):

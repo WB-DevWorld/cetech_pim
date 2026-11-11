@@ -1,4 +1,5 @@
 frappe.listview_settings["PIM Product Model"] = {
+	add_fields: ["editorial_state", "approval_current", "base_publication_readiness"],
 	get_indicator(doc) {
 		if (doc.editorial_state === "Approved" && !cint(doc.approval_current)) {
 			return [__("Approval Stale"), "orange", "editorial_state,=,Approved|approval_current,=,0"];

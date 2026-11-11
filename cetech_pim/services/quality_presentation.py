@@ -137,6 +137,8 @@ def destination_for(row, context):
 		return _known_form(key, context, "applications", "PIM Application", "Open the product use")
 	if fieldname == "manufacturer_model":
 		return _here("Enter the manufacturer model on this product")
+	if fieldname == "product_family":
+		return _here("Ask a PIM Manager to add attributes to this family")
 	if row.get("attribute"):
 		return _here("Enter the specification on this product")
 	return _here("Review this on the product")

@@ -101,7 +101,11 @@ def _ensure_workflow(name, document_type, transitions):
 		doc.workflow_name = name
 	doc.document_type = document_type
 	doc.is_active = 1
-	doc.override_status = 0
+	# "Don't Override Status": the list Status column and the form header use the app's own
+	# indicators (Approval Stale, Product approval stale, Listing approved). With 0, Frappe
+	# shows the workflow state there and never calls those indicators. The Editorial State
+	# column still shows the workflow state.
+	doc.override_status = 1
 	doc.send_email_alert = 0
 	if doc.meta.has_field("enable_action_confirmation"):
 		doc.enable_action_confirmation = 0

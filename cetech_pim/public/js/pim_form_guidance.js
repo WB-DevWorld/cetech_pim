@@ -48,6 +48,10 @@
 		"Specification guidance could not be loaded. Values already on the form stay here. This does not say that every required specification is answered.";
 	var SPEC_PARTIAL =
 		"Some specification definitions could not be read. This does not say that every required specification was assessed.";
+	var EMPTY_FAMILY =
+		"This product family has no attributes yet, so there is no specification to enter and none is checked. Ask a PIM Manager to add attributes to the family.";
+	var PRODUCT_STALE =
+		"Product approval stale: the product changed after it was approved. Local catalogue snapshot preparation is blocked until the product is approved again.";
 	var REVIEW_FAILED =
 		"Review guidance could not be loaded. Values already on the form stay here.";
 
@@ -105,7 +109,9 @@
 		var missing = message && message.missing;
 		if (!Array.isArray(missing)) return failed(SPEC_FAILED);
 		var parts = [];
-		if (!missing.length && message.assessed !== false) {
+		if (message.family_attributes === 0) {
+			parts.push(renderLines([EMPTY_FAMILY]));
+		} else if (!missing.length && message.assessed !== false) {
 			parts.push(renderLines(["No required family specification is unanswered. Catalogue readiness and editorial approval are separate."]));
 		} else if (missing.length) {
 			parts.push(renderLines(["Required specifications still unanswered:"]));
@@ -224,6 +230,12 @@
 		if (!writePanel(frm, WORKING_FIELD, html)) frm.set_intro(html, "white");
 	}
 
+	// The listing's own approval is current and only the product behind it needs approval again.
+	function productApprovalStale(facts) {
+		return !!facts && facts.listing_approval_current === true &&
+			facts.product_unreadable !== true && facts.product_approval_current === false;
+	}
+
 	function paintListing(frm, review, status) {
 		var html = renderReview(review, frm);
 		if (status && status.error) html += failed("Listing checks could not be loaded. No current readiness claim is available.");
@@ -233,6 +245,7 @@
 					translate("Saved listing readiness:") + " " + translate(status.facts.listing_readiness || "Not Ready") + ". " +
 					translate(status.facts.eligible ?
 						"Local catalogue snapshot checks are satisfied; action permissions still apply." :
+						productApprovalStale(status.facts) ? PRODUCT_STALE :
 						"Local catalogue snapshot preparation is blocked."),
 				]);
 			}
@@ -489,6 +502,7 @@
 		specificationField: SPEC_FIELD,
 		renderLines: renderLines,
 		renderMissing: renderMissing,
+		productApprovalStale: productApprovalStale,
 		valueRows: valueRows,
 		scheduleProduct: scheduleProduct,
 		attachProduct: attachProduct,

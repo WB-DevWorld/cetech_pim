@@ -13,6 +13,7 @@
   "enabled",
   "editorial_state",
   "approval_current",
+  "product_approval_current",
   "audiences_section",
   "listing_audiences",
   "review_record_section",
@@ -113,6 +114,15 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Whether this listing's own approval still matches its revision and listing checks. It does not speak for the product."
+  },
+  {
+   "fieldname": "product_approval_current",
+   "fieldtype": "Check",
+   "label": "Product Approval Current",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0",
+   "description": "Whether the product's own approval is current. When it is not, this listing cannot be prepared, even if the listing's approval is current."
   },
   {
    "fieldname": "audiences_section",

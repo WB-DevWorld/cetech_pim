@@ -134,6 +134,7 @@ def read_specification_guidance(product_family, value_rows=None):
 	return {
 		"missing": assessment["missing"],
 		"assessed": assessment["assessed"],
+		"family_attributes": len(names),
 		"prefill": "deferred",
 		"reason": PREFILL_DEFERRED,
 	}

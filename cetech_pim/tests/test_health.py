@@ -459,6 +459,48 @@ class TestPIMHealth(PIMTestCase):
 		self.assertEqual(model.base_publication_readiness, "Ready")
 		self.assertFalse(self._open_issue(model.name, "required_family_attribute_missing", horsepower.name))
 
+	def test_family_without_attributes_warns_and_does_not_block(self):
+		family = make_family("bare_family", "Bare Family", [])
+		model = make_model("bare_product", "Bare Product", family.name, manufacturer_model="BARE-1")
+		rows = self._issues(model.name, "family_without_attributes", status="Open")
+		self.assertEqual(len(rows), 1)
+		self.assertEqual(rows[0].finding_key, "family_attributes")
+		self.assertEqual(rows[0].severity, "Warning")
+		self.assertEqual(rows[0].blocks_readiness, 0)
+		self.assertIn("Bare Family", rows[0].message)
+		self.assertIn("no attributes", rows[0].message)
+		# The warning never makes an unfinished product ready, and never blocks a finished one.
+		self.assertEqual(model.base_publication_readiness, "Not Ready")
+		make_catalogue_complete(model)
+		model.reload()
+		self.assertEqual(model.blocking_quality_issue_count, 0)
+		self.assertEqual(model.base_publication_readiness, "Ready")
+		self.assertEqual(len(self._issues(model.name, "family_without_attributes", status="Open")), 1)
+
+	def test_family_without_attributes_warning_clears_when_an_attribute_is_added(self):
+		group = make_group("bare_group", "Bare")
+		colour = make_attribute("bare_colour", "Colour", group.name, "Text")
+		family = make_family("bare_then_filled", "Bare Then Filled", [])
+		model = make_model("bare_then_filled_product", "Bare Then Filled Product", family.name)
+		self.assertEqual(len(self._issues(model.name, "family_without_attributes", status="Open")), 1)
+		family.append("family_attributes", {"attribute": colour.name, "required": 0, "sort_order": 1})
+		family.save()
+		self.assertEqual(self._issues(model.name, "family_without_attributes", status="Open"), [])
+		other = make_family("has_attribute", "Has Attribute", [{"attribute": colour.name, "required": 0}])
+		quiet = make_model("has_attribute_product", "Has Attribute Product", other.name)
+		self.assertEqual(self._issues(quiet.name, "family_without_attributes"), [])
+
+	def test_specification_guidance_reports_how_many_attributes_the_family_has(self):
+		from cetech_pim.services.form_guidance import read_specification_guidance
+
+		group = make_group("count_group", "Count")
+		colour = make_attribute("count_colour", "Colour", group.name, "Text")
+		bare = make_family("count_bare", "Count Bare", [])
+		filled = make_family("count_filled", "Count Filled", [{"attribute": colour.name, "required": 0}])
+		self.assertEqual(read_specification_guidance(bare.name)["family_attributes"], 0)
+		self.assertEqual(read_specification_guidance(bare.name)["missing"], [])
+		self.assertEqual(read_specification_guidance(filled.name)["family_attributes"], 1)
+
 	def test_unregistered_evaluator_is_rejected(self):
 		source = inspect.getsource(quality)
 		self.assertNotIn("eval(", source)

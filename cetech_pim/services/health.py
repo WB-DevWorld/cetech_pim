@@ -226,5 +226,7 @@ def _refresh_related_listings(product_model):
 	if not product_model or not frappe.db.exists("DocType", "PIM Listing"):
 		return
 	from cetech_pim.services.listings import refresh_product_listings
+	from cetech_pim.services.review import sync_listing_product_approval
 
 	refresh_product_listings(product_model)
+	sync_listing_product_approval(product_model)
