@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a, 4 and 5 are done on branch `pilot/0.9`. Steps 0 to 4 are on both remotes. Step 5 is committed locally and waits for Frank's yes to push. Next is step 6, packs. Left after that: 7 approval, 8 pilot data and guide, 9 practice site. The GitHub check has not passed since the step 3 push; see "Step 5 results".
+Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a, 4 and 5 are done on branch `pilot/0.9`. Steps 0 to 4 are on both remotes. Step 5 went to both remotes the same night. Next is step 6, packs. Left after that: 7 approval, 8 pilot data and guide, 9 practice site. The GitHub check has not passed since the step 3 push; see "Step 5 results".
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -261,3 +261,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - The simultaneous-save tests commit to the test database and clean up after themselves. The first versions left quality findings behind for a deleted test product, which broke a later test; found in the full run, fixed, leftovers removed.
   - Could not run: the GitHub check on step 5 (not pushed); the changed CI package step (it only runs on GitHub).
   - Next: Frank's yes to push; read the check; then step 6, packs.
+  - Frank said "Yes, push both" for step 5 the same night. This line went out in that push, so both remotes and the laptop hold the same commits. It is the first run of the changed CI package step: read its result before starting step 6. If it stops there again, the step now prints the runner's resolver settings; use them, and consider taking the database client from the MariaDB image instead of Ubuntu's servers.
