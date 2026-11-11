@@ -2,9 +2,20 @@
 
 ## Unreleased
 
-### 0.9.0 pilot — in progress on branch `pilot/0.9`
+## 0.9.0 — 2026-11-11 (pilot)
 
-Small fixes found while three test logins (Editor, Reviewer, Manager) walked real products to an approved listing. Nothing here publishes or sends.
+The pilot build. Three logins (Editor, Reviewer, Manager) take a real product from nothing to an approved listing and a store plan without a developer beside them. Nothing here publishes or sends, and the PIM still never writes an ERPNext Item, stock, price or ledger record. Built on branch `pilot/0.9` in the steps below.
+
+Upgrading from 0.8.2: `bench migrate` runs eleven small patches. Every PIM SKU receives a permanent code and every offer a Store SKU; listings get titles; snapshots and plans made before are out of date and are prepared again; PIM roles lose read access to ERPNext Items and keep the right to pick one. A product in a family that requires a variant dimension turns Not Ready until each of its SKUs has its values, once the queued catalogue re-check has run. Checked on a site seeded at 0.8.2 and migrated in one step (`dev/laptop/upgrade_check/`).
+
+Pilot data and guide (plan step 8).
+
+- The five setup records (PIM Attribute Group, PIM Attribute, PIM Attribute Option, PIM Product Family, PIM Category) can be loaded with Frappe's Data Import. Products, SKUs, offers and listings cannot.
+- `dev/pilot/build_import_files.py` turns a product file and a setup proposal into numbered CSV files for ERPNext (units, item groups, brands, Items) and the PIM (attribute groups, attributes, options, families, categories). `dev/pilot/load_import_files.sh` loads them in order with `bench data-import`; loading twice changes nothing. No price, cost or stock is in the files.
+- `docs/PILOT_STAFF_GUIDE.md`: two pages for the Editor, the Reviewer and the Manager.
+- The laptop stack has a second address for a fresh rehearsal site. A rehearsal on it took three real products from an empty site to approved listings and plans.
+
+Small fixes found while three test logins walked real products to an approved listing (plan steps 1 and 2).
 
 - Store text keeps the unit of a measurement. A specification or variation option built from a measurement reads `18 V` or `4.5 Litre` instead of `18` or `4.500000`. The unit is the ERPNext UOM name already stored in the snapshot, so the publication contract stays `1.0`. A plan captured before this change reports as not current when it is checked.
 - A product in a family that lists no attributes gets a non-blocking warning, `family_without_attributes`. The product form says the family has no attributes and whom to ask, where it used to say that no required specification is unanswered. Saving a family with no attributes shows a notice. One patch seeds the rule and queues a catalogue rebuild.

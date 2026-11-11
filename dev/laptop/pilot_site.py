@@ -15,7 +15,7 @@ import sys
 import frappe
 
 SITE = os.environ.get("PILOT_SITE", "pilot.localhost")
-LOCAL_SITES = ("pilot.localhost", "test_site")
+LOCAL_SITES = ("pilot.localhost", "rehearsal.localhost", "test_site")
 
 PILOT_USERS = (
 	("PILOT_EDITOR_PASSWORD", "pilot.editor@cetech-pilot.test", "Editor", "PIM Editor"),

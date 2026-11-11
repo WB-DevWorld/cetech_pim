@@ -61,6 +61,32 @@ docker compose --env-file <private>/stack.env -f dev/laptop/compose.yml exec -w 
 
 Set the three variables in your shell first. Each login gets exactly one PIM role, and the welcome email is off.
 
+## A fresh site for a rehearsal
+
+`frontend-rehearsal` is a second address, http://localhost:8091, onto a site called `rehearsal.localhost`. The site is not created by the stack. Create it when a clean install is wanted, inside the backend container:
+
+```bash
+bench new-site rehearsal.localhost --db-root-password "$DB_ROOT_PASSWORD" --admin-password "$ADMIN_PASSWORD" --mariadb-user-host-login-scope=%
+```
+
+```bash
+bench --site rehearsal.localhost install-app erpnext
+```
+
+```bash
+bench --site rehearsal.localhost install-app cetech_pim
+```
+
+Then finish the ERPNext setup and create the logins with `pilot_site.py`, with `PILOT_SITE=rehearsal.localhost` in the environment, load the setup data (`dev/pilot/README.md`), and run `dev/walk/steps/30_rehearsal.js` with `PILOT_BASE=http://localhost:8091`. To start again, drop the site with `bench drop-site rehearsal.localhost`.
+
+## Upgrade check from 0.8.2
+
+`upgrade_check/` holds two scripts for proving that a site on 0.8.2 upgrades in one step.
+
+1. Put the 0.8.2 code in a scratch folder: `git archive main | tar -x -C <scratch>/cetech_pim_082`.
+2. Start a one-off container from the laptop image on the stack's network, with the sites volume and with that folder mounted over `apps/cetech_pim`. In it, create `upgrade082.localhost`, install ERPNext and the app, and run `seed_082.py` from the `sites` folder.
+3. In the normal backend container, which has the current code: `bench --site upgrade082.localhost migrate`, then run `verify_upgrade.py` from the `sites` folder. It prints one line per check and ends with ALL CHECKS PASSED.
+
 ## Stop, and start over
 
 ```bash

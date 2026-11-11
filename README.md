@@ -438,6 +438,15 @@ Global requirements live on PIM Settings. Install and the 0.4.0 patch each offer
 
 Up to 0.8.2 a picture took three records made by hand: attach the file somewhere, create a Media Asset and pick the file by its record id, then create a Product Media placement. On `pilot/0.9` a saved product has a Pictures menu with Add main picture and Add another picture. The upload attaches the file to the product, and `cetech_pim.services.media.add_product_picture` creates the Media Asset and the placement in one transaction under the caller's permissions. It accepts only a JPG, PNG, WebP, or GIF file attached to that same product, uses the roles `primary_image` and `alternate_image`, and names the asset from the product code (`drill_main`, `drill_picture`, `drill_picture_2`). The Media Asset and Product Media forms are unchanged and remain the route for every other kind and role.
 
+## Loading setup data for a pilot (0.9.0)
+
+Staff enter products. The records a product needs before that are loaded once from files, by someone with System Manager rights:
+
+- ERPNext: units ERPNext does not ship, item groups, brands, Items.
+- PIM: attribute groups, attributes, options, families, categories. These five DocTypes have `allow_import` on; no other PIM DocType has.
+
+`dev/pilot/build_import_files.py <products.json> <proposal.json> <folder>` writes one CSV for each, numbered in loading order, with field names as column names. `dev/pilot/load_import_files.sh <site> <folder>` loads them with `bench data-import` as "Insert or Update". The same files can be loaded by hand in Desk > Data Import. The files hold no price, cost or stock, and no PIM product. `dev/pilot/README.md` has the details. The guide for staff is `docs/PILOT_STAFF_GUIDE.md`.
+
 ## Identity (pilot/0.9)
 
 Each PIM SKU has a permanent code issued by the PIM, `CT-` plus six digits (`cetech_pim.services.sku_codes`). The ERPNext Item is still created in ERPNext and linked on the SKU. The PIM does not create or rename Items, and the Item code is still what ERPNext uses for stock and price.

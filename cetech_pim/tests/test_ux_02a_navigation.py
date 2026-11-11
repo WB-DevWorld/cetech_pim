@@ -184,6 +184,25 @@ class TestNavigationMetadata(unittest.TestCase):
 		for name in ("PIM SKU Logistics", "PIM Offer Logistics"):
 			self.assertNotIn(name, linked)
 
+	def test_only_the_setup_records_can_be_loaded_with_data_import(self):
+		"""Attributes, families and categories can be loaded from files. Products cannot:
+		entering them is the catalogue work itself, with its checks and its review."""
+		importable = set()
+		for path in sorted((ROOT / "pim" / "doctype").glob("*/*.json")):
+			meta = json.loads(path.read_text(encoding="utf-8"))
+			if meta.get("doctype") == "DocType" and int(meta.get("allow_import") or 0):
+				importable.add(meta["name"])
+		self.assertEqual(
+			importable,
+			{
+				"PIM Attribute Group",
+				"PIM Attribute",
+				"PIM Attribute Option",
+				"PIM Product Family",
+				"PIM Category",
+			},
+		)
+
 	def test_workspace_landing_prioritises_daily_work(self):
 		workspace = load("pim/workspace/product_information_management/product_information_management.json")
 		labels = [row["label"] for row in workspace["links"]]

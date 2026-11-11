@@ -1,0 +1,71 @@
+# CETECH PIM pilot: guide for staff
+
+For the Editor, the Reviewer and the Manager. Version 0.9.0. Two pages.
+
+## What this is
+
+The PIM is where a product gets its name, text, pictures, specifications and the ways it is sold, and where that work is checked and approved. It does not hold prices or stock; those stay in ERPNext. Nothing you do here changes the web store. The pilot ends at an approved listing and a plan the Manager can read.
+
+## Words
+
+| Word | Meaning | Example |
+| --- | --- | --- |
+| Product | What the customer sees as one thing | Azar Vinyl Matt Emulsion Paint |
+| Item (SKU) | One thing on the shelf, linked to an ERPNext Item | the 4 litre bucket in Cream |
+| PIM code | The item's permanent code, given by the PIM | CT-000012 |
+| Offer | One way an item is sold | 1 piece, Box of 200 |
+| Store SKU | The code the store will use for an offer | CT-000012, CT-000012-BX200 |
+| Listing | An offer shown on a sales channel, in one language | Box of 200 on the web store |
+
+## Before anyone starts
+
+The Items, brands and units must already be in ERPNext, and the families, attributes and categories in the PIM. They are loaded once from the import files. If something you need is not offered in a box (an Item, a brand, a unit, a family), you cannot add it yourself: ask the Manager, who asks whoever looks after ERPNext.
+
+## Editor: enter one product
+
+Use the menu on the left, under Daily.
+
+1. **Product Model > Add.** Give a code (small letters and underscores, such as `bronze_wood_screw_4x70`), the name, the family, the brand if there is one, and the category. Save.
+2. **Specifications.** In the table on the product, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the right unit. The form accepts any unit, so check it.
+3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step.
+4. **Localized Content > Add.** Title, short description and long description, in English (en-GH).
+5. **SKU > Add**, once for each item. Pick the product and the ERPNext Item (type part of its code). If the form says items of this product differ by something, such as Size and Colour, add one row for each in Variant Values. Save. The item now shows its PIM code.
+6. **Sellable Offer > Add**, once for each way the item is sold. One piece: quantity 1. A pack: the quantity in it, and a Pack Unit such as Box. Save, and read the Store SKU it was given.
+7. **Listing > Add**, once for each offer. Choose the offer, the sales surface, the language and the audience.
+8. **Send it for review.** On the product: Actions > Begin Enrichment, then Actions > Submit for Review. Then the same on each listing.
+
+The panel at the top of the product tells you what is still missing. You can only submit when it says the product is ready.
+
+## Reviewer: check and pass it on
+
+Home shows how many products and listings are ready for review. Click a number to open the list. Open each record and read it as a customer would. Then use **Actions > Mark Reviewed**, or **Actions > Request Changes** to send it back to the Editor with the reason.
+
+## Manager: approve and look at the plan
+
+1. Home shows what is waiting for approval. Approve the product first, then its listings: **Actions > Approve**.
+2. On each approved listing: **Local preparation > Prepare**.
+3. Under Channels, open **WooCommerce Publication Profile > Add**. Choose the product and its listings. Topology is Simple for one listing, Variable for several.
+4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero.
+
+Nothing is sent anywhere by any of these steps.
+
+## When something stops you
+
+| What you see | What it means and what to do |
+| --- | --- |
+| The product is "Not Ready" | Read the list under it. Each line names what is missing and where to enter it. |
+| "ERPNext Item ... is already linked" | That Item already has a SKU. Find it by typing the Item code in the SKU list. |
+| "Another item of this product already has ..." | Two items of one product cannot have the same values. Correct one of them. |
+| The Store SKU, quantity or pack unit will not change | A listing of that offer was approved, so its Store SKU is fixed. Create a new offer for the different pack and disable the old one. |
+| "You sent this for review yourself ..." | The person who submits a record cannot review or approve it. Someone else has to. |
+| An approved record shows "Approval Stale" | Something was changed after approval. The Manager uses Actions > Reopen, and it goes through review again. |
+| A listing shows "Product approval stale" | Its product needs approval again first. |
+| The plan will not capture | The message names the listings. Prepare each one again, then capture. |
+| "Another transaction is blocking this one" | Two people saved at the same moment. Save again. |
+| Several rows ticked in a list, but no action offered | The ticked rows are not all in the same state. Tick rows of one state only. |
+
+## Who to ask
+
+- Something is missing from a box, or a setting needs changing: the Manager.
+- An Item, brand or unit is missing: whoever looks after ERPNext.
+- The screen shows an error you cannot read: note what you were doing and tell the Manager.

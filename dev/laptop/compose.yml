@@ -98,6 +98,24 @@ services:
       - backend
       - websocket
 
+  # A second door onto the same bench, for a fresh rehearsal site (see README.md).
+  # It answers only once `rehearsal.localhost` has been created.
+  frontend-rehearsal:
+    <<: *bench
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      NGINX_LISTEN_PORT: "8080"
+      FRAPPE_SITE_NAME_HEADER: rehearsal.localhost
+      PROXY_READ_TIMEOUT: "120"
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports:
+      - "127.0.0.1:8091:8080"
+    depends_on:
+      - backend
+      - websocket
+
 volumes:
   sites:
   db-data:
