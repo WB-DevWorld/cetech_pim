@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0 to 8 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 7 are on both remotes with a passing GitHub check. Step 8, with the version set to 0.9.0, is committed locally and waits for Frank's yes to push and to tag `v0.9.0`. Left: step 9, the practice site, each part on Frank's go-ahead; there is still no working access to that server.
+Status on 11 Nov, end of day: steps 0 to 8 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 7 are on both remotes with a passing GitHub check. Step 8, with the version set to 0.9.0, went to both remotes the same night with the tag `v0.9.0`. Left: step 9, the practice site, each part on Frank's go-ahead; there is still no working access to that server.
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -330,3 +330,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Ran on the final code: 291 Python tests pass (231 + 60), 79 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged. Rehearsal in the browser as Manager, Editor and Reviewer on a fresh site. Upgrade check from 0.8.2: all checks passed.
   - Could not run: the GitHub check on step 8 (not pushed); anything on the practice site.
   - Next: Frank's yes to push and tag `v0.9.0`. Then step 9, which needs his go-ahead for each part and working access to the server (SSH as root was refused on day 1; no Dokploy address or token).
+  - Frank said "Yes, push and tag" for step 8 the same night. This line went out in that push, and the tag `v0.9.0` (the first tag in this repository) points at the commit that carries it, on both remotes. The laptop work is complete. Read the check on this push at the start of the next session. Step 9 waits for access to the practice server and Frank's go-ahead for each part.
