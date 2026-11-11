@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0 to 7 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 6 are on both remotes with a passing GitHub check. Step 7 went to both remotes the same night. Next is step 8, pilot data and the staff guide. Left after that: 9 practice site.
+Status on 11 Nov, end of day: steps 0 to 8 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 7 are on both remotes with a passing GitHub check. Step 8, with the version set to 0.9.0, is committed locally and waits for Frank's yes to push and to tag `v0.9.0`. Left: step 9, the practice site, each part on Frank's go-ahead; there is still no working access to that server.
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -193,6 +193,22 @@ Evidence: `../Claude outputs/pilot_step7_approval_2026-11-11/`.
 - Not done: the reviewer and the approver may still be one person if they hold both roles (D3 bars the submitter only). No rule for who may reopen. Records sent for review before the upgrade have no recorded submitter and are not blocked.
 - GitHub check on the step 6 push: passed, 221 + 58 Python tests, JS tests and lint.
 
+## Step 8 results (11 Nov, laptop stack)
+
+Evidence: `../Claude outputs/pilot_step8_rehearsal_2026-11-11/`. Import files and their read-me: `../pilot_data/import/`.
+
+- Import files. `../pilot_data/pilot_masters_proposal.json` is the proposal (units to add, item groups, an Item code base per product, attributes, options, families, categories) for all 18 sample products. `dev/pilot/build_import_files.py` turns it and the product file into nine numbered CSV files; `dev/pilot/load_import_files.sh` loads them with Frappe's own Data Import. They put on a site: 5 units, 13 item groups, 12 brands, 60 Items, 3 attribute groups, 15 attributes, 13 options, 12 families, 18 categories. No price, cost or stock (checked: no Item Price, no Stock Ledger Entry, rates 0). Loading twice changes nothing. The five PIM setup records now accept Data Import; products, SKUs, offers and listings do not.
+- Not in the files, on purpose: the external system, instance and sales surface (the Manager fills in three short forms), and every product. Also `optional_uom_symbols.csv` edits five of ERPNext's own unit records (Watt W, Inch in, Millimeter mm, Meter m, Kg kg); it was used in the rehearsal and is optional.
+- Clean install. A new site `rehearsal.localhost` (second address http://localhost:8091) got ERPNext and the app from nothing; the review rule was on and the media rule seeded without anyone touching them.
+- Rehearsal, as the three logins, on that fresh site after loading the files. Product 9 (TOTAL drill, one item), product 3 (high visibility overall, four items, size and reflector with gaps) and product 6 (bronze screws, one item sold as piece, half box and box). Each went from nothing to approved listings, a prepared snapshot and a captured plan. No login was stuck anywhere. Plans: drill simple with store SKU CT-000001 and "Torque: 66 Nm"; overall variable with Size and Reflector and four variations CT-000002 to CT-000005; screws variable with Pack size and CT-000006, CT-000006-BX100, CT-000006-BX200, specifications "Diameter: 4 mm, Length: 70 mm, Material: Bronze". No blockers, no warnings. Home counts moved as expected (Reviewer saw 3 and 8 ready for review; Manager saw 3 and 8 waiting for approval; all zero at the end). Pictures were the placeholder file; nothing was fetched from the store.
+- Upgrade from 0.8.2 in one step. A site was created on the 0.8.2 code in a one-off container and given a small catalogue (approved product, two items, three offers, three approved and prepared listings, one product waiting for review, one in a family with a required variant dimension). `bench migrate` with the current code, then `dev/laptop/upgrade_check/verify_upgrade.py`: all sixteen checks passed (codes oldest first, store SKUs and their fixing, listing titles, approvals kept, old snapshots out of date, rule on, a record submitted before the upgrade can be reviewed, home counts present, Items pick-only, no stock or price written). The product with the variant dimension turned Not Ready once the queued re-check had run, as the changelog says.
+- Staff guide: `docs/PILOT_STAFF_GUIDE.md`, about a thousand words: words used, what must be there first, the Editor's eight steps, the Reviewer, the Manager, a table of what can stop you and what to do.
+- Version is 0.9.0 in `cetech_pim/__init__.py` and the changelog. The tag `v0.9.0` is not made yet; it goes with the push, on Frank's yes.
+- Known and left: a Select's choices read in alphabetical order on a plan ("2XL | L | XL"), not in their sort order. "Manufacturer model is missing" stays as a warning on goods without one (finding 11). The form accepts any unit for a measurement (finding 10; the guide tells staff to check). Entering many SKUs at once is still one form each (finding 8).
+- Staff still have to supply what the store pages did not say: pounds in a box of nails, yards in a bundle of hose, manufacturer model numbers, photos.
+- Laptop stack now also holds `rehearsal.localhost` and `upgrade082.localhost`. The earlier `pilot.localhost` is unchanged by this step.
+- GitHub check on the step 7 push: passed, 231 + 59 Python tests, JS tests and lint.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -309,3 +325,8 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Could not run: the GitHub check on step 7 (not pushed).
   - Next: Frank's yes to push; then step 8, pilot data, rehearsal and the staff guide.
   - Frank said "Yes, push both" for step 7 the same night. This line went out in that push, so both remotes and the laptop hold the same commits. Read the check on this push before starting step 8.
+- 2026-11-11 (Claude Code on the laptop, late night): Step 8 done and committed locally on `pilot/0.9`, version 0.9.0; not pushed, not tagged. Nothing changed on the practice site.
+  - Built: see "Step 8 results". Files: `dev/pilot/` (builder, loader, read-me), `allow_import` on five setup DocTypes, `docs/PILOT_STAFF_GUIDE.md`, `dev/laptop/compose.yml` (second address), `dev/laptop/upgrade_check/`, walk script `dev/walk/steps/30_rehearsal.js`, version and changelog. Outside the repo: `../pilot_data/pilot_masters_proposal.json` and `../pilot_data/import/`.
+  - Ran on the final code: 291 Python tests pass (231 + 60), 79 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged. Rehearsal in the browser as Manager, Editor and Reviewer on a fresh site. Upgrade check from 0.8.2: all checks passed.
+  - Could not run: the GitHub check on step 8 (not pushed); anything on the practice site.
+  - Next: Frank's yes to push and tag `v0.9.0`. Then step 9, which needs his go-ahead for each part and working access to the server (SSH as root was refused on day 1; no Dokploy address or token).
