@@ -1,0 +1,8 @@
+{
+  "name": "cetech-pim-walk",
+  "private": true,
+  "description": "Browser walk of the laptop pilot site as the three pilot logins.",
+  "dependencies": {
+    "playwright-core": "1.56.1"
+  }
+}

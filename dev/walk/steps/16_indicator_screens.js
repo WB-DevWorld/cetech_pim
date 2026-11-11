@@ -1,0 +1,28 @@
+const w = require("../lib");
+const rows = (page) => page.evaluate(() => [...document.querySelectorAll(".page-container:not([style*='display: none']) .list-row-container .list-row")].map((row) => [...row.querySelectorAll(".indicator-pill")].map((p) => p.innerText.trim()).join(" | ")));
+(async () => {
+	let s = await w.open("editor");
+	await w.go(s.page, "/desk/pim-listing");
+	await s.page.waitForTimeout(1000);
+	w.note("editor", "listing list pills per row (Status | Editorial State | ...): " + JSON.stringify(await rows(s.page)));
+	await w.shot(s.page, "listing_list_status_after_fix");
+	await w.go(s.page, "/desk/pim-product-model");
+	await s.page.waitForTimeout(1000);
+	w.note("editor", "product list pills per row: " + JSON.stringify(await rows(s.page)));
+	await w.shot(s.page, "product_list_status_after_fix");
+	await s.browser.close();
+	s = await w.open("manager");
+	await w.go(s.page, "/desk/pim-listing/PIM-LIST-00001");
+	await s.page.waitForTimeout(1200);
+	w.note("manager", "listing form header: " + JSON.stringify((await w.formState(s.page)).indicator));
+	await w.shot(s.page, "listing_form_header_product_stale");
+	await w.go(s.page, "/desk/pim-listing/PIM-LIST-00002");
+	await s.page.waitForTimeout(1200);
+	w.note("manager", "a listing whose product approval is current, header: " + JSON.stringify((await w.formState(s.page)).indicator));
+	await w.go(s.page, "/desk/pim-product-model/total_tidli20668");
+	await s.page.waitForTimeout(1200);
+	w.note("manager", "stale product form header: " + JSON.stringify((await w.formState(s.page)).indicator));
+	await w.shot(s.page, "product_form_header_approval_stale");
+	await s.browser.close();
+	w.finish();
+})().catch((e) => { console.error(e); w.finish(); process.exit(1); });
