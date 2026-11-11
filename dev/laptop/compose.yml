@@ -1,0 +1,110 @@
+# Laptop stack for cetech_pim: MariaDB 11.8, Redis 8.6, Frappe v16.52.0, ERPNext v16.51.1.
+# Local only. Nothing here points at the practice site or any store.
+#
+#   docker compose --env-file <private>/stack.env -f dev/laptop/compose.yml up -d --build
+#
+# The env file holds DB_ROOT_PASSWORD and ADMIN_PASSWORD and lives outside the project folder.
+# See dev/laptop/README.md.
+name: cetech-pilot09
+
+x-bench: &bench
+  image: cetech-pim-laptop:f16.52.0-e16.51.1
+  build:
+    context: ../..
+    dockerfile: dev/laptop/Dockerfile
+  platform: linux/amd64
+  restart: "no"
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    # The working tree, read-only: the stack can never change the repository.
+    - ../..:/home/frappe/frappe-bench/apps/cetech_pim:ro
+
+services:
+  db:
+    image: mariadb:11.8
+    restart: "no"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in the private env file}
+      MARIADB_AUTO_UPGRADE: "1"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 5s
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - db-data:/var/lib/mysql
+
+  redis-cache:
+    image: redis:8.6-alpine
+    restart: "no"
+
+  redis-queue:
+    image: redis:8.6-alpine
+    restart: "no"
+
+  # One-shot: creates the two sites on first run, then only refreshes config.
+  init:
+    <<: *bench
+    environment:
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in the private env file}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the private env file}
+    entrypoint: ["bash", "/home/frappe/frappe-bench/apps/cetech_pim/dev/laptop/init.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_started
+      redis-queue:
+        condition: service_started
+
+  backend:
+    <<: *bench
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  websocket:
+    <<: *bench
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *bench
+    command: ["bench", "worker", "--queue", "short,default,long"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  frontend:
+    <<: *bench
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      NGINX_LISTEN_PORT: "8080"
+      FRAPPE_SITE_NAME_HEADER: pilot.localhost
+      PROXY_READ_TIMEOUT: "120"
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      - backend
+      - websocket
+
+volumes:
+  sites:
+  db-data:
+
+# Fixed subnet: Docker's default address pools are used up on this laptop.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.209.9.0/24
