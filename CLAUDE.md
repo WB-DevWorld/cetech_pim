@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0 to 7 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 6 are on both remotes with a passing GitHub check. Step 7 is committed locally and waits for Frank's yes to push. Next is step 8, pilot data and the staff guide. Left after that: 9 practice site.
+Status on 11 Nov, end of day: steps 0 to 7 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 6 are on both remotes with a passing GitHub check. Step 7 went to both remotes the same night. Next is step 8, pilot data and the staff guide. Left after that: 9 practice site.
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -308,3 +308,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Laptop only: the Manager login held the Editor role during one walk and no longer does.
   - Could not run: the GitHub check on step 7 (not pushed).
   - Next: Frank's yes to push; then step 8, pilot data, rehearsal and the staff guide.
+  - Frank said "Yes, push both" for step 7 the same night. This line went out in that push, so both remotes and the laptop hold the same commits. Read the check on this push before starting step 8.
