@@ -18,6 +18,7 @@ A pilot build of `cetech_pim` in about one week (started 11 Nov 2026). Pass test
 7. Check the installed Frappe/ERPNext v16 source before trusting memory.
 8. Smallest change that makes the pilot work. Engineering choices are ours to make and report afterwards. Owner decisions (business rules, hard to undo, changes to the deployed site, money) go to Frank with a recommendation and a default.
 9. This checkout has eleven linked worktrees on `D:\CETECH-*`. Do not run `git worktree prune` or `git gc --prune`.
+10. Every report to Frank says, in plain everyday English, what was done, what is next and what is left. Each time, including short turns such as a push or a CI check. Keep jargon, file names and commit numbers to the little that is needed as evidence. (Frank, 11 Nov.)
 
 ## Verified on 11 Nov 2026 (and how)
 
@@ -49,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0, 1, 2 and 3 are done on branch `pilot/0.9`. Steps 0 to 2 are pushed to both remotes and pass CI on draft pull request 9; step 3 is committed locally and not pushed. Next is step 3a, picture entry in one step, added under D9's default: the Editor adds a picture to a product in one place, without knowing about File records. Then step 4.
+Status on 11 Nov, end of day: steps 0, 1, 2, 3 and 3a are done on branch `pilot/0.9`. Steps 0 to 3 are on both remotes. Step 3a and a retry in the CI recipe are committed locally and wait for Frank's yes to push. Next is step 4, variants. Left after that: 5 identity, 6 packs, 7 approval, 8 pilot data and guide, 9 practice site.
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -120,6 +121,16 @@ Evidence: `../Claude outputs/pilot_step3_access_2026-11-11/` (two probe results 
 - Not done: hiding the ERPNext tile for PIM-only staff. The tile is ERPNext's and is shown to every desk user; behind it a PIM-only user finds an almost empty Stock page and refusals. Setting the user's default app did not change the landing page (tried, reverted). Options for step 9 are a module profile on each pilot user, or leaving it. Not a cost exposure any more.
 - Known edge, left alone: if an Item is renamed in ERPNext, `active_item_key` keeps the old name until that SKU is next saved. The application check still stops a second SKU for the renamed Item. Only reusing the old code for a new Item would be wrongly refused.
 - A Link-type attribute that points at Item would show an empty box for catalogue staff. None exists in the pilot data.
+
+## Step 3a results (11 Nov, laptop stack)
+
+Evidence: `../Claude outputs/pilot_step3a_picture_2026-11-11/`.
+
+- A saved product has a Pictures menu: Add main picture and Add another picture. One upload places the picture. Behind it `services/media.add_product_picture` creates the Media Asset and the Product Media placement in one transaction under the person's own permissions.
+- Seen in the browser as the Editor on product `lpg_gas_hose_8mm`: one click and one upload, "Picture added", the "Primary Image is missing" problem went away, blocking problems went from 4 to 3. A second picture was added the same way. Once a main picture exists only Add another picture is offered. The Reviewer has no Pictures menu; the Manager has it.
+- Only a JPG, PNG, WebP or GIF attached to that same product is accepted. The file stays private and keeps its owner, as before; the store plan still lists it as needing an export. Making product pictures public is not decided and was not changed.
+- The old three-record route still exists and is still needed for documents, videos, web addresses and the other media roles (packaging, in use, technical, and so on).
+- Not done: replacing or removing a main picture in one step (today: disable the placement on its Product Media record, then add the new one); showing the picture itself on the product page.
 
 ## Engineering notes for the build
 
@@ -198,3 +209,10 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Left on the laptop: Item `TIDLI20668` on `pilot.localhost` carries marker values (valuation 777.77, standard rate 888.88) so the probe can be run again; two extra SKUs (`PIM-SKU-00008`, `-00009`) from the screen checks. Two earlier local commits of log lines also wait for the next push.
   - Next: Frank's yes to push step 3 to both remotes; his view on D11; then step 3a.
   - Frank said "Yes, push both" for step 3 the same day. This line went out in that push, together with the two earlier log commits, so both remotes and the laptop hold the same commits. CI runs on pull request 9 for the pushed head; read its result before starting step 3a.
+- 2026-11-11 (Claude Code on the laptop, evening): Step 3a done and committed locally; not pushed. Nothing changed on the practice site.
+  - CI on the step 3 push failed twice at the same place, before any test ran: GitHub's machine could not reach the Ubuntu package site to install the database client ("Temporary failure resolving"). Code style and JS tests passed both times. The laptop ran the same version green. Added three tries, half a minute apart, to that step of the CI recipe; whether that is enough is only known after the next push.
+  - Step 3a built and checked: 213 Python tests pass (177 + 36), 70 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged, and the browser check as Editor, Reviewer and Manager described in "Step 3a results".
+  - One older test (`test_ux_02a_navigation`) failed on my first version of the "missing picture" hint; I narrowed my change so the hint is given only to someone who may create both records, and left that test as it was.
+  - Frank asked that every report say what was done, what is next and what is left, in plain English (rule 10).
+  - Could not run: CI on step 3a (not pushed); anything on the practice site.
+  - Next: Frank's yes to push; then step 4, variants.
