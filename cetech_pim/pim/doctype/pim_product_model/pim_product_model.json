@@ -81,7 +81,7 @@
    "fieldtype": "Link",
    "label": "Brand",
    "options": "Brand",
-   "description": "ERPNext Brand master. CETECH PIM does not keep a separate brand list."
+   "description": "ERPNext Brand master. CETECH PIM does not keep a separate brand list. If the brand is not offered, ask whoever looks after ERPNext to add it."
   },
   {
    "fieldname": "manufacturer_model",

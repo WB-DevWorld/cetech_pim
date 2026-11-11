@@ -102,7 +102,7 @@
    "label": "Measurement UOM",
    "options": "UOM",
    "depends_on": "eval:doc.attribute_data_type==\"Measurement\"",
-   "description": "ERPNext UOM. PIM does not create a second unit master."
+   "description": "ERPNext UOM. PIM does not create a second unit master. If the unit is not offered, ask whoever looks after ERPNext to add it."
   },
   {
    "fieldname": "value_link_doctype",

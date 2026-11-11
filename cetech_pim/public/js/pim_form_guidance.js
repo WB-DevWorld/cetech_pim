@@ -193,7 +193,7 @@
 	}
 
 	function renderReview(review, frm) {
-		if (review && review.needs_family) return renderLines(["Choose a product family to begin."]);
+		if (review && review.needs_family) return renderLines(["Choose a product family to begin. If none is offered, ask a PIM Manager to create it first."]);
 		if (!review || review.pending) return renderLines(["Loading the next review step…"]);
 		if (review.error) return failed(REVIEW_FAILED);
 		var actions = Array.isArray(review.actions) ? review.actions.filter(function (action) {
@@ -293,6 +293,7 @@
 	function chooseFamily() {
 		return renderLines([
 			"Choose a product family to see which specifications it requires.",
+			"If the family you need is not offered, a PIM Manager creates it under Setup, Product Family.",
 			"Rows already entered stay on the form when the family changes.",
 		]);
 	}
