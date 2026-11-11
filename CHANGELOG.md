@@ -27,6 +27,17 @@ Picture entry in one step (plan step 3a). Nothing here publishes or sends.
 - Add main picture is offered only while the product has none. A second main picture is refused in plain words and leaves no half-made record.
 - The finding for a missing primary image points at the menu. Media Asset and Product Media forms are unchanged and remain the route for documents, videos, external addresses, and the other media roles.
 
+Variants (plan step 4). Nothing here publishes or sends, and nothing writes an Item.
+
+- Variant values are entered on each PIM SKU, in a Variant Values table that offers only the family's variant dimensions. The label is written from them, for example `4 L / Cream`, and is typed by hand only where the family has no variant dimension.
+- One product cannot hold the same combination on two enabled SKUs. The message names the other SKU and its Item and says what to do. A unique column, `variant_key`, makes the database refuse it when two saves race.
+- A required variant dimension is asked of every enabled SKU and is no longer asked of the product. The product form does not offer variant dimensions and says where they are entered. A value left on a product from before is kept and ignored for this purpose. One patch queues a catalogue rebuild so stored readiness follows the new rule.
+- Publication contract `1.1`: the payload gains `variant` (the SKU's label and typed values), and every attribute entry gains `unit_symbol` and `option_label`. Nothing was removed or renamed. Snapshots made under `1.0` are no longer current and are prepared again.
+- WooCommerce adapter contract `1.1`: a variable product gets one selector for every variant dimension that differs between its items, each variation carries all of them, and the pre-selected choice is a combination that exists. A value every item shares becomes a specification. An item with no value for a differing dimension blocks and is named. Store text uses the unit's ERPNext symbol when it has one, and a Select option's label instead of its code. A product without SKU variant values plans as before.
+- The plan review screen lists each variation by what the customer chooses and the Item behind it.
+- Listings have a title, written from the product name, the item's variant and the offer, and a Variant column in the list. Locale and Enabled left the list columns and stay as filters. One patch fills both on existing listings.
+- Measurements read without trailing zeros everywhere they are shown: `4 L`, not `4.0 Litre`.
+
 ### 0.8.2 candidate — concise form guidance
 
 - Product and Listing forms show a compact next-step panel. Review explanations stay available in an expandable section; specification requirements and entry help sit beside the specification table.

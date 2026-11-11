@@ -437,6 +437,18 @@ Global requirements live on PIM Settings. Install and the 0.4.0 patch each offer
 
 Up to 0.8.2 a picture took three records made by hand: attach the file somewhere, create a Media Asset and pick the file by its record id, then create a Product Media placement. On `pilot/0.9` a saved product has a Pictures menu with Add main picture and Add another picture. The upload attaches the file to the product, and `cetech_pim.services.media.add_product_picture` creates the Media Asset and the placement in one transaction under the caller's permissions. It accepts only a JPG, PNG, WebP, or GIF file attached to that same product, uses the roles `primary_image` and `alternate_image`, and names the asset from the product code (`drill_main`, `drill_picture`, `drill_picture_2`). The Media Asset and Product Media forms are unchanged and remain the route for every other kind and role.
 
+## Variants (pilot/0.9)
+
+A family marks some attributes as variant dimensions, for example Volume and Colour for paint. Up to 0.8.2 those values could only be typed once on the product, `PIM SKU.variant_label` was free text that nothing read, and a variable WooCommerce plan used one selector named after the first dimension with the offer labels as its options.
+
+On `pilot/0.9`:
+
+- `PIM SKU.variant_values` holds one typed row for each variant dimension of the product's family (`cetech_pim.services.variants`). `variant_label` is written from the rows in the family's order. `variant_key` is a SHA-256 of the product and the canonical values while the SKU is enabled and has values, otherwise NULL, and is unique.
+- A required variant dimension is a completeness requirement of every enabled SKU. With no enabled SKU it is unanswered. A value on the product does not answer it.
+- The snapshot payload carries `variant.label` and `variant.values`, and each attribute entry carries `unit_symbol` and `option_label`. The contract version is `1.1`.
+- The WooCommerce plan makes every dimension that differs between the participating listings a selector. A dimension all items share is a specification. When no dimension differs, the plan falls back to the earlier behaviour: one selector named after the first dimension, with the offer labels as options. The adapter contract is `1.1`.
+- Units read as ERPNext's `symbol` for the UOM when it is set and as the UOM name otherwise. The text shown is exactly what ERPNext holds: its symbol for Litre is a lowercase `l`.
+
 ## Logistics
 
 ERPNext v16 Item owns `weight_per_unit` and `weight_uom`. It has no length, width, height, or package-dimension fields. UOM has a `category` link to UOM Category, and the standard data includes Length and Weight. A UOM whose category is blank is not accepted as a dimension or a weight, because the framework does not otherwise classify units.
@@ -605,7 +617,7 @@ Provider adapter          future
 Network transport         future
 ```
 
-The contract version is `1.0`. The app version is separate. A breaking change to the payload must change the contract version on purpose.
+The contract version is `1.0` up to 0.8.2 and `1.1` on `pilot/0.9` (see Variants). The app version is separate. A breaking change to the payload must change the contract version on purpose.
 
 ### Two lanes
 
@@ -684,7 +696,7 @@ Future transport
 WooCommerce REST
 ```
 
-The PIM contract stays `1.0`. The WooCommerce adapter contract is its own `1.0`. The app version is `0.8.2`. Changing how the adapter writes a desired document changes the adapter contract, not the PIM contract.
+Up to 0.8.2 the PIM contract is `1.0` and the WooCommerce adapter contract is its own `1.0`; on `pilot/0.9` both are `1.1`. The app version is `0.8.2`. Changing how the adapter writes a desired document changes the adapter contract, not the PIM contract.
 
 The adapter is registered in application code under the provider code `woocommerce`. A profile cannot store a Python path. `PublicationTransport` is a protocol only. There is no sender, no credential field, and no WooCommerce client.
 

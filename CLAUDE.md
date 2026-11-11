@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0, 1, 2, 3 and 3a are done on branch `pilot/0.9`. Steps 0 to 3 are on both remotes. Step 3a and a retry in the CI recipe are committed locally and wait for Frank's yes to push. Next is step 4, variants. Left after that: 5 identity, 6 packs, 7 approval, 8 pilot data and guide, 9 practice site.
+Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a and 4 are done on branch `pilot/0.9`. Steps 0 to 3a are on both remotes. Step 4 is committed locally and waits for Frank's yes to push. Next is step 5, identity. Left after that: 6 packs, 7 approval, 8 pilot data and guide, 9 practice site.
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -131,6 +131,22 @@ Evidence: `../Claude outputs/pilot_step3a_picture_2026-11-11/`.
 - Only a JPG, PNG, WebP or GIF attached to that same product is accepted. The file stays private and keeps its owner, as before; the store plan still lists it as needing an export. Making product pictures public is not decided and was not changed.
 - The old three-record route still exists and is still needed for documents, videos, web addresses and the other media roles (packaging, in use, technical, and so on).
 - Not done: replacing or removing a main picture in one step (today: disable the placement on its Product Media record, then add the new one); showing the picture itself on the product page.
+
+## Step 4 results (11 Nov, laptop stack)
+
+Evidence: `../Claude outputs/pilot_step4_variants_2026-11-11/`.
+
+- Variant values are entered on each SKU in a table that offers only the family's variant dimensions. The label is written from them. Seen in the browser as the Editor on the paint: a row entered by hand, label "4 l / Cream".
+- The same combination twice on one product is refused with the other item named (step 1 finding 6). A unique column backs it.
+- The product is no longer asked for one Volume and one Colour (finding 5). A required variant dimension is asked of every enabled SKU.
+- Listings have a title and a Variant column (finding 7). The first version, title only, was not enough: the list column cut the title off and the four paint rows still looked alike. Found on the screenshot, fixed with the Variant column.
+- The paint's store plan is usable (finding 17): two selectors (Colour, Volume), four variations each with both choices, Finish as a specification, no blockers and no warnings. The Manager's plan review screen lists each variation.
+- Units use ERPNext's symbol when set (D7 default). ERPNext's own symbol for Litre is a lowercase "l", so the paint reads "4 l". Changing that is an ERPNext master-data edit, not code.
+- Select values now reach the store as their label ("Cream", "Vinyl matt"), not their code.
+- Contract versions: publication 1.1, adapter 1.1. Every snapshot and plan made before is out of date and is prepared again; on the laptop the Manager did that for the four paint listings.
+- On an upgrade, products that carry a required variant dimension turn Not Ready until each enabled SKU has its values. That is intended; one patch queues the re-check. On the laptop only the paint was affected and its values were entered.
+- Not done: entering many SKUs at once (finding 8); a first-class way to remove the old product-level values (the Editor deletes the two rows by hand while the product is in Enrichment); restricting which units a measurement accepts (finding 10).
+- The drill and its listing on the laptop are still "Product approval stale" from the step 2 screen check. Left as they are.
 
 ## Engineering notes for the build
 
@@ -216,9 +232,11 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Frank asked that every report say what was done, what is next and what is left, in plain English (rule 10).
   - Could not run: CI on step 3a (not pushed); anything on the practice site.
   - Next: Frank's yes to push; then step 4, variants.
-- 2026-11-11 (Claude Code on the laptop, night): Step 4 (variants) built and tested, committed locally, NOT pushed, and NOT yet checked in the browser. The session stopped at the usage limit.
-  - Built: variant values on each SKU (`PIM SKU.variant_values`, `services/variants.py`), label written from them, same combination refused per product by the app and by a unique column (`variant_key`); required variant dimensions are asked of every enabled SKU, not of the product; the product form and its attribute picker no longer offer variant dimensions; snapshot contract 1.1 (`variant`, `unit_symbol`, `option_label`); adapter contract 1.1 with one selector per differing dimension, units by symbol (D7 default) and option labels; plan review screen lists each variation; listings have `listing_title` (product - variant - offer) with a backfill patch.
-  - Ran: 239 Python tests pass (195 + 44), 76 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged. The laptop pilot site was migrated: the eight old listings got their titles.
-  - NOT done, do first next session: the browser check as Editor, Reviewer and Manager (rule 6). On `pilot.localhost` enter Volume and Colour on the paint SKUs (`PIM-SKU-00002` to `-00006`, `-00008`, `-00009`; `-00006` and `-00009` carry wrong old labels), try a repeated combination, re-approve the paint product, prepare the four snapshots again (all old snapshots are out of date after the contract change), capture the plan on `PIM-WOO-00002`, screenshot the plan review. Then README and CHANGELOG entries for step 4, and "Step 4 results" here.
-  - Also open: CI on the step 3a push (`488e727`) was still stuck on GitHub's package download when last read. Docker Desktop stopped once during this session and was started again; the stack and its data were intact.
   - Frank said "Yes, push both" for step 3a the same evening. This line went out in that push, so both remotes and the laptop hold the same commits. Read the CI result on pull request 9 before starting step 4; it is the first run with the retry in the package step.
+- 2026-11-11 (Claude Code on the laptop, night): Step 4 done and committed locally on `pilot/0.9`; not pushed. Nothing changed on the practice site.
+  - Built: see "Step 4 results". Files: `services/variants.py`, `PIM SKU.variant_values` and `variant_key`, completeness and guidance changes, `publication/contract.py` (1.1), `publication/woocommerce/transform.py` (1.1), plan review screen, `PIM Listing.listing_title` and `variant_label`, three patches (`backfill_listing_title`, `enqueue_variant_health_refresh`, plus the earlier ones).
+  - The session hit the usage limit after the code and tests and before the browser check; it was resumed and the check was then done as Editor, Reviewer and Manager. The check found two things the tests had not: the listing list still could not tell the paint rows apart, and the SKU form's hint was not being drawn. Both fixed and seen fixed.
+  - Ran on the final code: 239 Python tests pass (195 + 44), 77 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged.
+  - Could not run: CI on step 4 (not pushed). CI on the step 3a push was stuck on GitHub's package download when last read.
+  - Docker Desktop stopped by itself once during the session and was started again; the stack and its data were intact. Cause not known.
+  - Next: Frank's yes to push; then step 5, identity (CT-000001).
