@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0, 1, 2, 3, 3a, 4, 5 and 6 are done on branch `pilot/0.9`. Steps 0 to 5 are on both remotes. Step 6 went to both remotes the same night. Next is step 7, approval. Left after that: 8 pilot data and guide, 9 practice site. The GitHub check passed again on the step 5 push; see "Step 6 results".
+Status on 11 Nov, end of day: steps 0 to 7 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 6 are on both remotes with a passing GitHub check. Step 7 is committed locally and waits for Frank's yes to push. Next is step 8, pilot data and the staff guide. Left after that: 9 practice site.
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -177,6 +177,22 @@ Evidence: `../Claude outputs/pilot_step6_packs_2026-11-11/`.
 - Not done: no check stops two enabled offers of one item from being the same pack under two labels (allowed since 0.2); the store plan refuses them together. A listing does not show the Store SKU itself; the offer and the plan do.
 - GitHub check. The run on the step 5 push passed in 8 minutes: 213 + 47 Python tests, JS tests, lint. Its log shows the workaround being used: the runner's own resolver (168.63.129.16) could not look up Ubuntu's servers, the public resolvers could, and the download went through. So the cause was name lookup on GitHub's runner, as found, and the recipe now copes with it.
 
+## Step 7 results (11 Nov, laptop stack)
+
+Evidence: `../Claude outputs/pilot_step7_approval_2026-11-11/`.
+
+- D3 is built: whoever sends a product or listing for review cannot also mark it reviewed or approve it. It goes by person, not by role. The submitter and the time are recorded on the record (`submitted_by`, `submitted_on`). Code: `services/review.py`; the switch is PIM Settings, "Submitter Cannot Review or Approve", on by default, changeable by a Manager only.
+- The submitter is not shown the Mark Reviewed or Approve button on their own record, and the panel at the top says who has to act ("You sent this for review yourself, so another PIM Manager has to approve it."). A request sent around the menu is refused.
+- With the three pilot logins as they are, one role each, nobody can ever be both submitter and reviewer, so staff will not meet the rule in the pilot. It matters as soon as one person is given two roles.
+- Finding 12: the home page has two more counts, Products Waiting for Approval and Listings Waiting for Approval. Clicking one opens the list of exactly those records.
+- Finding 13: an approved record now reads "This record is approved. Nothing more is needed here. Only if it has to be changed: Actions → Reopen sends it back to Enrichment, and it then needs review and approval again."
+- Finding 15: a listing whose product needs approval again no longer shows the Local preparation button.
+- Seen in the browser. For the rule, the Manager login was given the Editor role on the laptop site for the length of the check and lost it again afterwards (checked: the three logins are back to one role each). Manager reopened the drill and submitted it, the Reviewer reviewed it, and the Manager then had no Approve button, was told why, and was refused when the request was sent around the menu. The Manager switched the rule off in PIM Settings, approved, and switched it back on (checked: on). Editor and Reviewer can open PIM Settings and cannot change it. Then, with the logins as they are, the paint went Manager reopen, Editor submit, Reviewer review, Manager approve; the Manager's home showed "Products Waiting for Approval 1" in between and the card opened the list with the paint.
+- The browser check found what the tests could not: the two new counts were missing from the home page of a site that already had the workspace, because Frappe reloads a workspace file only when its `modified` date is newer. Date moved, seen fixed, and a test now guards it. Without this the practice site would have missed the counts on upgrade.
+- Laptop data now: drill and paint are approved and current again; the screws were already. Submitter recorded on drill (Manager login) and paint (Editor login).
+- Not done: the reviewer and the approver may still be one person if they hold both roles (D3 bars the submitter only). No rule for who may reopen. Records sent for review before the upgrade have no recorded submitter and are not blocked.
+- GitHub check on the step 6 push: passed, 221 + 58 Python tests, JS tests and lint.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -286,3 +302,9 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Could not run: the GitHub check on step 6 (not pushed).
   - Next: Frank's yes to push; then step 7, approval.
   - Frank said "Yes, push both" for step 6 the same night. This line went out in that push, so both remotes and the laptop hold the same commits. He has not commented on D12; its default stands. Read the check on this push before starting step 7.
+- 2026-11-11 (Claude Code on the laptop, late night): Step 7 done and committed locally on `pilot/0.9`; not pushed. Nothing changed on the practice site.
+  - Built: see "Step 7 results". Files: `services/review.py` (rule, setting, stamps), `services/workflows.py` (condition on two actions), `PIM Settings.different_person_approval`, `submitted_by` and `submitted_on` on product and listing, `services/form_guidance.py` and `catalogue_guidance.py`, `public/js/pim_form_guidance.js` (wording), `public/js/pim_listing_snapshot.js` (button), two Number Cards and the workspace, `tests/test_different_person.py`, walk scripts 23 and 24.
+  - Ran on the final code: 290 Python tests pass (231 + 59), 79 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged. Browser check as Manager, Editor and Reviewer on `pilot.localhost`.
+  - Laptop only: the Manager login held the Editor role during one walk and no longer does.
+  - Could not run: the GitHub check on step 7 (not pushed).
+  - Next: Frank's yes to push; then step 8, pilot data, rehearsal and the staff guide.
