@@ -43,6 +43,14 @@ PRODUCT_TRANSITIONS = (
 	("Approved", "Reopen", "Enrichment", "System Manager"),
 )
 LISTING_TRANSITIONS = PRODUCT_TRANSITIONS
+# The person who sent a record for review is not offered these two actions on it while the
+# rule in PIM Settings is on. This only hides the button and the bulk action; the rule itself
+# is enforced on save in services/review.py, whatever a workflow row says.
+OTHER_PERSON_ACTIONS = frozenset({"Mark Reviewed", "Approve"})
+OTHER_PERSON_CONDITION = (
+	"doc.submitted_by != frappe.session.user or "
+	'int(frappe.db.get_value("PIM Settings", "PIM Settings", "different_person_approval") or 0) == 0'
+)
 ALLOW_EDIT = {
 	"Draft": "PIM Editor",
 	"Enrichment": "PIM Editor",
@@ -130,6 +138,7 @@ def _ensure_workflow(name, document_type, transitions):
 				"action": action,
 				"next_state": next_state,
 				"allowed": role,
+				"condition": OTHER_PERSON_CONDITION if action in OTHER_PERSON_ACTIONS else None,
 				"allow_self_approval": 1,
 				"send_email_to_creator": 0,
 			},

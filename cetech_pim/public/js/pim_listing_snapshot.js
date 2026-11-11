@@ -56,6 +56,10 @@
 		if (frm.doc.editorial_state !== "Approved") {
 			return false;
 		}
+		// The product behind the listing needs approval again: preparing would be refused.
+		if (frm.doc.product_approval_current !== undefined && !truthy(frm.doc.product_approval_current)) {
+			return false;
+		}
 		return truthy(frm.doc.approval_current);
 	}
 

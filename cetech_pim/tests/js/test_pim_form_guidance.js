@@ -698,3 +698,37 @@ test("the product form says which values are entered on each SKU instead", () =>
 	const none = api.renderMissing({ missing: [], assessed: true, family_attributes: 1, variant_dimensions: [] });
 	assert.doesNotMatch(none, /entered on each SKU/);
 });
+
+function savedForm() {
+	return { doc: { editorial_state: "Approved" }, is_new() { return false; }, is_dirty() { return false; } };
+}
+
+test("Reopen on an approved record is not presented as the next step", () => {
+	const html = api.renderReview({ state: "Approved", actions: ["Reopen"], approval_current: true, lines: [] }, savedForm());
+	assert.match(html, /This record is approved\. Nothing more is needed here\./);
+	assert.match(html, /Only if it has to be changed: Actions → Reopen sends it back to Enrichment/);
+	assert.doesNotMatch(html, /Next step:/);
+	// Any other single action is still the next step.
+	const approve = api.renderReview({ state: "Reviewed", actions: ["Approve", "Request Changes"], lines: [] }, savedForm());
+	assert.match(approve, /Next step: Actions → Approve \/ Request Changes\./);
+	// Someone who cannot reopen is not told to.
+	const editor = api.renderReview({ state: "Approved", actions: [], approval_current: true, lines: [] }, savedForm());
+	assert.doesNotMatch(editor, /Reopen/);
+});
+
+test("the person who sent a record for review is told someone else has to pass it", () => {
+	const review = api.renderReview(
+		{ state: "Ready for Review", actions: ["Request Changes"], own_submission: true, lines: [] },
+		savedForm()
+	);
+	assert.match(review, /You sent this for review yourself, so another PIM Reviewer has to review it\./);
+	assert.match(review, /You can still use: Actions → Request Changes\./);
+	assert.doesNotMatch(review, /Next step:/);
+	const approve = api.renderReview({ state: "Reviewed", actions: [], own_submission: true, lines: [] }, savedForm());
+	assert.match(approve, /You sent this for review yourself, so another PIM Manager has to approve it\./);
+	assert.doesNotMatch(approve, /You can still use/);
+	// Unsaved edits come first, as before.
+	const dirty = savedForm();
+	dirty.is_dirty = function () { return true; };
+	assert.match(api.renderReview({ state: "Reviewed", actions: [], own_submission: true, lines: [] }, dirty), /Save your changes/);
+});

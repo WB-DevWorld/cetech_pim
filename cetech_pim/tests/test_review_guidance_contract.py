@@ -5,14 +5,14 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from cetech_pim.services.catalogue_guidance import offered_actions, review_lines
+from cetech_pim.services.catalogue_guidance import actions_for, review_lines
 
 
 class GuidancePermissionError(Exception):
 	pass
 
 
-def endpoint(roles, state="Draft", approval_current=False, readable=True):
+def endpoint(roles, state="Draft", approval_current=False, readable=True, own_submission=False):
 	path = Path(__file__).resolve().parents[1] / "services" / "form_guidance.py"
 	tree = ast.parse(path.read_text())
 	function = next(
@@ -44,8 +44,11 @@ def endpoint(roles, state="Draft", approval_current=False, readable=True):
 	namespace = {
 		"frappe": frappe,
 		"_": lambda value: value,
-		"offered_actions": offered_actions,
+		"actions_for": actions_for,
 		"review_lines": review_lines,
+		# Whether the signed-in person sent the record for review is decided on the server
+		# from the stored record and the setting. Here it is given.
+		"_own_submission": lambda document: own_submission,
 	}
 	exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
 	return namespace["read_review_guidance"], calls
@@ -71,6 +74,24 @@ class TestReviewGuidanceContract(unittest.TestCase):
 		self.assertEqual(result["state"], "Ready for Review")
 		self.assertEqual(result["actions"], ["Mark Reviewed", "Request Changes"])
 		self.assertEqual(calls, [("PIM Product Model", "saved-product")])
+
+	def test_the_person_who_submitted_is_not_offered_review_or_approval(self):
+		read, _ = endpoint(["PIM Editor", "PIM Reviewer"], state="Ready for Review", own_submission=True)
+		result = read(name="my-product")
+		self.assertIs(result["own_submission"], True)
+		self.assertEqual(result["actions"], ["Request Changes"])
+		self.assertTrue(any("someone else has to" in line for line in result["lines"]))
+		read, _ = endpoint(["PIM Manager"], state="Reviewed", own_submission=True)
+		self.assertEqual(read(name="my-product")["actions"], ["Request Changes"])
+		# In any other stage the question is not even asked.
+		read, _ = endpoint(["PIM Manager"], state="Approved", own_submission=True)
+		result = read(name="my-product")
+		self.assertIs(result["own_submission"], False)
+		self.assertEqual(result["actions"], ["Reopen"])
+		read, _ = endpoint(["PIM Reviewer"], state="Ready for Review")
+		result = read(name="someone-elses")
+		self.assertIs(result["own_submission"], False)
+		self.assertEqual(result["actions"], ["Mark Reviewed", "Request Changes"])
 
 	def test_unreadable_saved_record_is_rejected_before_document_read(self):
 		read, calls = endpoint(["PIM Viewer"], readable=False)

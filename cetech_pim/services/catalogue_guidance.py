@@ -86,7 +86,21 @@ def offered_actions(editorial_state, roles):
 	return offered
 
 
-def review_lines(editorial_state, roles, record_kind="product", is_new=False, approval_current=None):
+# What the person who sent a record for review may not do on it themselves.
+OTHER_PERSON_ACTIONS = ("Mark Reviewed", "Approve")
+
+
+def actions_for(editorial_state, roles, own_submission=False):
+	"""Offered actions, without review and approval of one's own submission."""
+	offered = offered_actions(editorial_state, roles)
+	if own_submission:
+		offered = [action for action in offered if action not in OTHER_PERSON_ACTIONS]
+	return offered
+
+
+def review_lines(
+	editorial_state, roles, record_kind="product", is_new=False, approval_current=None, own_submission=False
+):
 	"""Explain the next review action for this state, these roles, and this record.
 
 	The sentences follow WORKFLOW_ACTIONS. They do not grant a button.
@@ -94,7 +108,7 @@ def review_lines(editorial_state, roles, record_kind="product", is_new=False, ap
 	"""
 	state = editorial_state or "Draft"
 	kind = record_kind if record_kind in {"product", "listing"} else "product"
-	offered = offered_actions(state, roles)
+	offered = actions_for(state, roles, own_submission)
 	if kind == "listing":
 		lines = [
 			"A listing has its own editorial state, audiences, and listing readiness. It has no catalogue lifecycle field.",
@@ -110,6 +124,11 @@ def review_lines(editorial_state, roles, record_kind="product", is_new=False, ap
 	else:
 		lines.append(
 			"Saving stores this working copy. Saving does not itself approve it, and it is not a private draft."
+		)
+	if own_submission:
+		lines.append(
+			"You sent this record for review. The person who sends a record for review cannot also "
+			"mark it reviewed or approve it; someone else has to."
 		)
 	if offered:
 		lines.append(f"Your actions in {state}: {', '.join(offered)}.")

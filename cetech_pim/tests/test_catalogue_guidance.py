@@ -172,6 +172,8 @@ class TestCatalogueGuidance(unittest.TestCase):
 			audit,
 			[
 				"editorial_revision",
+				"submitted_by",
+				"submitted_on",
 				"reviewed_revision",
 				"reviewed_by",
 				"reviewed_on",

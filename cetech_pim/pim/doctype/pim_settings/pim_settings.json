@@ -8,6 +8,8 @@
   "primary_locale",
   "required_locales",
   "required_media_roles",
+  "review_section",
+  "different_person_approval",
   "media_requirements_seeded"
  ],
  "fields": [
@@ -32,6 +34,18 @@
    "label": "Required Media Roles",
    "options": "PIM Required Media Role",
    "description": "Media roles every product must satisfy. V1 seeds Primary Image once. Family requirements are additional."
+  },
+  {
+   "fieldname": "review_section",
+   "fieldtype": "Section Break",
+   "label": "Review"
+  },
+  {
+   "fieldname": "different_person_approval",
+   "fieldtype": "Check",
+   "label": "Submitter Cannot Review or Approve",
+   "default": "1",
+   "description": "When ticked, the person who sends a product or listing for review cannot also mark it reviewed or approve it. Someone else has to. Untick only when one person must be able to do every step, for example on a training site."
   },
   {
    "fieldname": "media_requirements_seeded",

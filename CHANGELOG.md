@@ -59,6 +59,16 @@ Packs (plan step 6). Nothing here publishes or sends, and nothing writes an Item
 - WooCommerce plan: when the participating listings are not all the same pack, the pack is a choice for the customer, named Pack size, with the offers' labels as options, smallest pack first. It combines with variant dimensions (Colour and Pack size). A family without a variant dimension can now be a variable product when its listings are different packs of one item. A piece, a box and a carton of one Item plan as three variations with three Store SKUs. A plan whose snapshots carry no pack code is built as before.
 - Plan messages say which listings and what to do. Two listings that would be the same choice, or would use the same Store SKU, are named. A capture that is refused names the listings that are not prepared or are out of date and says how to prepare them, where it said only that the profile cannot be captured.
 
+Approval (plan step 7). Nothing here publishes or sends, and nothing writes an Item.
+
+- The person who sends a product or listing for review cannot also mark it reviewed or approve it. The rule looks at the person, not the role, so someone holding two roles cannot pass their own work. `submitted_by` and `submitted_on` are written when a record goes to Ready for Review and cannot be sent from the form.
+- The rule is enforced when the record is saved (`services/review.py`). The two workflow actions also carry a condition, so the submitter is not offered Mark Reviewed or Approve, in the form or as a bulk action. Request Changes and Reopen are not affected.
+- PIM Settings has the switch, Submitter Cannot Review or Approve, on by default. Install and migrate store it as on where it was never saved and leave a stored choice alone. Only a PIM Manager or System Manager can change it.
+- A record that was sent for review before this release has no recorded submitter and is not blocked.
+- The form's guidance panel says who has to act when the signed-in person sent the record in. On an approved record it no longer reads "Next step: Actions → Reopen": it says the record is approved and that Reopen is only for changing it.
+- The workspace has two more counts, Products Waiting for Approval and Listings Waiting for Approval (state Reviewed). Each opens the list with that filter.
+- A listing whose own approval is current while its product needs approval again no longer shows the Local preparation button, which would only have been refused.
+
 ### 0.8.2 candidate — concise form guidance
 
 - Product and Listing forms show a compact next-step panel. Review explanations stay available in an expandable section; specification requirements and entry help sit beside the specification table.

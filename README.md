@@ -615,7 +615,17 @@ Up to 0.8.2 those indicators were not actually displayed: the review workflows l
 
 On `pilot/0.9` a listing also stores `product_approval_current`, a copy of its product's approval flag. A listing whose own approval is current while the product needs approval again shows Product approval stale in the list, and the form names that as the reason preparation is blocked. The listing's own approval, revision, and `modified` are not changed by this flag.
 
-The reviewer and the approver are still separated by role, not by person. A production decision to require a different person for review and approval is available later. Phase 8 does not add that rule.
+The reviewer and the approver are separated by role. Since `pilot/0.9` the person who sent the record for review is also barred, by person, from reviewing or approving it; see Different-person approval below.
+
+### Different-person approval (pilot/0.9)
+
+- `submitted_by` and `submitted_on` on PIM Product Model and PIM Listing are stamped by `services.review._apply_transition` when the state becomes Ready for Review. They are audit fields: a value sent from a form is replaced by the stored one.
+- Moving to Reviewed or Approved is refused when `submitted_by` is the signed-in user and the rule is on. The message says who has to act instead. A record with no `submitted_by` is not blocked.
+- The rule is `PIM Settings.different_person_approval` (label Submitter Cannot Review or Approve), default on. `review.different_person_required()` reads the stored value and treats a never-saved setting as on; `ensure_review_settings()` stores 1 in that case on install and migrate.
+- `services.workflows` puts a condition on the Mark Reviewed and Approve transitions so Frappe does not offer them to the submitter. The condition is presentation; the save-time check is the rule.
+- `read_review_guidance` returns `own_submission` and leaves the two actions out of `actions` for that person.
+- The reviewer and the approver may still be the same person when they hold both roles. Only the submitter is barred.
+- Workspace counts: Products Waiting for Approval and Listings Waiting for Approval are Number Cards on `editorial_state = Reviewed`. When a card is added to the workspace file, move the file's `modified` date forward, or a site that already has the workspace keeps the old layout (a test checks this).
 
 ## Publication contract
 

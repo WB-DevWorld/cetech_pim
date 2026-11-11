@@ -1,7 +1,7 @@
 {
  "app": "cetech_pim",
  "charts": [],
- "content": "[{\"id\": \"card_incomplete_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Incomplete Products\", \"col\": 4}}, {\"id\": \"card_open_blocking_quality_issues\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Blocking Quality Issues\", \"col\": 4}}, {\"id\": \"card_products_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Ready for Review\", \"col\": 4}}, {\"id\": \"card_stale_product_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Product Approvals\", \"col\": 4}}, {\"id\": \"card_listings_not_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Not Ready\", \"col\": 4}}, {\"id\": \"card_listings_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready for Review\", \"col\": 4}}, {\"id\": \"section_products\", \"type\": \"card\", \"data\": {\"card_name\": \"Products\", \"col\": 4}}, {\"id\": \"section_needs_attention\", \"type\": \"card\", \"data\": {\"card_name\": \"Needs attention\", \"col\": 4}}, {\"id\": \"section_review\", \"type\": \"card\", \"data\": {\"card_name\": \"Review\", \"col\": 4}}, {\"id\": \"section_listings\", \"type\": \"card\", \"data\": {\"card_name\": \"Listings\", \"col\": 4}}]",
+ "content": "[{\"id\": \"card_incomplete_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Incomplete Products\", \"col\": 4}}, {\"id\": \"card_open_blocking_quality_issues\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Blocking Quality Issues\", \"col\": 4}}, {\"id\": \"card_products_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Ready for Review\", \"col\": 4}}, {\"id\": \"card_products_waiting_for_approval\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Waiting for Approval\", \"col\": 4}}, {\"id\": \"card_stale_product_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Product Approvals\", \"col\": 4}}, {\"id\": \"card_listings_not_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Not Ready\", \"col\": 4}}, {\"id\": \"card_listings_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready for Review\", \"col\": 4}}, {\"id\": \"card_listings_waiting_for_approval\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Waiting for Approval\", \"col\": 4}}, {\"id\": \"section_products\", \"type\": \"card\", \"data\": {\"card_name\": \"Products\", \"col\": 4}}, {\"id\": \"section_needs_attention\", \"type\": \"card\", \"data\": {\"card_name\": \"Needs attention\", \"col\": 4}}, {\"id\": \"section_review\", \"type\": \"card\", \"data\": {\"card_name\": \"Review\", \"col\": 4}}, {\"id\": \"section_listings\", \"type\": \"card\", \"data\": {\"card_name\": \"Listings\", \"col\": 4}}]",
  "creation": "2026-10-17 00:00:00",
  "docstatus": 0,
  "doctype": "Workspace",
@@ -119,7 +119,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-17 00:00:00",
+ "modified": "2026-11-11 12:00:00",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "Product Information Management",
@@ -137,6 +137,10 @@
    "number_card_name": "Products Ready for Review"
   },
   {
+   "label": "Products Waiting for Approval",
+   "number_card_name": "Products Waiting for Approval"
+  },
+  {
    "label": "Stale Product Approvals",
    "number_card_name": "Stale Product Approvals"
   },
@@ -147,6 +151,10 @@
   {
    "label": "Listings Ready for Review",
    "number_card_name": "Listings Ready for Review"
+  },
+  {
+   "label": "Listings Waiting for Approval",
+   "number_card_name": "Listings Waiting for Approval"
   }
  ],
  "owner": "Administrator",

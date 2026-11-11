@@ -210,6 +210,19 @@
 			next = "Save this new working copy before using review actions.";
 		} else if (isDirty(frm)) {
 			next = "Save your changes before using review actions. Saved approvals do not assess unsaved edits.";
+		} else if (review.own_submission) {
+			// The person who sent a record for review does not review or approve it themselves.
+			next = translate(review.state === "Reviewed" ?
+				"You sent this for review yourself, so another PIM Manager has to approve it." :
+				"You sent this for review yourself, so another PIM Reviewer has to review it.");
+			if (actions && actions.length) {
+				next += " " + translate("You can still use:") + " " + translate("Actions") + " → " + actions.map(translate).join(" / ") + ".";
+			}
+		} else if (actions && actions.length === 1 && actions[0] === "Reopen") {
+			// Reopen is not a next step. It is only for changing something that is already approved.
+			next = translate("This record is approved. Nothing more is needed here.") + " " +
+				translate("Only if it has to be changed:") + " " + translate("Actions") + " → " + translate("Reopen") + " " +
+				translate("sends it back to Enrichment, and it then needs review and approval again.");
 		} else if (actions && actions.length) {
 			next = translate("Next step:") + " " + translate("Actions") + " → " + actions.map(translate).join(" / ") + ".";
 		} else if (actions) {

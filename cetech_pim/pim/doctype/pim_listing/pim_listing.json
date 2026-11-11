@@ -20,6 +20,8 @@
   "listing_audiences",
   "review_record_section",
   "editorial_revision",
+  "submitted_by",
+  "submitted_on",
   "reviewed_revision",
   "reviewed_by",
   "reviewed_on",
@@ -164,6 +166,22 @@
    "no_copy": 1,
    "default": "1",
    "non_negative": 1
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Submitted By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Who last sent this record for review. Written by the PIM. While the rule in PIM Settings is on, this person cannot also review or approve it."
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Submitted On",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "reviewed_revision",

@@ -213,12 +213,31 @@ class TestNavigationMetadata(unittest.TestCase):
 				"Incomplete Products",
 				"Open Blocking Quality Issues",
 				"Products Ready for Review",
+				"Products Waiting for Approval",
 				"Stale Product Approvals",
 				"Listings Not Ready",
 				"Listings Ready for Review",
+				"Listings Waiting for Approval",
 			],
 		)
 		self.assertNotIn("Listings Ready", cards)
+		# Frappe reloads a workspace from its file only when the file's `modified` is newer than
+		# the stored one. A card added to the file without moving that date never reaches a site
+		# that already has the workspace. Found in the browser on 11 Nov 2026.
+		newest_card = max(
+			load(
+				f"pim/number_card/{name.lower().replace(' ', '_').replace('-', '_')}/"
+				f"{name.lower().replace(' ', '_').replace('-', '_')}.json"
+			)["creation"]
+			for name in cards
+		)
+		self.assertGreaterEqual(workspace["modified"], newest_card)
+		blocks = [
+			block["data"]["number_card_name"]
+			for block in json.loads(workspace["content"])
+			if block["type"] == "number_card"
+		]
+		self.assertEqual(blocks, cards)
 		self.assertNotIn("Base-Ready Products", cards)
 		roles = {row["role"] for row in workspace["roles"]}
 		self.assertEqual(

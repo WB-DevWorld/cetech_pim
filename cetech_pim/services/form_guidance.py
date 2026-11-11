@@ -11,7 +11,7 @@ from frappe import _
 from cetech_pim.services.attributes import attribute_requirement_met
 from cetech_pim.services.catalogue_guidance import (
 	PREFILL_DEFERRED,
-	offered_actions,
+	actions_for,
 	review_lines,
 	specification_assessment,
 )
@@ -149,6 +149,13 @@ def read_specification_guidance(product_family, value_rows=None):
 	}
 
 
+def _own_submission(document):
+	"""True when the signed-in person sent this record for review and the rule is on."""
+	from cetech_pim.services.review import submitted_by_current_user
+
+	return submitted_by_current_user(document)
+
+
 @frappe.whitelist()
 def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=None):
 	"""Next review sentence for the signed-in roles. This does not change workflow.
@@ -161,24 +168,29 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 	unsaved = bool(int(is_new or 0))
 	state = editorial_state or "Draft"
 	approval_current = None
+	own_submission = False
 	if name and not unsaved:
 		if not frappe.has_permission(doctype, "read", doc=name):
 			frappe.throw(_("You cannot read this record."), frappe.PermissionError)
 		document = frappe.get_doc(doctype, name)
 		state = document.editorial_state or "Draft"
+		if state in ("Ready for Review", "Reviewed"):
+			own_submission = bool(_own_submission(document))
 		if state == "Approved" and document.meta.has_field("approval_current"):
 			approval_current = bool(document.approval_current)
 	roles = frappe.get_roles()
 	return {
 		"state": state,
-		"actions": offered_actions(state, roles),
+		"actions": actions_for(state, roles, own_submission),
 		"approval_current": approval_current,
+		"own_submission": own_submission,
 		"lines": review_lines(
 			state,
 			roles,
 			record_kind=kind,
 			is_new=unsaved,
 			approval_current=approval_current,
+			own_submission=own_submission,
 		),
 	}
 

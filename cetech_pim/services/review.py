@@ -17,6 +17,8 @@ from frappe import _
 EDITABLE_STATES = frozenset({"Draft", "Enrichment"})
 ENRICH_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
 PRODUCT_AUDIT = (
+	"submitted_by",
+	"submitted_on",
 	"reviewed_revision",
 	"reviewed_by",
 	"reviewed_on",
@@ -417,13 +419,17 @@ def _apply_transition(doc, previous, kind):
 		return
 	if new == "Ready for Review":
 		_require_ready(doc, kind)
+		doc.submitted_by = frappe.session.user
+		doc.submitted_on = frappe.utils.now()
 	elif new == "Reviewed":
 		_require_ready(doc, kind)
+		_require_another_person(doc, kind, "review")
 		doc.reviewed_by = frappe.session.user
 		doc.reviewed_on = frappe.utils.now()
 		doc.reviewed_revision = doc.editorial_revision
 	elif new == "Approved":
 		_require_ready(doc, kind)
+		_require_another_person(doc, kind, "approve")
 		if int(doc.reviewed_revision or 0) != int(doc.editorial_revision or 0):
 			frappe.throw(
 				_("The review is stale. Send this back to Enrichment and review the current revision."),
@@ -437,6 +443,62 @@ def _apply_transition(doc, previous, kind):
 		doc.approved_by = frappe.session.user
 		doc.approved_on = frappe.utils.now()
 		doc.approved_revision = doc.editorial_revision
+
+
+SETTING_FIELD = "different_person_approval"
+# The two actions the person who submitted a record may not take on it.
+OTHER_PERSON_ACTIONS = ("Mark Reviewed", "Approve")
+
+
+def different_person_required():
+	"""Whether the submitter is barred from reviewing and approving. On unless switched off.
+
+	A site that has never saved the setting is treated as on, the same as a new one.
+	"""
+	value = _stored_setting()
+	return True if value is None else bool(frappe.utils.cint(value))
+
+
+def _stored_setting():
+	"""The raw stored value, or None when the setting was never saved."""
+	rows = frappe.db.sql(
+		"select `value` from `tabSingles` where `doctype` = %s and `field` = %s",
+		("PIM Settings", SETTING_FIELD),
+	)
+	return rows[0][0] if rows else None
+
+
+def ensure_review_settings():
+	"""Store the rule as on where it was never stored. A site that turned it off keeps that."""
+	if not frappe.db.exists("DocType", "PIM Settings"):
+		return
+	if not frappe.get_meta("PIM Settings").has_field(SETTING_FIELD):
+		return
+	if _stored_setting() is None:
+		frappe.db.set_single_value("PIM Settings", SETTING_FIELD, 1)
+
+
+def submitted_by_current_user(doc):
+	"""True when the rule is on and the signed-in person is the one who sent this for review."""
+	submitter = doc.get("submitted_by")
+	return bool(submitter) and submitter == frappe.session.user and different_person_required()
+
+
+def _require_another_person(doc, kind, step):
+	if not submitted_by_current_user(doc):
+		return
+	record = _("product") if kind == "product" else _("listing")
+	if step == "review":
+		message = _(
+			"You sent this {0} for review yourself, so you cannot also mark it reviewed. "
+			"Another PIM Reviewer has to do that."
+		)
+	else:
+		message = _(
+			"You sent this {0} for review yourself, so you cannot also approve it. "
+			"Another PIM Manager has to do that."
+		)
+	frappe.throw(message.format(record), frappe.ValidationError)
 
 
 def _require_ready(doc, kind):

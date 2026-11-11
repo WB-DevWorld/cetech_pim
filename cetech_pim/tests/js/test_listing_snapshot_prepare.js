@@ -108,6 +108,9 @@ test("the button is limited to a saved clean approved preparer", () => {
 	assert.equal(api.canShow(form({ listing_readiness: "Not Ready" }), user("Administrator", [])), false);
 	assert.equal(api.canShow(form({ editorial_state: "Reviewed" }), user("Administrator", [])), false);
 	assert.equal(api.canShow(form({ approval_current: 0 }), user("Administrator", [])), false);
+	// The product behind the listing needs approval again: preparing would be refused, so no button.
+	assert.equal(api.canShow(form({ product_approval_current: 0 }), user("Administrator", [])), false);
+	assert.equal(api.canShow(form({ product_approval_current: 1 }), user("Administrator", [])), true);
 	const dirty = form();
 	dirty.is_dirty = function () {
 		return true;
