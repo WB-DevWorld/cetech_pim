@@ -23,9 +23,27 @@ class TestCatalogueGuidance(unittest.TestCase):
 	def test_missing_required_skips_optional_duplicates_and_answered(self):
 		rows = [
 			{"attribute": "optional", "required": 0, "attribute_name": "Optional"},
-			{"attribute": "answered", "required": 1, "attribute_name": "Answered", "data_type": "Text", "enabled": 1},
-			{"attribute": "answered", "required": 1, "attribute_name": "Answered", "data_type": "Text", "enabled": 1},
-			{"attribute": "open", "required": 1, "attribute_name": "Open", "data_type": "Integer", "enabled": 0},
+			{
+				"attribute": "answered",
+				"required": 1,
+				"attribute_name": "Answered",
+				"data_type": "Text",
+				"enabled": 1,
+			},
+			{
+				"attribute": "answered",
+				"required": 1,
+				"attribute_name": "Answered",
+				"data_type": "Text",
+				"enabled": 1,
+			},
+			{
+				"attribute": "open",
+				"required": 1,
+				"attribute_name": "Open",
+				"data_type": "Integer",
+				"enabled": 0,
+			},
 		]
 		missing = missing_required(rows, ["answered"])
 		self.assertEqual([row["attribute"] for row in missing], ["open"])
@@ -141,7 +159,9 @@ class TestCatalogueGuidance(unittest.TestCase):
 		self.assertIn("frappe.get_roles()", body)
 
 	def test_listing_audiences_sit_outside_the_review_record(self):
-		payload = json.loads((ROOT / "pim" / "doctype" / "pim_listing" / "pim_listing.json").read_text(encoding="utf-8"))
+		payload = json.loads(
+			(ROOT / "pim" / "doctype" / "pim_listing" / "pim_listing.json").read_text(encoding="utf-8")
+		)
 		order = payload["field_order"]
 		audiences = order.index("listing_audiences")
 		review = order.index("review_record_section")
@@ -223,7 +243,9 @@ class TestCatalogueGuidance(unittest.TestCase):
 		self.assertIn("false", PREFILL_DEFERRED)
 
 	def test_listing_product_cache_stays_data_and_searchable(self):
-		payload = json.loads((ROOT / "pim" / "doctype" / "pim_listing" / "pim_listing.json").read_text(encoding="utf-8"))
+		payload = json.loads(
+			(ROOT / "pim" / "doctype" / "pim_listing" / "pim_listing.json").read_text(encoding="utf-8")
+		)
 		fields = {row["fieldname"]: row for row in payload["fields"]}
 		self.assertEqual(fields["product_model"]["fieldtype"], "Data")
 		self.assertEqual(fields["item_code"]["fieldtype"], "Data")

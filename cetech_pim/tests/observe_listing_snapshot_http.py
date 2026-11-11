@@ -12,7 +12,6 @@ not send an HTTP request and is not installed-request evidence.
 import frappe
 from werkzeug.test import Client
 
-
 METHOD = "/api/method/cetech_pim.publication.snapshots.prepare_listing_snapshot"
 
 

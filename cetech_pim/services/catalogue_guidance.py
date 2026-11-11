@@ -104,9 +104,13 @@ def review_lines(editorial_state, roles, record_kind="product", is_new=False, ap
 			"Lifecycle Draft describes the catalogue life of the product. Editorial Draft is the review state. They are different fields.",
 		]
 	if is_new:
-		lines.append("This record is not saved yet. Saving stores this working copy and does not itself approve it.")
+		lines.append(
+			"This record is not saved yet. Saving stores this working copy and does not itself approve it."
+		)
 	else:
-		lines.append("Saving stores this working copy. Saving does not itself approve it, and it is not a private draft.")
+		lines.append(
+			"Saving stores this working copy. Saving does not itself approve it, and it is not a private draft."
+		)
 	if offered:
 		lines.append(f"Your actions in {state}: {', '.join(offered)}.")
 	else:
@@ -143,11 +147,15 @@ def listing_status_lines(facts):
 			"This listing's own approval is current. That does not mean the product approval is current, and it does not mean combined preparation is allowed."
 		)
 	elif state == "Approved":
-		lines.append("This listing is Approved, and that approval is stale or the listing checks no longer pass.")
+		lines.append(
+			"This listing is Approved, and that approval is stale or the listing checks no longer pass."
+		)
 	else:
 		lines.append("This listing does not have a current approval.")
 	if facts.get("product_unreadable"):
-		lines.append("Product approval could not be read with this account, so combined preparation is not stated.")
+		lines.append(
+			"Product approval could not be read with this account, so combined preparation is not stated."
+		)
 	elif facts.get("product_approval_current"):
 		lines.append("The product approval is current.")
 	else:

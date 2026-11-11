@@ -170,7 +170,7 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 			record_kind=kind,
 			is_new=unsaved,
 			approval_current=approval_current,
-		)
+		),
 	}
 
 

@@ -7,13 +7,14 @@ from unittest.mock import patch
 
 import frappe
 
+import cetech_pim.tests.test_woocommerce as woo_tests
 from cetech_pim.publication.canonical import canonical_json, payload_hash
 from cetech_pim.publication.snapshots import prepare_publication_snapshot
+from cetech_pim.publication.woocommerce import CAPTURE_CONTRACT
 from cetech_pim.publication.woocommerce.plan import (
 	collect_woocommerce_specification,
 	preflight_woocommerce_plan,
 )
-from cetech_pim.publication.woocommerce import CAPTURE_CONTRACT
 from cetech_pim.publication.woocommerce.plan_snapshots import (
 	_with_plan,
 	capture_woocommerce_plan,
@@ -21,7 +22,6 @@ from cetech_pim.publication.woocommerce.plan_snapshots import (
 )
 from cetech_pim.publication.woocommerce.transform import WooCommerceAdapter
 from cetech_pim.tests.base import PIMTestCase, validation_errors
-import cetech_pim.tests.test_woocommerce as woo_tests
 from cetech_pim.tests.factories import ensure_language, make_mapping, make_user
 
 DOCTYPE = "PIM WooCommerce Plan Snapshot"
@@ -65,7 +65,11 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 		self.assertEqual(capture_woocommerce_plan(profile.name), doc.name)
 		instance = frappe.get_doc("PIM External Instance", built["instance"].name)
 		frappe.db.set_value(
-			"PIM External Instance", instance.name, "base_url", "https://staging.example.test", update_modified=False
+			"PIM External Instance",
+			instance.name,
+			"base_url",
+			"https://staging.example.test",
+			update_modified=False,
 		)
 		self.assertFalse(evaluate_woocommerce_plan_currentness(doc.name)["current"])
 		self.assertIn("target_url_changed", evaluate_woocommerce_plan_currentness(doc.name)["reasons"])
@@ -128,7 +132,11 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 		self.assertFalse(fallback["current"])
 		self.assertIn("mapping_fallback_changed", fallback["reasons"])
 		frappe.db.set_value(
-			"PIM External Instance", built["instance"].name, "environment", "Production", update_modified=False
+			"PIM External Instance",
+			built["instance"].name,
+			"environment",
+			"Production",
+			update_modified=False,
 		)
 		self.assertIn(
 			"target_environment_changed",
@@ -190,7 +198,7 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 				"material_input_hash": "a" * 64,
 				"capture_status": "Approved",
 				"captured_by": "Guest",
-				"provider_plan": "{\"forged\": true}",
+				"provider_plan": '{"forged": true}',
 			}
 		)
 		forged.insert()
@@ -299,9 +307,7 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 				return None
 			return real(capture_key)
 
-		with patch(
-			"cetech_pim.publication.woocommerce.plan_snapshots._existing", side_effect=miss_once
-		):
+		with patch("cetech_pim.publication.woocommerce.plan_snapshots._existing", side_effect=miss_once):
 			second = capture_woocommerce_plan(profile.name)
 		self.assertEqual(second, first)
 		self.assertEqual(frappe.db.count(DOCTYPE), 1)
@@ -570,7 +576,9 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 			self.assertTrue(
 				frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile.name)
 			)
-			refused, loaded = self._guard_snapshot_payload(lambda: evaluate_woocommerce_plan_currentness(captured))
+			refused, loaded = self._guard_snapshot_payload(
+				lambda: evaluate_woocommerce_plan_currentness(captured)
+			)
 			self.assertEqual(refused, {"current": False, "reasons": ["source_unreadable"]})
 			self.assertEqual(loaded, {"snapshots": 0, "payload_sql": 0})
 			self.assertNotIn(marker, frappe.as_json(refused))
@@ -749,7 +757,9 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 			self.assertEqual(self._payload_guard, {"snapshots": 0, "payload_sql": 0})
 			with self.assertRaises(frappe.PermissionError):
 				self._guard_snapshot_payload(
-					lambda: frappe.get_doc({"doctype": DOCTYPE, "woocommerce_profile": profile_b.name}).insert()
+					lambda: frappe.get_doc(
+						{"doctype": DOCTYPE, "woocommerce_profile": profile_b.name}
+					).insert()
 				)
 			self.assertEqual(self._payload_guard, {"snapshots": 0, "payload_sql": 0})
 			self.assertEqual(capture_woocommerce_plan(profile_a.name), capture_a)
@@ -834,22 +844,35 @@ class TestWooCommercePlanSnapshots(PIMTestCase):
 			preflight_woocommerce_plan(profile.name)
 			return captured, current_result
 
-		name, current = self._offline(exercise)
+		_name, current = self._offline(exercise)
 		after = self._operations(built["item"])
 		self.assertTrue(current["current"])
 		self.assertEqual(after["captures"], before["captures"] + 1)
-		for key in ("item", "item_price", "stock_ledger", "gl_entry", "salary_slip", "employee", "sync_logs", "snapshots"):
+		for key in (
+			"item",
+			"item_price",
+			"stock_ledger",
+			"gl_entry",
+			"salary_slip",
+			"employee",
+			"sync_logs",
+			"snapshots",
+		):
 			self.assertEqual(after[key], before[key], key)
 
 	def _helper(self):
-		return woo_tests.TestWooCommerceProvider("test_simple_plan_is_deterministic_and_has_no_price_or_stock")
+		return woo_tests.TestWooCommerceProvider(
+			"test_simple_plan_is_deterministic_and_has_no_price_or_stock"
+		)
 
 	def _act_reopen(self, helper, built):
 		helper._act(frappe.get_doc("PIM Product Model", built["model"].name), "Reopen", built["manager"].name)
 
 	def _operations(self, item):
 		return {
-			"item": frappe.db.get_value("Item", item.name, ["item_code", "item_group", "stock_uom"], as_dict=True),
+			"item": frappe.db.get_value(
+				"Item", item.name, ["item_code", "item_group", "stock_uom"], as_dict=True
+			),
 			"item_price": frappe.db.count("Item Price"),
 			"stock_ledger": frappe.db.count("Stock Ledger Entry"),
 			"gl_entry": frappe.db.count("GL Entry"),

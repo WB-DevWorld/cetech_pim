@@ -15,14 +15,21 @@ class GuidancePermissionError(Exception):
 def endpoint(roles, state="Draft", approval_current=False, readable=True):
 	path = Path(__file__).resolve().parents[1] / "services" / "form_guidance.py"
 	tree = ast.parse(path.read_text())
-	function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "read_review_guidance")
+	function = next(
+		node
+		for node in tree.body
+		if isinstance(node, ast.FunctionDef) and node.name == "read_review_guidance"
+	)
 	function.decorator_list = []
 	calls = []
 
 	def read_doc(doctype, name):
 		calls.append((doctype, name))
-		return SimpleNamespace(editorial_state=state, approval_current=approval_current,
-			meta=SimpleNamespace(has_field=lambda field: True))
+		return SimpleNamespace(
+			editorial_state=state,
+			approval_current=approval_current,
+			meta=SimpleNamespace(has_field=lambda field: True),
+		)
 
 	def throw(message, error):
 		raise error(message)
@@ -34,8 +41,12 @@ def endpoint(roles, state="Draft", approval_current=False, readable=True):
 		throw=throw,
 		PermissionError=GuidancePermissionError,
 	)
-	namespace = {"frappe": frappe, "_": lambda value: value,
-		"offered_actions": offered_actions, "review_lines": review_lines}
+	namespace = {
+		"frappe": frappe,
+		"_": lambda value: value,
+		"offered_actions": offered_actions,
+		"review_lines": review_lines,
+	}
 	exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
 	return namespace["read_review_guidance"], calls
 

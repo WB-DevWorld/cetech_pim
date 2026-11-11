@@ -50,12 +50,15 @@ class TestQualityPresentation(unittest.TestCase):
 				"creatable": set(),
 			},
 		)
-		self.assertEqual(opened, {
-			"kind": "form",
-			"doctype": "PIM Localized Content",
-			"name": "pilot-pump-en-GH",
-			"label": "Open localized content",
-		})
+		self.assertEqual(
+			opened,
+			{
+				"kind": "form",
+				"doctype": "PIM Localized Content",
+				"name": "pilot-pump-en-GH",
+				"label": "Open localized content",
+			},
+		)
 
 		viewer = destination_for(
 			row,
@@ -101,7 +104,9 @@ class TestQualityPresentation(unittest.TestCase):
 			}
 			for index in range(25)
 		)
-		payload = present_findings(rows, {"product_model": "pilot-pump", "readable": set(), "creatable": set()})
+		payload = present_findings(
+			rows, {"product_model": "pilot-pump", "readable": set(), "creatable": set()}
+		)
 		self.assertTrue(payload["truncated"])
 		self.assertEqual(len(payload["findings"]), 20)
 		self.assertEqual(payload["findings"][0]["severity"], "Error")
@@ -118,7 +123,11 @@ class TestQualityPresentation(unittest.TestCase):
 		)
 		self.assertEqual(bad["kind"], "here")
 		media = destination_for(
-			{"fieldname": "media", "finding_key": "media:primary_image", "message": "Primary image is missing."},
+			{
+				"fieldname": "media",
+				"finding_key": "media:primary_image",
+				"message": "Primary image is missing.",
+			},
 			{"product_model": "pilot-pump", "creatable": {"PIM Product Media"}},
 		)
 		self.assertEqual(media["defaults"], {"product_model": "pilot-pump", "media_role": "primary_image"})
@@ -126,7 +135,11 @@ class TestQualityPresentation(unittest.TestCase):
 
 	def test_missing_offer_returns_to_the_sku(self):
 		destination = destination_for(
-			{"finding_key": "sellable_offer", "fieldname": "product_model", "message": "No enabled sellable offer."},
+			{
+				"finding_key": "sellable_offer",
+				"fieldname": "product_model",
+				"message": "No enabled sellable offer.",
+			},
 			{
 				"product_model": "pilot-tape",
 				"sku_names": ["PIM-SKU-00001"],

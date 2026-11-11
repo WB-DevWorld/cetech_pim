@@ -52,7 +52,9 @@ class TestListingSnapshotPrepare(PIMTestCase):
 			as_dict=True,
 		)
 		self.assertEqual(row.product_approved_revision, built["model"].approved_revision)
-		self.assertEqual(row.listing_approved_revision, frappe.db.get_value("PIM Listing", listing, "approved_revision"))
+		self.assertEqual(
+			row.listing_approved_revision, frappe.db.get_value("PIM Listing", listing, "approved_revision")
+		)
 		again = frappe.db.get_value(
 			"PIM Publication Snapshot",
 			first["name"],
@@ -368,7 +370,9 @@ class TestListingSnapshotPrepare(PIMTestCase):
 		snapshot = prepare_publication_snapshot(listing)
 		viewer = make_user("listing.snapshot.current@example.com", "PIM Viewer")
 		self.assertFalse(frappe.has_permission("PIM Publication Snapshot", "create", user=viewer.name))
-		self.assertTrue(frappe.has_permission("PIM Publication Snapshot", "read", doc=snapshot.name, user=viewer.name))
+		self.assertTrue(
+			frappe.has_permission("PIM Publication Snapshot", "read", doc=snapshot.name, user=viewer.name)
+		)
 		frappe.set_user(viewer.name)
 		try:
 			with self.assertRaises(frappe.PermissionError):
@@ -473,7 +477,9 @@ class TestListingSnapshotPrepare(PIMTestCase):
 		return TestPublicationContract.__new__(TestPublicationContract)
 
 	def _counts(self):
-		return {doctype: frappe.db.count(doctype) for doctype in TRACKED if frappe.db.exists("DocType", doctype)}
+		return {
+			doctype: frappe.db.count(doctype) for doctype in TRACKED if frappe.db.exists("DocType", doctype)
+		}
 
 	def _events(self, listing):
 		return frappe.db.get_all(

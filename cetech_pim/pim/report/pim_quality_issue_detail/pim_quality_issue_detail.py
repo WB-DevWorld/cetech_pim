@@ -164,9 +164,7 @@ def _can_read_entity(doctype, name):
 
 def _message(visible, more_readable, stopped_early):
 	if more_readable:
-		return _(
-			"More findings you can read are not shown. Narrow the filters to see a smaller set."
-		)
+		return _("More findings you can read are not shown. Narrow the filters to see a smaller set.")
 	if stopped_early:
 		return _(
 			"This list stopped before every matching finding was checked. Narrow the filters to continue."

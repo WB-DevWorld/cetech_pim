@@ -175,9 +175,7 @@ def has_permission(doc, ptype="read", user=None, debug=False):
 	restricted = _restricted_documents(user, "PIM WooCommerce Publication Profile")
 	if restricted is not None and profile not in restricted:
 		return False
-	return bool(
-		frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile, user=user)
-	)
+	return bool(frappe.has_permission("PIM WooCommerce Publication Profile", "read", doc=profile, user=user))
 
 
 def get_permission_query_conditions(user):

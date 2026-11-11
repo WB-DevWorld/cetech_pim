@@ -17,9 +17,7 @@ MAX_MESSAGE = 500
 
 SEVERITY_RANK = {"Blocking": 0, "Error": 1, "Warning": 2, "Info": 3}
 
-COPY_FIELDS = frozenset(
-	{"title", "short_description", "long_description", "seo_title", "meta_description"}
-)
+COPY_FIELDS = frozenset({"title", "short_description", "long_description", "seo_title", "meta_description"})
 
 LINK_DOCTYPES = (
 	"PIM Localized Content",
