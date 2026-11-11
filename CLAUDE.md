@@ -49,7 +49,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov: steps 0, 1 and 2 are done on branch `pilot/0.9`, committed locally, not pushed. Step 3 is next. A new step 3a (picture entry in one step) is proposed in "Step 1 findings" and waits for Frank (D9).
+Status on 11 Nov, end of day: steps 0, 1, 2 and 3 are done on branch `pilot/0.9`. Steps 0 to 2 are pushed to both remotes and pass CI on draft pull request 9; step 3 is committed locally and not pushed. Next is step 3a, picture entry in one step, added under D9's default: the Editor adds a picture to a product in one place, without knowing about File records. Then step 4.
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -57,6 +57,7 @@ Status on 11 Nov: steps 0, 1 and 2 are done on branch `pilot/0.9`, committed loc
 | 1 | Walk one real product from nothing to an approved listing in the browser as the three users. List every place a role is stuck. This list reorders steps 3–8. | Screenshots per role; blocker list in this file |
 | 2 | Small fixes: units in store text ("18 V"); empty-family warning and wording; listing indicator and form show "product approval stale"; JS tests in CI; README to current. | New tests; screen check |
 | 3 | Access: fix what step 1 found; Item access for PIM roles becomes pick-only (`select`), no cost fields (D5); SKU→Item uniqueness enforced in the database. | Permission tests as each role; probe that cost fields are refused |
+| 3a | Picture entry in one step (added 11 Nov under D9's default): the Editor adds a picture to a product in one place and never handles a File record or its id. | Editor adds a primary image on the product in the browser; test as each role |
 | 4 | Variants: typed variant values on the SKU for the family's variant dimensions, unique combination per model, label composed from the values; snapshot carries them (contract 1.1); transform emits every dimension. | Tests with a size × colour and a length × diameter product; plan review screen |
 | 5 | Identity (D1): PIM-issued permanent code on each SKU (CT-000001: `CT-` plus six digits, database-unique, never reused). Item still linked, not created. Store SKU reads the PIM code. | Allocation test incl. concurrent inserts; safety test untouched |
 | 6 | Packs (D2): each offer gets its own store SKU; planner stops blocking piece + box. | Plan for one Item sold by piece, box and carton |
@@ -72,9 +73,11 @@ Products 9, 1 (four of its nine variants) and 6 each reached approved listings t
 
 Before anyone can start
 
-1. Nobody among the three roles can create an ERPNext Item, Brand or unit. The Manager opening New Item, New Brand or New UOM gets a form shell with no Save and no message; Item Group gives a raw "No permission for Page" error. Two units the first product needed (Newton Meter, Volt) are not among ERPNext's 239 units. Intended under D1, but staff are not told. → step 8 (masters as import files) and open decision D8.
-2. Editor on an empty site: New Product needs a family and none is offered. Opening New Product Family, Attribute, Category or Sales Surface from the sidebar shows a blank form with one tick-box, no Save and no message saying a Manager does this. → step 3.
-3. The Editor's home shows the ERPNext tile, and the Stock workspace and Item form open (cost exposure, already known). → step 3 (D5).
+1. Nobody among the three roles can create an ERPNext Item, Brand or unit, and nothing on screen said who does. Two units the first product needed (Newton Meter, Volt) are not among ERPNext's 239 units. Intended under D1. → step 8 (masters as import files), D8; the field help now says whom to ask (step 3, done).
+2. Editor on an empty site: New Product needs a family and none is offered, with no hint that a Manager creates it. → step 3, done (wording on the product form).
+3. The Editor's home shows the ERPNext tile, and the Stock workspace and Item form open (cost exposure, already known). → step 3 (D5), done for cost; the tile itself remains (see Step 3 results).
+
+Correction made on 11 Nov during step 3: findings 1 and 2 first said that staff met blank forms with no Save button. Those blank forms appeared only because the walk script opened "new record" addresses directly. Checked with real clicks as the Editor: the Family, Attribute, Category and Sales Surface lists have no Add button, and the family box offers no "create new". Staff do not reach the blank forms. The real gap was the missing hint, which is what step 3 fixed.
 
 Editor entering a product
 
@@ -103,7 +106,20 @@ Manager preparing the plan
 
 What worked without help: the Manager's setup of attributes, families, categories and the sales surface; text, SKU, offer and listing entry; every workflow step for the right login; the Reviewer's workspace counts; the specification row editor; snapshot and plan capture for the simple product.
 
-Proposed order for the rest, changed by this list: 3 Access, then 3a Picture entry in one step (new), 4 Variants (with listing names), 5 Identity, 6 Packs (with plan messages), 7 Approval (with the Manager's queue and the "Reopen" wording), 8 Pilot data and guide. Nothing else moves. Waiting for Frank's yes on adding 3a.
+Order for the rest, changed by this list: 3 Access (done), then 3a Picture entry in one step (new, D9 default), 4 Variants (with listing names), 5 Identity, 6 Packs (with plan messages), 7 Approval (with the Manager's queue and the "Reopen" wording), 8 Pilot data and guide. Nothing else moves.
+
+## Step 3 results (11 Nov, laptop stack)
+
+Evidence: `../Claude outputs/pilot_step3_access_2026-11-11/` (two probe results and screenshots).
+
+- Item is pick-only for every PIM role (D5). The PIM rule on Item is `select` alone; a site that had granted read loses it on migrate (seen on the laptop pilot site, which held read from 0.8.2).
+- Making Item pick-only was not enough, and this was found only by probing over real HTTP as each login. ERPNext gives every desk user `select`, `report`, `export` and `print` on Item without `read`. With that, all three pilot logins could still (a) open the Item print view and read cost and selling rate, because Frappe accepts `print` in place of `read`, and (b) filter, sort or count the Item list on `valuation_rate`, which is enough to work out a cost. First probe: 5 leaks per login.
+- Fix: two deny-only hooks in `cetech_pim/permissions.py`, for a user with a PIM role and no Item-reading role only. Their Item lists, counts and searches are empty and nothing but `select` is allowed on an Item document. The SKU form's Item box uses the PIM's own lookup (code and name, no caller filter or sort). Second probe: 29 doors × 3 logins, 87 closed, 0 leaks, and the lookup still finds the Item. A user who also holds a stock role, and any user without a PIM role, is untouched (tested).
+- Not closed, because it is not the PIM's to close: on a site with other apps, a desk user with no PIM role can still print an Item and filter the Item list by cost through ERPNext's own rule for every desk user. Open decision D11.
+- One active SKU per Item is now enforced by the database (`PIM SKU.active_item_key`, unique). The backfill ran on the laptop pilot site against seven SKUs made under 0.8.2.
+- Not done: hiding the ERPNext tile for PIM-only staff. The tile is ERPNext's and is shown to every desk user; behind it a PIM-only user finds an almost empty Stock page and refusals. Setting the user's default app did not change the landing page (tried, reverted). Options for step 9 are a module profile on each pilot user, or leaving it. Not a cost exposure any more.
+- Known edge, left alone: if an Item is renamed in ERPNext, `active_item_key` keeps the old name until that SKU is next saved. The application check still stops a second SKU for the renamed Item. Only reusing the old code for a new Item would be wrongly refused.
+- A Link-type attribute that points at Item would show an empty box for catalogue staff. None exists in the pilot data.
 
 ## Engineering notes for the build
 
@@ -136,13 +152,14 @@ Frank replied on 11 Nov. Where he did not comment, the recommendation stands as 
 | D5 | May catalogue staff see cost and standard rate | No. | Default |
 | D6 | Practice-site deployment route | Frank expects Claude Code on the laptop to have the access it needs (Docker, both GitHub accounts, the server). Check each on day 1 and report what is missing. Having access is not a go-ahead: rule 3 still applies to every change. Checked 11 Nov: Docker and both GitHub accounts work; SSH to the server and any Dokploy access are missing (see Verified). Needed only at step 9. | Frank |
 
-Open, put to Frank on 11 Nov. Each has a default that applies if he does not comment.
+Put to Frank on 11 Nov. Each has a default that applies if he does not comment. Frank was shown D7, D8 and D9 twice and told step 3 would start on their defaults once CI passed. He chose to wait for CI, then asked for its result, and said nothing about the three decisions. They are therefore in force as defaults, not as explicit answers, and he can change any of them. Nothing built so far depends on D7 or D8; D9 only sets what comes next.
 
 | ID | Question | Recommendation and default |
 |----|----------|----------------------------|
 | D7 | How a unit reads on the store | Use the short symbol from ERPNext's unit record when it is filled ("66 Nm", "18 V"), otherwise the unit's name ("66 Newton Meter"). Staff keep the symbols in ERPNext. Built at step 4. Default: as recommended. |
 | D8 | Who adds Items, Brands and units for the pilot | None of the three pilot roles can, and that stays so. Whoever holds ERPNext rights loads them once from the import files of step 8, before staff start. Default: as recommended; no new rights for PIM roles. |
 | D9 | Add step 3a, picture entry in one step | Yes: every product needs a picture and the Editor cannot find the route today. Default: add it after step 3. |
+| D11 | ERPNext lets every desk user print an Item and filter the Item list by cost, without read access. The PIM now blocks this for catalogue staff only. Close it for everyone else on the site too? | Yes, before real cost data and non-stock users share a site: in ERPNext's Role Permission Manager, take `print`, `report` and `export` on Item away from the role "Desk User" (keeping `select`), and test that other apps' Item boxes still work. This is a site setting, not PIM code, and on the practice site it needs Frank's go-ahead. Sorting and filtering by cost would still be possible for those users; closing that as well means removing `select`, which other apps may rely on. Default: leave ERPNext's rule as it is for the pilot, since the practice site holds demo Items only. |
 | D10 | CI on the pilot branch | Settled 11 Nov, Frank said yes: draft pull request 9 on `origin` (`pilot/0.9` into `main`) is open so each push is tested. It uses GitHub Actions minutes on a private repository. |
 
 ## Pilot inputs
@@ -170,4 +187,13 @@ Open, put to Frank on 11 Nov. Each has a default that applies if he does not com
   - Left on the laptop: stack `cetech-pilot09` running with the walk data; private env file at `C:\Users\Jane\CETECH-Private\pilot09\stack.env`. Noticed and not touched: `../Claude outputs/CETECH_pilot_logins_2026-11-11.txt` holds the three passwords inside the project folder, against rule 4; Frank to move it to a password manager.
   - Next: Frank's answers on D7–D10 and on pushing `pilot/0.9` to both remotes; then step 3.
   - Later the same day, on Frank's "Yes, push both": `pilot/0.9` pushed to `origin` and to `wbdevworld`, both at `56a1998`, no force, `origin` set as the tracking remote, active account switched back to `janelove-tech`. `main` is untouched on both (`e466915`). No CI run started, because CI runs on pull requests and `main` only; the draft pull request (D10) is not opened yet and waits for Frank's yes. This log line is a local commit that goes out with the next confirmed push.
-  - Then, on Frank's "Yes, open draft PR" (D10 settled): draft pull request 9 opened on `origin`, `pilot/0.9` into `main`, https://github.com/janelove-tech/cetech_pim/pull/9. It is not for merging before step 8. CI started on `56a1998`; its result was not in when this line was written, so read it at the start of the next session. No pull request on `WB-DevWorld`: one CI run per push is enough.
+  - Then, on Frank's "Yes, open draft PR" (D10 settled): draft pull request 9 opened on `origin`, `pilot/0.9` into `main`, https://github.com/janelove-tech/cetech_pim/pull/9. It is not for merging before step 8. No pull request on `WB-DevWorld`: one CI run per push is enough. CI on `56a1998` then passed all three jobs (Lint and format, JS tests, Install and test: 160 + 36 tests), the first green run since 17 Oct.
+- 2026-11-11 (Claude Code on the laptop, later): Step 3 done and committed locally on `pilot/0.9`; not pushed. Nothing changed on the practice site.
+  - Item is pick-only for PIM roles. Probing the laptop site over HTTP as each pilot login showed that this alone left cost readable through the print view and workable-out by filtering or sorting the Item list, because of ERPNext's own rule for every desk user. Two deny-only hooks and a PIM lookup for the SKU's Item box closed it for catalogue staff: 29 doors × 3 logins, 87 closed, 0 leaks. Details and what is deliberately not closed are in "Step 3 results"; D11 is new.
+  - One active SKU per Item is enforced by a unique column, with a backfill patch that ran against the seven 0.8.2-era SKUs on the laptop pilot site.
+  - Wording now tells staff who creates families, brands, units and Items. Step 1 findings 1 and 2 were corrected: the blank forms came from the walk script, not from anything staff can click.
+  - A mistake caught by the suite: removing Frappe's fetch from the SKU's three Item fields made `test_safety_boundary.py` fail, because a forged unit was then validated instead of replaced. Fixed in the SKU controller, which now copies the Item's values before Frappe checks links; the safety test is unchanged and passes.
+  - Ran: 207 Python tests pass (171 + 36), 62 JS tests pass, Ruff clean; the cost probe; a browser check as Editor and Manager (Item form, list and print refused; SKU created through the new Item box; second SKU for the same Item refused with a plain message).
+  - Could not run: CI for step 3 (not pushed); the hooks on a site with other apps installed (the laptop has ERPNext and the PIM only), so their effect next to HR, CRM or Helpdesk users is reasoned, not observed; anything on the practice site.
+  - Left on the laptop: Item `TIDLI20668` on `pilot.localhost` carries marker values (valuation 777.77, standard rate 888.88) so the probe can be run again; two extra SKUs (`PIM-SKU-00008`, `-00009`) from the screen checks. Two earlier local commits of log lines also wait for the next push.
+  - Next: Frank's yes to push step 3 to both remotes; his view on D11; then step 3a.
