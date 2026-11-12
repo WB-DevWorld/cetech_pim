@@ -486,3 +486,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Not done: nightly backups; the copy off the server; staff logins; the units for measurements on the site; publishing the 0.10.0 image; an on-screen look at the live site.
   - Next: staff try 0.10.0 with the guide. From Frank: his word on installing the nightly backup, the storage, the staff names, the click for D17, and whether to load the units.
   - Local commit on `main`, not pushed.
+  - Asked whether to install the nightly backup on the server, Frank answered "Not now". Nothing is installed and no setting is changed. Until he says otherwise: backups by hand before each change, each copied to the laptop. Do not raise it again unless he does, or before the next change to the site. Local commit, not pushed.
