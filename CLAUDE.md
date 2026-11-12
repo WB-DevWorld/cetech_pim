@@ -600,3 +600,10 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Next: a Manager tries Example products on the site; staff try 0.12.0 with the guide.
   - Local commit on `main`, not pushed.
   - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The tag `v0.12.0` stays on the release commit; what came after it is records and scripts for the practice site, with no change to the app.
+- 2026-11-12 (Claude Code on the laptop, night): Frank sent two screenshots from `pim.cetechbpa.com`, signed in as the login that holds all PIM roles and many others: the Helpdesk app's home (`/helpdesk/home`), and the Helpdesk workspace of the desk (`/desk/helpdesk`) reached "when I try going to Frappe Desk as an admin", and asked what had been broken. Looked, reading only; nothing was changed.
+  - Found: no user record has changed since 13:23, before the first upgrade; no login has a Default App and the site has none, so the landing rule added in 0.11 has not touched anyone. Computed on the server, a fresh sign-in for that login, and for Administrator, lands on `/apps`, the screen with all nine tiles including the PIM.
+  - The link in the second screenshot is Helpdesk's own: its app menu has an entry "Desk" whose address is `/desk/helpdesk` (`helpdesk/desk/src/composables/useApps.ts`, dated 19 Oct). That file and Frappe's `apps.py` have the same checksum in the image the site ran before any upgrade and in the containers now. Every release also checked that the other eleven apps are file-for-file as in that image.
+  - So this is how Helpdesk 1.31 and Frappe 16 behave on this site, not something an upgrade changed. In Frappe 16 the desk shows one app at a time; other apps are reached from the app name at the top of the sidebar or from `/apps`.
+  - Not known: how the browser came to be on `/helpdesk/home`. No screen was looked at.
+  - Local commit on `main`, not pushed.
+
