@@ -606,4 +606,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - So this is how Helpdesk 1.31 and Frappe 16 behave on this site, not something an upgrade changed. In Frappe 16 the desk shows one app at a time; other apps are reached from the app name at the top of the sidebar or from `/apps`.
   - Not known: how the browser came to be on `/helpdesk/home`. No screen was looked at.
   - Local commit on `main`, not pushed.
-
+  - Frank then sent a third screenshot: the button is the entry "Desk" in Helpdesk's own Apps menu, which confirms the finding. He was told to use "CETECH PIM" in the same menu, or `/apps`. He asked for the check on `main` (green on the last push) and said "push both"; this line went out in that push.
