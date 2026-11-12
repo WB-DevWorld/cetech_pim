@@ -475,3 +475,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Not done: the image is not in the registry; the workflow `Suite image` was not started, because a second build under the same tag would not be the image that was rehearsed; the live site is not upgraded.
   - Next: Frank sets the image in Dokploy and presses Deploy, then says so. Open with him: D13 to D17, the unit symbols, D7, D11, D12.
   - This entry is a local commit on `main`, made after the release push. It goes out with the next confirmed push.
+  - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The tag `v0.10.0` stays on the release commit; what came after it is records and one script, with no change to the app. The practice site still runs 0.9.0 and waits for his Deploy.
