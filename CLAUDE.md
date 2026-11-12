@@ -229,14 +229,14 @@ Frank was shown a list of what could come next and said to go ahead with all of 
 
 | # | Item | State |
 |---|------|-------|
-| 10 | Merge 0.9.0 into `main` on both remotes | Not done. The fast-forward was stopped by a safety check on the assistant's side ("merge without review"). For Frank: merge pull request 9 himself, or allow the fast-forward. `main` must end on the same commits on both remotes. |
+| 10 | Merge into `main` on both remotes | Done 12 Nov on Frank's "merge.. 0.10.0... proceed": `main` and `pilot/0.9` were moved forward to the 0.10.0 release commit on both remotes, no force. Pull requests 9 and 10 show as merged. Tag `v0.10.0` on both. |
 | 11 | Store SKU on each listing | Done on the branch, tested, seen on screen |
 | 12 | Choices on a store plan in a sensible order | Done on the branch (contracts 1.2), tested, seen on screen |
 | 13 | "Has No Manufacturer Model" | Done on the branch, tested, seen on screen |
 | 14 | Units limited per measurement | Done on the branch, tested, seen on screen; the setup proposal lists units for eight measurements |
 | 15 | Notice for a mixed selection in a list | Done on the branch, tested, seen on screen |
 | 16 | Enter many items of one product in one table, and list all its offers in one step | Done on the branch, tested, seen on screen |
-| 17 | Build the suite image on GitHub | Written: `dev/image/Dockerfile` and the workflow `Suite image`, started by hand. The recipe was tried on the laptop's base image. The workflow itself has never run: GitHub only offers a hand-started workflow once its file is on `main` (item 10), and the package needs D17 |
+| 17 | Build the suite image on GitHub | Written: `dev/image/Dockerfile` and the workflow `Suite image`, started by hand. The recipe was tried on the laptop's base image. The workflow itself has never run. Its file is on `main` since the 0.10.0 merge; the package still needs D17. The 0.10.0 image was built by hand on the server with the same recipe |
 | 18 | Automatic backups of `pim.cetechbpa.com` | Looked only. Needs D15 |
 | 19 | A login of their own for each member of staff | Needs D16 |
 | 20 | Record the store's ids against PIM products | After staff have entered products |
@@ -257,6 +257,17 @@ Evidence: `../Claude outputs/after_pilot_0.10_2026-11-12/` (the `b` files; two `
 - Small thing seen on the screenshot: a Select value filled in by the check script shows the option's code (`colour-cream`); when a person picks it from the box they see its label.
 - Ran on the final code after items 16 and 17: 313 Python tests pass (250 + 63), 90 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged.
 - Not on the practice site. 0.10 reaches it the way 0.9.0 did: image, Deploy by Frank, migrate, each on his go-ahead. After that the listings there must be prepared again (contract 1.2), and the 0.10 setup files can be loaded to give measurements their units.
+
+## 0.10.0 release (12 Nov)
+
+- Released: `main` on both remotes is at the 0.10.0 release commit, tag `v0.10.0`. The GitHub check passed on that commit (250 + 63 Python tests, 90 JS tests, lint).
+- Image, on the server only, not in the registry: `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.10.0-on-0557b4dd` (id `c6f355b03f1c`). Built with `dev/image/Dockerfile` on the same base digest as 0.9.0 (`0557b4dd...`), from the tagged code. Checked in a container with no network: version 0.10.0 on record, and every file of the other eleven apps and of the Python environment has the same path and size as in the base. Build folder on the server: `/root/cetech-pim-image-0.10.0/`.
+- Backup before anything: `20261112_151447`, on the server in the site's `private/backups` and copied to the laptop outside the project (`CETECH-Private/pilot09/backups/pim.cetechbpa.com/20261112_151447_before_0.10.0/`, same checksums, 1,267 tables). It is the third backup on the server. Frappe keeps three, so the next one made there removes the oldest (`20261112_132221`); the laptop has a copy of each.
+- Rehearsal on a throwaway copy of the site, made from that backup (`dev/practice_site/rehearse_migrate_on_copy.sh`): `bench migrate` with the new image took 47 seconds, exit 0; the count of records was the same before and after; `check_after_migrate.py`: all checks passed (0.10.0 recorded, fourteen patches, review rule as set, eight home counts, Items pick-only, the other eleven apps at their versions). Nothing named `pimrehearse` is left.
+- `pim.cetechbpa.com` itself still runs 0.9.0. The only change made there for 0.10.0 so far is the backup. Staff have entered no product yet, so nothing has to be prepared again after the upgrade.
+- For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.10.0-on-0557b4dd`, then Deploy. The stack takes the image that is already on the server; it does not download. To go back: the 0.9.0 value, `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:be2ddcb9f29804d19439bf9d1073fed7664b45061f6c86357dc8829ebd4166b0`, and restore the backup.
+- After his Deploy, on his word: backup, `bench --site pim.cetechbpa.com migrate`, `check_after_migrate.py` with the counts before and after, and, if he wants them, the 0.10 setup files (`../pilot_data/import_0.10/`), which give eight measurements their units.
+- Publishing the image to the registry is not needed for the Deploy. It protects against the image being cleaned off the server. It needs Frank's sign-in on the server with a token that may publish, as for 0.9.0, or D17.
 
 ## Engineering notes for the build
 
@@ -456,3 +467,11 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - The GitHub check on pull request 10 had passed on the pushed work: 250 + 63 Python tests, 90 JS tests, lint.
   - Version set to 0.10.0 (`cetech_pim/__init__.py`, changelog with upgrade notes, staff guide). `dev/practice_site/check_after_migrate.py` added: checks for a migrate on a site in use, and a one-line count of records to take before and after. Ran on this code: 313 Python tests (250 + 63), 90 JS tests, Ruff clean, `test_safety_boundary.py` unchanged.
   - This line goes out with the release push. What followed is in the next entry.
+- 2026-11-12 (Claude Code on the laptop, late night, continued): 0.10.0 is released and ready for the practice site. The site still runs 0.9.0.
+  - Merge: the GitHub check on the release commit passed. `main` and `pilot/0.9` were moved forward to it on both remotes, no force, and the tag `v0.10.0` was pushed to both. Pull requests 9 and 10 show as merged. The account was switched back afterwards. This time the safety check that had stopped the merge did not stop it.
+  - Practice site, under Frank's "proceed": one change, a backup (`20261112_151447`, copied to the laptop). Everything else was reading, or happened in a throwaway copy that was removed.
+  - Image built on the server and the upgrade rehearsed on a copy: see "0.10.0 release".
+  - New script: `dev/practice_site/rehearse_migrate_on_copy.sh`.
+  - Not done: the image is not in the registry; the workflow `Suite image` was not started, because a second build under the same tag would not be the image that was rehearsed; the live site is not upgraded.
+  - Next: Frank sets the image in Dokploy and presses Deploy, then says so. Open with him: D13 to D17, the unit symbols, D7, D11, D12.
+  - This entry is a local commit on `main`, made after the release push. It goes out with the next confirmed push.
