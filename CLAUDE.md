@@ -331,3 +331,10 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Could not run: the GitHub check on step 8 (not pushed); anything on the practice site.
   - Next: Frank's yes to push and tag `v0.9.0`. Then step 9, which needs his go-ahead for each part and working access to the server (SSH as root was refused on day 1; no Dokploy address or token).
   - Frank said "Yes, push and tag" for step 8 the same night. This line went out in that push, and the tag `v0.9.0` (the first tag in this repository) points at the commit that carries it, on both remotes. The laptop work is complete. Read the check on this push at the start of the next session. Step 9 waits for access to the practice server and Frank's go-ahead for each part.
+- 2026-11-12 (Claude Code on the laptop): Frank named a different server and address for step 9. Nothing was changed anywhere.
+  - Frank's words: "the server being used is 49.12.212.170", reached with `ssh -i ~/.ssh/hetzner-FLAIROC root@49.12.212.170`, and "the new URL is pim.cetechbpa.com".
+  - Checked by looking only: `pim.cetechbpa.com` points at 49.12.212.170 and answers; its public PIM files are the same size as 0.8.2 and carry nothing of 0.9.0. The address in rule 3, `erpnext.benuel.dedyn.io`, is another server (49.13.152.39) and still answers. Everything under "Verified on 11 Nov" about the practice site was read from that other server and is not yet known for the new one. The store `cetechbpa.com` answers from a different address than this server.
+  - Access: the server takes a key or a password. Frank's key has a passphrase, so it cannot be used from here. Asked Frank to add the laptop key `cetech-deploy` (public half) to the server himself.
+  - My reading, to be confirmed by Frank: rule 3 applies to `pim.cetechbpa.com` exactly as written (looking is fine, every change on his go-ahead), and rule 2 still means the store and the old ERPNext, not this new address.
+  - Open questions for Frank: does the new address replace the old practice site; is it for trial or for real staff work; is there a backup of it.
+  - Not pushed: this line is a local commit.
