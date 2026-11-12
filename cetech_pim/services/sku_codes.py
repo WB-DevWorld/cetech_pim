@@ -41,6 +41,10 @@ CODE_PATTERN = re.compile(r"^CT-\d{6}$")
 # Not "CT-": a naming series with that prefix would share the row.
 SERIES_KEY = "CETECH-PIM-SKU-CODE"
 HIGHEST_NUMBER = 10**CODE_DIGITS - 1
+# Example products (services/examples.py) take their codes from the top of the range, with a
+# counter of their own, so that loading and removing examples leaves no gap in the real codes.
+EXAMPLE_SERIES_KEY = "CETECH-PIM-SKU-CODE-EXAMPLE"
+EXAMPLE_FIRST_NUMBER = 990001
 
 # What a pack can be called on an offer, and how that reads in a store SKU. The Select on
 # PIM Sellable Offer lists exactly these names. They are words for a pack, not ERPNext UOMs,
@@ -74,30 +78,40 @@ def format_sku_code(number):
 def ensure_code_counter():
 	"""Create the counter row, never below a code that already exists. Safe to run again."""
 	highest = 0
+	highest_example = EXAMPLE_FIRST_NUMBER - 1
 	if frappe.db.table_exists("PIM SKU") and frappe.db.has_column("PIM SKU", "sku_code"):
 		for code in frappe.db.sql_list(
 			"select sku_code from `tabPIM SKU` where sku_code like %s", (f"{CODE_PREFIX}%",)
 		):
 			if code and CODE_PATTERN.match(code):
-				highest = max(highest, int(code[len(CODE_PREFIX) :]))
-	# One statement, so two processes starting at once cannot both insert or lower the row.
-	frappe.db.sql(
-		"""
-		insert into `tabSeries` (`name`, `current`) values (%s, %s)
-		on duplicate key update `current` = greatest(`current`, values(`current`))
-		""",
-		(SERIES_KEY, highest),
-	)
+				number = int(code[len(CODE_PREFIX) :])
+				if number >= EXAMPLE_FIRST_NUMBER:
+					highest_example = max(highest_example, number)
+				else:
+					highest = max(highest, number)
+	# One statement each, so two processes starting at once cannot both insert or lower a row.
+	for key, value in ((SERIES_KEY, highest), (EXAMPLE_SERIES_KEY, highest_example)):
+		frappe.db.sql(
+			"""
+			insert into `tabSeries` (`name`, `current`) values (%s, %s)
+			on duplicate key update `current` = greatest(`current`, values(`current`))
+			""",
+			(key, value),
+		)
 
 
-def allocate_sku_code():
-	"""Take the next code. The counter row stays locked until this save commits or rolls back."""
+def allocate_sku_code(example=False):
+	"""Take the next code. The counter row stays locked until this save commits or rolls back.
+
+	``example`` takes it from the example range, CT-990001 and up, and leaves the real counter alone.
+	"""
+	key = EXAMPLE_SERIES_KEY if example else SERIES_KEY
 	lock = "select `current` from `tabSeries` where `name` = %s for update"
-	current = frappe.db.sql(lock, (SERIES_KEY,))
+	current = frappe.db.sql(lock, (key,))
 	if not current:
 		# Install and migrate create the row. This is only for a site that has never run either.
 		ensure_code_counter()
-		current = frappe.db.sql(lock, (SERIES_KEY,))
+		current = frappe.db.sql(lock, (key,))
 	number = cint(current[0][0]) + 1
 	# Normally the first number is free. This only steps when the counter was set back by hand
 	# or by a partial restore, so that a code already on a SKU is never offered again.
@@ -112,7 +126,7 @@ def allocate_sku_code():
 			),
 			frappe.ValidationError,
 		)
-	frappe.db.sql("update `tabSeries` set `current` = %s where `name` = %s", (number, SERIES_KEY))
+	frappe.db.sql("update `tabSeries` set `current` = %s where `name` = %s", (number, key))
 	return format_sku_code(number)
 
 
@@ -128,7 +142,11 @@ def assign_sku_code(doc):
 	if stored:
 		doc.sku_code = stored
 		return
-	doc.sku_code = allocate_sku_code()
+	# The flag is set only by services/examples.py while it loads the example products.
+	if frappe.flags.get("pim_example_codes"):
+		doc.sku_code = allocate_sku_code(example=True)
+	else:
+		doc.sku_code = allocate_sku_code()
 
 
 def store_sku_for(sku_code, offer=None):

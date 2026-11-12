@@ -4,6 +4,9 @@
 // "Check the sheet" reports what an import would do and saves nothing. Only after a check
 // is "Import" offered, and it saves the products whose lines are all in order.
 // The server does all the work (cetech_pim.services.product_import); this file only shows it.
+//
+// The same list has "Example products" for a PIM Manager: load two ready-made products to show
+// or try the PIM, and remove them again (cetech_pim.services.examples).
 
 (function (root, factory) {
 	var api = factory(root);
@@ -16,6 +19,10 @@
 	var CHECK_METHOD = "cetech_pim.services.product_import.check_sheet";
 	var IMPORT_METHOD = "cetech_pim.services.product_import.import_sheet";
 	var MENU_LABEL = "Import products from a sheet";
+	var EXAMPLES_LABEL = "Example products";
+	var STATUS_METHOD = "cetech_pim.services.examples.example_status";
+	var LOAD_METHOD = "cetech_pim.services.examples.load_examples";
+	var REMOVE_METHOD = "cetech_pim.services.examples.remove_examples";
 	var NEEDED = ["PIM Product Model", "PIM SKU", "PIM Sellable Offer"];
 
 	function translate(text) {
@@ -45,6 +52,12 @@
 			message: function (message) {
 				frappe.msgprint(message);
 			},
+			confirm: function (message, yes) {
+				frappe.confirm(message, yes);
+			},
+			alert: function (message) {
+				frappe.show_alert({ message: message, indicator: "green" });
+			},
 			download: function (filename, text) {
 				var link = scope.document.createElement("a");
 				// The first character tells Excel the file is UTF-8.
@@ -64,6 +77,28 @@
 				return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 			})
 			.join(",");
+	}
+
+	// How a filled sheet looks: the family's own headings with two made-up lines.
+	function exampleTableHtml(template) {
+		var rows = template.example_rows || [];
+		if (!rows.length) return "";
+		var html =
+			"<p class='small text-muted' style='margin-bottom:4px'>" +
+			escapeHtml(translate("A filled sheet looks like this. ITEM-CODE-1 stands for a real Item code.")) +
+			"</p><div style='overflow-x:auto'><table class='table table-bordered small' style='white-space:nowrap'><thead><tr>";
+		(template.headings || []).forEach(function (heading) {
+			html += "<th>" + escapeHtml(heading) + "</th>";
+		});
+		html += "</tr></thead><tbody>";
+		rows.forEach(function (row) {
+			html += "<tr>";
+			row.forEach(function (cell) {
+				html += "<td>" + escapeHtml(cell) + "</td>";
+			});
+			html += "</tr>";
+		});
+		return html + "</tbody></table></div>";
 	}
 
 	function notesHtml(template) {
@@ -239,13 +274,20 @@
 						"how",
 						"<p><button type='button' class='btn btn-default btn-sm pim-import-download'>" +
 							escapeHtml(translate("Download the sheet for this family")) +
+							"</button> <button type='button' class='btn btn-default btn-sm pim-import-example'>" +
+							escapeHtml(translate("Download a filled example")) +
 							"</button></p>" +
+							exampleTableHtml(template) +
 							notesHtml(template)
 					);
 					var wrapper = dialog.fields_dict.how.$wrapper;
 					if (wrapper && typeof wrapper.find === "function") {
 						wrapper.find(".pim-import-download").on("click", function () {
 							services.download(template.filename, csvLine(template.headings) + "\r\n");
+						});
+						wrapper.find(".pim-import-example").on("click", function () {
+							var lines = [template.headings].concat(template.example_rows || []).map(csvLine);
+							services.download(template.example_filename, lines.join("\r\n") + "\r\n");
 						});
 					}
 				},
@@ -294,14 +336,140 @@
 		return dialog;
 	}
 
+	// ---- Example products (PIM Manager) ----------------------------------------------------
+
+	function examplesHtml(status) {
+		var html = "";
+		if (status.loaded) {
+			html +=
+				"<p><b>" +
+				escapeHtml(translate("The example products are loaded.")) +
+				"</b> " +
+				escapeHtml(
+					translate(
+						"They are drafts with codes from CT-990001 up, so real codes are not touched. Open them from the list, try any step, and remove them when you are done."
+					)
+				) +
+				"</p><ul class='small' style='padding-left:18px'>";
+			(status.products || []).forEach(function (product) {
+				html += "<li>" + escapeHtml(product) + "</li>";
+			});
+			html +=
+				"</ul><p class='small text-muted'>" +
+				escapeHtml(
+					translate(
+						"Removing deletes the example products and everything made from them (listings, plans). The four example Items stay in ERPNext."
+					)
+				) +
+				"</p><p><button type='button' class='btn btn-danger btn-sm pim-examples-remove'>" +
+				escapeHtml(translate("Remove example products")) +
+				"</button></p>";
+			return html;
+		}
+		html +=
+			"<p>" +
+			escapeHtml(
+				translate(
+					"Two small products with a family, items, offers, text and a picture, for showing or trying the PIM. They can be removed again with one click."
+				)
+			) +
+			"</p>";
+		if ((status.missing_items || []).length) {
+			html +=
+				"<p class='text-danger'>" +
+				escapeHtml(translate("First, these example Items have to be in ERPNext:")) +
+				" " +
+				escapeHtml(status.missing_items.join(", ")) +
+				"</p><p class='small'>" +
+				escapeHtml(
+					translate(
+						"The PIM does not create Items. Download the file and give it to whoever looks after ERPNext: Data Import, Item, Insert New Records. It is done once."
+					)
+				) +
+				"</p><p><button type='button' class='btn btn-default btn-sm pim-examples-items'>" +
+				escapeHtml(translate("Download the example Items file")) +
+				"</button></p>";
+			return html;
+		}
+		return (
+			html +
+			"<p><button type='button' class='btn btn-primary btn-sm pim-examples-load'>" +
+			escapeHtml(translate("Load example products")) +
+			"</button></p>"
+		);
+	}
+
+	function openExamples(listview, services) {
+		var dialog = services.dialog({
+			title: translate(EXAMPLES_LABEL),
+			fields: [{ fieldname: "body", fieldtype: "HTML" }],
+		});
+
+		function show(status) {
+			var wrapper = dialog.fields_dict.body.$wrapper;
+			wrapper.html(examplesHtml(status));
+			if (typeof wrapper.find !== "function") return;
+			wrapper.find(".pim-examples-items").on("click", function () {
+				services.download(status.items_filename, status.items_csv);
+			});
+			wrapper.find(".pim-examples-load").on("click", function () {
+				change(LOAD_METHOD, "Example products loaded", function (message) {
+					return message;
+				});
+			});
+			wrapper.find(".pim-examples-remove").on("click", function () {
+				services.confirm(
+					translate("Remove the example products and everything made from them?"),
+					function () {
+						change(REMOVE_METHOD, "Example products removed", function (message) {
+							return message.status;
+						});
+					}
+				);
+			});
+		}
+
+		function change(method, done, statusOf) {
+			services.call({
+				method: method,
+				freeze: true,
+				callback: function (response) {
+					if (!response || !response.message) return;
+					services.alert(translate(done));
+					show(statusOf(response.message));
+					if (listview && typeof listview.refresh === "function") listview.refresh();
+				},
+			});
+		}
+
+		services.call({
+			method: STATUS_METHOD,
+			callback: function (response) {
+				if (response && response.message) show(response.message);
+			},
+		});
+		dialog.show();
+		return dialog;
+	}
+
 	function mount(listview, services) {
 		services = services || desk(root);
 		if (!listview || !listview.page || typeof listview.page.add_menu_item !== "function") return false;
-		if (!canImport(services)) return false;
-		listview.page.add_menu_item(translate(MENU_LABEL), function () {
-			open(listview, services);
-		});
-		return true;
+		var mounted = false;
+		if (canImport(services)) {
+			listview.page.add_menu_item(translate(MENU_LABEL), function () {
+				open(listview, services);
+			});
+			mounted = true;
+		}
+		// Whoever may create a family is a PIM Manager; the server checks the role again.
+		if (services.canCreate("PIM Product Family")) {
+			listview.page.add_menu_item(translate(EXAMPLES_LABEL), function () {
+				openExamples(listview, services);
+			});
+			mounted = true;
+		}
+		return mounted;
 	}
 
 	return {
@@ -309,6 +477,13 @@
 		checkMethod: CHECK_METHOD,
 		importMethod: IMPORT_METHOD,
 		menuLabel: MENU_LABEL,
+		examplesLabel: EXAMPLES_LABEL,
+		statusMethod: STATUS_METHOD,
+		loadMethod: LOAD_METHOD,
+		removeMethod: REMOVE_METHOD,
+		exampleTableHtml: exampleTableHtml,
+		examplesHtml: examplesHtml,
+		openExamples: openExamples,
 		csvLine: csvLine,
 		notesHtml: notesHtml,
 		summaryText: summaryText,

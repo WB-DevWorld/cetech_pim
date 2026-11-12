@@ -95,9 +95,50 @@ def import_template(product_family):
 		"family_name": layout["family_name"],
 		"filename": f"pim_products_{frappe.scrub(layout['family'])}.csv",
 		"headings": [column["label"] for column in layout["columns"]],
+		"example_filename": f"pim_products_{frappe.scrub(layout['family'])}_example.csv",
+		"example_rows": _example_rows(layout),
 		"notes": notes,
 		"left_out": layout["left_out"],
 	}
+
+
+def _example_rows(layout):
+	"""Two made-up lines that show how a filled sheet looks: one item sold singly and by the box.
+
+	Nothing here is real and nothing is saved by showing it. `ITEM-CODE-1` stands for an Item's code.
+	"""
+
+	def made_up(column):
+		if column.get("unit_of"):
+			return (column.get("units") or [""])[0]
+		kind = column.get("data_type")
+		if kind == "Select":
+			return (column.get("choices") or [""])[0]
+		if kind == "Boolean":
+			return "yes"
+		if kind == "Text":
+			return _("text")
+		return "1"
+
+	product = {
+		"product_name": _("Example product"),
+		"manufacturer_model": "none",
+		"title": _("Example product"),
+		"short_description": _("One sentence about the product."),
+		"erp_item": "ITEM-CODE-1",
+		"offer_label": _("1 piece"),
+		"quantity": "1",
+	}
+	box = {"erp_item": "ITEM-CODE-1", "offer_label": _("Box of 10"), "quantity": "10", "pack_unit": "Box"}
+	first, second = [], []
+	for column in layout["columns"]:
+		if "attribute" in column or column.get("unit_of"):
+			first.append(made_up(column))
+			second.append("")
+		else:
+			first.append(product.get(column["key"], ""))
+			second.append(box.get(column["key"], ""))
+	return [first, second]
 
 
 def _layout(product_family):

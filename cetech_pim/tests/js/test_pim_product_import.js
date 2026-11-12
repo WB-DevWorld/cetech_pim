@@ -16,10 +16,10 @@ function html() {
 		html(value) {
 			node.content = value;
 		},
-		find() {
+		find(selector) {
 			return {
 				on(event, handler) {
-					node.handlers[event] = handler;
+					node.handlers[selector] = handler;
 				},
 			};
 		},
@@ -37,6 +37,11 @@ function services(options = {}) {
 			log.calls.push(callOptions);
 		},
 		message: (message) => log.messages.push(message),
+		alert: (message) => (log.alerts = (log.alerts || []).concat([message])),
+		confirm(message, yes) {
+			log.confirms = (log.confirms || []).concat([message]);
+			if (options.confirm !== false) yes();
+		},
 		download: (filename, text) => log.downloads.push({ filename, text }),
 		dialog(dialogOptions) {
 			const state = { family: "", sheet: "" };
@@ -46,7 +51,7 @@ function services(options = {}) {
 				state,
 				secondary,
 				shown: false,
-				fields_dict: { how: { $wrapper: html() }, report: { $wrapper: html() } },
+				fields_dict: { how: { $wrapper: html() }, report: { $wrapper: html() }, body: { $wrapper: html() } },
 				get_value: (name) => (name === "product_family" ? state.family : state.sheet),
 				get_values: () => (state.family ? { product_family: state.family, sheet: state.sheet } : null),
 				set_secondary_action(action) {
@@ -126,6 +131,8 @@ test("choosing a family shows how to fill the sheet and downloads its headings",
 		message: {
 			filename: "pim_products_paint.csv",
 			headings: ["Product name", 'Size, in "mm"', "Colour"],
+			example_filename: "pim_products_paint_example.csv",
+			example_rows: [["Example <product>", "1", "Cream"], ["", "", ""]],
 			notes: ["One line is one way of selling one item."],
 			left_out: ["Batch Date"],
 		},
@@ -134,10 +141,82 @@ test("choosing a family shows how to fill the sheet and downloads its headings",
 	assert.match(how.content, /Download the sheet for this family/);
 	assert.match(how.content, /One line is one way of selling one item\./);
 	assert.match(how.content, /enter on the product afterwards:<\/li>|afterwards: Batch Date/);
-	how.handlers.click();
+	assert.match(how.content, /A filled sheet looks like this/);
+	assert.match(how.content, /<td>Example &lt;product&gt;<\/td>/);
+	how.handlers[".pim-import-download"]();
+	how.handlers[".pim-import-example"]();
 	assert.deepEqual(desk.log.downloads, [
 		{ filename: "pim_products_paint.csv", text: 'Product name,"Size, in ""mm""",Colour\r\n' },
+		{
+			filename: "pim_products_paint_example.csv",
+			text: 'Product name,"Size, in ""mm""",Colour\r\nExample <product>,1,Cream\r\n,,\r\n',
+		},
 	]);
+});
+
+const MANAGER = ["PIM Product Model", "PIM SKU", "PIM Sellable Offer", "PIM Product Family"];
+const NOT_LOADED = {
+	loaded: false,
+	products: [],
+	missing_items: [],
+	items_filename: "pim_example_items.csv",
+	items_csv: "item_code\r\nEXAMPLE-GLOVE-S\r\n",
+};
+
+test("a Manager also gets Example products; an Editor does not", () => {
+	const manager = listview();
+	api.mount(manager, services({ creatable: MANAGER }));
+	assert.deepEqual(manager.menu.map((entry) => entry.label), ["Import products from a sheet", "Example products"]);
+	const editor = listview();
+	api.mount(editor, services());
+	assert.deepEqual(editor.menu.map((entry) => entry.label), ["Import products from a sheet"]);
+});
+
+test("while the example Items are missing, the dialog offers their file and no load", () => {
+	const desk = services({ creatable: MANAGER });
+	const dialog = api.openExamples(listview(), desk);
+	assert.equal(desk.log.calls[0].method, "cetech_pim.services.examples.example_status");
+	desk.log.calls[0].callback({ message: Object.assign({}, NOT_LOADED, { missing_items: ["EXAMPLE-GLOVE-S"] }) });
+	const body = dialog.fields_dict.body.$wrapper;
+	assert.match(body.content, /these example Items have to be in ERPNext:<\/p>|ERPNext: EXAMPLE-GLOVE-S/);
+	assert.match(body.content, /The PIM does not create Items/);
+	assert.doesNotMatch(body.content, /pim-examples-load/);
+	body.handlers[".pim-examples-items"]();
+	assert.deepEqual(desk.log.downloads, [{ filename: "pim_example_items.csv", text: NOT_LOADED.items_csv }]);
+});
+
+test("one click loads the examples, and removing asks first", () => {
+	const desk = services({ creatable: MANAGER });
+	const list = listview();
+	const dialog = api.openExamples(list, desk);
+	desk.log.calls[0].callback({ message: NOT_LOADED });
+	const body = dialog.fields_dict.body.$wrapper;
+	assert.match(body.content, /pim-examples-load/);
+
+	body.handlers[".pim-examples-load"]();
+	assert.equal(desk.log.calls[1].method, "cetech_pim.services.examples.load_examples");
+	desk.log.calls[1].callback({ message: { loaded: true, products: ["example_work_gloves", "example_heavy_duty_gloves"] } });
+	assert.deepEqual(desk.log.alerts, ["Example products loaded"]);
+	assert.equal(list.refreshes, 1);
+	assert.match(body.content, /The example products are loaded\./);
+	assert.match(body.content, /<li>example_work_gloves<\/li>/);
+	assert.match(body.content, /CT-990001/);
+
+	body.handlers[".pim-examples-remove"]();
+	assert.match(desk.log.confirms[0], /Remove the example products/);
+	assert.equal(desk.log.calls[2].method, "cetech_pim.services.examples.remove_examples");
+	desk.log.calls[2].callback({ message: { removed: 21, status: NOT_LOADED } });
+	assert.deepEqual(desk.log.alerts, ["Example products loaded", "Example products removed"]);
+	assert.match(body.content, /pim-examples-load/);
+	assert.equal(list.refreshes, 2);
+});
+
+test("saying no keeps the examples", () => {
+	const desk = services({ creatable: MANAGER, confirm: false });
+	const dialog = api.openExamples(listview(), desk);
+	desk.log.calls[0].callback({ message: { loaded: true, products: ["example_work_gloves"] } });
+	dialog.fields_dict.body.$wrapper.handlers[".pim-examples-remove"]();
+	assert.equal(desk.log.calls.length, 1);
 });
 
 test("a check needs the sheet, reports, and only then offers the import", () => {

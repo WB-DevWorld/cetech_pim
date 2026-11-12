@@ -426,3 +426,19 @@ class TestProductImport(PIMTestCase):
 		self.assertTrue(checked["ok"], checked)
 		self.assertEqual(checked["counts"]["items"], 3)
 		self.assertEqual(checked["counts"]["offers"], 3)
+
+	def test_the_sheet_comes_with_two_made_up_lines_that_fit_its_columns(self):
+		frappe.set_user(self.editor.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		template = import_template(self.family.name)
+		first, second = template["example_rows"]
+		self.assertEqual(len(first), len(HEADINGS))
+		self.assertEqual(len(second), len(HEADINGS))
+		by_heading = dict(zip(HEADINGS, first, strict=True))
+		self.assertEqual(by_heading["ERPNext Item"], "ITEM-CODE-1")
+		self.assertEqual(by_heading["Colour"], "Cream")
+		self.assertEqual(by_heading["Volume unit"], self.litre)
+		self.assertEqual(dict(zip(HEADINGS, second, strict=True))["Pack unit"], "Box")
+		self.assertEqual(template["example_filename"], "pim_products_pi_paint_example.csv")
+		# Showing the example saves nothing.
+		self.assertFalse(frappe.db.exists("PIM Product Model", "example_product"))
