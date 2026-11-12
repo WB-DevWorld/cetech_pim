@@ -235,8 +235,8 @@ Frank was shown a list of what could come next and said to go ahead with all of 
 | 13 | "Has No Manufacturer Model" | Done on the branch, tested, seen on screen |
 | 14 | Units limited per measurement | Done on the branch, tested, seen on screen; the setup proposal lists units for eight measurements |
 | 15 | Notice for a mixed selection in a list | Done on the branch, tested, seen on screen |
-| 16 | Enter many items of one product in one table | Not started. The largest of the rough spots |
-| 17 | Build the suite image automatically on a release | Not started. Needs D17 |
+| 16 | Enter many items of one product in one table, and list all its offers in one step | Done on the branch, tested, seen on screen |
+| 17 | Build the suite image on GitHub | Written: `dev/image/Dockerfile` and the workflow `Suite image`, started by hand. The recipe was tried on the laptop's base image. The workflow itself has never run: GitHub only offers a hand-started workflow once its file is on `main` (item 10), and the package needs D17 |
 | 18 | Automatic backups of `pim.cetechbpa.com` | Looked only. Needs D15 |
 | 19 | A login of their own for each member of staff | Needs D16 |
 | 20 | Record the store's ids against PIM products | After staff have entered products |
@@ -252,7 +252,10 @@ Evidence: `../Claude outputs/after_pilot_0.10_2026-11-12/` (the `b` files; two `
 
 - Seen in the browser on `pilot.localhost`. Manager: listed Litre as the unit for Volume; ticked four products in two stages and the notice named them. Editor: the unit box for Volume is offered Litre only (241 units for a measurement with no list); Volume in Kg was refused with "Volume is given in Litre. Kg is not one of these units..."; the gas hose was ticked Has No Manufacturer Model and its warning went away; the screws box listing shows Store SKU CT-000007-PK200 and the listing list can be filtered on it. Manager: paint plan prepared again under contract 1.2, choices read "Volume: 4 l | 10 l", smallest pre-selected.
 - The updated setup files (`../pilot_data/import_0.10/`) loaded on `rehearsal.localhost` and gave eight measurements their units.
-- Ran on the final code: 302 Python tests pass (239 + 63), 83 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged.
+- Many items in one table (item 16), seen in the browser on `rehearsal.localhost` as the Editor (`d` files in the evidence folder): the Azar paint's nine items were entered in one table with "1 bucket" as the offer name. One line repeated another's volume and colour on purpose: eight were saved, that line stayed in the table with the reason, was corrected and saved. Result: CT-000007 to CT-000015, nine offers, then nine listings on the web store from one step, all in Draft. That is two dialogs in place of twenty-seven forms. The Reviewer has no Items menu.
+- Found by a test, and kept as it is: a line with a required variant value left empty is saved, exactly as the SKU form saves it, and the product then reports it as incomplete.
+- Small thing seen on the screenshot: a Select value filled in by the check script shows the option's code (`colour-cream`); when a person picks it from the box they see its label.
+- Ran on the final code after items 16 and 17: 313 Python tests pass (250 + 63), 90 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged.
 - Not on the practice site. 0.10 reaches it the way 0.9.0 did: image, Deploy by Frank, migrate, each on his go-ahead. After that the listings there must be prepared again (contract 1.2), and the 0.10 setup files can be loaded to give measurements their units.
 
 ## Engineering notes for the build
@@ -442,3 +445,8 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Two safety checks on the assistant's side stopped commands: the fast-forward of `main`, and a command that would have deleted two leftover screenshots. Neither was worked around.
   - Next: Frank's word on the merge and on D13 to D17; item 16; then 0.10 to the practice site on his go-ahead.
   - Frank said "Yes, push and go on". The branch `feat/0.10-after-pilot` went to both remotes with this line. No GitHub check runs on it yet: checks run on pull requests and on `main`, and this branch has no pull request. `main` is still at 0.8.2 on both remotes (item 10).
+- 2026-11-12 (Claude Code on the laptop, late night): items 16 and 17 of "Plan after 0.9.0". Committed locally on `feat/0.10-after-pilot`; not pushed. Nothing changed on the practice site.
+  - Built: `services/bulk_items.py` (items in one table, listings in one step), the Items menu in the product form's script, `tests/test_bulk_items.py`, walk script `dev/walk/steps/32_many_items.js`; `dev/image/Dockerfile` and `.github/workflows/suite-image.yml`; guide, README and changelog.
+  - Ran: see "Results on `feat/0.10-after-pilot`". The image recipe was built once on the laptop's own base image and the test image removed.
+  - Could not run: the GitHub workflow (see item 17); a GitHub check on this branch (no pull request).
+  - Next: Frank's yes to push; his word on the merge and on D13 to D17; then version 0.10.0 and the practice site on his go-ahead.
