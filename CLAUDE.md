@@ -354,7 +354,7 @@ Evidence: `../Claude outputs/after_pilot_0.12_2026-11-12/`.
 - Backup before anything: `20261112_190926`, on the server and copied to the laptop (`..._before_0.12.1`, same checksum).
 - That backup shows the example products are loaded on the site: someone used the button between 18:27 and 19:09. Two products, four items (CT-990001 to CT-990004), five offers, 27 records written down. No real product exists yet.
 - Rehearsal on a throwaway copy made from that backup: `bench migrate` 32 seconds, exit 0; record counts the same before and after; all checks passed. Then on the copy: the examples as they are on the site were removed (27 records, everything back to the state without them), loaded again (codes CT-990005 to CT-990008, since example codes are not given twice either) and removed again; the real code counter did not move. `try_examples_on_copy.py` now handles a site that has the examples loaded; its first run stopped on exactly that.
-- `pim.cetechbpa.com` itself still runs 0.12.0. The only change made there for 0.12.1 so far is the backup. The upgrade leaves the loaded examples as they are.
+- Upgrade of `pim.cetechbpa.com`, the same night, on Frank's "Deployed, go on": `upgrade_site.sh`. All six app containers run the published image (id `6222284a33fe`). Backup `20261112_191913` right before, copied to the laptop (`..._just_before_migrate_to_0.12.1`, same checksum). `bench migrate` 31 seconds, exit 0; record counts the same before and after, the loaded examples included (2 products, 4 items, 5 offers); all checks passed. The site hands out the screen file with the corrected sentences. No screen was looked at on the live site.
 - For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:3ac7d5e0995bbc3fb77b9bee17e12242604fb2e8e898ebdc060d48da2a33ae17`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:586f695d565ec151dfe631f67330fbc3819ae88f84f9cb0feef82a8e4cb3cdc8` (0.12.0); no data change is involved.
 - After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.12.1 /root/cetech-pim-image-0.12.1/checks`.
 
@@ -635,4 +635,7 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
 - 2026-11-12 (Claude Code on the laptop, night): Frank said "Yes, release 0.12.1". Released and rehearsed; see "0.12.1 release". The practice site still runs 0.12.0.
   - Next: Frank's Deploy; then the upgrade.
   - Local commit on `main`, made after the release push, not pushed.
+- 2026-11-12 (Claude Code on the laptop, night): Frank said "Deployed, go on". `pim.cetechbpa.com` runs 0.12.1; see "0.12.1 release". The example products are still loaded there, as he left them.
+  - Open with Frank: pushing the record commits on `main`; whether to extend the wording check to text from before 0.9.0 and to the staff guide; D15, D16.
+  - Local commit on `main`, not pushed.
 
