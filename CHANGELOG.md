@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-### 0.10.0 — in progress on branch `feat/0.10-after-pilot`
+## 0.10.0 — 2026-11-12
 
 Rough spots found in the pilot walks. Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.9.0: `bench migrate` runs one patch, which copies each offer's Store SKU onto its listings. Publication and adapter contracts are 1.2, so every listing prepared under 0.9.0 has to be prepared again and every captured plan captured again; nothing else has to be re-entered. Approvals, PIM codes and Store SKUs are untouched.
 
 - A listing shows the Store SKU of its offer (`PIM Listing.store_sku`, read-only, searchable, a list filter). It follows the offer until the offer's Store SKU is fixed. One patch fills existing listings.
 - Choices on a store plan read in a sensible order. A Select follows the order given to its options (L, XL, 2XL), a number reads by size (4 L before 10 L), packs stay smallest first, and the pre-selected choice is the first of each. Before, every choice read as text, so 10 L came before 4 L. Publication contract `1.2` (each Select entry carries `option_sort_order`) and adapter contract `1.2`; snapshots and plans made before are out of date and are prepared again.

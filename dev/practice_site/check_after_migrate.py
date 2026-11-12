@@ -1,0 +1,154 @@
+"""Checks after `bench migrate` on a site that is already in use. Reads only.
+
+    ../env/bin/python check_after_migrate.py <site>            the checks
+    ../env/bin/python check_after_migrate.py <site> counts     one line of counts, nothing else
+
+Run from the bench `sites` folder. Take `counts` before the migrate and again after it and
+compare the two lines: the migrate must not change how many records there are. The checks
+themselves follow the code that is installed, so the same file serves every version.
+"""
+
+import json
+import sys
+
+import frappe
+
+SITE = sys.argv[1]
+COUNTS_ONLY = len(sys.argv) > 2 and sys.argv[2] == "counts"
+frappe.init(site=SITE)
+frappe.connect()
+frappe.set_user("Administrator")
+
+import cetech_pim
+from cetech_pim.publication import CONTRACT_VERSION
+
+COUNTED = (
+	"Item",
+	"Item Price",
+	"Stock Ledger Entry",
+	"Sales Invoice",
+	"User",
+	"PIM Product Model",
+	"PIM SKU",
+	"PIM Sellable Offer",
+	"PIM Listing",
+	"PIM Localized Content",
+	"PIM Product Media",
+	"PIM Publication Snapshot",
+	"PIM Attribute",
+	"PIM Product Family",
+	"PIM Category",
+)
+
+
+def one(sql, values=None):
+	rows = frappe.db.sql(sql, values or ())
+	return rows[0][0] if rows else None
+
+
+def counts():
+	out = {doctype: frappe.db.count(doctype) for doctype in COUNTED if frappe.db.table_exists(doctype)}
+	out["approved products"] = frappe.db.count("PIM Product Model", {"editorial_state": "Approved"})
+	out["approved listings"] = frappe.db.count("PIM Listing", {"editorial_state": "Approved"})
+	out["highest PIM code number"] = one("select `current` from tabSeries where name = 'CETECH-PIM-SKU-CODE'")
+	return out
+
+
+if COUNTS_ONLY:
+	print(json.dumps(counts(), sort_keys=True))
+	frappe.destroy()
+	sys.exit(0)
+
+failed = []
+
+
+def check(label, ok, detail=""):
+	print(("ok   " if ok else "FAIL ") + label + (f"  [{detail}]" if detail != "" else ""))
+	if not ok:
+		failed.append(label)
+
+
+version = cetech_pim.__version__
+recorded = one("select app_version from `tabInstalled Application` where app_name = 'cetech_pim'")
+check(f"the site records the installed version, {version}", recorded == version, recorded)
+listed = [
+	line.strip()
+	for line in open(frappe.get_app_path("cetech_pim", "patches.txt"), encoding="utf-8")
+	if line.strip().startswith("cetech_pim.patches.")
+]
+done = set(frappe.db.sql_list("select patch from `tabPatch Log` where patch like 'cetech_pim.%%'"))
+missing = [patch for patch in listed if patch not in done]
+check(f"all {len(listed)} PIM patches are recorded", not missing, missing or "")
+check(
+	"the review rule is as it was set (stored)",
+	one("select value from tabSingles where doctype='PIM Settings' and field='different_person_approval'")
+	in ("0", "1"),
+)
+cards = frappe.get_all(
+	"Workspace Number Card", filters={"parent": "Product Information Management"}, pluck="number_card_name"
+)
+check("the home page has eight counts", len(cards) == 8, len(cards))
+flows = frappe.get_all(
+	"Workflow", filters={"name": ["like", "PIM %"]}, fields=["is_active", "override_status"]
+)
+check(
+	"both review workflows are active",
+	len(flows) == 2 and all(f.is_active and f.override_status for f in flows),
+)
+perms = frappe.get_all(
+	"Custom DocPerm",
+	filters={"parent": "Item", "role": ["like", "PIM %"]},
+	fields=["read", "select", "report", "print"],
+)
+check(
+	"PIM roles can pick an Item and not read one",
+	bool(perms)
+	and all(int(p.select) == 1 and not int(p.read) and not int(p.report) and not int(p.print) for p in perms),
+	len(perms),
+)
+others = dict(
+	frappe.db.sql(
+		"select app_name, app_version from `tabInstalled Application` where app_name != 'cetech_pim'"
+	)
+)
+expected = {
+	"frappe": "16.52.0", "erpnext": "16.51.1", "hrms": "16.51.0", "payments": "0.0.1", "lms": "2.66.0",
+	"telephony": "0.0.1", "helpdesk": "1.31.0", "crm": "1.88.0", "insights": "3.15.0", "lending": "16.6.2",
+	"raven": "3.1.0",
+}  # fmt: skip
+check(
+	"the other eleven apps are at the versions they were",
+	others == expected,
+	"" if others == expected else others,
+)
+check("no SKU is without a PIM code", frappe.db.count("PIM SKU", {"sku_code": ["in", ["", None]]}) == 0)
+check(
+	"no offer is without a Store SKU",
+	frappe.db.count("PIM Sellable Offer", {"store_sku": ["in", ["", None]]}) == 0,
+)
+
+if frappe.db.has_column("PIM Listing", "store_sku"):
+	behind = one(
+		"""
+		select count(*) from `tabPIM Listing` listing
+		join `tabPIM Sellable Offer` offer on offer.name = listing.sellable_offer
+		where ifnull(listing.store_sku, '') != ifnull(offer.store_sku, '')
+		"""
+	)
+	check("every listing shows the Store SKU of its offer", behind == 0, behind)
+	check("measurements can list their units", bool(frappe.db.table_exists("PIM Attribute Unit")))
+	check(
+		"products can be marked as having no manufacturer model",
+		frappe.db.has_column("PIM Product Model", "no_manufacturer_model"),
+	)
+
+stale = 0
+if frappe.db.table_exists("PIM Publication Snapshot"):
+	stale = frappe.db.count("PIM Publication Snapshot", {"contract_version": ["!=", CONTRACT_VERSION]})
+print(
+	f"note: publication contract is {CONTRACT_VERSION}; snapshots made under an earlier one: {stale} (prepare those listings again)"
+)
+print("counts: " + json.dumps(counts(), sort_keys=True))
+frappe.destroy()
+print("FAILED: " + "; ".join(failed) if failed else "ALL CHECKS PASSED")
+sys.exit(1 if failed else 0)

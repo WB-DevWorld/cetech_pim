@@ -9,7 +9,8 @@ The site runs on 49.12.212.170 as the Dokploy compose `cetecherpnext-erpfrontend
 | `Dockerfile.pim-0.9.0` | The 0.9.0 image: the running image by digest, with only `apps/cetech_pim` replaced. Build context is a folder `ctx/` holding `git archive v0.9.0` without `CLAUDE.md`, `.github`, `dev/laptop`, `dev/walk` | No |
 | `rehearse_upgrade_on_copy.sh` | On the server: restore a backup into a throwaway site on its own network, migrate with the new image, run the checks, load the setup files twice, remove everything | No |
 | `rehearse_three_logins_on_copy.sh` | The same throwaway copy, then one product from nothing to a store plan as the three pilot logins | No |
-| `check_after_upgrade.py` | Checks after `bench migrate`. Reads only. With `loaded`, also checks what the setup files put there | No |
+| `check_after_upgrade.py` | The checks used for the first upgrade, 0.8.2 to 0.9.0, on a site with no PIM data. Reads only | No |
+| `check_after_migrate.py` | Checks after any later `bench migrate` on a site in use. Reads only. With `counts` it prints one line of record counts, to take before and after | No |
 | `flow_as_three_logins.py` | One product through Editor, Reviewer and Manager by the document rules. Creates records, so it refuses to run on the real site | Refuses |
 | `live_readonly_checks.py` | What each of the three logins may and may not do. Reads only | No |
 | `pilot_users_site.py` | Creates the three pilot logins, one role each, no welcome email. Passwords come from the environment | Yes |
