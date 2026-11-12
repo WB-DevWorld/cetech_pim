@@ -303,7 +303,8 @@ Known and left:
 - The image was downloaded onto the server with the sign-in Dokploy already has, and checked there in a container with no network: version 0.11.0 on record, and every file of the other eleven apps and of the Python environment has the same path and size as in the base (the same two checksums as for 0.9.0 and 0.10.0).
 - Backup before anything: `20261112_164332`, on the server and copied to the laptop (`..._before_0.11.0`, same checksum).
 - Rehearsal on a throwaway copy made from that backup, with the published image: `bench migrate` took 31 seconds, exit 0; record counts the same before and after; `check_after_migrate.py`: all checks passed. Nothing named `pimrehearse` is left. Also tried on the laptop site that holds the walk data (`pilot.localhost`): migrate exit 0, counts unchanged.
-- `pim.cetechbpa.com` itself still runs 0.10.0. The only change made there for 0.11.0 so far is the backup.
+- Upgrade of `pim.cetechbpa.com`, the same night, on Frank's "Deployed, go on": done with `dev/practice_site/upgrade_site.sh`, its first use. All six app containers run the published image (id `6bda36629cf3`). Backup `20261112_165929` right before, copied to the laptop (`..._just_before_migrate_to_0.11.0`, same checksum). `bench migrate` took 28 seconds, exit 0. Record counts the same before and after. All checks passed. The site hands out the new screen file for the import. The script removed its temporary files from the container.
+- Not done on the live site: no screen was looked at (no sign-in there). Staff had still entered no product.
 - For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:394fc003c15513449750867d860d2782a7ddfb7f1f7fb0fbf8b2b09eff5e02c9`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.10.0-on-0557b4dd` (the copy on the server) and restore the backup.
 - After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.11.0 /root/cetech-pim-image-0.10.0/checks` (backup, migrate, counts, checks).
 - Seen on the way: the server holds six backups from today although the limit is three; the hourly clean-up has not removed any yet. Left alone.
@@ -548,4 +549,9 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - To wait for the check on the release commit and for the image build, one bounded `gh run watch` each was used.
   - Next: Frank sets the image in Dokploy and presses Deploy, then says so; then `upgrade_site.sh`.
   - This entry is a local commit on `main`, made after the release push.
+- 2026-11-12 (Claude Code on the laptop, night): Frank said "Deployed, go on". `pim.cetechbpa.com` runs 0.11.0. See "0.11.0 release".
+  - From the tag to the running site, the only steps done by a person were Frank's: setting the image in Dokploy, pressing Deploy, and giving the word. Everything else was one workflow and two scripts.
+  - Open with Frank: pushing the two record commits on `main`; D15 storage and the nightly backup; D16 staff names.
+  - Next: staff try 0.11.0 with the guide (pictures on the page, import from a sheet). Next slices when asked: import of more than 150 lines in the background; whatever the pilot brings back.
+  - Local commit on `main`, not pushed.
 
