@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-### 0.11.0 — in progress on branch `feat/0.11-after-pilot`
+## 0.11.0 — 2026-11-12
 
 Built in slices that each stand alone (see `docs/DELIVERY.md`). Nothing here publishes or sends, and nothing writes an Item.
 
-Upgrading from 0.10.0: no patch and no contract change so far. Nothing has to be prepared again.
+Upgrading from 0.10.0: `bench migrate` and nothing else. There is no patch and no contract change, so nothing has to be prepared again. Users that exist already get the PIM as Default App the next time their user record is saved; nothing is changed for them by the upgrade itself.
 
 - Pictures are shown on the product page, main picture first, to everyone who may read the product. Whoever may change them gets Remove under each picture and **Pictures > Replace main picture**: one upload puts the new main picture in the place of the old one. A removed or replaced picture is taken off the product (its placement is disabled); its record and file stay.
 - One enabled offer for each pack of an item. A second enabled offer of the same item with the same Store SKU (the same quantity and pack unit under another name) is refused, and the message names the first. Up to 0.10 this was allowed and only the store plan refused the pair. Checked when an offer is created, enabled, or changed in item, quantity, pack unit or ERP unit; pairs made earlier can still be opened and corrected one at a time.
