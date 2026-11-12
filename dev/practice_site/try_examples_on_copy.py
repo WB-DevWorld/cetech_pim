@@ -2,6 +2,8 @@
 
     ../env/bin/python try_examples_on_copy.py <site> items-file <path>   write the example Items file
     ../env/bin/python try_examples_on_copy.py <site>                     load the examples, remove them
+                                                                         (if they are loaded already: remove,
+                                                                         load, remove)
 
 Run from the bench `sites` folder. `rehearse_migrate_on_copy.sh ... examples` does both, with the
 Items loaded through Data Import in between. It refuses a site whose name is the real one.
@@ -47,7 +49,15 @@ def real_counter():
 	return frappe.db.sql("select `current` from tabSeries where name = 'CETECH-PIM-SKU-CODE'")[0][0]
 
 
-print("missing example Items:", example_status()["missing_items"])
+status = example_status()
+print("missing example Items:", status["missing_items"])
+if status["loaded"]:
+	# The site this copy was made from has the examples loaded. Take them off the copy first:
+	# that also tries the removal on the examples as they really are, with whatever was made from them.
+	print("the examples are loaded on the site; on the copy they are:", status["products"], counts())
+	removed = remove_examples()
+	frappe.db.commit()
+	print("removed from the copy:", removed["removed"], "records;", counts())
 before, counter = counts(), real_counter()
 print("before:", before)
 status = load_examples()

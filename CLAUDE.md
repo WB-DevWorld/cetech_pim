@@ -347,6 +347,17 @@ Evidence: `../Claude outputs/after_pilot_0.12_2026-11-12/`.
 - For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:586f695d565ec151dfe631f67330fbc3819ae88f84f9cb0feef82a8e4cb3cdc8`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:394fc003c15513449750867d860d2782a7ddfb7f1f7fb0fbf8b2b09eff5e02c9` (0.11.0) and restore the backup.
 - After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.12.0 /root/cetech-pim-image-0.12.0/checks`. Loading the four example Items into the site's ERPNext is a separate change and needs his word of its own; after it a Manager can load the example products from the screen.
 
+## 0.12.1 release (12 Nov): wording
+
+- Released on Frank's "Yes, release 0.12.1": `main` on both remotes is at the release commit `60fd120`, tag `v0.12.1` on both. Pull request 13 shows as merged. The GitHub check passed on that commit; on the laptop the same commit ran 350 Python tests (287 + 63) and 105 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. Wording only; see rule 12 and the changelog.
+- Image, built and published by GitHub from the tag (run 43287149567): `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.12.1-on-0557b4dd`, digest `sha256:3ac7d5e0995bbc3fb77b9bee17e12242604fb2e8e898ebdc060d48da2a33ae17`. The workflow's own check passed (other apps as in the base). Downloaded onto the server with Dokploy's sign-in.
+- Backup before anything: `20261112_190926`, on the server and copied to the laptop (`..._before_0.12.1`, same checksum).
+- That backup shows the example products are loaded on the site: someone used the button between 18:27 and 19:09. Two products, four items (CT-990001 to CT-990004), five offers, 27 records written down. No real product exists yet.
+- Rehearsal on a throwaway copy made from that backup: `bench migrate` 32 seconds, exit 0; record counts the same before and after; all checks passed. Then on the copy: the examples as they are on the site were removed (27 records, everything back to the state without them), loaded again (codes CT-990005 to CT-990008, since example codes are not given twice either) and removed again; the real code counter did not move. `try_examples_on_copy.py` now handles a site that has the examples loaded; its first run stopped on exactly that.
+- `pim.cetechbpa.com` itself still runs 0.12.0. The only change made there for 0.12.1 so far is the backup. The upgrade leaves the loaded examples as they are.
+- For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:3ac7d5e0995bbc3fb77b9bee17e12242604fb2e8e898ebdc060d48da2a33ae17`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:586f695d565ec151dfe631f67330fbc3819ae88f84f9cb0feef82a8e4cb3cdc8` (0.12.0); no data change is involved.
+- After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.12.1 /root/cetech-pim-image-0.12.1/checks`.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -621,4 +632,7 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Listed the 154 pieces of on-screen text added since 0.9.0 and read each against them. Found and fixed, on branch `fix/0.12-wording`: wrong number agreement in five sentences ("1 items added", "1 were already there", "1 with problems were left out. Nothing of them was saved", "1 listings added", "(1 new, 1 items, 1 offers)"); about twenty messages that said what was wrong and not what to do; "In order" as a status; "the SKU" where the guide says item. Checked and left: field descriptions are present on the new fields; successes are shown only after the server answers; counts come from the server; spelling is consistent.
   - Not checked in this pass: text written before 0.9.0; the staff guide, changelog and README beyond a read of the parts added today; reports to Frank.
   - Ran: 350 Python tests (287 + 63), 105 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. Tests that quoted the old sentences were changed with them. Pushed to both remotes with a draft pull request, as D19 allows. Not released, not on the practice site.
+- 2026-11-12 (Claude Code on the laptop, night): Frank said "Yes, release 0.12.1". Released and rehearsed; see "0.12.1 release". The practice site still runs 0.12.0.
+  - Next: Frank's Deploy; then the upgrade.
+  - Local commit on `main`, made after the release push, not pushed.
 
