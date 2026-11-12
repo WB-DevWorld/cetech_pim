@@ -396,3 +396,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Could not do: an on-screen look at the live site (see "Step 9 results").
   - Open with Frank: the optional unit symbols; pushing these local commits to both remotes; D7, D11, D12.
   - Next: staff start the pilot with the guide. Bring back every place someone is stuck.
+  - Frank said "Yes, push both" the same evening. This line went out in that push, so both remotes and the laptop hold the same commits, including the entries of 12 Nov above that say "not pushed". The tag `v0.9.0` stays where it was; these commits are records, scripts for the practice site and one corrected sentence in the changelog, with no change to the app's code.
