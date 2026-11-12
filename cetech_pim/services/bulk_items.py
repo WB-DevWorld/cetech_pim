@@ -1,0 +1,294 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Enter many items of one product at once, and list all its offers at once.
+
+A paint in three volumes and three colours is nine items. Entered one form at
+a time that is nine SKU forms, nine offer forms and nine listing forms. Here
+the Editor fills one table for the items and answers one question for the
+listings.
+
+Every record is still created the ordinary way, one document at a time, under
+the signed-in person's own permissions and with every rule the single forms
+apply: the Item must exist and be free, the variant values must be complete
+and not repeat, a measurement must use an allowed unit. A line that breaks a
+rule is not saved and is reported with the reason; the other lines are.
+
+Nothing here reads a price or writes an ERPNext Item.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, strip_html
+
+from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.variants import product_variant_dimensions
+
+MAX_ROWS = 60
+# How each kind of variant value is entered in the table. Other kinds (dates, links, several
+# options at once) are entered on the SKU form.
+TABLE_TYPES = ("Text", "Integer", "Decimal", "Boolean", "Select", "Measurement")
+ROW_ERRORS = (
+	frappe.ValidationError,
+	frappe.DuplicateEntryError,
+	frappe.DoesNotExistError,
+)
+
+
+@frappe.whitelist()
+def read_item_table(product_model):
+	"""What the table needs to draw itself: the product's variant dimensions and how each is entered."""
+	product = _readable_product(product_model)
+	dimensions = []
+	for dimension in product_variant_dimensions(product.name):
+		if not dimension.enabled:
+			continue
+		units = allowed_units(dimension.attribute) if dimension.data_type == "Measurement" else []
+		dimensions.append(
+			{
+				"attribute": dimension.attribute,
+				"attribute_name": dimension.attribute_name,
+				"data_type": dimension.data_type,
+				"required": cint(dimension.required),
+				"in_table": dimension.data_type in TABLE_TYPES,
+				"units": units,
+			}
+		)
+	return {
+		"product_model": product.name,
+		"product_name": product.product_name,
+		"dimensions": dimensions,
+		"can_create_items": bool(frappe.has_permission("PIM SKU", "create")),
+		"can_create_offers": bool(frappe.has_permission("PIM Sellable Offer", "create")),
+		"can_create_listings": bool(frappe.has_permission("PIM Listing", "create")),
+		"max_rows": MAX_ROWS,
+	}
+
+
+@frappe.whitelist()
+def create_items(product_model, rows, offer_label=None):
+	"""Create one PIM SKU for each line, and with ``offer_label`` a one-unit offer for each.
+
+	``rows`` is a list of ``{"erp_item": ..., "values": {attribute: value}}``. A value is the
+	option's name for a Select, ``{"value": number, "uom": unit}`` for a Measurement, and the
+	plain value otherwise. Returns what happened to each line.
+	"""
+	product = _readable_product(product_model)
+	if not frappe.has_permission("PIM SKU", "create"):
+		frappe.throw(_("You cannot add items to a product."), frappe.PermissionError)
+	offer_label = (offer_label or "").strip()
+	if offer_label and not frappe.has_permission("PIM Sellable Offer", "create"):
+		frappe.throw(_("You cannot add offers."), frappe.PermissionError)
+	rows = [row for row in _rows(rows) if (row.get("erp_item") or "").strip()]
+	if not rows:
+		frappe.throw(_("Add at least one line with an ERPNext Item."), frappe.ValidationError)
+	if len(rows) > MAX_ROWS:
+		frappe.throw(
+			_("That is {0} lines. Add at most {1} at a time.").format(len(rows), MAX_ROWS),
+			frappe.ValidationError,
+		)
+	dimensions = {d.attribute: d for d in product_variant_dimensions(product.name)}
+	results = []
+	for index, row in enumerate(rows, start=1):
+		results.append(_one_item(product, row, dimensions, offer_label, index))
+	return _summary(results)
+
+
+@frappe.whitelist()
+def create_listings(product_model, sales_surface, locale=None, audiences=None):
+	"""Create a listing on one sales surface for every enabled offer of the product that has none there."""
+	product = _readable_product(product_model)
+	if not frappe.has_permission("PIM Listing", "create"):
+		frappe.throw(_("You cannot add listings."), frappe.PermissionError)
+	if not sales_surface or not frappe.db.exists("PIM Sales Surface", sales_surface):
+		frappe.throw(_("Choose a sales surface."), frappe.ValidationError)
+	from cetech_pim.services.locales import primary_locale
+
+	locale = (locale or "").strip() or primary_locale()
+	chosen = [name for name in _rows(audiences) if isinstance(name, str) and name.strip()]
+	if not chosen:
+		chosen = frappe.get_all(
+			"PIM Surface Audience",
+			filters={"parent": sales_surface, "parenttype": "PIM Sales Surface"},
+			pluck="audience",
+			order_by="idx asc",
+		)
+	skus = frappe.get_all(
+		"PIM SKU",
+		filters={"product_model": product.name, "enabled": 1},
+		pluck="name",
+		order_by="creation asc",
+	)
+	offers = (
+		frappe.get_all(
+			"PIM Sellable Offer",
+			filters={"sku": ["in", skus], "enabled": 1},
+			fields=["name", "display_label", "store_sku"],
+			order_by="creation asc",
+		)
+		if skus
+		else []
+	)
+	if not offers:
+		frappe.throw(
+			_("This product has no enabled offer yet. Add its items and offers first."),
+			frappe.ValidationError,
+		)
+	listed = set(
+		frappe.get_all(
+			"PIM Listing",
+			filters={
+				"sellable_offer": ["in", [o.name for o in offers]],
+				"sales_surface": sales_surface,
+				"locale": locale,
+			},
+			pluck="sellable_offer",
+		)
+	)
+	results = []
+	for index, offer in enumerate(offers, start=1):
+		label = " ".join(part for part in (offer.store_sku, offer.display_label) if part)
+		if offer.name in listed:
+			results.append({"row": index, "ok": True, "skipped": True, "label": label})
+			continue
+		point = f"pim_bulk_listing_{index}"
+		frappe.db.savepoint(point)
+		try:
+			listing = frappe.get_doc(
+				{
+					"doctype": "PIM Listing",
+					"sellable_offer": offer.name,
+					"sales_surface": sales_surface,
+					"locale": locale,
+					"enabled": 1,
+					"listing_audiences": [{"audience": audience} for audience in chosen],
+				}
+			).insert()
+			results.append({"row": index, "ok": True, "label": label, "listing": listing.name})
+		except ROW_ERRORS as exc:
+			frappe.db.rollback(save_point=point)
+			frappe.clear_messages()
+			results.append({"row": index, "ok": False, "label": label, "message": _plain(exc)})
+	return _summary(results)
+
+
+def _one_item(product, row, dimensions, offer_label, index):
+	label = (row.get("erp_item") or "").strip()
+	point = f"pim_bulk_item_{index}"
+	frappe.db.savepoint(point)
+	try:
+		sku = frappe.get_doc(
+			{
+				"doctype": "PIM SKU",
+				"product_model": product.name,
+				"erp_item": label,
+				"enabled": 1,
+				"variant_values": _value_rows(row.get("values") or {}, dimensions),
+			}
+		).insert()
+		result = {
+			"row": index,
+			"ok": True,
+			"label": label,
+			"sku": sku.name,
+			"sku_code": sku.sku_code,
+			"variant_label": sku.variant_label or "",
+		}
+		if offer_label:
+			offer = frappe.get_doc(
+				{
+					"doctype": "PIM Sellable Offer",
+					"offer_code": one_unit_offer_code(product.name, sku.sku_code),
+					"display_label": offer_label,
+					"sku": sku.name,
+					"quantity": 1,
+					"enabled": 1,
+				}
+			).insert()
+			result["offer"] = offer.name
+			result["store_sku"] = offer.store_sku
+		return result
+	except ROW_ERRORS as exc:
+		# Everything this line did goes back, its PIM code included, and the next line starts clean.
+		frappe.db.rollback(save_point=point)
+		frappe.clear_messages()
+		return {"row": index, "ok": False, "label": label, "message": _plain(exc)}
+
+
+def one_unit_offer_code(product_model, sku_code):
+	"""A stable code for the one-unit offer of an item: the product's code and the item's PIM code."""
+	return f"{product_model}-{(sku_code or '').lower()}"
+
+
+def _value_rows(values, dimensions):
+	rows = []
+	for attribute, value in values.items():
+		dimension = dimensions.get(attribute)
+		if not dimension:
+			frappe.throw(
+				_("{0} is not something items of this product differ by.").format(attribute),
+				frappe.ValidationError,
+			)
+		row = _typed(dimension, value)
+		if row:
+			rows.append({"attribute": attribute, **row})
+	return rows
+
+
+def _typed(dimension, value):
+	kind = dimension.data_type
+	if kind == "Measurement":
+		value = value if isinstance(value, dict) else {"value": value}
+		if value.get("value") in (None, "") and not value.get("uom"):
+			return None
+		if value.get("value") in (None, ""):
+			return None
+		return {
+			"measurement_value": flt(value.get("value")),
+			"measurement_uom": (value.get("uom") or "").strip(),
+		}
+	if value in (None, ""):
+		return None
+	if kind == "Select":
+		return {"value_option": str(value).strip()}
+	if kind == "Integer":
+		return {"value_integer": cint(value)}
+	if kind == "Decimal":
+		return {"value_decimal": flt(value)}
+	if kind == "Boolean":
+		return {"value_boolean": 1 if cint(value) else 0}
+	if kind == "Text":
+		return {"value_text": str(value).strip()}
+	frappe.throw(
+		_("{0} cannot be entered in this table. Enter it on the SKU after the item is created.").format(
+			dimension.attribute_name
+		),
+		frappe.ValidationError,
+	)
+
+
+def _readable_product(product_model):
+	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
+		frappe.throw(_("Save the product first."), frappe.ValidationError)
+	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
+		frappe.throw(_("You cannot read this product."), frappe.PermissionError)
+	return frappe.db.get_value("PIM Product Model", product_model, ["name", "product_name"], as_dict=True)
+
+
+def _rows(value):
+	if isinstance(value, str):
+		value = frappe.parse_json(value) if value.strip() else []
+	return list(value or [])
+
+
+def _plain(exc):
+	return " ".join(strip_html(str(exc)).split())
+
+
+def _summary(results):
+	return {
+		"created": sum(1 for row in results if row["ok"] and not row.get("skipped")),
+		"skipped": sum(1 for row in results if row.get("skipped")),
+		"failed": sum(1 for row in results if not row["ok"]),
+		"rows": results,
+	}

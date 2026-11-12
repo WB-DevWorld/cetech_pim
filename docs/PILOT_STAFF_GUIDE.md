@@ -29,9 +29,9 @@ Use the menu on the left, under Daily.
 2. **Specifications.** In the table on the product, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
 3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step.
 4. **Localized Content > Add.** Title, short description and long description, in English (en-GH).
-5. **SKU > Add**, once for each item. Pick the product and the ERPNext Item (type part of its code). If the form says items of this product differ by something, such as Size and Colour, add one row for each in Variant Values. Save. The item now shows its PIM code.
+5. **Items.** For a product with several items, open the product and use **Items > Add several items**: one line for each item, with its ERPNext Item and what it differs by, and an offer name such as "1 bucket" to get the one-unit offer for each. For a single item, or to correct one: **SKU > Add**, once for each item. Pick the product and the ERPNext Item (type part of its code). If the form says items of this product differ by something, such as Size and Colour, add one row for each in Variant Values. Save. The item now shows its PIM code.
 6. **Sellable Offer > Add**, once for each way the item is sold. One piece: quantity 1. A pack: the quantity in it, and a Pack Unit such as Box. Save, and read the Store SKU it was given.
-7. **Listing > Add**, once for each offer. Choose the offer, the sales surface, the language and the audience.
+7. **Listings.** On the product, **Items > Add listings for all offers** makes a listing for every offer on the sales surface you choose. Or **Listing > Add**, once for each offer: the offer, the sales surface, the language and the audience.
 8. **Send it for review.** On the product: Actions > Begin Enrichment, then Actions > Submit for Review. Then the same on each listing.
 
 The panel at the top of the product tells you what is still missing. You can only submit when it says the product is ready.

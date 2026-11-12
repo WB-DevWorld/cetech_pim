@@ -11,6 +11,9 @@ Rough spots found in the pilot walks. Nothing here publishes or sends, and nothi
 - A product can be ticked Has No Manufacturer Model, for goods the maker gives no model number. The warning about a missing model is then not raised. A model number and the tick together are refused. The tick does not change the product's revision.
 - A Measurement attribute can list its Allowed Units. The unit box on a product and on a SKU then offers only those, and another unit is refused with the list named. A unit that was accepted earlier stays when the list is tightened later; only a new or changed unit is asked. With no list, every unit is offered, as before.
 - Ticking rows in different stages in the product or listing list shows a notice naming the stages. Frappe offers a workflow action only for rows in one stage and said nothing otherwise.
+- Items > Add several items on a saved product: one table with a line for each item, its ERPNext Item and the values the product's items differ by, and optionally a one-unit offer for each. Every SKU and offer is created the ordinary way under the person's own rights. A line that breaks a rule is not saved, costs no PIM code, and stays in the table with its reason; the other lines are saved. Dates, links and multi-selects are still entered on the SKU form.
+- Items > Add listings for all offers: one listing on a chosen sales surface for every enabled offer of the product that has none there. Each listing starts in Draft and goes through review like any other.
+- `dev/image/Dockerfile` and the workflow `Suite image` build the suite image with a tagged version of this app on a base image named by digest, check that nothing but the app changed, and publish it. Started by hand; it does not deploy.
 
 ## 0.9.0 — 2026-11-11 (pilot)
 

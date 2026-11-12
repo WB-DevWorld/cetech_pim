@@ -1,4 +1,7 @@
-// Add a picture to a product in one step.
+// Product form helpers: add a picture in one step, add several items in one table,
+// and list all of the product's offers on a sales surface in one step.
+//
+// Pictures:
 // The buttons upload the file as an attachment of this product and then ask the PIM to
 // create the Media Asset and the placement. The person never handles a File record.
 // Nothing here publishes anything, and nothing changes the file's privacy.
@@ -12,6 +15,7 @@
 		root.frappe.ui.form.on("PIM Product Model", {
 			refresh: function (frm) {
 				api.mount(frm, api.desk(root));
+				api.mountItems(frm, api.desk(root));
 			},
 		});
 	}
@@ -22,6 +26,14 @@
 	var OTHER = "alternate_image";
 	var MAIN_LABEL = "Add main picture";
 	var OTHER_LABEL = "Add another picture";
+	var TABLE_METHOD = "cetech_pim.services.bulk_items.read_item_table";
+	var ITEMS_METHOD = "cetech_pim.services.bulk_items.create_items";
+	var LISTINGS_METHOD = "cetech_pim.services.bulk_items.create_listings";
+	var ITEM_QUERY = "cetech_pim.services.sku.item_link_query";
+	var UNIT_QUERY = "cetech_pim.services.attributes.unit_query";
+	var ITEMS_GROUP = "Items";
+	var ITEMS_LABEL = "Add several items";
+	var LISTINGS_LABEL = "Add listings for all offers";
 
 	function translate(text) {
 		return typeof root.__ === "function" ? root.__(text) : text;
@@ -48,7 +60,327 @@
 			message: function (message) {
 				frappe.msgprint(message);
 			},
+			dialog: function (options) {
+				return new frappe.ui.Dialog(options);
+			},
 		};
+	}
+
+	function escapeHtml(text) {
+		return String(text === undefined || text === null ? "" : text)
+			.replace(/&/g, "&amp;")
+			.replace(/</g, "&lt;")
+			.replace(/>/g, "&gt;")
+			.replace(/"/g, "&quot;");
+	}
+
+	// ---- Several items in one table -------------------------------------------------------
+
+	// One column for the ERPNext Item, then one for each thing the product's items differ by.
+	// A measurement takes two: the number and its unit.
+	function itemColumns(dimensions) {
+		var columns = [
+			{
+				fieldname: "erp_item",
+				fieldtype: "Link",
+				options: "Item",
+				label: translate("ERPNext Item"),
+				reqd: 1,
+				in_list_view: 1,
+				columns: 3,
+				get_query: function () {
+					return { query: ITEM_QUERY };
+				},
+			},
+		];
+		(dimensions || []).forEach(function (dimension) {
+			if (!dimension || !dimension.in_table) return;
+			var column = {
+				fieldname: "v_" + dimension.attribute,
+				label: dimension.attribute_name,
+				in_list_view: 1,
+				columns: 2,
+			};
+			if (dimension.data_type === "Select") {
+				column.fieldtype = "Link";
+				column.options = "PIM Attribute Option";
+				column.get_query = function () {
+					return { filters: { attribute: dimension.attribute, enabled: 1 } };
+				};
+			} else if (dimension.data_type === "Measurement") {
+				column.fieldtype = "Float";
+				column.columns = 1;
+			} else if (dimension.data_type === "Integer") {
+				column.fieldtype = "Int";
+				column.columns = 1;
+			} else if (dimension.data_type === "Decimal") {
+				column.fieldtype = "Float";
+				column.columns = 1;
+			} else if (dimension.data_type === "Boolean") {
+				column.fieldtype = "Check";
+				column.columns = 1;
+			} else {
+				column.fieldtype = "Data";
+			}
+			columns.push(column);
+			if (dimension.data_type === "Measurement") {
+				columns.push({
+					fieldname: "u_" + dimension.attribute,
+					fieldtype: "Link",
+					options: "UOM",
+					label: dimension.attribute_name + " " + translate("unit"),
+					in_list_view: 1,
+					columns: 1,
+					default: (dimension.units && dimension.units[0]) || "",
+					get_query: function () {
+						return { query: UNIT_QUERY, filters: { attribute: dimension.attribute } };
+					},
+				});
+			}
+		});
+		return columns;
+	}
+
+	// What is sent for each filled line: the Item and its values by attribute.
+	function itemPayload(rows, dimensions) {
+		return (rows || [])
+			.filter(function (row) {
+				return row && row.erp_item;
+			})
+			.map(function (row) {
+				var values = {};
+				(dimensions || []).forEach(function (dimension) {
+					if (!dimension || !dimension.in_table) return;
+					var value = row["v_" + dimension.attribute];
+					var empty = value === undefined || value === null || value === "";
+					if (dimension.data_type === "Boolean") {
+						values[dimension.attribute] = value ? 1 : 0;
+					} else if (dimension.data_type === "Measurement") {
+						if (!empty) {
+							var unit = row["u_" + dimension.attribute] || (dimension.units && dimension.units[0]) || "";
+							values[dimension.attribute] = { value: value, uom: unit };
+						}
+					} else if (!empty) {
+						values[dimension.attribute] = value;
+					}
+				});
+				return { erp_item: row.erp_item, values: values };
+			});
+	}
+
+	// The lines that were not saved, so the person can correct just those.
+	function failedSource(rows, results) {
+		var filled = (rows || []).filter(function (row) {
+			return row && row.erp_item;
+		});
+		var failed = {};
+		(results || []).forEach(function (result) {
+			if (result && !result.ok) failed[result.row] = true;
+		});
+		return filled.filter(function (row, index) {
+			return failed[index + 1];
+		});
+	}
+
+	function resultHtml(outcome, noun) {
+		var rows = (outcome && outcome.rows) || [];
+		var parts = [];
+		var created = (outcome && outcome.created) || 0;
+		var skipped = (outcome && outcome.skipped) || 0;
+		var failed = (outcome && outcome.failed) || 0;
+		var summary = created + " " + translate(noun) + " " + translate("added") + ".";
+		if (skipped) summary += " " + skipped + " " + translate("were already there") + ".";
+		if (failed) summary += " " + failed + " " + translate("not added, with the reason below") + ".";
+		parts.push("<p><strong>" + escapeHtml(summary) + "</strong></p>");
+		var problems = rows.filter(function (row) {
+			return row && !row.ok;
+		});
+		if (problems.length) {
+			parts.push("<ul>");
+			problems.forEach(function (row) {
+				parts.push("<li><strong>" + escapeHtml(row.label || translate("Line") + " " + row.row) + ":</strong> " + escapeHtml(row.message) + "</li>");
+			});
+			parts.push("</ul>");
+		}
+		return parts.join("");
+	}
+
+	function introHtml(info) {
+		var dimensions = (info && info.dimensions) || [];
+		var inside = dimensions
+			.filter(function (dimension) {
+				return dimension.in_table;
+			})
+			.map(function (dimension) {
+				return dimension.attribute_name;
+			});
+		var outside = dimensions
+			.filter(function (dimension) {
+				return !dimension.in_table;
+			})
+			.map(function (dimension) {
+				return dimension.attribute_name;
+			});
+		var text = translate("One line for each item. Pick its ERPNext Item");
+		text += inside.length ? " " + translate("and enter its") + " " + inside.join(", ") + "." : ".";
+		if (outside.length) {
+			text += " " + outside.join(", ") + " " + translate("cannot be entered here; enter it on each SKU afterwards.");
+		}
+		text += " " + translate("A line that breaks a rule is not saved and stays here with the reason.");
+		return '<p class="text-muted">' + escapeHtml(text) + "</p>";
+	}
+
+	function openItems(frm, services) {
+		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
+			services.message(translate("Save the product first, then add its items."));
+			return;
+		}
+		var product = frm.doc.name;
+		services.call({
+			method: TABLE_METHOD,
+			args: { product_model: product },
+			callback: function (response) {
+				var info = response && response.message;
+				if (!info) return;
+				var dimensions = info.dimensions || [];
+				var data = [];
+				var dialog = services.dialog({
+					title: translate(ITEMS_LABEL),
+					size: "extra-large",
+					fields: [
+						{ fieldtype: "HTML", fieldname: "intro", options: introHtml(info) },
+						{
+							fieldtype: "Table",
+							fieldname: "items",
+							label: translate("Items"),
+							cannot_add_rows: false,
+							in_place_edit: true,
+							data: data,
+							get_data: function () {
+								return data;
+							},
+							fields: itemColumns(dimensions),
+						},
+						{
+							fieldtype: "Data",
+							fieldname: "offer_label",
+							label: translate("Also add an offer for one unit of each item, called"),
+							description: translate("For example 1 piece or 1 bucket. Leave empty to add no offers."),
+							hidden: info.can_create_offers ? 0 : 1,
+						},
+						{ fieldtype: "HTML", fieldname: "result" },
+					],
+					primary_action_label: translate("Create items"),
+					primary_action: function (values) {
+						var source = (values && values.items) || data;
+						var rows = itemPayload(source, dimensions);
+						if (!rows.length) {
+							services.message(translate("Add at least one line with an ERPNext Item."));
+							return;
+						}
+						services.call({
+							method: ITEMS_METHOD,
+							args: { product_model: product, rows: rows, offer_label: (values && values.offer_label) || "" },
+							freeze: true,
+							callback: function (answer) {
+								var outcome = answer && answer.message;
+								if (!outcome) return;
+								if (!outcome.failed) {
+									dialog.hide();
+									services.alert(outcome.created + " " + translate("items added"));
+									if (typeof frm.reload_doc === "function") frm.reload_doc();
+									return;
+								}
+								var kept = failedSource(source, outcome.rows);
+								data.length = 0;
+								kept.forEach(function (row) {
+									data.push(row);
+								});
+								var grid = dialog.fields_dict && dialog.fields_dict.items && dialog.fields_dict.items.grid;
+								if (grid && typeof grid.refresh === "function") grid.refresh();
+								var result = dialog.fields_dict && dialog.fields_dict.result;
+								if (result && result.$wrapper) result.$wrapper.html(resultHtml(outcome, "items"));
+								if (outcome.created && typeof frm.reload_doc === "function") frm.reload_doc();
+							},
+						});
+					},
+				});
+				dialog.show();
+			},
+		});
+	}
+
+	function openListings(frm, services) {
+		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
+			services.message(translate("Save the product first, then add its listings."));
+			return;
+		}
+		var product = frm.doc.name;
+		var dialog = services.dialog({
+			title: translate(LISTINGS_LABEL),
+			fields: [
+				{
+					fieldtype: "HTML",
+					fieldname: "intro",
+					options:
+						'<p class="text-muted">' +
+						escapeHtml(translate("Adds one listing for every enabled offer of this product that has none on the chosen sales surface. Each listing still goes through review on its own.")) +
+						"</p>",
+				},
+				{ fieldtype: "Link", fieldname: "sales_surface", options: "PIM Sales Surface", label: translate("Sales Surface"), reqd: 1 },
+				{
+					fieldtype: "Link",
+					fieldname: "locale",
+					options: "Language",
+					label: translate("Language"),
+					description: translate("Leave empty for the catalogue's main language."),
+				},
+			],
+			primary_action_label: translate("Create listings"),
+			primary_action: function (values) {
+				services.call({
+					method: LISTINGS_METHOD,
+					args: { product_model: product, sales_surface: values.sales_surface, locale: values.locale || "" },
+					freeze: true,
+					callback: function (answer) {
+						var outcome = answer && answer.message;
+						if (!outcome) return;
+						dialog.hide();
+						if (outcome.failed) services.message(resultHtml(outcome, "listings"));
+						else {
+							var text = outcome.created + " " + translate("listings added");
+							if (outcome.skipped) text += ", " + outcome.skipped + " " + translate("were already there");
+							services.alert(text);
+						}
+						if (typeof frm.reload_doc === "function") frm.reload_doc();
+					},
+				});
+			},
+		});
+		dialog.show();
+	}
+
+	function mountItems(frm, services) {
+		if (!frm || !frm.doc || !frm.doc.name) return;
+		if (typeof frm.is_new === "function" && frm.is_new()) return;
+		if (services.canCreate("PIM SKU")) {
+			frm.add_custom_button(
+				translate(ITEMS_LABEL),
+				function () {
+					openItems(frm, services);
+				},
+				translate(ITEMS_GROUP)
+			);
+		}
+		if (services.canCreate("PIM Listing")) {
+			frm.add_custom_button(
+				translate(LISTINGS_LABEL),
+				function () {
+					openListings(frm, services);
+				},
+				translate(ITEMS_GROUP)
+			);
+		}
 	}
 
 	function canShow(frm, services) {
@@ -116,6 +448,20 @@
 		otherRole: OTHER,
 		mainLabel: MAIN_LABEL,
 		otherLabel: OTHER_LABEL,
+		itemsGroup: ITEMS_GROUP,
+		itemsLabel: ITEMS_LABEL,
+		listingsLabel: LISTINGS_LABEL,
+		tableMethod: TABLE_METHOD,
+		itemsMethod: ITEMS_METHOD,
+		listingsMethod: LISTINGS_METHOD,
+		itemColumns: itemColumns,
+		itemPayload: itemPayload,
+		failedSource: failedSource,
+		resultHtml: resultHtml,
+		introHtml: introHtml,
+		openItems: openItems,
+		openListings: openListings,
+		mountItems: mountItems,
 		desk: desk,
 		canShow: canShow,
 		addPicture: addPicture,

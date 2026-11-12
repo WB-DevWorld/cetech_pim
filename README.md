@@ -447,6 +447,20 @@ Staff enter products. The records a product needs before that are loaded once fr
 
 `dev/pilot/build_import_files.py <products.json> <proposal.json> <folder>` writes one CSV for each, numbered in loading order, with field names as column names. `dev/pilot/load_import_files.sh <site> <folder>` loads them with `bench data-import` as "Insert or Update". The same files can be loaded by hand in Desk > Data Import. The files hold no price, cost or stock, and no PIM product. `dev/pilot/README.md` has the details. The guide for staff is `docs/PILOT_STAFF_GUIDE.md`.
 
+## Entering many items at once (0.10)
+
+`cetech_pim.services.bulk_items` backs two entries in the Items menu of a saved product.
+
+- `create_items(product_model, rows, offer_label)` creates one PIM SKU for each line and, with a label, a one-unit PIM Sellable Offer for each. Each document is inserted on its own inside a savepoint, with the caller's permissions and every validation of the single forms. A line that fails is rolled back to its savepoint, so it leaves no record and takes no code from the SKU counter, and is returned with the message. At most 60 lines a call.
+- `read_item_table(product_model)` tells the table which columns to draw: the family's variant dimensions, their data types, and the allowed units of a measurement. Text, Integer, Decimal, Boolean, Select and Measurement are entered in the table. Other types are reported as `in_table: false` and stay on the SKU form.
+- `create_listings(product_model, sales_surface, locale, audiences)` inserts a PIM Listing for every enabled offer of the product's enabled SKUs that has none for that surface and locale. Without audiences it uses the surface's own. Listings start in Draft.
+- The one-unit offer's code is the product code and the item's PIM code, for example `bronze_wood_screw_4x70-ct-000007`.
+- The table is not stricter than the SKU form: an item saved with a required variant value still empty is accepted, and the product reports it as incomplete.
+
+## Building the suite image (0.10)
+
+`dev/image/Dockerfile` puts one version of this app into an existing suite image named by digest and replaces nothing else. `.github/workflows/suite-image.yml` runs it on GitHub when started by hand with a base image and a tag of this repository: it checks that the tag and the version agree, builds, compares every other app's files with the base, and publishes `pim-<version>-on-<digest>`. It runs only in the `WB-DevWorld` repository, and the package `cetech-frappe-suite-pim` must give that repository the Write role. It does not deploy.
+
 ## Identity (pilot/0.9)
 
 Each PIM SKU has a permanent code issued by the PIM, `CT-` plus six digits (`cetech_pim.services.sku_codes`). The ERPNext Item is still created in ERPNext and linked on the SKU. The PIM does not create or rename Items, and the Item code is still what ERPNext uses for stock and price.
