@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### 0.12.1 — in progress on branch `fix/0.12-wording`
+## 0.12.1 — 2026-11-12
 
 Wording only. No change to what the app does, no patch, no contract change.
 
