@@ -554,4 +554,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Open with Frank: pushing the two record commits on `main`; D15 storage and the nightly backup; D16 staff names.
   - Next: staff try 0.11.0 with the guide (pictures on the page, import from a sheet). Next slices when asked: import of more than 150 lines in the background; whatever the pilot brings back.
   - Local commit on `main`, not pushed.
-
+  - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The tag `v0.11.0` stays on the release commit; what came after it is records only.
