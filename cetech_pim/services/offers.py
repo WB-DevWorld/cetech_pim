@@ -172,8 +172,8 @@ def _apply_uom_mapping(doc, item):
 def _reject_duplicate_active_mapping(doc):
 	"""One enabled operational mapping per SKU and ERP UOM.
 
-	PIM-only packages may share a quantity. Alternate labels are not duplicates.
-	Disabled offers do not collide.
+	Disabled offers do not collide. The wider rule, one enabled offer for each
+	pack of an item whatever its name, is `_reject_same_pack`.
 	"""
 	if not doc.enabled or not doc.erp_uom:
 		return
@@ -214,6 +214,49 @@ def _apply_store_sku(doc, sku):
 			frappe.ValidationError,
 		)
 	doc.store_sku = wanted
+	_reject_same_pack(doc, previous)
+
+
+PACK_FIELDS = ("sku", "quantity", "pack_unit", "erp_uom", "enabled")
+
+
+def _reject_same_pack(doc, previous):
+	"""One enabled offer for each pack of an item.
+
+	Two enabled offers of one SKU with the same Store SKU are the same thing in
+	a shop under two names, and a store plan cannot hold both. The check runs
+	when an offer is created, enabled, or changed in what makes its pack. An
+	offer saved for another reason is left alone, so pairs made before this
+	rule can still be opened and corrected one at a time.
+	"""
+	if not int(doc.enabled or 0) or not doc.store_sku:
+		return
+	if previous and all(_same_field(previous.get(f), doc.get(f), f) for f in PACK_FIELDS):
+		return
+	other = frappe.db.get_value(
+		"PIM Sellable Offer",
+		{"sku": doc.sku, "store_sku": doc.store_sku, "enabled": 1, "name": ["!=", doc.name or ""]},
+		["name", "display_label"],
+		as_dict=True,
+	)
+	if other:
+		frappe.throw(
+			_(
+				"This item is already offered as this pack: {0} ({1}). Use that offer. If this is a "
+				"different pack, give it another quantity or pack unit. If it is the same pack under "
+				"a better name, change the name of that offer instead."
+			).format(other.display_label or other.name, doc.store_sku),
+			frappe.ValidationError,
+		)
+
+
+def _same_field(left, right, fieldname):
+	if fieldname == "quantity":
+		a, b = _decimal_or_none(left), _decimal_or_none(right)
+		return a is not None and b is not None and a.quantize(QUANTITY_SCALE) == b.quantize(QUANTITY_SCALE)
+	if fieldname == "enabled":
+		return int(left or 0) == int(right or 0)
+	return (left or "") == (right or "")
 
 
 def fix_store_sku(offer_name):

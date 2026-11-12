@@ -144,6 +144,11 @@ has_permission = {
 # ---------------
 # Hook on document methods and events
 
+doc_events = {
+	# Catalogue-only staff land on the PIM after signing in. See permissions.pim_home_for_catalogue_staff.
+	"User": {"validate": "cetech_pim.permissions.pim_home_for_catalogue_staff"},
+}
+
 # doc_events = {
 # 	"*": {
 # 		"on_update": "method",

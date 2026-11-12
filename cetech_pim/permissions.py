@@ -37,6 +37,31 @@ def has_app_permission() -> bool:
 	return any(page.get("name") == WORKSPACE_NAME for page in pages)
 
 
+# Roles every desk user holds without being given them.
+AUTOMATIC_ROLES = frozenset({"All", "Guest", "Desk User"})
+APP_NAME = "cetech_pim"
+
+
+def pim_home_for_catalogue_staff(doc, method=None):
+	"""A user whose only roles are PIM roles lands on the PIM after signing in.
+
+	Frappe sends a user to their Default App when they sign in. This fills that
+	box with the PIM when it is empty and every role the user was given is a PIM
+	role. Someone with a role from another app, and anyone whose Default App is
+	already chosen, is left exactly as they are. The ERPNext tile itself is
+	ERPNext's and is shown to every desk user; this app cannot hide it.
+	"""
+	if doc.get("default_app") or doc.get("user_type") == "Website User":
+		return
+	if doc.name in ("Administrator", "Guest"):
+		return
+	from cetech_pim.install import PIM_ROLES
+
+	given = {row.role for row in doc.get("roles") or [] if row.role} - AUTOMATIC_ROLES
+	if given and given.issubset(PIM_ROLES):
+		doc.default_app = APP_NAME
+
+
 def is_pick_only_pim_user(user=None) -> bool:
 	"""True for a user who holds a PIM role and whose roles do not read Items."""
 	user = user or frappe.session.user

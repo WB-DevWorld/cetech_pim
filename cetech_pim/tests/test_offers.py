@@ -100,7 +100,9 @@ class TestPIMSellableOffer(PIMTestCase):
 		add_item_conversion(item.name, box, 50)
 		make_offer("SCREW-X-EACH", sku.name, "1 Piece", quantity=1)
 		make_offer("SCREW-X-PACK-10", sku.name, "Pack of 10", quantity=10)
-		make_offer("SCREW-X-PACK-10-ALT", sku.name, "Ten-piece pack", quantity=10)
+		# The same pack under a second name is one pack in a shop. Allowed up to 0.10, refused since 0.11.
+		with self.assertRaises(frappe.ValidationError):
+			make_offer("SCREW-X-PACK-10-ALT", sku.name, "Ten-piece pack", quantity=10)
 		boxed = make_offer("SCREW-X-BOX-50", sku.name, "Box of 50", quantity=50, erp_uom=box)
 		self.assertEqual(boxed.offer_mapping, "ERP UOM")
 		with self.assertRaises(frappe.ValidationError):

@@ -4,6 +4,8 @@
 // Pictures:
 // The buttons upload the file as an attachment of this product and then ask the PIM to
 // create the Media Asset and the placement. The person never handles a File record.
+// The product's pictures are shown in a strip at the top of the page; whoever may change
+// them can remove one there, and replace the main picture from the Pictures menu.
 // Nothing here publishes anything, and nothing changes the file's privacy.
 
 (function (root, factory) {
@@ -15,6 +17,7 @@
 		root.frappe.ui.form.on("PIM Product Model", {
 			refresh: function (frm) {
 				api.mount(frm, api.desk(root));
+				api.mountPictures(frm, api.desk(root));
 				api.mountItems(frm, api.desk(root));
 			},
 		});
@@ -26,6 +29,10 @@
 	var OTHER = "alternate_image";
 	var MAIN_LABEL = "Add main picture";
 	var OTHER_LABEL = "Add another picture";
+	var REPLACE_LABEL = "Replace main picture";
+	var REPLACE_METHOD = "cetech_pim.services.media.replace_main_picture";
+	var REMOVE_METHOD = "cetech_pim.services.media.remove_product_picture";
+	var PICTURES_METHOD = "cetech_pim.services.media.product_pictures";
 	var TABLE_METHOD = "cetech_pim.services.bulk_items.read_item_table";
 	var ITEMS_METHOD = "cetech_pim.services.bulk_items.create_items";
 	var LISTINGS_METHOD = "cetech_pim.services.bulk_items.create_listings";
@@ -62,6 +69,16 @@
 			},
 			dialog: function (options) {
 				return new frappe.ui.Dialog(options);
+			},
+			confirm: function (message, yes) {
+				frappe.confirm(message, yes);
+			},
+			// A section at the top of the form. Frappe removes it on every refresh.
+			section: function (frm, html, label) {
+				if (!frm.dashboard || typeof frm.dashboard.add_section !== "function") return null;
+				var body = frm.dashboard.add_section(html, label);
+				if (typeof frm.dashboard.show === "function") frm.dashboard.show();
+				return body;
 			},
 		};
 	}
@@ -390,6 +407,14 @@
 	}
 
 	function addPicture(frm, services, role) {
+		uploadPicture(frm, services, ADD_METHOD, { media_role: role }, "Picture added");
+	}
+
+	function replaceMainPicture(frm, services) {
+		uploadPicture(frm, services, REPLACE_METHOD, {}, "Main picture replaced");
+	}
+
+	function uploadPicture(frm, services, method, extra, done) {
 		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
 			services.message(translate("Save the product first, then add the picture."));
 			return;
@@ -402,15 +427,106 @@
 			restrictions: { allowed_file_types: ["image/*"] },
 			on_success: function (file) {
 				if (!file || !file.name) return;
+				var args = { product_model: product, file: file.name };
+				Object.keys(extra || {}).forEach(function (key) {
+					args[key] = extra[key];
+				});
 				services.call({
-					method: ADD_METHOD,
-					args: { product_model: product, file: file.name, media_role: role },
+					method: method,
+					args: args,
 					freeze: true,
 					callback: function (response) {
 						if (!response || !response.message) return;
-						services.alert(translate("Picture added"));
+						services.alert(translate(done));
 						if (typeof frm.reload_doc === "function") frm.reload_doc();
 					},
+				});
+			},
+		});
+	}
+
+	// ---- The pictures shown on the page ---------------------------------------------------
+
+	function picturesHtml(pictures, canChange) {
+		var html = '<div class="pim-pictures" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">';
+		(pictures || []).forEach(function (picture) {
+			var caption = picture.is_main ? translate("Main picture") : translate("Picture");
+			html +=
+				'<div class="pim-picture" style="text-align:center">' +
+				'<a href="' +
+				escapeHtml(picture.url) +
+				'" target="_blank" rel="noopener">' +
+				'<img src="' +
+				escapeHtml(picture.url) +
+				'" alt="' +
+				escapeHtml(picture.label) +
+				'" style="height:' +
+				(picture.is_main ? 120 : 88) +
+				'px;max-width:180px;object-fit:contain;border:1px solid var(--border-color);border-radius:6px;background:var(--card-bg)">' +
+				"</a>" +
+				'<div class="small text-muted">' +
+				escapeHtml(caption) +
+				"</div>";
+			if (canChange) {
+				html +=
+					'<a href="#" class="small pim-picture-remove" data-placement="' +
+					escapeHtml(picture.product_media) +
+					'" data-main="' +
+					(picture.is_main ? "1" : "0") +
+					'">' +
+					escapeHtml(translate("Remove")) +
+					"</a>";
+			}
+			html += "</div>";
+		});
+		return html + "</div>";
+	}
+
+	function removePicture(frm, services, placement, isMain) {
+		var question = isMain
+			? translate(
+					"Remove the main picture from this product? The product will then need a main picture again."
+				)
+			: translate("Remove this picture from this product?");
+		services.confirm(question, function () {
+			services.call({
+				method: REMOVE_METHOD,
+				args: { product_media: placement },
+				freeze: true,
+				callback: function (response) {
+					if (!response || !response.message) return;
+					services.alert(translate("Picture removed"));
+					if (typeof frm.reload_doc === "function") frm.reload_doc();
+				},
+			});
+		});
+	}
+
+	function mountPictures(frm, services) {
+		if (!frm || !frm.doc || (typeof frm.is_new === "function" && frm.is_new())) return;
+		var product = frm.doc.name;
+		services.call({
+			method: PICTURES_METHOD,
+			args: { product_model: product },
+			callback: function (response) {
+				var info = response && response.message;
+				if (!info || !info.pictures || !info.pictures.length) return;
+				if (!frm.doc || frm.doc.name !== product) return;
+				var body = services.section(
+					frm,
+					picturesHtml(info.pictures, !!info.can_change),
+					translate(GROUP)
+				);
+				if (!body || !info.can_change || typeof body.on !== "function") return;
+				body.on("click", ".pim-picture-remove", function (event) {
+					if (event && typeof event.preventDefault === "function") event.preventDefault();
+					var link = event.currentTarget;
+					removePicture(
+						frm,
+						services,
+						link.getAttribute("data-placement"),
+						link.getAttribute("data-main") === "1"
+					);
 				});
 			},
 		});
@@ -426,15 +542,16 @@
 			},
 			translate(GROUP)
 		);
-		// The main picture is single: offer it only while the product has none.
+		// The main picture is single: add one while the product has none, replace it once it has.
 		Promise.resolve(
 			services.count("PIM Product Media", { product_model: product, media_role: MAIN, enabled: 1 })
 		).then(function (count) {
-			if (!frm.doc || frm.doc.name !== product || count) return;
+			if (!frm.doc || frm.doc.name !== product) return;
 			frm.add_custom_button(
-				translate(MAIN_LABEL),
+				translate(count ? REPLACE_LABEL : MAIN_LABEL),
 				function () {
-					addPicture(frm, services, MAIN);
+					if (count) replaceMainPicture(frm, services);
+					else addPicture(frm, services, MAIN);
 				},
 				translate(GROUP)
 			);
@@ -448,6 +565,14 @@
 		otherRole: OTHER,
 		mainLabel: MAIN_LABEL,
 		otherLabel: OTHER_LABEL,
+		replaceLabel: REPLACE_LABEL,
+		replaceMethod: REPLACE_METHOD,
+		removeMethod: REMOVE_METHOD,
+		picturesMethod: PICTURES_METHOD,
+		picturesHtml: picturesHtml,
+		removePicture: removePicture,
+		replaceMainPicture: replaceMainPicture,
+		mountPictures: mountPictures,
 		itemsGroup: ITEMS_GROUP,
 		itemsLabel: ITEMS_LABEL,
 		listingsLabel: LISTINGS_LABEL,

@@ -735,6 +735,17 @@ def add_product_picture(product_model, file, media_role=PRIMARY_IMAGE_ROLE):
 		frappe.throw(
 			_("Pictures can be added as the main picture or as another picture."), frappe.ValidationError
 		)
+	row = _checked_picture_file(product_model, file)
+	if media_role == PRIMARY_IMAGE_ROLE and has_main_picture(product_model):
+		frappe.throw(
+			_("This product already has a main picture. Use Pictures > Replace main picture."),
+			frappe.ValidationError,
+		)
+	return _place_picture(product_model, row, media_role)
+
+
+def _checked_picture_file(product_model, file):
+	"""The uploaded file's record, after every check that does not depend on the role."""
 	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
 		frappe.throw(_("Product Model is required."), frappe.ValidationError)
 	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
@@ -764,14 +775,10 @@ def add_product_picture(product_model, file, media_role=PRIMARY_IMAGE_ROLE):
 	file_type = (row.file_type or (row.file_name or "").rpartition(".")[2]).lower()
 	if file_type not in PICTURE_FILE_TYPES:
 		frappe.throw(_("Choose a picture file: JPG, PNG, WebP or GIF."), frappe.ValidationError)
-	if media_role == PRIMARY_IMAGE_ROLE and has_main_picture(product_model):
-		frappe.throw(
-			_(
-				"This product already has a main picture. Add this one as another picture, or disable the current main picture first."
-			),
-			frappe.ValidationError,
-		)
+	return row
 
+
+def _place_picture(product_model, row, media_role):
 	product_name = frappe.db.get_value("PIM Product Model", product_model, "product_name") or product_model
 	role_name = frappe.db.get_value("PIM Media Role", media_role, "role_name") or media_role
 	asset = frappe.get_doc(
@@ -795,6 +802,108 @@ def add_product_picture(product_model, file, media_role=PRIMARY_IMAGE_ROLE):
 		}
 	).insert()
 	return {"media_asset": asset.name, "product_media": placement.name, "media_role": media_role}
+
+
+@frappe.whitelist()
+def replace_main_picture(product_model, file):
+	"""Put a new main picture in the place of the current one, in one step.
+
+	The new file is checked first. Then the current main picture is taken off the
+	product (its placement is disabled, not deleted) and the new one is placed.
+	Everything happens under the caller's own permissions and in one transaction.
+	"""
+	row = _checked_picture_file(product_model, file)
+	replaced = []
+	for name in frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": product_model, "media_role": PRIMARY_IMAGE_ROLE, "enabled": 1},
+		pluck="name",
+	):
+		_disable_placement(frappe.get_doc("PIM Product Media", name))
+		replaced.append(name)
+	result = _place_picture(product_model, row, PRIMARY_IMAGE_ROLE)
+	result["replaced"] = replaced
+	return result
+
+
+@frappe.whitelist()
+def remove_product_picture(product_media):
+	"""Take one picture off its product.
+
+	The placement is disabled, not deleted: the record and the file stay, so
+	the history stays. Removing the main picture leaves the product without
+	one, and the product then says so.
+	"""
+	if not product_media or not frappe.db.exists("PIM Product Media", product_media):
+		frappe.throw(_("This picture is no longer on the product."), frappe.ValidationError)
+	doc = frappe.get_doc("PIM Product Media", product_media)
+	if doc.media_role not in PICTURE_ROLES:
+		frappe.throw(_("Only a main picture or another picture can be removed here."), frappe.ValidationError)
+	if int(doc.enabled or 0):
+		_disable_placement(doc)
+	return {"product_media": doc.name, "product_model": doc.product_model, "media_role": doc.media_role}
+
+
+def _disable_placement(doc):
+	if not frappe.has_permission("PIM Product Media", "write", doc=doc):
+		frappe.throw(_("You cannot change the pictures of this product."), frappe.PermissionError)
+	doc.enabled = 0
+	doc.save()
+
+
+@frappe.whitelist()
+def product_pictures(product_model):
+	"""The pictures on a product, main picture first, for the strip on the product page.
+
+	Read-only. A private file is shown by Frappe only to someone who may read the
+	record it is attached to, which is this product.
+	"""
+	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
+		frappe.throw(_("Product Model is required."), frappe.ValidationError)
+	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
+		frappe.throw(_("You cannot read this product."), frappe.PermissionError)
+	if not frappe.has_permission("PIM Product Media", "read"):
+		return {"pictures": [], "can_change": False}
+	placements = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": product_model, "media_role": ["in", PICTURE_ROLES], "enabled": 1},
+		fields=["name", "media_asset", "media_role", "sort_order"],
+		order_by="sort_order asc, creation asc",
+	)
+	assets = {
+		row.name: row
+		for row in frappe.get_all(
+			"PIM Media Asset",
+			filters={"name": ["in", [p.media_asset for p in placements] or [""]]},
+			fields=["name", "asset_name", "asset_kind", "enabled", "source_type", "file_url", "external_url"],
+		)
+	}
+	pictures = []
+	for placement in placements:
+		asset = assets.get(placement.media_asset)
+		if not asset or not int(asset.enabled or 0) or asset.asset_kind != "Image":
+			continue
+		url = asset.file_url if asset.source_type == SOURCE_FRAPPE_FILE else asset.external_url
+		if not url:
+			continue
+		pictures.append(
+			{
+				"product_media": placement.name,
+				"media_role": placement.media_role,
+				"is_main": placement.media_role == PRIMARY_IMAGE_ROLE,
+				"label": asset.asset_name or asset.name,
+				"url": url,
+			}
+		)
+	pictures.sort(key=lambda picture: 0 if picture["is_main"] else 1)
+	return {
+		"pictures": pictures,
+		"can_change": bool(
+			frappe.has_permission("PIM Product Media", "write")
+			and frappe.has_permission("PIM Product Media", "create")
+			and frappe.has_permission("PIM Media Asset", "create")
+		),
+	}
 
 
 def has_main_picture(product_model):

@@ -55,6 +55,19 @@ function services(options = {}) {
 		},
 		alert: (message) => log.alerts.push(message),
 		message: (message) => log.messages.push(message),
+		confirm(message, yes) {
+			log.confirms = (log.confirms || []).concat([message]);
+			if (options.confirm !== false) yes();
+		},
+		section(frm, html, label) {
+			const handlers = [];
+			log.sections = (log.sections || []).concat([{ html, label, handlers }]);
+			return {
+				on(event, selector, handler) {
+					handlers.push({ event, selector, handler });
+				},
+			};
+		},
 	};
 }
 
@@ -82,11 +95,87 @@ test("an editor on a saved product with no main picture gets both buttons", asyn
 	});
 });
 
-test("a product that already has a main picture is only offered another picture", async () => {
+test("a product that already has a main picture is offered another picture or a replacement", async () => {
 	const frm = form({ name: "drill" });
-	api.mount(frm, services({ mainPictures: 1 }));
+	const desk = services({ mainPictures: 1 });
+	api.mount(frm, desk);
 	await tick();
-	assert.deepEqual(frm.buttons.map((b) => b.label), ["Add another picture"]);
+	assert.deepEqual(frm.buttons.map((b) => b.label), ["Add another picture", "Replace main picture"]);
+
+	frm.buttons[1].handler();
+	desk.log.uploads[0].on_success({ name: "new123" });
+	const call = desk.log.calls[0];
+	assert.equal(call.method, "cetech_pim.services.media.replace_main_picture");
+	assert.deepEqual(call.args, { product_model: "drill", file: "new123" });
+	call.callback({ message: { product_media: "PIM-PMED-00002", replaced: ["PIM-PMED-00001"] } });
+	assert.deepEqual(desk.log.alerts, ["Main picture replaced"]);
+	assert.equal(frm.reloads, 1);
+});
+
+const PICTURES = [
+	{ product_media: "PIM-PMED-00001", is_main: true, label: 'Drill "18 V" (Primary Image)', url: "/private/files/drill.png" },
+	{ product_media: "PIM-PMED-00002", is_main: false, label: "Drill (Alternate Image)", url: "/private/files/side.png" },
+];
+
+test("the pictures are shown on the page, main picture first and larger, text escaped", () => {
+	const html = api.picturesHtml(PICTURES, false);
+	assert.ok(html.indexOf("drill.png") < html.indexOf("side.png"));
+	assert.match(html, /Main picture/);
+	assert.match(html, /height:120px/);
+	assert.match(html, /height:88px/);
+	assert.match(html, /alt="Drill &quot;18 V&quot; \(Primary Image\)"/);
+	assert.doesNotMatch(html, /pim-picture-remove/);
+	assert.equal((api.picturesHtml(PICTURES, true).match(/pim-picture-remove/g) || []).length, 2);
+});
+
+test("someone who may only read sees the pictures and no Remove", () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mountPictures(frm, desk);
+	assert.equal(desk.log.calls[0].method, "cetech_pim.services.media.product_pictures");
+	desk.log.calls[0].callback({ message: { pictures: PICTURES, can_change: false } });
+	assert.equal(desk.log.sections.length, 1);
+	assert.equal(desk.log.sections[0].label, "Pictures");
+	assert.equal(desk.log.sections[0].handlers.length, 0);
+	assert.doesNotMatch(desk.log.sections[0].html, /Remove/);
+});
+
+test("a product with no picture, and a new product, get no strip", () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mountPictures(frm, desk);
+	desk.log.calls[0].callback({ message: { pictures: [], can_change: true } });
+	assert.equal(desk.log.sections, undefined);
+
+	const unsaved = services();
+	api.mountPictures(form({ name: "new-1" }, { isNew: true }), unsaved);
+	assert.equal(unsaved.log.calls.length, 0);
+});
+
+test("Remove asks first, then takes the picture off and reloads", () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mountPictures(frm, desk);
+	desk.log.calls[0].callback({ message: { pictures: PICTURES, can_change: true } });
+	const click = desk.log.sections[0].handlers[0];
+	assert.equal(click.selector, ".pim-picture-remove");
+	const attributes = { "data-placement": "PIM-PMED-00001", "data-main": "1" };
+	click.handler({ preventDefault() {}, currentTarget: { getAttribute: (name) => attributes[name] } });
+
+	assert.match(desk.log.confirms[0], /Remove the main picture/);
+	const call = desk.log.calls[1];
+	assert.equal(call.method, "cetech_pim.services.media.remove_product_picture");
+	assert.deepEqual(call.args, { product_media: "PIM-PMED-00001" });
+	call.callback({ message: { product_media: "PIM-PMED-00001" } });
+	assert.deepEqual(desk.log.alerts, ["Picture removed"]);
+	assert.equal(frm.reloads, 1);
+});
+
+test("saying no to the question removes nothing", () => {
+	const desk = services({ confirm: false });
+	api.removePicture(form({ name: "drill" }), desk, "PIM-PMED-00002", false);
+	assert.match(desk.log.confirms[0], /Remove this picture/);
+	assert.equal(desk.log.calls.length, 0);
 });
 
 test("no button on a new product, or for someone who cannot create media", async () => {
