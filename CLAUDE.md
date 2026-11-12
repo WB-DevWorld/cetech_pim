@@ -450,3 +450,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Ran: see "Results on `feat/0.10-after-pilot`". The image recipe was built once on the laptop's own base image and the test image removed.
   - Could not run: the GitHub workflow (see item 17); a GitHub check on this branch (no pull request).
   - Next: Frank's yes to push; his word on the merge and on D13 to D17; then version 0.10.0 and the practice site on his go-ahead.
+  - Frank said "Yes, push both" for this second batch. This line went out in that push, so both remotes and the laptop hold the same commits on `feat/0.10-after-pilot`. Still open with Frank: the merge into `main` (item 10), a draft pull request for this branch so pushes are checked on GitHub, and D13 to D17.
