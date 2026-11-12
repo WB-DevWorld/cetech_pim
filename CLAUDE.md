@@ -223,6 +223,38 @@ How it was done, file by file: `dev/practice_site/README.md`. Day by day: the pr
 - Not done, on purpose: I did not sign in to the site's login page with a password, so no screen was looked at on the live site. The on-screen check is for Frank or staff with `docs/PILOT_STAFF_GUIDE.md`. The Manager still has to fill in the three short forms the files do not carry (external system, external instance, sales surface).
 - Left on the server: `/root/cetech-pim-image-0.9.0/` (Dockerfile, the 0.9.0 code, the setup files, the check scripts), the laptop key `cetech-deploy` in root's trusted keys (Frank added it; remove the line to end this access), and the two backups. Nothing named `pimrehearse` is left.
 
+## Plan after 0.9.0 (Frank, 12 Nov: "go ahead with all")
+
+Frank was shown a list of what could come next and said to go ahead with all of it. The list is kept here with its state. Work is on branch `feat/0.10-after-pilot`, cut from the tip of `pilot/0.9`. Rules 1 to 10 stay as written; two items on the list would move rule 1 or rule 2 and wait for Frank's explicit word on that (D13, D14).
+
+| # | Item | State |
+|---|------|-------|
+| 10 | Merge 0.9.0 into `main` on both remotes | Not done. The fast-forward was stopped by a safety check on the assistant's side ("merge without review"). For Frank: merge pull request 9 himself, or allow the fast-forward. `main` must end on the same commits on both remotes. |
+| 11 | Store SKU on each listing | Done on the branch, tested, seen on screen |
+| 12 | Choices on a store plan in a sensible order | Done on the branch (contracts 1.2), tested, seen on screen |
+| 13 | "Has No Manufacturer Model" | Done on the branch, tested, seen on screen |
+| 14 | Units limited per measurement | Done on the branch, tested, seen on screen; the setup proposal lists units for eight measurements |
+| 15 | Notice for a mixed selection in a list | Done on the branch, tested, seen on screen |
+| 16 | Enter many items of one product in one table | Not started. The largest of the rough spots |
+| 17 | Build the suite image automatically on a release | Not started. Needs D17 |
+| 18 | Automatic backups of `pim.cetechbpa.com` | Looked only. Needs D15 |
+| 19 | A login of their own for each member of staff | Needs D16 |
+| 20 | Record the store's ids against PIM products | After staff have entered products |
+| 21 | Send approved plans to a staging store; pictures for the store | Needs D13 |
+| 22 | The PIM creates ERPNext Items | Needs D14 |
+| 23 | Controlled bulk import of products; a second language; other channels | Later; order to be set after the pilot |
+
+Read on `pim.cetechbpa.com` on 12 Nov for item 18 (reading only): the site makes no backup by itself. No backup job is scheduled, no cron on the server, nothing in Dokploy's volume backups, no S3 backup configured. An hourly Frappe job deletes old backups and keeps the newest three (`backup_limit` 3), so the two backups made by hand are safe only until a fourth is made. Copies of both are on the laptop.
+
+## Results on `feat/0.10-after-pilot` (12 Nov, laptop stack)
+
+Evidence: `../Claude outputs/after_pilot_0.10_2026-11-12/` (the `b` files; two `a` files are from a first run that stopped on a fault in the check script).
+
+- Seen in the browser on `pilot.localhost`. Manager: listed Litre as the unit for Volume; ticked four products in two stages and the notice named them. Editor: the unit box for Volume is offered Litre only (241 units for a measurement with no list); Volume in Kg was refused with "Volume is given in Litre. Kg is not one of these units..."; the gas hose was ticked Has No Manufacturer Model and its warning went away; the screws box listing shows Store SKU CT-000007-PK200 and the listing list can be filtered on it. Manager: paint plan prepared again under contract 1.2, choices read "Volume: 4 l | 10 l", smallest pre-selected.
+- The updated setup files (`../pilot_data/import_0.10/`) loaded on `rehearsal.localhost` and gave eight measurements their units.
+- Ran on the final code: 302 Python tests pass (239 + 63), 83 JS tests pass, Ruff clean, `test_safety_boundary.py` unchanged.
+- Not on the practice site. 0.10 reaches it the way 0.9.0 did: image, Deploy by Frank, migrate, each on his go-ahead. After that the listings there must be prepared again (contract 1.2), and the 0.10 setup files can be loaded to give measurements their units.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -263,6 +295,11 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
 | D9 | Add step 3a, picture entry in one step | Yes: every product needs a picture and the Editor cannot find the route today. Default: add it after step 3. |
 | D11 | ERPNext lets every desk user print an Item and filter the Item list by cost, without read access. The PIM now blocks this for catalogue staff only. Close it for everyone else on the site too? | Yes, before real cost data and non-stock users share a site: in ERPNext's Role Permission Manager, take `print`, `report` and `export` on Item away from the role "Desk User" (keeping `select`), and test that other apps' Item boxes still work. This is a site setting, not PIM code, and on the practice site it needs Frank's go-ahead. Sorting and filtering by cost would still be possible for those users; closing that as well means removing `select`, which other apps may rely on. Default: leave ERPNext's rule as it is for the pilot, since the practice site holds demo Items only. |
 | D12 | Words in a pack's Store SKU, and the name of the pack choice on the store (step 6). Once real listings are approved the Store SKU letters are fixed for those offers. | Keep what is built: Box BX, Carton CTN, Pack PK and the rest of the list in "Step 6 results"; PK when no pack unit is chosen; the choice is called "Pack size". Say so before real products are approved if the store should use other words, for example "Quantity" as on the live store. Default: as built. |
+| D13 | Sending to a store (item 21). This lifts rule 2, which says nothing is sent to any store. | Recommendation: only to a staging copy of the store, never the live one, and only after the pilot has run. Needed from Frank: his explicit word that rule 2 is lifted for a named staging store, where that store is, and who creates its access keys (the assistant does not enter keys). Default: rule 2 stays; nothing is built that sends. |
+| D14 | The PIM creates ERPNext Items (item 22). This moves rule 1 and decision D1. | Recommendation: wait for the pilot, as D1 says, then decide with what staff found. A general "go ahead with all" is not taken as moving this boundary. Default: not built. |
+| D15 | Where the nightly backup of `pim.cetechbpa.com` goes (item 18) | Recommendation: a nightly `bench backup --with-files` at a quiet hour, fourteen kept on the server, and a copy pushed to storage away from the server (an S3-style bucket or a Hetzner Storage Box). Needed from Frank: which storage, and he enters its keys himself. Default until then: nothing changes on the site; backups are made by hand before each change. |
+| D16 | Staff logins (item 19) | Needed from Frank: name, email address and role for each person. Three different people for Editor, Reviewer and Manager. Default: the three pilot logins. |
+| D17 | Automatic image build (item 17) | Recommendation: a workflow in `WB-DevWorld/cetech_pim` that, on a version tag, builds the suite image on a pinned base digest and publishes it. Needed from Frank: in the package settings of `cetech-frappe-suite-pim`, allow that repository's Actions to write. Default: images are built by hand on the server, as for 0.9.0. |
 | D10 | CI on the pilot branch | Settled 11 Nov, Frank said yes: draft pull request 9 on `origin` (`pilot/0.9` into `main`) is open so each push is tested. It uses GitHub Actions minutes on a private repository. |
 
 ## Pilot inputs
@@ -397,3 +434,10 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Open with Frank: the optional unit symbols; pushing these local commits to both remotes; D7, D11, D12.
   - Next: staff start the pilot with the guide. Bring back every place someone is stuck.
   - Frank said "Yes, push both" the same evening. This line went out in that push, so both remotes and the laptop hold the same commits, including the entries of 12 Nov above that say "not pushed". The tag `v0.9.0` stays where it was; these commits are records, scripts for the practice site and one corrected sentence in the changelog, with no change to the app's code.
+- 2026-11-12 (Claude Code on the laptop, night): first batch after 0.9.0, on Frank's "go ahead with all". Committed locally on `feat/0.10-after-pilot`; not pushed. Nothing changed on the practice site (two reads only).
+  - Done: items 11 to 15 of "Plan after 0.9.0". Files: `PIM Listing.store_sku` and patch `v0_10.backfill_listing_store_sku`; `publication/contract.py` and `woocommerce/transform.py` (order of choices, contracts 1.2); `PIM Product Model.no_manufacturer_model`; new child DocType `PIM Attribute Unit`, `PIM Attribute.allowed_units`, `services/attributes.py` (`allowed_units`, `unit_query`); screen scripts for the unit box and the list notice; `tests/test_after_pilot.py`; walk script `dev/walk/steps/31_after_pilot.js`; builder and proposal carry units.
+  - Not done: the merge into `main` (stopped by a safety check, see item 10); items 16 and 17; everything that waits for D13 to D17.
+  - The browser check found two faults in my own check script, not in the app: it looked for the notice in the old place on the page, and it called the unit lookup in a way no screen does. The lookup now also accepts that call.
+  - Docker Desktop on the laptop had stopped by itself again and was started; the stack and its data were intact.
+  - Two safety checks on the assistant's side stopped commands: the fast-forward of `main`, and a command that would have deleted two leftover screenshots. Neither was worked around.
+  - Next: Frank's word on the merge and on D13 to D17; item 16; then 0.10 to the practice site on his go-ahead.
