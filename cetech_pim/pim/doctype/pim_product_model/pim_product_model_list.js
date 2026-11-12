@@ -2,6 +2,8 @@ frappe.listview_settings["PIM Product Model"] = {
 	onload(listview) {
 		// Says why no action is offered when the ticked rows are in different stages.
 		if (window.pimFormGuidance) window.pimFormGuidance.watchSelection(listview);
+		// Menu: Import products from a sheet (public/js/pim_product_import.js, loaded by a hook).
+		if (window.pimProductImport) window.pimProductImport.mount(listview);
 	},
 	add_fields: ["editorial_state", "approval_current", "base_publication_readiness"],
 	get_indicator(doc) {

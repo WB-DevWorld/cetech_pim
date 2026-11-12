@@ -1,0 +1,204 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+global.__ = function (text) {
+	return text;
+};
+
+const api = require("../../public/js/pim_product_import.js");
+
+function html() {
+	const node = {
+		content: "",
+		handlers: {},
+		html(value) {
+			node.content = value;
+		},
+		find() {
+			return {
+				on(event, handler) {
+					node.handlers[event] = handler;
+				},
+			};
+		},
+	};
+	return node;
+}
+
+function services(options = {}) {
+	const log = { calls: [], dialogs: [], messages: [], downloads: [] };
+	return {
+		log,
+		canCreate: (doctype) =>
+			(options.creatable || ["PIM Product Model", "PIM SKU", "PIM Sellable Offer"]).includes(doctype),
+		call(callOptions) {
+			log.calls.push(callOptions);
+		},
+		message: (message) => log.messages.push(message),
+		download: (filename, text) => log.downloads.push({ filename, text }),
+		dialog(dialogOptions) {
+			const state = { family: "", sheet: "" };
+			const secondary = { hidden: true, label: "", action: null };
+			const dialog = {
+				options: dialogOptions,
+				state,
+				secondary,
+				shown: false,
+				fields_dict: { how: { $wrapper: html() }, report: { $wrapper: html() } },
+				get_value: (name) => (name === "product_family" ? state.family : state.sheet),
+				get_values: () => (state.family ? { product_family: state.family, sheet: state.sheet } : null),
+				set_secondary_action(action) {
+					secondary.action = action;
+				},
+				set_secondary_action_label(label) {
+					secondary.label = label;
+				},
+				get_secondary_btn: () => ({
+					addClass() {
+						secondary.hidden = true;
+					},
+					removeClass() {
+						secondary.hidden = false;
+					},
+				}),
+				show() {
+					dialog.shown = true;
+				},
+			};
+			log.dialogs.push(dialog);
+			return dialog;
+		},
+	};
+}
+
+function listview() {
+	const menu = [];
+	let refreshes = 0;
+	return {
+		menu,
+		get refreshes() {
+			return refreshes;
+		},
+		page: {
+			add_menu_item(label, handler) {
+				menu.push({ label, handler });
+			},
+		},
+		refresh() {
+			refreshes += 1;
+		},
+	};
+}
+
+const CHECKED = {
+	saved: false,
+	problems: [],
+	counts: { lines: 4, products: 2, products_in_order: 1, products_with_problems: 1, new_products: 1, items: 2, offers: 2 },
+	products: [
+		{ product_code: "matt_paint", product_name: "Matt <b>Paint</b>", ok: true, existing: false, message: "", lines: [{ line: 2, ok: true, item: "P-1", message: "" }, { line: 3, ok: true, item: "P-2", message: "This pack is already offered (CT-000002)." }] },
+		{ product_code: "gloss_paint", product_name: "Gloss Paint", ok: false, message: "Not saved: correct the lines marked below and import the sheet again.", lines: [{ line: 4, ok: true, item: "P-3", message: "In order. Waits for the other lines of this product." }, { line: 5, ok: false, item: "P-4", message: "Colour: Purple is not one of the choices (Cream, Grey)." }] },
+	],
+};
+
+test("the menu entry is offered to someone who may create products, items and offers", () => {
+	const list = listview();
+	assert.equal(api.mount(list, services()), true);
+	assert.deepEqual(list.menu.map((entry) => entry.label), ["Import products from a sheet"]);
+
+	const reviewer = listview();
+	assert.equal(api.mount(reviewer, services({ creatable: [] })), false);
+	assert.equal(reviewer.menu.length, 0);
+	const halfway = listview();
+	assert.equal(api.mount(halfway, services({ creatable: ["PIM Product Model", "PIM SKU"] })), false);
+});
+
+test("choosing a family shows how to fill the sheet and downloads its headings", () => {
+	const desk = services();
+	const dialog = api.open(listview(), desk);
+	assert.equal(dialog.shown, true);
+	dialog.state.family = "paint";
+	dialog.options.fields[0].onchange();
+	assert.equal(desk.log.calls[0].method, "cetech_pim.services.product_import.import_template");
+	assert.deepEqual(desk.log.calls[0].args, { product_family: "paint" });
+	desk.log.calls[0].callback({
+		message: {
+			filename: "pim_products_paint.csv",
+			headings: ["Product name", 'Size, in "mm"', "Colour"],
+			notes: ["One line is one way of selling one item."],
+			left_out: ["Batch Date"],
+		},
+	});
+	const how = dialog.fields_dict.how.$wrapper;
+	assert.match(how.content, /Download the sheet for this family/);
+	assert.match(how.content, /One line is one way of selling one item\./);
+	assert.match(how.content, /enter on the product afterwards:<\/li>|afterwards: Batch Date/);
+	how.handlers.click();
+	assert.deepEqual(desk.log.downloads, [
+		{ filename: "pim_products_paint.csv", text: 'Product name,"Size, in ""mm""",Colour\r\n' },
+	]);
+});
+
+test("a check needs the sheet, reports, and only then offers the import", () => {
+	const desk = services();
+	const list = listview();
+	const dialog = api.open(list, desk);
+	dialog.state.family = "paint";
+	dialog.options.primary_action();
+	assert.deepEqual(desk.log.messages, ["Upload the filled sheet first."]);
+	assert.equal(desk.log.calls.length, 0);
+
+	dialog.state.sheet = "/private/files/paint.csv";
+	dialog.options.primary_action();
+	const check = desk.log.calls[0];
+	assert.equal(check.method, "cetech_pim.services.product_import.check_sheet");
+	assert.deepEqual(check.args, { product_family: "paint", file_url: "/private/files/paint.csv" });
+	assert.equal(dialog.secondary.hidden, true);
+	check.callback({ message: CHECKED });
+
+	const report = dialog.fields_dict.report.$wrapper.content;
+	assert.match(report, /In order: 1 of 2 products \(1 new, 2 items, 2 offers\)\./);
+	assert.match(report, /1 with problems would be left out\./);
+	assert.match(report, /Nothing has been saved yet\./);
+	assert.match(report, /Matt &lt;b&gt;Paint&lt;\/b&gt;/);
+	assert.match(report, /Line 5 \(P-4\): Colour: Purple is not one of the choices/);
+	assert.doesNotMatch(report, /Line 2 /);
+	assert.equal(dialog.secondary.hidden, false);
+	assert.equal(dialog.secondary.label, "Import 1 product");
+	assert.equal(list.refreshes, 0);
+
+	dialog.secondary.action();
+	const run = desk.log.calls[1];
+	assert.equal(run.method, "cetech_pim.services.product_import.import_sheet");
+	run.callback({ message: Object.assign({}, CHECKED, { saved: true }) });
+	assert.match(dialog.fields_dict.report.$wrapper.content, /Saved: 1 of 2 products/);
+	assert.match(dialog.fields_dict.report.$wrapper.content, /were left out\. Nothing of them was saved\./);
+	assert.equal(dialog.secondary.hidden, true);
+	assert.equal(list.refreshes, 1);
+});
+
+test("a sheet that cannot be started shows its problem and offers no import", () => {
+	const desk = services();
+	const dialog = api.open(listview(), desk);
+	dialog.state.family = "paint";
+	dialog.state.sheet = "/private/files/wrong.csv";
+	dialog.options.primary_action();
+	desk.log.calls[0].callback({
+		message: { saved: false, problems: ["These headings are not in the sheet for Paint: Price."], products: [], counts: { lines: 0, products: 0 } },
+	});
+	assert.match(dialog.fields_dict.report.$wrapper.content, /text-danger'>These headings are not in the sheet/);
+	assert.equal(dialog.secondary.hidden, true);
+});
+
+test("the product list loads the import script and mounts it", () => {
+	const root = path.join(__dirname, "..", "..");
+	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
+	assert.match(hooks, /"PIM Product Model": "public\/js\/pim_product_import\.js"/);
+	assert.ok(fs.existsSync(path.join(root, "public", "js", "pim_product_import.js")));
+	const list = fs.readFileSync(
+		path.join(root, "pim", "doctype", "pim_product_model", "pim_product_model_list.js"),
+		"utf8"
+	);
+	assert.match(list, /window\.pimProductImport\.mount\(listview\)/);
+});

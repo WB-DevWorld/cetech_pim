@@ -1,0 +1,648 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Bring many products in from one sheet, one product family at a time.
+
+Staff download a sheet made for one family: its columns are the product's
+name and classification, the family's specifications, the things its items
+differ by, and how each item is sold. One line is one way of selling one
+item. Lines with the same product belong together.
+
+The sheet is always checked first. A check does everything an import does,
+with every rule the forms apply, and then undoes all of it, so what it
+reports is what an import would do. An import saves each product whose
+lines are all in order and leaves out, whole, each product with a problem.
+Nothing is half-saved.
+
+Every record is created the ordinary way, as a draft, under the signed-in
+person's own permissions. Products still go through review and approval.
+Nothing here reads a price or writes an ERPNext Item.
+"""
+
+import re
+
+import frappe
+from frappe import _
+from frappe.utils import cint, cstr, flt, strip_html
+
+from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.bulk_items import TABLE_TYPES, one_unit_offer_code
+from cetech_pim.services.locales import primary_locale
+from cetech_pim.services.sku_codes import PACK_UNITS, store_sku_for
+
+# One request does the whole sheet, twice (check, then import), and each line is several
+# documents with their checks. 150 lines stay well inside the web server's time limit.
+MAX_LINES = 150
+SHEET_TYPES = ("csv", "xlsx")
+NONE_WORDS = frozenset({"none", "no model", "n/a", "na", "-"})
+YES_WORDS = frozenset({"1", "yes", "y", "true"})
+NO_WORDS = frozenset({"0", "no", "n", "false"})
+ROW_ERRORS = (
+	frappe.ValidationError,
+	frappe.DuplicateEntryError,
+	frappe.DoesNotExistError,
+	frappe.PermissionError,
+)
+
+PRODUCT_COLUMNS = (
+	("product_name", "Product name"),
+	("product_code", "Product code"),
+	("brand", "Brand"),
+	("manufacturer_model", "Manufacturer model"),
+	("category", "Category"),
+	("title", "Title"),
+	("short_description", "Short description"),
+)
+ITEM_COLUMN = ("erp_item", "ERPNext Item")
+OFFER_COLUMNS = (
+	("offer_label", "Offer name"),
+	("quantity", "Quantity"),
+	("pack_unit", "Pack unit"),
+)
+
+
+# ---------------------------------------------------------------- the sheet for a family
+
+
+@frappe.whitelist()
+def import_template(product_family):
+	"""The empty sheet for one family: its column headings, and how to fill them."""
+	_require_import_rights()
+	layout = _layout(product_family)
+	notes = [
+		_("One line is one way of selling one item. Lines with the same Product name belong to one product."),
+		_(
+			"Product name is needed on the first line of each product. On the lines under it, leave it empty or repeat it."
+		),
+		_(
+			"Product code can stay empty: it is then made from the name. Give it when the product already exists and you are adding items to it."
+		),
+		_("ERPNext Item is the Item's code. The Item must exist in ERPNext already."),
+		_(
+			"Offer name, Quantity and Pack unit say how the item is sold: 1 piece, or a Box of 200. Leave Offer name empty to add the item without an offer."
+		),
+		_("Pack unit is one of: {0}.").format(", ".join(PACK_UNITS)),
+		_("Manufacturer model: write none when the maker gives the product no model number."),
+		_("A sheet holds at most {0} lines. Check it first; nothing is saved by a check.").format(MAX_LINES),
+	]
+	for column in layout["columns"]:
+		if column.get("choices"):
+			notes.append(_("{0} is one of: {1}.").format(column["label"], ", ".join(column["choices"])))
+		if column.get("units"):
+			notes.append(_("{0} is one of: {1}.").format(column["label"], ", ".join(column["units"])))
+	return {
+		"product_family": layout["family"],
+		"family_name": layout["family_name"],
+		"filename": f"pim_products_{frappe.scrub(layout['family'])}.csv",
+		"headings": [column["label"] for column in layout["columns"]],
+		"notes": notes,
+		"left_out": layout["left_out"],
+	}
+
+
+def _layout(product_family):
+	if not product_family or not frappe.db.exists("PIM Product Family", product_family):
+		frappe.throw(_("Choose a product family."), frappe.ValidationError)
+	family = frappe.get_doc("PIM Product Family", product_family)
+	family.check_permission("read")
+	names = [row.attribute for row in family.family_attributes or [] if row.attribute]
+	meta = {
+		row.name: row
+		for row in frappe.get_all(
+			"PIM Attribute",
+			filters={"name": ["in", names or [""]]},
+			fields=["name", "attribute_name", "data_type", "enabled"],
+		)
+	}
+	columns = [{"key": key, "label": label, "kind": "product"} for key, label in PRODUCT_COLUMNS]
+	taken = {_norm(column["label"]) for column in columns}
+	taken.update(_norm(label) for _key, label in (ITEM_COLUMN, *OFFER_COLUMNS))
+	specification, variant, left_out = [], [], []
+	rows = sorted(family.family_attributes or [], key=lambda row: (cint(row.sort_order), cint(row.idx)))
+	for row in rows:
+		attribute = meta.get(row.attribute)
+		if not attribute or not cint(attribute.enabled):
+			continue
+		if attribute.data_type not in TABLE_TYPES:
+			left_out.append(attribute.attribute_name)
+			continue
+		label = attribute.attribute_name
+		if _norm(label) in taken:
+			label = f"{label} ({_('specification')})"
+		taken.add(_norm(label))
+		column = {
+			"key": f"a:{attribute.name}",
+			"label": label,
+			"kind": "variant" if cint(row.variant_dimension) else "specification",
+			"attribute": attribute.name,
+			"attribute_name": attribute.attribute_name,
+			"data_type": attribute.data_type,
+		}
+		if attribute.data_type == "Select":
+			column["options"] = _options(attribute.name)
+			column["choices"] = [option["label"] for option in column["options"]]
+		target = variant if cint(row.variant_dimension) else specification
+		target.append(column)
+		if attribute.data_type == "Measurement":
+			unit_label = f"{label} {_('unit')}"
+			taken.add(_norm(unit_label))
+			target.append(
+				{
+					"key": f"u:{attribute.name}",
+					"label": unit_label,
+					"kind": column["kind"],
+					"unit_of": attribute.name,
+					"units": allowed_units(attribute.name),
+				}
+			)
+	columns.extend(specification)
+	columns.append({"key": ITEM_COLUMN[0], "label": ITEM_COLUMN[1], "kind": "item"})
+	columns.extend(variant)
+	columns.extend({"key": key, "label": label, "kind": "offer"} for key, label in OFFER_COLUMNS)
+	return {
+		"family": family.name,
+		"family_name": family.get("family_name") or family.name,
+		"columns": columns,
+		"left_out": left_out,
+	}
+
+
+def _options(attribute):
+	return [
+		{"name": row.name, "code": row.option_code, "label": row.option_label or row.option_code}
+		for row in frappe.get_all(
+			"PIM Attribute Option",
+			filters={"attribute": attribute, "enabled": 1},
+			fields=["name", "option_code", "option_label", "sort_order"],
+			order_by="sort_order asc, option_label asc",
+		)
+	]
+
+
+# ---------------------------------------------------------------- check and import
+
+
+@frappe.whitelist()
+def check_sheet(product_family, file_url):
+	"""What an import of this sheet would do. Saves nothing."""
+	return _run(product_family, _sheet_rows(file_url), save=False)
+
+
+@frappe.whitelist()
+def import_sheet(product_family, file_url):
+	"""Save every product of the sheet whose lines are all in order. The others are left out whole."""
+	return _run(product_family, _sheet_rows(file_url), save=True)
+
+
+def _require_import_rights():
+	for doctype in ("PIM Product Model", "PIM SKU", "PIM Sellable Offer"):
+		if not frappe.has_permission(doctype, "create"):
+			frappe.throw(_("You cannot import products."), frappe.PermissionError)
+
+
+def _sheet_rows(file_url):
+	"""The uploaded sheet as rows of cells. Only the person who uploaded it may read it here."""
+	_require_import_rights()
+	name = frappe.db.get_value("File", {"file_url": file_url, "owner": frappe.session.user}, "name")
+	if not file_url or not name:
+		frappe.throw(_("Upload the sheet first."), frappe.ValidationError)
+	file_doc = frappe.get_doc("File", name)
+	kind = (file_doc.file_name or file_url).rpartition(".")[2].lower()
+	if kind not in SHEET_TYPES:
+		frappe.throw(_("The sheet must be a CSV or an Excel (.xlsx) file."), frappe.ValidationError)
+	content = file_doc.get_content()
+	if kind == "xlsx":
+		from frappe.utils.xlsxutils import read_xlsx_file_from_attached_file
+
+		if isinstance(content, str):
+			content = content.encode()
+		return read_xlsx_file_from_attached_file(fcontent=content)
+	from frappe.utils.csvutils import read_csv_content
+
+	return read_csv_content(content)
+
+
+def _run(product_family, rows, save):
+	_require_import_rights()
+	layout = _layout(product_family)
+	lines, problems = _read_lines(rows, layout)
+	result = {
+		"saved": bool(save),
+		"product_family": layout["family"],
+		"problems": problems,
+		"products": [],
+		"counts": {"lines": len(lines)},
+	}
+	if problems:
+		return _counted(result)
+	products = _grouped(lines)
+	frappe.db.savepoint("pim_import_all")
+	for number, group in enumerate(products, start=1):
+		result["products"].append(_one_product(layout, group, number))
+	if not save:
+		# A check does the real work and then takes all of it back, PIM codes included.
+		frappe.db.rollback(save_point="pim_import_all")
+	frappe.clear_messages()
+	return _counted(result)
+
+
+def _counted(result):
+	products = result["products"]
+	good = [product for product in products if product["ok"]]
+	result["counts"].update(
+		{
+			"products": len(products),
+			"products_in_order": len(good),
+			"products_with_problems": len(products) - len(good),
+			"new_products": sum(1 for product in good if not product["existing"]),
+			"items": sum(product["new_items"] for product in good),
+			"offers": sum(product["new_offers"] for product in good),
+		}
+	)
+	result["ok"] = not result["problems"] and all(product["ok"] for product in products)
+	return result
+
+
+# ---------------------------------------------------------------- reading the sheet
+
+
+def _norm(text):
+	return " ".join(cstr(text).strip().lower().split())
+
+
+def _cell(value):
+	if value is None:
+		return ""
+	if isinstance(value, float) and value == int(value):
+		return str(int(value))
+	return cstr(value).strip()
+
+
+def _read_lines(rows, layout):
+	rows = [list(row) for row in rows or [] if any(_cell(cell) for cell in row)]
+	if not rows:
+		return [], [_("The sheet is empty.")]
+	by_label = {_norm(column["label"]): column for column in layout["columns"]}
+	positions, unknown = {}, []
+	for index, heading in enumerate(rows[0]):
+		heading = _cell(heading)
+		if not heading:
+			continue
+		column = by_label.get(_norm(heading))
+		if not column:
+			unknown.append(heading)
+		elif column["key"] in positions:
+			return [], [_("The heading {0} is in the sheet twice.").format(heading)]
+		else:
+			positions[column["key"]] = index
+	problems = []
+	if unknown:
+		problems.append(
+			_(
+				"These headings are not in the sheet for {0}: {1}. Download the sheet for this family again and copy your lines into it."
+			).format(layout["family_name"], ", ".join(unknown))
+		)
+	if "product_name" not in positions:
+		problems.append(_("The sheet has no Product name column."))
+	body = rows[1:]
+	if not body:
+		problems.append(_("The sheet has headings and no lines."))
+	if len(body) > MAX_LINES:
+		problems.append(
+			_("The sheet has {0} lines. Import at most {1} at a time.").format(len(body), MAX_LINES)
+		)
+	if problems:
+		return [], problems
+	lines = []
+	for offset, row in enumerate(body, start=2):
+		cells = {key: _cell(row[index]) if index < len(row) else "" for key, index in positions.items()}
+		lines.append({"line": offset, "cells": cells})
+	return lines, []
+
+
+def product_code_from_name(name):
+	"""`TOTAL Drill 18 V` reads `total_drill_18_v`. A name that starts with a digit gets `p_` in front."""
+	code = re.sub(r"[^a-z0-9]+", "_", cstr(name).lower()).strip("_")[:120].strip("_")
+	if code and not code[0].isalpha():
+		code = f"p_{code}"
+	return code
+
+
+def _grouped(lines):
+	"""Lines of one product, in the order of the sheet. An empty name means: the product above."""
+	groups, by_code, current = [], {}, None
+	for line in lines:
+		cells = line["cells"]
+		name, code = cells.get("product_name", ""), cells.get("product_code", "")
+		if not name and not code:
+			if current is None:
+				current = {"code": "", "name": "", "lines": []}
+				groups.append(current)
+			current["lines"].append(line)
+			continue
+		key = code or product_code_from_name(name)
+		current = by_code.get(key)
+		if current is None:
+			current = {"code": key, "name": name, "lines": []}
+			by_code[key] = current
+			groups.append(current)
+		elif name and not current["name"]:
+			current["name"] = name
+		current["lines"].append(line)
+	return groups
+
+
+# ---------------------------------------------------------------- one product
+
+
+def _one_product(layout, group, number):
+	point = f"pim_import_product_{number}"
+	frappe.db.savepoint(point)
+	report = {
+		"product_code": group["code"],
+		"product_name": group["name"],
+		"ok": True,
+		"existing": False,
+		"message": "",
+		"new_items": 0,
+		"new_offers": 0,
+		"lines": [],
+	}
+	try:
+		product = _product(layout, group, report)
+	except ROW_ERRORS as exc:
+		frappe.db.rollback(save_point=point)
+		frappe.clear_messages()
+		report["ok"] = False
+		report["message"] = _plain(exc)
+		report["lines"] = [{"line": line["line"], "ok": False, "message": ""} for line in group["lines"]]
+		return report
+
+	skus = {}
+	for index, line in enumerate(group["lines"], start=1):
+		line_point = f"pim_import_line_{number}_{index}"
+		frappe.db.savepoint(line_point)
+		try:
+			report["lines"].append(_one_line(layout, product, line, skus, report))
+		except ROW_ERRORS as exc:
+			frappe.db.rollback(save_point=line_point)
+			frappe.clear_messages()
+			report["ok"] = False
+			report["lines"].append({"line": line["line"], "ok": False, "message": _plain(exc)})
+	if not report["ok"]:
+		# One bad line leaves the whole product out, so a product is never half there.
+		frappe.db.rollback(save_point=point)
+		report["new_items"] = report["new_offers"] = 0
+		report["message"] = _("Not saved: correct the lines marked below and import the sheet again.")
+		for line in report["lines"]:
+			if line["ok"]:
+				line["message"] = _("In order. Waits for the other lines of this product.")
+	return report
+
+
+def _product(layout, group, report):
+	code, name = group["code"], group["name"]
+	if not code:
+		frappe.throw(_("The first line of the sheet has no Product name."), frappe.ValidationError)
+	first = group["lines"][0]["cells"]
+	existing = frappe.db.get_value(
+		"PIM Product Model", code, ["name", "product_name", "product_family"], as_dict=True
+	)
+	if existing:
+		if existing.product_family != layout["family"]:
+			frappe.throw(
+				_("Product {0} already exists in the family {1}. This sheet is for {2}.").format(
+					code, existing.product_family, layout["family_name"]
+				),
+				frappe.ValidationError,
+			)
+		if not frappe.has_permission("PIM Product Model", "read", doc=existing.name):
+			frappe.throw(_("You cannot read product {0}.").format(code), frappe.PermissionError)
+		report["existing"] = True
+		report["product_name"] = existing.product_name
+		report["message"] = _("Already in the PIM. Its own details are left as they are; items are added.")
+		return existing
+	if not name:
+		frappe.throw(_("Product {0} is new and has no Product name.").format(code), frappe.ValidationError)
+
+	model = cstr(first.get("manufacturer_model"))
+	no_model = _norm(model) in NONE_WORDS
+	doc = frappe.get_doc(
+		{
+			"doctype": "PIM Product Model",
+			"product_model_code": code,
+			"product_name": name,
+			"product_family": layout["family"],
+			"brand": first.get("brand") or None,
+			"manufacturer_model": "" if no_model else model,
+			"no_manufacturer_model": 1 if no_model else 0,
+			"lifecycle_status": "Draft",
+			"enabled": 1,
+			"primary_category": _category(first.get("category")),
+			"attribute_values": _value_rows(layout, group["lines"], "specification"),
+		}
+	).insert()
+	title, short = first.get("title") or "", first.get("short_description") or ""
+	if title or short:
+		frappe.get_doc(
+			{
+				"doctype": "PIM Localized Content",
+				"product_model": doc.name,
+				"locale": primary_locale(),
+				"title": title or name,
+				"short_description": short,
+			}
+		).insert()
+	return frappe._dict(name=doc.name, product_name=doc.product_name, product_family=doc.product_family)
+
+
+def _category(value):
+	value = cstr(value).strip()
+	if not value:
+		return None
+	if frappe.db.exists("PIM Category", value):
+		return value
+	matches = frappe.get_all("PIM Category", filters={"category_name": value}, pluck="name", limit=2)
+	if len(matches) == 1:
+		return matches[0]
+	if matches:
+		frappe.throw(
+			_("More than one category is called {0}. Give its code instead.").format(value),
+			frappe.ValidationError,
+		)
+	frappe.throw(_("There is no category {0}.").format(value), frappe.ValidationError)
+
+
+def _value_rows(layout, lines, kind):
+	"""Typed value rows for the columns of one kind, read from the first line that fills each."""
+	rows = []
+	for column in layout["columns"]:
+		if column["kind"] != kind or "attribute" not in column:
+			continue
+		value, unit = "", ""
+		for line in lines:
+			cells = line["cells"]
+			found = cells.get(column["key"], "")
+			if not found:
+				continue
+			if value and found != value:
+				frappe.throw(
+					_("Line {0} gives another {1} for the same product: {2}, after {3}.").format(
+						line["line"], column["label"], found, value
+					),
+					frappe.ValidationError,
+				)
+			if not value:
+				value, unit = found, cells.get(f"u:{column['attribute']}", "")
+		typed = _typed(column, value, unit)
+		if typed:
+			rows.append({"attribute": column["attribute"], **typed})
+	return rows
+
+
+def _typed(column, value, unit=""):
+	if value == "":
+		return None
+	kind, label = column["data_type"], column["label"]
+	if kind == "Select":
+		wanted = _norm(value)
+		for option in column["options"]:
+			if wanted in (_norm(option["label"]), _norm(option["code"]), _norm(option["name"])):
+				return {"value_option": option["name"]}
+		frappe.throw(
+			_("{0}: {1} is not one of the choices ({2}).").format(label, value, ", ".join(column["choices"])),
+			frappe.ValidationError,
+		)
+	if kind == "Boolean":
+		if _norm(value) in YES_WORDS:
+			return {"value_boolean": 1}
+		if _norm(value) in NO_WORDS:
+			return {"value_boolean": 0}
+		frappe.throw(_("{0}: write yes or no, not {1}.").format(label, value), frappe.ValidationError)
+	if kind == "Text":
+		return {"value_text": value}
+	number = _number(value, label)
+	if kind == "Integer":
+		if number != int(number):
+			frappe.throw(_("{0}: {1} is not a whole number.").format(label, value), frappe.ValidationError)
+		return {"value_integer": int(number)}
+	if kind == "Decimal":
+		return {"value_decimal": number}
+	return {"measurement_value": number, "measurement_uom": _unit(unit)}
+
+
+def _number(value, label):
+	try:
+		return float(cstr(value).replace(",", ""))
+	except ValueError:
+		frappe.throw(_("{0}: {1} is not a number.").format(label, value), frappe.ValidationError)
+
+
+def _unit(value):
+	"""A unit by its name, or by its short symbol when exactly one unit has it."""
+	value = cstr(value).strip()
+	if not value or frappe.db.exists("UOM", value):
+		return value
+	matches = frappe.get_all("UOM", filters={"symbol": value}, pluck="name", limit=2)
+	return matches[0] if len(matches) == 1 else value
+
+
+# ---------------------------------------------------------------- one line
+
+
+def _one_line(layout, product, line, skus, report):
+	cells = line["cells"]
+	item = cells.get("erp_item", "")
+	out = {"line": line["line"], "ok": True, "item": item, "message": ""}
+	if not item:
+		filled = [
+			column["label"]
+			for column in layout["columns"]
+			if column["kind"] in ("variant", "offer") and cells.get(column["key"])
+		]
+		if filled:
+			frappe.throw(
+				_("This line fills {0} and has no ERPNext Item.").format(", ".join(filled)),
+				frappe.ValidationError,
+			)
+		out["message"] = _("Product only: no item on this line.")
+		return out
+
+	sku = skus.get(item)
+	if not sku:
+		found = frappe.db.get_value(
+			"PIM SKU",
+			{"erp_item": item, "product_model": product.name, "enabled": 1},
+			["name", "sku_code", "variant_label"],
+			as_dict=True,
+		)
+		if found:
+			sku = found
+			out["message"] = _("Item already on this product ({0}).").format(found.sku_code)
+		else:
+			sku = frappe.get_doc(
+				{
+					"doctype": "PIM SKU",
+					"product_model": product.name,
+					"erp_item": item,
+					"enabled": 1,
+					"variant_values": _value_rows(layout, [line], "variant"),
+				}
+			).insert()
+			report["new_items"] += 1
+			out["new_item"] = True
+		skus[item] = sku
+	out["variant_label"] = sku.variant_label or ""
+
+	label = cells.get("offer_label", "")
+	if not label:
+		if cells.get("quantity") or cells.get("pack_unit"):
+			frappe.throw(
+				_("This line gives a quantity or pack unit and no Offer name."), frappe.ValidationError
+			)
+		return out
+	quantity = _number(cells.get("quantity") or "1", _("Quantity"))
+	pack_unit = _pack_unit(cells.get("pack_unit", ""))
+	store_sku = store_sku_for(sku.sku_code, {"quantity": quantity, "pack_unit": pack_unit})
+	if frappe.db.exists("PIM Sellable Offer", {"sku": sku.name, "store_sku": store_sku, "enabled": 1}):
+		out["message"] = _("This pack is already offered ({0}).").format(store_sku)
+		out["store_sku"] = store_sku
+		return out
+	offer = frappe.get_doc(
+		{
+			"doctype": "PIM Sellable Offer",
+			"offer_code": _offer_code(product.name, sku.sku_code, store_sku),
+			"display_label": label,
+			"sku": sku.name,
+			"quantity": quantity,
+			"pack_unit": pack_unit or None,
+			"enabled": 1,
+		}
+	).insert()
+	report["new_offers"] += 1
+	out["new_offer"] = True
+	out["store_sku"] = offer.store_sku
+	return out
+
+
+def _pack_unit(value):
+	value = cstr(value).strip()
+	if not value:
+		return ""
+	for name in PACK_UNITS:
+		if _norm(name) == _norm(value):
+			return name
+	frappe.throw(
+		_("Pack unit {0} is not one of: {1}.").format(value, ", ".join(PACK_UNITS)),
+		frappe.ValidationError,
+	)
+
+
+def _offer_code(product, sku_code, store_sku):
+	if store_sku == sku_code:
+		return one_unit_offer_code(product, sku_code)
+	return f"{product}-{re.sub(r'[^a-z0-9_-]+', '_', store_sku.lower())}"
+
+
+def _plain(exc):
+	return " ".join(strip_html(str(exc)).split())

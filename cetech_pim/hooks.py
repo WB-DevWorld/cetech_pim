@@ -54,6 +54,7 @@ doctype_js = {
 	"PIM Product Model": "public/js/pim_product_quality.js",
 }
 doctype_list_js = {
+	"PIM Product Model": "public/js/pim_product_import.js",
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
 }
