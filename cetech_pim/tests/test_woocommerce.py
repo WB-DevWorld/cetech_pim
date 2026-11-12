@@ -100,7 +100,7 @@ class TestWooCommerceProvider(PIMTestCase):
 		second = preflight_woocommerce_plan(profile.name)
 		self.assertEqual(first["provider_document_hash"], second["provider_document_hash"])
 		self.assertEqual(first["adapter"]["adapter_contract"], ADAPTER_CONTRACT)
-		self.assertEqual(first["inputs"]["publication_contract"], "1.1")
+		self.assertEqual(first["inputs"]["publication_contract"], "1.2")
 		self.assertIn("adapter_contract", first["adapter"])
 		self.assertIn("publication_contract", first["inputs"])
 		document = first["simple_product"]["document"]
@@ -276,7 +276,7 @@ class TestWooCommerceProvider(PIMTestCase):
 		)
 		self.assertEqual(
 			plan["variable_parent"]["document"]["default_attributes"],
-			[{"name": "Pack size", "option": "Box of 50"}],
+			[{"name": "Pack size", "option": "Single screw"}],
 		)
 		by_pack = {
 			row["document"]["attributes"][0]["option"]: row["document"]["sku"] for row in plan["variations"]

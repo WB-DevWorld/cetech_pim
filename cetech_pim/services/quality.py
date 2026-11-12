@@ -482,6 +482,9 @@ def evaluate_missing_manufacturer_model(rule, product, context):
 	del context
 	if product.manufacturer_model and str(product.manufacturer_model).strip():
 		return []
+	# Staff said the maker gives this product no model number.
+	if int(product.get("no_manufacturer_model") or 0):
+		return []
 	return [
 		Finding(
 			rule=rule.name,

@@ -205,14 +205,16 @@ def _variable(spec, payloads, warnings):
 	blocking = []
 	seen = {}
 	skus = {}
-	pack_order = {}
+	# For each selector, where each of its choices stands among the others.
+	order = [{} for _axis in axes]
 	for meta, payload in zip(snapshots_meta(spec), payloads, strict=True):
 		chosen = [_axis_option(payload, axis, use_labels) for axis in axes]
 		label = (payload.get("offer") or {}).get("display_label")
 		sku = _store_sku(payload)
 		listing = payload.get("listing", {}).get("listing")
-		if label and label not in pack_order:
-			pack_order[label] = _pack_quantity(payload)
+		for index, (axis, option) in enumerate(zip(axes, chosen, strict=True)):
+			if option and option not in order[index]:
+				order[index][option] = _choice_rank(payload, axis, use_labels)
 		missing = [axis for axis, option in zip(axes, chosen, strict=True) if not option]
 		combination = tuple(chosen)
 		if missing and use_labels:
@@ -281,7 +283,9 @@ def _variable(spec, payloads, warnings):
 				"snapshot": meta.get("name"),
 			}
 		)
-	combinations = sorted(seen)
+	combinations = sorted(
+		seen, key=lambda combination: [_ranked(order[i], option) for i, option in enumerate(combination)]
+	)
 	parent_payload = payloads[0]
 	taxonomy, tax_unresolved = _taxonomy(parent_payload, spec)
 	media, media_unresolved = _images(parent_payload, spec)
@@ -291,8 +295,9 @@ def _variable(spec, payloads, warnings):
 		attributes.append(
 			{
 				"name": axis["attribute_name"],
-				"options": _ordered_options(
-					axis, {combination[index] for combination in combinations}, pack_order
+				"options": sorted(
+					{combination[index] for combination in combinations},
+					key=lambda option, ranks=order[index]: _ranked(ranks, option),
 				),
 				"position": len(attributes),
 				"variation": True,
@@ -438,11 +443,46 @@ def _pack_quantity(payload):
 		return 0.0
 
 
-def _ordered_options(axis, options, pack_order):
-	"""Packs read smallest first. Everything else reads in text order, as before."""
+UNRANKED = (3, 0, "", 0.0)
+
+
+def _choice_rank(payload, axis, use_labels):
+	"""Where one item's choice stands among the others on a selector.
+
+	A pack by its quantity, smallest first. A Select option by the order staff gave
+	its options. A number by its size, so 4 L comes before 10 L. Anything else, and a
+	snapshot that carries no order, falls back to the text itself.
+	"""
 	if axis.get("pack"):
-		return sorted(options, key=lambda label: (pack_order.get(label, 0.0), label))
-	return sorted(options)
+		return (0, 0, "", _pack_quantity(payload))
+	if use_labels:
+		return UNRANKED
+	entry = _attribute_entry(payload, axis["attribute_code"]) or {}
+	if entry.get("option_code") and entry.get("option_sort_order") is not None:
+		try:
+			return (1, int(entry["option_sort_order"]), "", 0.0)
+		except (TypeError, ValueError):
+			return UNRANKED
+	value = entry.get("value")
+	if isinstance(value, bool) or value is None:
+		return UNRANKED
+	try:
+		return (2, 0, str(entry.get("unit") or ""), float(value))
+	except (TypeError, ValueError):
+		return UNRANKED
+
+
+def _ranked(ranks, option):
+	return (*ranks.get(option, UNRANKED), str(option))
+
+
+def _attribute_entry(payload, code):
+	"""The item's own entry for a dimension, else the product's."""
+	for source in ((payload.get("variant") or {}).get("values") or [], payload.get("attributes") or []):
+		for attribute in source:
+			if attribute.get("attribute_code") == code:
+				return attribute
+	return None
 
 
 def _axis_option(payload, axis, use_labels):

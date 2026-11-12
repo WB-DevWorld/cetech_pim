@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.10.0 — in progress on branch `feat/0.10-after-pilot`
+
+Rough spots found in the pilot walks. Nothing here publishes or sends, and nothing writes an Item.
+
+- A listing shows the Store SKU of its offer (`PIM Listing.store_sku`, read-only, searchable, a list filter). It follows the offer until the offer's Store SKU is fixed. One patch fills existing listings.
+- Choices on a store plan read in a sensible order. A Select follows the order given to its options (L, XL, 2XL), a number reads by size (4 L before 10 L), packs stay smallest first, and the pre-selected choice is the first of each. Before, every choice read as text, so 10 L came before 4 L. Publication contract `1.2` (each Select entry carries `option_sort_order`) and adapter contract `1.2`; snapshots and plans made before are out of date and are prepared again.
+- A product can be ticked Has No Manufacturer Model, for goods the maker gives no model number. The warning about a missing model is then not raised. A model number and the tick together are refused. The tick does not change the product's revision.
+- A Measurement attribute can list its Allowed Units. The unit box on a product and on a SKU then offers only those, and another unit is refused with the list named. A unit that was accepted earlier stays when the list is tightened later; only a new or changed unit is asked. With no list, every unit is offered, as before.
+- Ticking rows in different stages in the product or listing list shows a notice naming the stages. Frappe offers a workflow action only for rows in one stage and said nothing otherwise.
+
 ## 0.9.0 — 2026-11-11 (pilot)
 
 The pilot build. Three logins (Editor, Reviewer, Manager) take a real product from nothing to an approved listing and a store plan without a developer beside them. Nothing here publishes or sends, and the PIM still never writes an ERPNext Item, stock, price or ledger record. Built on branch `pilot/0.9` in the steps below.

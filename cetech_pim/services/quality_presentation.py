@@ -136,7 +136,7 @@ def destination_for(row, context):
 	if fieldname == "variant_values":
 		return _sku_destination(context, empty_label="Add a SKU", list_label="Enter it on each SKU")
 	if fieldname == "manufacturer_model":
-		return _here("Enter the manufacturer model on this product")
+		return _here("Enter the manufacturer model on this product, or tick Has No Manufacturer Model")
 	if fieldname == "product_family":
 		return _here("Ask a PIM Manager to add attributes to this family")
 	if row.get("attribute"):

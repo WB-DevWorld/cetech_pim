@@ -558,7 +558,7 @@ class TestVariantsReachTheStorePlan(PIMTestCase):
 			prepare_publication_snapshot(listing.name)
 
 		payload = build_publication_contract(listings[0].name)
-		self.assertEqual(payload["contract"]["contract_version"], "1.1")
+		self.assertEqual(payload["contract"]["contract_version"], "1.2")
 		self.assertEqual(payload["variant"]["label"], "4 L / Cream")
 		by_code = {row["attribute_code"]: row for row in payload["variant"]["values"]}
 		self.assertEqual(
@@ -587,10 +587,10 @@ class TestVariantsReachTheStorePlan(PIMTestCase):
 		plan = preflight_woocommerce_plan(profile.name)
 		self.assertTrue(plan["transformable"])
 		self.assertEqual(plan["blocking_dependencies"], [])
-		self.assertEqual(plan["adapter"]["adapter_contract"], "1.1")
+		self.assertEqual(plan["adapter"]["adapter_contract"], "1.2")
 		parent = plan["variable_parent"]["document"]
 		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
-		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Volume": ["10 L", "4 L"]})
+		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Volume": ["4 L", "10 L"]})
 		specifications = {row["name"]: row["options"] for row in parent["attributes"] if not row["variation"]}
 		self.assertEqual(specifications, {"Finish": ["Vinyl matt"]})
 		chosen = [

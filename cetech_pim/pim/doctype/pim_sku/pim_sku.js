@@ -34,6 +34,7 @@
 	var SNAPSHOT_METHOD = "cetech_pim.services.sku.read_item_snapshot";
 	var SNAPSHOT_FIELDS = ["item_code", "item_name", "stock_uom"];
 	var DIMENSION_QUERY = "cetech_pim.services.variants.variant_dimension_query";
+	var UNIT_QUERY = "cetech_pim.services.attributes.unit_query";
 	var DIMENSION_METHOD = "cetech_pim.services.variants.read_variant_dimensions";
 	var VARIANT_TABLE = "variant_values";
 	var NO_DIMENSIONS =
@@ -58,6 +59,12 @@
 			var locals = scope && scope.locals;
 			var row = locals && locals[cdt] ? locals[cdt][cdn] : null;
 			return { filters: { attribute: (row && row.attribute) || "", enabled: 1 } };
+		});
+		// A measurement's unit box offers the units its attribute lists, or every unit when it lists none.
+		frm.set_query("measurement_uom", VARIANT_TABLE, function (doc, cdt, cdn) {
+			var locals = scope && scope.locals;
+			var row = locals && locals[cdt] ? locals[cdt][cdn] : null;
+			return { query: UNIT_QUERY, filters: { attribute: (row && row.attribute) || "" } };
 		});
 	}
 

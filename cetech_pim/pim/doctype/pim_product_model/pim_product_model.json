@@ -11,6 +11,7 @@
   "product_family",
   "brand",
   "manufacturer_model",
+  "no_manufacturer_model",
   "lifecycle_status",
   "enabled",
   "editorial_section",
@@ -90,6 +91,13 @@
    "fieldtype": "Data",
    "label": "Manufacturer Model",
    "in_global_search": 1
+  },
+  {
+   "fieldname": "no_manufacturer_model",
+   "fieldtype": "Check",
+   "label": "Has No Manufacturer Model",
+   "default": "0",
+   "description": "Tick when the maker gives this product no model number, as with loose screws or hose sold by the yard. The warning about a missing manufacturer model is then not raised."
   },
   {
    "fieldname": "lifecycle_status",

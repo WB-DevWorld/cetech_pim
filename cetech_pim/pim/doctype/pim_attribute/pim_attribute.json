@@ -17,7 +17,8 @@
   "searchable",
   "enabled",
   "type_section",
-  "link_doctype"
+  "link_doctype",
+  "allowed_units"
  ],
  "fields": [
   {
@@ -98,6 +99,14 @@
    "depends_on": "eval:doc.data_type==\"Link\"",
    "mandatory_depends_on": "eval:doc.data_type==\"Link\"",
    "description": "Required only when Data Type is Link."
+  },
+  {
+   "fieldname": "allowed_units",
+   "fieldtype": "Table",
+   "label": "Allowed Units",
+   "options": "PIM Attribute Unit",
+   "depends_on": "eval:doc.data_type==\"Measurement\"",
+   "description": "The units a value of this measurement may be given in, such as Litre for Volume. Staff are offered only these. Leave empty to allow any unit."
   }
  ],
  "index_web_pages_for_search": 0,

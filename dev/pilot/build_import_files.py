@@ -60,13 +60,23 @@ def main(products_path, proposal_path, out_dir):
 		["group_code", "group_name", "sort_order", "enabled"],
 		[[g["group_code"], g["group_name"], g.get("sort_order", 0), 1] for g in proposal["attribute_groups"]],
 	)
+	attribute_rows = []
+	for attribute in proposal["attributes"]:
+		head = [
+			attribute["attribute_code"],
+			attribute["attribute_name"],
+			attribute["attribute_group"],
+			attribute["data_type"],
+			1,
+		]
+		# One line per allowed unit; the attribute's own columns only on the first.
+		allowed = attribute.get("allowed_units") or [""]
+		for index, unit in enumerate(allowed):
+			attribute_rows.append([*(head if index == 0 else [""] * len(head)), unit])
 	_write(
 		out / "06_pim_attribute.csv",
-		["attribute_code", "attribute_name", "attribute_group", "data_type", "enabled"],
-		[
-			[a["attribute_code"], a["attribute_name"], a["attribute_group"], a["data_type"], 1]
-			for a in proposal["attributes"]
-		],
+		["attribute_code", "attribute_name", "attribute_group", "data_type", "enabled", "allowed_units.uom"],
+		attribute_rows,
 	)
 	options = []
 	for attribute, rows in proposal["options"].items():

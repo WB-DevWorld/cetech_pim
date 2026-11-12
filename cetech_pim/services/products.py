@@ -22,6 +22,14 @@ def validate_product_model(doc):
 		)
 	if not doc.product_family:
 		frappe.throw(_("Product Family is required."), frappe.ValidationError)
+	if int(doc.get("no_manufacturer_model") or 0) and (doc.manufacturer_model or "").strip():
+		frappe.throw(
+			_(
+				"This product has a manufacturer model, {0}, and is also ticked as having none. "
+				"Clear the model or untick Has No Manufacturer Model."
+			).format(doc.manufacturer_model),
+			frappe.ValidationError,
+		)
 
 	family = frappe.get_doc("PIM Product Family", doc.product_family)
 	_validate_family_is_assignable(doc, family)

@@ -1,4 +1,8 @@
 frappe.listview_settings["PIM Listing"] = {
+	onload(listview) {
+		// Says why no action is offered when the ticked rows are in different stages.
+		if (window.pimFormGuidance) window.pimFormGuidance.watchSelection(listview);
+	},
 	add_fields: ["editorial_state", "approval_current", "product_approval_current", "listing_readiness"],
 	get_indicator(doc) {
 		if (doc.editorial_state === "Approved" && !cint(doc.approval_current)) {

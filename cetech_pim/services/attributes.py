@@ -76,6 +76,7 @@ def validate_attribute(doc):
 
 	_validate_group_assignment(doc)
 	_validate_type_configuration(doc)
+	_validate_allowed_units(doc)
 	_validate_type_change(doc)
 
 
@@ -142,7 +143,7 @@ def validate_typed_value(row, attribute, option=None, previous=None):
 	if data_type in SELECT_TYPES:
 		_validate_option_assignment(row, attribute_name, option, previous)
 	elif data_type == "Measurement":
-		_validate_measurement(row, attribute_name)
+		_validate_measurement(row, attribute_name, previous)
 	elif data_type == "Link":
 		_validate_link_value(row, attribute_name, link_doctype)
 	elif data_type == "URL":
@@ -353,12 +354,83 @@ def _validate_option_assignment(row, attribute_name, option, previous):
 		)
 
 
-def _validate_measurement(row, attribute_name):
+def allowed_units(attribute):
+	"""The units a Measurement attribute accepts, in the order staff listed them. Empty means any."""
+	if not attribute or not frappe.db.exists("DocType", "PIM Attribute Unit"):
+		return []
+	return frappe.get_all(
+		"PIM Attribute Unit",
+		filters={"parent": attribute, "parenttype": "PIM Attribute", "parentfield": "allowed_units"},
+		pluck="uom",
+		order_by="idx asc",
+	)
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def unit_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Units offered in a measurement's unit box: the attribute's own list, or every enabled unit."""
+	del doctype, searchfield
+	if isinstance(filters, str):
+		filters = frappe.parse_json(filters)
+	attribute = (filters or {}).get("attribute") if isinstance(filters, dict) else None
+	conditions = {"name": ["like", f"%{txt or ''}%"]}
+	if frappe.get_meta("UOM").has_field("enabled"):
+		conditions["enabled"] = 1
+	limited = allowed_units(attribute) if attribute and frappe.has_permission("PIM Attribute", "read") else []
+	if limited:
+		rows = frappe.get_all("UOM", filters={**conditions, "name": ["in", limited]}, pluck="name")
+		wanted = (txt or "").lower()
+		return [[name] for name in limited if name in rows and wanted in name.lower()]
+	return frappe.get_list(
+		"UOM",
+		filters=conditions,
+		fields=["name"],
+		order_by="name asc",
+		limit_start=int(start or 0),
+		limit_page_length=int(page_len or 20),
+		as_list=True,
+	)
+
+
+def _validate_allowed_units(doc):
+	rows = list(doc.get("allowed_units") or [])
+	if not rows:
+		return
+	if doc.data_type != "Measurement":
+		frappe.throw(
+			_("Allowed Units apply to a Measurement attribute only. {0} is {1}.").format(
+				doc.attribute_name or doc.attribute_code, doc.data_type
+			),
+			frappe.ValidationError,
+		)
+	seen = set()
+	for row in rows:
+		if not row.uom or not frappe.db.exists("UOM", row.uom):
+			frappe.throw(_("Unit {0} does not exist.").format(row.uom), frappe.ValidationError)
+		if row.uom in seen:
+			frappe.throw(_("Unit {0} is listed twice.").format(row.uom), frappe.ValidationError)
+		seen.add(row.uom)
+
+
+def _validate_measurement(row, attribute_name, previous=None):
 	if not frappe.db.exists("UOM", row.measurement_uom):
 		frappe.throw(
 			_("Measurement unit {0} does not exist.").format(row.measurement_uom),
 			frappe.ValidationError,
 		)
+	# A unit that was accepted when it was entered stays; the list is asked of a new or changed unit.
+	if not previous or previous.get("measurement_uom") != row.measurement_uom:
+		limited = allowed_units(row.attribute)
+		if limited and row.measurement_uom not in limited:
+			label = frappe.db.get_value("PIM Attribute", row.attribute, "attribute_name") or attribute_name
+			frappe.throw(
+				_(
+					"{0} is given in {1}. {2} is not one of these units. "
+					"If another unit is needed, ask a PIM Manager to add it to the attribute."
+				).format(label, ", ".join(limited), row.measurement_uom),
+				frappe.ValidationError,
+			)
 	meta = frappe.get_meta("UOM")
 	if meta.has_field("enabled"):
 		enabled = frappe.db.get_value("UOM", row.measurement_uom, "enabled")

@@ -1,6 +1,6 @@
 # CETECH PIM pilot: guide for staff
 
-For the Editor, the Reviewer and the Manager. Version 0.9.0. Two pages.
+For the Editor, the Reviewer and the Manager. Version 0.9.0, with notes for 0.10. Two pages.
 
 ## What this is
 
@@ -26,7 +26,7 @@ The Items, brands and units must already be in ERPNext, and the families, attrib
 Use the menu on the left, under Daily.
 
 1. **Product Model > Add.** Give a code (small letters and underscores, such as `bronze_wood_screw_4x70`), the name, the family, the brand if there is one, and the category. Save.
-2. **Specifications.** In the table on the product, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the right unit. The form accepts any unit, so check it.
+2. **Specifications.** In the table on the product, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
 3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step.
 4. **Localized Content > Add.** Title, short description and long description, in English (en-GH).
 5. **SKU > Add**, once for each item. Pick the product and the ERPNext Item (type part of its code). If the form says items of this product differ by something, such as Size and Colour, add one row for each in Variant Values. Save. The item now shows its PIM code.
@@ -62,7 +62,8 @@ Nothing is sent anywhere by any of these steps.
 | A listing shows "Product approval stale" | Its product needs approval again first. |
 | The plan will not capture | The message names the listings. Prepare each one again, then capture. |
 | "Another transaction is blocking this one" | Two people saved at the same moment. Save again. |
-| Several rows ticked in a list, but no action offered | The ticked rows are not all in the same state. Tick rows of one state only. |
+| Several rows ticked in a list, but no action offered | The ticked rows are in different stages; a notice names them. Tick rows of one stage only. |
+| A yellow warning says the manufacturer model is missing | Enter it, or tick Has No Manufacturer Model if the maker gives none (loose screws, hose by the yard). |
 
 ## Who to ask
 

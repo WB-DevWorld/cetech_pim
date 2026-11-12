@@ -119,7 +119,7 @@ class TestWooCommerceUnits(unittest.TestCase):
 		self.assertEqual(plan["blocking_dependencies"], [])
 		self.assertEqual(plan["warnings"], [])
 		parent = _options(plan["variable_parent"]["document"])
-		self.assertEqual(parent["Power"], ["1200 Watt", "850 Watt"])
+		self.assertEqual(parent["Power"], ["850 Watt", "1200 Watt"])
 		chosen = [row["document"]["attributes"][0]["option"] for row in plan["variations"]]
 		self.assertEqual(chosen, ["850 Watt", "1200 Watt"])
 
@@ -181,7 +181,8 @@ class TestWooCommerceVariants(unittest.TestCase):
 		self.assertEqual(plan["blocking_dependencies"], [])
 		parent = plan["variable_parent"]["document"]
 		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
-		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Volume": ["10 L", "20 L", "4 L"]})
+		# Volumes read by size, not as text, where "10 L" would come before "4 L".
+		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Volume": ["4 L", "10 L", "20 L"]})
 		chosen = [
 			{row["name"]: row["option"] for row in variation["document"]["attributes"]}
 			for variation in plan["variations"]
@@ -260,7 +261,7 @@ class TestWooCommerceVariants(unittest.TestCase):
 		plan = self._paint([(4.0, "Cream"), (10.0, "Grey")], extra=legacy)
 		parent = plan["variable_parent"]["document"]
 		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
-		self.assertEqual(selectors["Volume"], ["10 L", "4 L"])
+		self.assertEqual(selectors["Volume"], ["4 L", "10 L"])
 		self.assertTrue(all(row["name"] != "Volume" for row in parent["attributes"] if not row["variation"]))
 
 	def test_the_store_sku_is_the_pim_code_the_snapshot_carries(self):
@@ -322,6 +323,52 @@ def _pack_payload(listing, label, quantity, pack_code, colour=None, sku_code="CT
 		"pack_code": pack_code,
 	}
 	return payload
+
+
+class TestWooCommerceChoiceOrder(unittest.TestCase):
+	"""Choices read in the order staff would expect, not in alphabetical order."""
+
+	SIZES = (("L", "l", 10), ("XL", "xl", 20), ("2XL", "xxl", 30))
+
+	def _overall(self, listing, label, code, order, with_order=True):
+		entry = _attribute("size", "Size", "Select", code)
+		entry["option_code"] = code
+		entry["option_label"] = label
+		if with_order:
+			entry["option_sort_order"] = order
+		payload = _payload(listing, f"ITEM-{code}", "1 piece", [])
+		payload["variant"] = {"label": label, "values": [entry]}
+		return payload
+
+	def _plan(self, with_order=True):
+		# Entered largest first on purpose.
+		payloads = [
+			self._overall(f"PIM-LIST-{index}", label, code, order, with_order)
+			for index, (label, code, order) in enumerate(reversed(self.SIZES), start=1)
+		]
+		return build_woocommerce_plan(
+			_spec("Variable", payloads, [{"attribute_code": "size", "attribute_name": "Size"}])
+		)
+
+	def test_select_choices_follow_the_order_given_to_the_options(self):
+		parent = self._plan()["variable_parent"]["document"]
+		self.assertEqual(_options(parent)["Size"], ["L", "XL", "2XL"])
+		self.assertEqual(parent["default_attributes"], [{"name": "Size", "option": "L"}])
+
+	def test_a_snapshot_without_an_order_reads_alphabetically_as_before(self):
+		parent = self._plan(with_order=False)["variable_parent"]["document"]
+		self.assertEqual(_options(parent)["Size"], ["2XL", "L", "XL"])
+
+	def test_numbers_read_by_size_and_the_smallest_is_preselected(self):
+		payloads = [
+			_variant_payload(f"PIM-LIST-{index}", f"PAINT-{index}", "1 bucket", volume, "Cream")
+			for index, volume in enumerate((20.0, 4.0, 10.0, 4.5), start=1)
+		]
+		parent = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))["variable_parent"][
+			"document"
+		]
+		self.assertEqual(_options(parent)["Volume"], ["4 L", "4.5 L", "10 L", "20 L"])
+		self.assertEqual(parent["default_attributes"], [{"name": "Volume", "option": "4 L"}])
 
 
 class TestWooCommercePacks(unittest.TestCase):

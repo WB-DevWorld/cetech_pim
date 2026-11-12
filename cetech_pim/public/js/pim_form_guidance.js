@@ -41,6 +41,7 @@
 	var REVIEW_METHOD = "cetech_pim.services.form_guidance.read_review_guidance";
 	var LISTING_METHOD = "cetech_pim.services.form_guidance.read_listing_status";
 	var ATTRIBUTE_QUERY = "cetech_pim.services.form_guidance.family_attribute_query";
+	var UNIT_QUERY = "cetech_pim.services.attributes.unit_query";
 	var DEBOUNCE_MS = 200;
 	var WORKING_FIELD = "pim_working_guidance";
 	var SPEC_FIELD = "pim_specification_guidance";
@@ -388,6 +389,11 @@
 			var attribute = row && row.attribute ? row.attribute : "";
 			return { filters: { attribute: attribute, enabled: 1 } };
 		});
+		// A measurement's unit box offers the units its attribute lists, or every unit when it lists none.
+		frm.set_query("measurement_uom", "attribute_values", function (doc, cdt, cdn) {
+			var row = root.locals && root.locals[cdt] ? root.locals[cdt][cdn] : null;
+			return { query: UNIT_QUERY, filters: { attribute: row && row.attribute ? row.attribute : "" } };
+		});
 		if (!frm.doc.product_family) {
 			paintProduct(frm, chooseFamily(), { needs_family: true });
 			return;
@@ -512,7 +518,42 @@
 		return context;
 	}
 
+	// Frappe offers a workflow action for ticked rows only when all of them are in one stage, and
+	// says nothing when they are not. This says which stages are ticked.
+	function mixedStages(rows) {
+		var stages = [];
+		(rows || []).forEach(function (row) {
+			var stage = (row && row.editorial_state) || "Draft";
+			if (stages.indexOf(stage) === -1) stages.push(stage);
+		});
+		return stages.length > 1 ? stages : [];
+	}
+
+	function mixedSelectionMessage(rows) {
+		var stages = mixedStages(rows);
+		if (!stages.length) return "";
+		return translate("The ticked rows are in different stages:") + " " + stages.map(translate).join(", ") + ". " +
+			translate("Tick rows of one stage only to act on them together.");
+	}
+
+	function watchSelection(listview) {
+		if (!listview || !listview.$result || typeof listview.$result.on !== "function") return;
+		listview.$result.on("change", "input.list-row-checkbox, input.list-check-all", function () {
+			var rows = typeof listview.get_checked_items === "function" ? listview.get_checked_items() : [];
+			var message = mixedSelectionMessage(rows);
+			if (message === listview._pimMixedMessage) return;
+			listview._pimMixedMessage = message;
+			if (message && root.frappe && typeof root.frappe.show_alert === "function") {
+				root.frappe.show_alert({ message: message, indicator: "orange" }, 7);
+			}
+		});
+	}
+
 	return {
+		mixedStages: mixedStages,
+		mixedSelectionMessage: mixedSelectionMessage,
+		watchSelection: watchSelection,
+		unitQuery: UNIT_QUERY,
 		escapeHtml: escapeHtml,
 		renderReview: renderReview,
 		paintProduct: paintProduct,

@@ -22,7 +22,7 @@ python dev/pilot/build_import_files.py ../pilot_data/pilot_products_2026-11-11.j
 | `03_brand.csv` | Brand | |
 | `04_item.csv` | Item | Code, name, group, stock unit, brand. No price, cost or stock |
 | `05_pim_attribute_group.csv` | PIM Attribute Group | |
-| `06_pim_attribute.csv` | PIM Attribute | |
+| `06_pim_attribute.csv` | PIM Attribute | With the units each measurement accepts (needs 0.10) |
 | `07_pim_attribute_option.csv` | PIM Attribute Option | |
 | `08_pim_product_family.csv` | PIM Product Family | With its attribute rows |
 | `09_pim_category.csv` | PIM Category | Parents before children |

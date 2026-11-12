@@ -300,6 +300,7 @@ def _one_attribute(meta, row):
 		"unit_symbol": _unit_symbol(unit),
 		"option_code": option_code,
 		"option_label": _option_label(row) if option_code else None,
+		"option_sort_order": _option_sort_order(row) if option_code else None,
 	}
 
 
@@ -338,6 +339,17 @@ def _option_label(row):
 	option = read_authorized("PIM Attribute Option", row.value_option)
 	label = (option.option_label or "").strip() if option else ""
 	return label or None
+
+
+def _option_sort_order(row):
+	"""Where staff placed this option among the others. Zero when no order was given."""
+	if not row.value_option:
+		return None
+	option = read_authorized("PIM Attribute Option", row.value_option)
+	try:
+		return int(option.sort_order or 0) if option else 0
+	except (TypeError, ValueError):
+		return 0
 
 
 def _variant(sku, family):

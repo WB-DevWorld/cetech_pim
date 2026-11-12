@@ -32,6 +32,7 @@
   "product_model",
   "sku",
   "item_code",
+  "store_sku",
   "listing_key",
   "readiness_section",
   "listing_readiness",
@@ -267,6 +268,17 @@
    "in_global_search": 1
   },
   {
+   "fieldname": "store_sku",
+   "fieldtype": "Data",
+   "label": "Store SKU",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1,
+   "in_global_search": 1,
+   "length": 60,
+   "description": "The SKU the shop is given for this listing's offer. Copied from the offer."
+  },
+  {
    "fieldname": "listing_key",
    "fieldtype": "Data",
    "label": "Listing Key",
@@ -388,5 +400,5 @@
  "naming_rule": "By \"Naming Series\" field",
  "title_field": "listing_title",
  "show_title_field_in_link": 1,
- "search_fields": "listing_title,sellable_offer,sales_surface,locale,product_model,item_code"
+ "search_fields": "listing_title,store_sku,sellable_offer,sales_surface,locale,product_model,item_code"
 }

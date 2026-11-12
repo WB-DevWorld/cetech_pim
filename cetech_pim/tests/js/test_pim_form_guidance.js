@@ -92,6 +92,7 @@ test("product guidance filters the picker and does not write the form", () => {
 	]);
 	assert.ok(frm.actions.some((item) => item === "query:attribute:attribute_values"));
 	assert.ok(frm.actions.some((item) => item === "query:value_option:attribute_values"));
+	assert.ok(frm.actions.some((item) => item === "query:measurement_uom:attribute_values"));
 	const intro = frm.actions.find((item) => String(item).includes("specification"));
 	assert.match(intro, /does not remove specification rows/);
 	assert.match(intro, /&lt;img alt=&quot;x&quot;&gt;/);
@@ -731,4 +732,78 @@ test("the person who sent a record for review is told someone else has to pass i
 	const dirty = savedForm();
 	dirty.is_dirty = function () { return true; };
 	assert.match(api.renderReview({ state: "Reviewed", actions: [], own_submission: true, lines: [] }, dirty), /Save your changes/);
+});
+
+test("a measurement's unit box asks the server for the units of its attribute", () => {
+	const frm = productForm();
+	const queries = {};
+	frm.set_query = function (field, table, fn) {
+		queries[field] = fn;
+	};
+	global.locals = { "PIM Product Attribute Value": { row1: { attribute: "torque" }, row2: {} } };
+	api.attachProduct(frm, {
+		call(options) {
+			options.callback({ message: { lines: [] } });
+		},
+	});
+	assert.equal(api.unitQuery, "cetech_pim.services.attributes.unit_query");
+	assert.deepEqual(queries.measurement_uom(frm.doc, "PIM Product Attribute Value", "row1"), {
+		query: "cetech_pim.services.attributes.unit_query",
+		filters: { attribute: "torque" },
+	});
+	// A row with no attribute chosen yet asks for every unit.
+	assert.deepEqual(queries.measurement_uom(frm.doc, "PIM Product Attribute Value", "row2").filters, { attribute: "" });
+	delete global.locals;
+});
+
+test("ticked rows in different stages are named, rows in one stage are not", () => {
+	assert.deepEqual(api.mixedStages([{ editorial_state: "Reviewed" }, { editorial_state: "Reviewed" }]), []);
+	assert.deepEqual(api.mixedStages([]), []);
+	assert.deepEqual(
+		api.mixedStages([{ editorial_state: "Draft" }, { editorial_state: "Reviewed" }, { editorial_state: "Draft" }]),
+		["Draft", "Reviewed"]
+	);
+	assert.equal(api.mixedSelectionMessage([{ editorial_state: "Reviewed" }]), "");
+	assert.equal(
+		api.mixedSelectionMessage([{ editorial_state: "Draft" }, { editorial_state: "Reviewed" }]),
+		"The ticked rows are in different stages: Draft, Reviewed. Tick rows of one stage only to act on them together."
+	);
+});
+
+test("the list says so once when a mixed selection is ticked, and again only when it changes", () => {
+	const alerts = [];
+	let handler = null;
+	let checked = [];
+	const listview = {
+		$result: { on(event, selector, fn) { handler = fn; } },
+		get_checked_items() { return checked; },
+	};
+	const before = global.frappe.show_alert;
+	global.frappe.show_alert = function (options) { alerts.push(options.message); };
+	api.watchSelection(listview);
+	checked = [{ editorial_state: "Draft" }];
+	handler();
+	assert.equal(alerts.length, 0);
+	checked = [{ editorial_state: "Draft" }, { editorial_state: "Approved" }];
+	handler();
+	handler();
+	assert.equal(alerts.length, 1);
+	assert.match(alerts[0], /different stages: Draft, Approved/);
+	checked = [{ editorial_state: "Approved" }];
+	handler();
+	checked = [{ editorial_state: "Approved" }, { editorial_state: "Reviewed" }];
+	handler();
+	assert.equal(alerts.length, 2);
+	global.frappe.show_alert = before;
+	// A list without the pieces this needs is left alone.
+	api.watchSelection(null);
+	api.watchSelection({});
+});
+
+test("both review lists load the mixed-selection notice", () => {
+	for (const file of ["pim/doctype/pim_listing/pim_listing_list.js", "pim/doctype/pim_product_model/pim_product_model_list.js"]) {
+		const source = fs.readFileSync(path.join(root, file), "utf8");
+		assert.match(source, /onload\(listview\)/);
+		assert.match(source, /pimFormGuidance\.watchSelection\(listview\)/);
+	}
 });
