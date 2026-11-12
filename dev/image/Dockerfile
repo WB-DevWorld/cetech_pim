@@ -12,6 +12,7 @@
 #
 # ctx/ is `git archive <tag>` of this repository without CLAUDE.md, .github,
 # dev/laptop, dev/walk and dev/practice_site. .github/workflows/suite-image.yml does all of this.
+# The base that workflow uses on a version tag is the one line in dev/image/BASE_IMAGE.
 ARG BASE
 FROM ${BASE}
 ARG PIM_VERSION

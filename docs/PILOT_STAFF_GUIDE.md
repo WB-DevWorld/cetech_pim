@@ -27,7 +27,7 @@ Use the menu on the left, under Daily.
 
 1. **Product Model > Add.** Give a code (small letters and underscores, such as `bronze_wood_screw_4x70`), the name, the family, the brand if there is one, and the category. Save.
 2. **Specifications.** In the table on the product, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
-3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step.
+3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step. The pictures then show at the top of the page. A wrong one: **Remove** under it, or **Pictures > Replace main picture**.
 4. **Localized Content > Add.** Title, short description and long description, in English (en-GH).
 5. **Items.** For a product with several items, open the product and use **Items > Add several items**: one line for each item, with its ERPNext Item and what it differs by, and an offer name such as "1 bucket" to get the one-unit offer for each. For a single item, or to correct one: **SKU > Add**, once for each item. Pick the product and the ERPNext Item (type part of its code). If the form says items of this product differ by something, such as Size and Colour, add one row for each in Variant Values. Save. The item now shows its PIM code.
 6. **Sellable Offer > Add**, once for each way the item is sold. One piece: quantity 1. A pack: the quantity in it, and a Pack Unit such as Box. Save, and read the Store SKU it was given.
@@ -56,6 +56,7 @@ Nothing is sent anywhere by any of these steps.
 | The product is "Not Ready" | Read the list under it. Each line names what is missing and where to enter it. |
 | "ERPNext Item ... is already linked" | That Item already has a SKU. Find it by typing the Item code in the SKU list. |
 | "Another item of this product already has ..." | Two items of one product cannot have the same values. Correct one of them. |
+| "This item is already offered as this pack" | That pack of the item already has an offer, named in the message. Use it. For a better name, rename that offer. |
 | The Store SKU, quantity or pack unit will not change | A listing of that offer was approved, so its Store SKU is fixed. Create a new offer for the different pack and disable the old one. |
 | "You sent this for review yourself ..." | The person who submits a record cannot review or approve it. Someone else has to. |
 | An approved record shows "Approval Stale" | Something was changed after approval. The Manager uses Actions > Reopen, and it goes through review again. |

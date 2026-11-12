@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 0.11.0 — in progress on branch `feat/0.11-after-pilot`
+
+Built in slices that each stand alone (see `docs/DELIVERY.md`). Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.10.0: no patch and no contract change so far. Nothing has to be prepared again.
+
+- Pictures are shown on the product page, main picture first, to everyone who may read the product. Whoever may change them gets Remove under each picture and **Pictures > Replace main picture**: one upload puts the new main picture in the place of the old one. A removed or replaced picture is taken off the product (its placement is disabled); its record and file stay.
+- One enabled offer for each pack of an item. A second enabled offer of the same item with the same Store SKU (the same quantity and pack unit under another name) is refused, and the message names the first. Up to 0.10 this was allowed and only the store plan refused the pair. Checked when an offer is created, enabled, or changed in item, quantity, pack unit or ERP unit; pairs made earlier can still be opened and corrected one at a time.
+- A user whose only roles are PIM roles lands on the PIM after signing in: their Default App is set to the PIM when the user is saved and the box is empty. Users with a role from another app, and users whose Default App is already chosen, are left as they are. The ERPNext tile is ERPNext's own and is shown to every desk user; the PIM cannot hide it.
+- Delivery: `docs/DELIVERY.md` describes the route from a change to the practice site. The workflow `Suite image` also runs on a version tag, on the base named in `dev/image/BASE_IMAGE`, and ends with a notice instead of an error while the repository may not use the package. `dev/practice_site/upgrade_site.sh` does the upgrade after a Deploy in one command.
+
 ## 0.10.0 — 2026-11-12
 
 Rough spots found in the pilot walks. Nothing here publishes or sends, and nothing writes an Item.

@@ -9,6 +9,7 @@ The site runs on 49.12.212.170 as the Dokploy compose `cetecherpnext-erpfrontend
 | `Dockerfile.pim-0.9.0` | The 0.9.0 image: the running image by digest, with only `apps/cetech_pim` replaced. Build context is a folder `ctx/` holding `git archive v0.9.0` without `CLAUDE.md`, `.github`, `dev/laptop`, `dev/walk` | No |
 | `rehearse_upgrade_on_copy.sh` | On the server: restore a backup into a throwaway site on its own network, migrate with the new image, run the checks, load the setup files twice, remove everything | No |
 | `rehearse_migrate_on_copy.sh` | On the server, for any later version: restore a backup into a throwaway site on its own network, count the records, migrate with the new image, count again, run `check_after_migrate.py`, remove everything | No |
+| `upgrade_site.sh` | After the owner's Deploy: checks that the containers hold the version named, backs up, migrates, compares the record counts before and after, runs `check_after_migrate.py` | Yes |
 | `nightly_backup.sh` | The nightly backup for decision D15, to be started by cron on the server. Written and not installed (see `CLAUDE.md`, D15) | Yes, once installed |
 | `rehearse_three_logins_on_copy.sh` | The same throwaway copy, then one product from nothing to a store plan as the three pilot logins | No |
 | `check_after_upgrade.py` | The checks used for the first upgrade, 0.8.2 to 0.9.0, on a site with no PIM data. Reads only | No |

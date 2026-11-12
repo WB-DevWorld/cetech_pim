@@ -1,0 +1,52 @@
+# How a change reaches the practice site
+
+This is the route every change takes, from an idea to `pim.cetechbpa.com`. It is written so that the
+work can stop at any point and still be usable, and so that someone else can pick it up.
+
+The rule behind it: **`main` always works.** Work is done in small slices. A slice is one improvement
+with its tests, its line in the changelog and, where staff see it, its line in the staff guide.
+A slice is finished or it is not on `main`. Nothing half-built is merged.
+
+## The route
+
+| Step | What happens | Who or what does it |
+|------|--------------|---------------------|
+| 1. Build | One slice on a branch cut from `main`. Tests are written with it. | Developer |
+| 2. Test on the laptop | Python suite in a real bench, JS tests, lint, and a look in the browser as Editor, Reviewer or Manager. | Developer (`dev/laptop/README.md`) |
+| 3. Check on GitHub | Every push to a pull request, and every push to `main`, runs lint, the JS tests and the full Python suite on a fresh install. | Automatic (`.github/workflows/ci.yml`) |
+| 4. Merge | The branch is moved onto `main` on both remotes, only when step 3 is green. | Developer, on the owner's word |
+| 5. Release | The version in `cetech_pim/__init__.py`, the changelog section and a tag `vX.Y.Z` on both remotes. | Developer |
+| 6. Image | The suite image with that version in it: the pinned base image with only `apps/cetech_pim` replaced. | Automatic on a version tag once the one-time setting below is made (`.github/workflows/suite-image.yml`); until then by hand on the server with the same recipe (`dev/image/Dockerfile`) |
+| 7. Rehearse | The upgrade is run on a throwaway copy of the site made from a fresh backup. | `dev/practice_site/rehearse_migrate_on_copy.sh` |
+| 8. Deploy | The image name is set in Dokploy and Deploy is pressed. | The owner |
+| 9. Upgrade | Backup, `bench migrate`, record counts before and after, checks. | `dev/practice_site/upgrade_site.sh`, on the owner's word |
+
+Steps 1 to 7 change nothing that staff use. Steps 8 and 9 do, and happen only when the owner says so.
+
+## What a version number means
+
+- `0.10.0` to `0.10.1`: fixes only. No new patch for the site, no contract change.
+- `0.10.x` to `0.11.0`: something new for staff or the site. The changelog has an "Upgrading" note.
+- Every version can be installed fresh, and upgraded to from the version before it with `bench migrate`.
+
+## If the work stops
+
+Whatever is on `main` is a working version. To see where things stand:
+
+- `CLAUDE.md`: the rules, the decisions (D1 and up), what is built, and a dated progress log.
+- `CHANGELOG.md`: what each version changed and what an upgrade needs.
+- `docs/PILOT_STAFF_GUIDE.md`: what staff are told.
+- `dev/practice_site/README.md`: every script used on the practice site and whether it changes the site.
+- The site itself: `check_after_migrate.py <site>` prints the version on record and the state of the checks.
+
+To carry on: read `CLAUDE.md`, bring up the laptop stack (`dev/laptop/README.md`), run the suite, cut a branch from `main`.
+
+## What is not automatic yet, and why
+
+| Thing | State | What it waits for |
+|-------|-------|-------------------|
+| Image on a version tag | The workflow is written. On a tag it builds on the base named in `dev/image/BASE_IMAGE`. If it may not read or publish the package it stops with a notice instead of an error. | One click by the owner: GitHub, package `cetech-frappe-suite-pim`, Package settings, Manage Actions access, add repository `cetech_pim` with the role Write (decision D17) |
+| Deploy and upgrade of the practice site | By hand, scripted | The owner presses Deploy and gives the word for each change (rule 3). Decision D18 |
+| Nightly backup of the practice site | Script written, not installed | The owner's word (decision D15) |
+| Upgrade rehearsal in the GitHub check | Not built. The rehearsal runs on the server, on a copy of the real site | Would need a copy of site data on GitHub, which is not wanted |
+| Sending to a store | Not built | Decision D13 |
