@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.12.0 — in progress on branch `feat/0.12-examples`
+
+Upgrading from 0.11.0: `bench migrate` creates one new record type (PIM Example Record) and the counter for example codes. No patch, no contract change, nothing prepared again.
+
+- **Example products**, for showing or trying the PIM. Product Model list > menu > Example products, for a PIM Manager. **Load example products** creates two draft products with their own family, three sizes, items, offers (a pair, a box of 12 pairs), text and a picture. **Remove example products** deletes exactly what was loaded and everything made from it afterwards (listings, snapshots, plans, findings); it is all or nothing, and a real product that uses the example family or category stops it with its name. Code: `services/examples.py`; every created record is written down in PIM Example Record.
+- Example items take their codes from a range of their own, CT-990001 and up, with their own counter. Loading and removing examples leaves no gap in the real codes.
+- The PIM still creates no Item. The four example Items (`EXAMPLE-GLOVE-S`, `-M`, `-L`, `EXAMPLE-HD-GLOVE-L`) are loaded once into ERPNext through Data Import from a file the dialog hands out, and stay there when the examples are removed.
+- The import dialog shows two made-up lines under the family's own headings, so staff see how a filled sheet looks, and offers **Download a filled example**. Showing them saves nothing.
+
 ## 0.11.0 — 2026-11-12
 
 Built in slices that each stand alone (see `docs/DELIVERY.md`). Nothing here publishes or sends, and nothing writes an Item.

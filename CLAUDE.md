@@ -287,6 +287,9 @@ Frank was shown what could come next and said "do all", then asked that the work
 | 30 | Delivery set-up (rule 11) | `docs/DELIVERY.md`; the workflow `Suite image` also runs on a version tag, on the base in `dev/image/BASE_IMAGE`, and ends with a notice while D17's click is missing; `dev/practice_site/upgrade_site.sh`. The workflow change cannot be tried before it is on `main` |
 | 31 | Publish the 0.10.0 image to the registry | Done 12 Nov by the workflow `Suite image`, after Frank made D17's setting: `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.10.0-on-0557b4dd`, digest `sha256:153986d3b587a8b8352de12b3738ba1af71a531679f2a1036f49c6eed1259ca7`. It is a second build of the same tagged code on the same base, so its digest is not that of the copy the site runs (id `c6f355b03f1c`, built on the server). The site was not touched and keeps running its own copy |
 
+| 32 | Import demo, part A: made-up lines in the import dialog | Done on branch `feat/0.12-examples`, tested, seen on screen as Editor. Saves nothing |
+| 33 | Import demo, part B: example products that load and remove with one click (Frank chose "Example products too" after being shown what it costs) | Done on the branch, tested, seen on screen as Manager. Not on the practice site: needs 0.12.0 there and the four example Items loaded into ERPNext, each on Frank's word |
+
 Evidence for 25, 26 and 28: `../Claude outputs/after_pilot_0.11_2026-11-12/` (`a` files: pictures and packs on `pilot.localhost`; `b` files: the import on `rehearsal.localhost`).
 
 Ran on the final code of the branch: 343 (280 + 63) Python tests, 100 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. No patch and no contract change: an upgrade from 0.10.0 needs `bench migrate` and nothing prepared again.
@@ -295,6 +298,21 @@ Known and left:
 - The import reads Title and Short description for the main language only, and enters dates, links and several-choices values on the form afterwards (the dialog names them).
 - A check reports "already linked to PIM SKU PIM-SKU-000NN" for an Item used twice in one sheet; that number is the one the first line would get.
 - Laptop data: `pilot.localhost` gas hose has a replaced main picture and a removed second picture; `rehearsal.localhost` holds the imported boots (CT-000016 to CT-000021).
+
+## Example products (branch `feat/0.12-examples`, 12 Nov)
+
+Evidence: `../Claude outputs/after_pilot_0.12_2026-11-12/`.
+
+- Frank asked for "a import demo functionality that can be clicked to show example data.. and can easily be removed when needed". He was shown two readings, an example sheet that saves nothing and example products in the PIM, with what the second costs, and chose both.
+- Engineering choices made for it, told to him afterwards:
+  - Example items get codes from their own range, CT-990001 and up, with their own counter (`CETECH-PIM-SKU-CODE-EXAMPLE`). This removes the cost he was warned about: real codes get no gap. D1's format is unchanged. Real codes would only meet the range after 990,000 real items.
+  - Rule 1 holds: the PIM creates no Item. The four example Items come in once through Data Import from a file the dialog hands out, and stay when the examples are removed.
+  - Every record the load creates is written down (`PIM Example Record`); the removal deletes exactly those plus PIM records built on an example product, item, offer, listing or media asset. It does not follow links from setup records, so a real product placed in the example family or category stops the removal and nothing is removed.
+  - Manager only. The products are made through the import from a sheet, so they are made as staff's are.
+- Seen in the browser on `rehearsal.localhost` as Manager: the dialog; one click loaded two draft products (items CT-990001 to CT-990004, offers with -PR1 and -BX12, a picture each); the highest real code stayed CT-000021; one click, after a question, removed everything. As Editor: no Example products entry; the import dialog shows two made-up lines and "Download a filled example".
+- Ran on the final code: 350 (287 + 63) Python tests, 104 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. One older code test patches the allocation with a function that takes no argument; the call was written so that test stays as it is.
+- Seen and left: loading the example Items file with `bench data-import` wrote an error file naming row 2 with an empty message, yet all four Items were created. A console line "400 Bad Request" appeared once when the Manager signed in during the check; not traced.
+- Laptop data: `rehearsal.localhost` holds the four example Items; the example products were removed again.
 
 ## 0.11.0 release (12 Nov)
 
@@ -555,3 +573,6 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Next: staff try 0.11.0 with the guide (pictures on the page, import from a sheet). Next slices when asked: import of more than 150 lines in the background; whatever the pilot brings back.
   - Local commit on `main`, not pushed.
   - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The tag `v0.11.0` stays on the release commit; what came after it is records only.
+- 2026-11-12 (Claude Code on the laptop, night): the GitHub check on `main` after the records push passed. Frank asked for an import demo that can be removed; shown the two readings, he chose "Example products too". Built on `feat/0.12-examples`: see "Example products". Pushed to both remotes with a draft pull request, without asking, as D19 allows. Nothing changed on the practice site.
+  - Next: the GitHub check; Frank's word to release 0.12.0 and, on the practice site, to load the four example Items and deploy.
+

@@ -463,6 +463,10 @@ The Product Model list has a menu entry, Import products from a sheet, for anyon
 
 Pictures (0.11): the product page lists the product's pictures (`media.product_pictures`), and `media.replace_main_picture` and `media.remove_product_picture` change them in one step by disabling the old placement.
 
+## Example products (0.12)
+
+`cetech_pim.services.examples` loads two example products for a PIM Manager and removes them again. `load_examples` creates an attribute group, two attributes with options, a family, a category, and then the two products through the import from a sheet, plus a picture each; it is one transaction. Each created record is written to PIM Example Record. `remove_examples` deletes those records in reverse order, first deleting PIM records that link to an example product, SKU, offer, listing or media asset; a link from a real record to an example family, attribute or category raises and rolls everything back. While the examples load, new SKUs take their code from the series row `CETECH-PIM-SKU-CODE-EXAMPLE` (CT-990001 and up); the real counter is not read or moved, and `ensure_code_counter` keeps the two ranges apart. The four example Items must already exist in ERPNext: the module hands out a Data Import file for them and never creates or deletes an Item.
+
 ## Building the suite image (0.10)
 
 `dev/image/Dockerfile` puts one version of this app into an existing suite image named by digest and replaces nothing else. `.github/workflows/suite-image.yml` runs it on GitHub when started by hand with a base image and a tag of this repository: it checks that the tag and the version agree, builds, compares every other app's files with the base, and publishes `pim-<version>-on-<digest>`. It runs only in the `WB-DevWorld` repository, and the package `cetech-frappe-suite-pim` must give that repository the Write role. It does not deploy.

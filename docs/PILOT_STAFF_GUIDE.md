@@ -1,6 +1,6 @@
 # CETECH PIM pilot: guide for staff
 
-For the Editor, the Reviewer and the Manager. Version 0.11.0.
+For the Editor, the Reviewer and the Manager. Version 0.11.0, with notes for 0.12.
 
 ## What this is
 
@@ -57,6 +57,15 @@ Home shows how many products and listings are ready for review. Click a number t
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero.
 
 Nothing is sent anywhere by any of these steps.
+
+## Example products, for showing or trying
+
+For a PIM Manager, in the Product Model list, menu (three dots): **Example products**.
+
+- **Load example products** puts in two small draft products (work gloves in three sizes; heavy duty gloves sold by the pair and by the box). Their codes start at CT-990001, so real codes are not touched. Use them to show the PIM or to try a step.
+- **Remove example products** takes them out again, with everything made from them. If a real product was put in the example family or category, the removal says so and removes nothing; move that product first.
+- The first time, the dialog asks for four example Items in ERPNext and gives the file for them. Whoever looks after ERPNext loads it once.
+- In the import dialog, every family's sheet also comes with two made-up lines that show how a filled sheet looks.
 
 ## A second language
 
