@@ -6,7 +6,7 @@
 
 The pilot build. Three logins (Editor, Reviewer, Manager) take a real product from nothing to an approved listing and a store plan without a developer beside them. Nothing here publishes or sends, and the PIM still never writes an ERPNext Item, stock, price or ledger record. Built on branch `pilot/0.9` in the steps below.
 
-Upgrading from 0.8.2: `bench migrate` runs eleven small patches. Every PIM SKU receives a permanent code and every offer a Store SKU; listings get titles; snapshots and plans made before are out of date and are prepared again; PIM roles lose read access to ERPNext Items and keep the right to pick one. A product in a family that requires a variant dimension turns Not Ready until each of its SKUs has its values, once the queued catalogue re-check has run. Checked on a site seeded at 0.8.2 and migrated in one step (`dev/laptop/upgrade_check/`).
+Upgrading from 0.8.2: `bench migrate` runs seven small patches. Every PIM SKU receives a permanent code and every offer a Store SKU; listings get titles; snapshots and plans made before are out of date and are prepared again; PIM roles lose read access to ERPNext Items and keep the right to pick one. A product in a family that requires a variant dimension turns Not Ready until each of its SKUs has its values, once the queued catalogue re-check has run. Checked on a site seeded at 0.8.2 and migrated in one step (`dev/laptop/upgrade_check/`).
 
 Pilot data and guide (plan step 8).
 
