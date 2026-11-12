@@ -1,0 +1,33 @@
+# Practice site: pim.cetechbpa.com
+
+What was used on 12 Nov 2026 to take the site from cetech_pim 0.8.2 to 0.9.0. Every change to that site needs Frank's go-ahead (rule 3 in `CLAUDE.md`). Nothing here holds a password or a token.
+
+The site runs on 49.12.212.170 as the Dokploy compose `cetecherpnext-erpfrontend-q1zikz` (project Cetech-Erpnext-PIM, service erp-frontend). The server also runs other projects; leave them alone. The image name comes from the Dokploy Environment value `FRAPPE_SUITE_IMAGE`.
+
+| File | What it is for | Changes the live site |
+| --- | --- | --- |
+| `Dockerfile.pim-0.9.0` | The 0.9.0 image: the running image by digest, with only `apps/cetech_pim` replaced. Build context is a folder `ctx/` holding `git archive v0.9.0` without `CLAUDE.md`, `.github`, `dev/laptop`, `dev/walk` | No |
+| `rehearse_upgrade_on_copy.sh` | On the server: restore a backup into a throwaway site on its own network, migrate with the new image, run the checks, load the setup files twice, remove everything | No |
+| `rehearse_three_logins_on_copy.sh` | The same throwaway copy, then one product from nothing to a store plan as the three pilot logins | No |
+| `check_after_upgrade.py` | Checks after `bench migrate`. Reads only. With `loaded`, also checks what the setup files put there | No |
+| `flow_as_three_logins.py` | One product through Editor, Reviewer and Manager by the document rules. Creates records, so it refuses to run on the real site | Refuses |
+| `live_readonly_checks.py` | What each of the three logins may and may not do. Reads only | No |
+| `pilot_users_site.py` | Creates the three pilot logins, one role each, no welcome email. Passwords come from the environment | Yes |
+
+## The order that was followed
+
+1. Backup: `bench --site pim.cetechbpa.com backup --with-files`, and a copy off the server into a private folder outside the project.
+2. Pilot logins: `pilot_users_site.py`, with the three passwords passed on the input stream into the environment.
+3. Build the image on the server from `Dockerfile.pim-0.9.0`. Check it in a container with no network.
+4. Rehearse: `rehearse_upgrade_on_copy.sh`.
+5. Publish the image to GHCR. The server's own sign-in can only download, so the owner signs the server in with a token that may publish, and it is signed out again afterwards.
+6. The owner sets `FRAPPE_SUITE_IMAGE` to the published digest in Dokploy and presses Deploy.
+7. A fresh backup, then `bench --site pim.cetechbpa.com migrate`, then `check_after_upgrade.py`.
+8. Load the setup files with `dev/pilot/load_import_files.sh`, then `check_after_upgrade.py pim.cetechbpa.com loaded`.
+9. `rehearse_three_logins_on_copy.sh` and `live_readonly_checks.py`.
+
+Send queries and scripts to the server as a file on standard input. Table names in backticks inside nested quotes are run by the shell as commands.
+
+## Going back
+
+Set `FRAPPE_SUITE_IMAGE` to the earlier digest, Deploy, and restore the backup taken in step 7 with `bench --site pim.cetechbpa.com restore`. The digests are in the progress log in `CLAUDE.md`.

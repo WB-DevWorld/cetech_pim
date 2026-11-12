@@ -1,0 +1,18 @@
+# CETECH suite image with cetech_pim 0.9.0.
+# Built on the exact image the site ran on 12 Nov 2026. Only apps/cetech_pim is replaced;
+# frappe, erpnext and the other ten apps are the base image's own layers, untouched.
+FROM ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:0557b4dd79af5ab74687262428addb9186d920c3a9b8a28ca21aa7e9a470897c
+USER frappe
+WORKDIR /home/frappe/frappe-bench
+# The old version's package record goes too, so only one version is on record.
+RUN rm -rf apps/cetech_pim env/lib/python3.14/site-packages/cetech_pim-*.dist-info && mkdir apps/cetech_pim
+COPY --chown=frappe:root ctx/ apps/cetech_pim/
+RUN (env/bin/python -m pip install --no-cache-dir --no-deps -e apps/cetech_pim || echo "metadata not refreshed; the code path is unchanged") \
+ && env/bin/python -c "import cetech_pim; assert cetech_pim.__version__ == '0.9.0', cetech_pim.__version__; assert cetech_pim.__file__.startswith('/home/frappe/frappe-bench/apps/cetech_pim/')" \
+ && test -f assets/cetech_pim/js/pim_form_guidance.js
+LABEL org.opencontainers.image.title="cetech-frappe-suite-pim" \
+      org.opencontainers.image.description="CETECH Frappe suite with cetech_pim 0.9.0 on base sha256:0557b4dd" \
+      cetech.pim.version="0.9.0" \
+      cetech.pim.git_tag="v0.9.0" \
+      cetech.pim.git_commit="37b8e4a" \
+      cetech.base.digest="sha256:0557b4dd79af5ab74687262428addb9186d920c3a9b8a28ca21aa7e9a470897c"

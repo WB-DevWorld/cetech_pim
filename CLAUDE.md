@@ -50,7 +50,7 @@ Added on 11 Nov from the laptop (Claude Code session):
 
 Steps 0–2 need no owner decision. Steps marked D follow the decision table. Step 9 needs Frank's go-ahead for each sub-step, every time.
 
-Status on 11 Nov, end of day: steps 0 to 8 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 7 are on both remotes with a passing GitHub check. Step 8, with the version set to 0.9.0, went to both remotes the same night with the tag `v0.9.0`. Left: step 9, the practice site, each part on Frank's go-ahead; there is still no working access to that server.
+Status on 11 Nov, end of day: steps 0 to 8 (with 3a) are done on branch `pilot/0.9`. Steps 0 to 7 are on both remotes with a passing GitHub check. Step 8, with the version set to 0.9.0, went to both remotes the same night with the tag `v0.9.0`. Step 9 was carried out on 12 Nov on the site Frank named that day, `pim.cetechbpa.com` (see "Step 9 results"): it runs 0.9.0 with the setup data loaded. Left: the pilot itself, by staff, with the guide.
 
 | # | Step | Shows it works |
 |---|------|----------------|
@@ -208,6 +208,20 @@ Evidence: `../Claude outputs/pilot_step8_rehearsal_2026-11-11/`. Import files an
 - Staff still have to supply what the store pages did not say: pounds in a box of nails, yards in a bundle of hose, manufacturer model numbers, photos.
 - Laptop stack now also holds `rehearsal.localhost` and `upgrade082.localhost`. The earlier `pilot.localhost` is unchanged by this step.
 - GitHub check on the step 7 push: passed, 231 + 59 Python tests, JS tests and lint.
+
+## Step 9 results (12 Nov, pim.cetechbpa.com)
+
+How it was done, file by file: `dev/practice_site/README.md`. Day by day: the progress log entries of 12 Nov.
+
+- The site. On 12 Nov Frank named `pim.cetechbpa.com` on server 49.12.212.170 as the site for the pilot. It was made with the same image and deployment as the old practice site, and real staff will work on it. The old address in rule 3, `erpnext.benuel.dedyn.io`, is another server; it was not touched and still runs 0.8.2. Rule 3 is applied to the new address as written: looking is fine, every change on Frank's go-ahead, and Deploy in Dokploy is pressed by Frank.
+- State now: cetech_pim 0.9.0, the other eleven apps at the versions they had. Running image `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:be2ddcb9f298...` (tag `pim-0.9.0-on-0557b4dd`), private in the registry. Before: `...@sha256:0557b4dd79af...`.
+- Backups, on the server in the site's `private/backups` and copied to the laptop outside the project (`CETECH-Private/pilot09/backups/pim.cetechbpa.com/`): `20261112_132221` before anything, `20261112_134603` right before the upgrade (it holds the three pilot logins). The first was restored into a throwaway copy twice, so it is known to restore.
+- Upgrade: `bench migrate` took 47 seconds, exit 0. `check_after_upgrade.py`: all checks passed (0.9.0 recorded, thirteen patches, review rule on, eight home counts, Items pick-only for PIM roles, ERPNext's 16 stock entries, 5 invoices and 20 prices unchanged). The web server hands out the 0.9.0 screen files.
+- Setup data loaded with `load_import_files.sh`: 60 Items, 12 brands, 13 item groups, 5 units, 3 attribute groups, 15 attributes, 13 options, 12 families, 18 categories. No price, no stock, no cost; the ten demo Items untouched. The optional unit symbols were not loaded (Frank has not said yes), so store text reads "4 Millimeter" there, not "4 mm".
+- Logins: the three pilot logins exist, one role each, no email sent. One real person's login holds all four PIM roles; with the rule on, she cannot review or approve what she submits.
+- Checked as the three logins without leaving a test product on the staff's site: the whole path (product, picture, text, SKU, two offers, two listings, submit, review, approve, prepare, plan) was run on a throwaway copy of the site made from the second backup, and passed: CT-000001, CT-000001-BX200, "Pack size" as the choice, no blockers. On the live site only read-only checks ran: what each login may create, read and change; all passed. No PIM product exists there; the first item staff enter will be CT-000001.
+- Not done, on purpose: I did not sign in to the site's login page with a password, so no screen was looked at on the live site. The on-screen check is for Frank or staff with `docs/PILOT_STAFF_GUIDE.md`. The Manager still has to fill in the three short forms the files do not carry (external system, external instance, sales surface).
+- Left on the server: `/root/cetech-pim-image-0.9.0/` (Dockerfile, the 0.9.0 code, the setup files, the check scripts), the laptop key `cetech-deploy` in root's trusted keys (Frank added it; remove the line to end this access), and the two backups. Nothing named `pimrehearse` is left.
 
 ## Engineering notes for the build
 
@@ -376,3 +390,9 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Text for Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment), pinned by digest like the value it replaces: `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:be2ddcb9f29804d19439bf9d1073fed7664b45061f6c86357dc8829ebd4166b0`. To go back: `...@sha256:0557b4dd79af5ab74687262428addb9186d920c3a9b8a28ca21aa7e9a470897c` and restore the backup.
   - Next: Frank sets that value and presses Deploy; then a fresh backup, `bench --site pim.cetechbpa.com migrate`, `check_after_upgrade.py`, the setup files, a check as each login on the server side.
   - Not pushed: local commits since the `v0.9.0` push (progress log, and the changelog's patch count).
+- 2026-11-12 (Claude Code on the laptop, evening): `pim.cetechbpa.com` runs 0.9.0 with the setup data loaded. Frank's go-ahead for this part: "Deployed, go on" (he set the image in Dokploy and pressed Deploy himself), after "create the various users you need" and "you can reuse the same products sheets".
+  - Done, in order: confirmed every container runs the published image; fresh backup with a copy to the laptop; `bench migrate` (47 seconds); checks; setup files loaded; the full three-login path on a throwaway copy; read-only checks on the live site; temporary files removed from the container. Details in "Step 9 results".
+  - Scripts used are now in `dev/practice_site/`.
+  - Could not do: an on-screen look at the live site (see "Step 9 results").
+  - Open with Frank: the optional unit symbols; pushing these local commits to both remotes; D7, D11, D12.
+  - Next: staff start the pilot with the guide. Bring back every place someone is stuck.
