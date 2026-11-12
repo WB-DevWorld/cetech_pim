@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### 0.12.0 — in progress on branch `feat/0.12-examples`
+## 0.12.0 — 2026-11-12
 
 Upgrading from 0.11.0: `bench migrate` creates one new record type (PIM Example Record) and the counter for example codes. No patch, no contract change, nothing prepared again.
 
