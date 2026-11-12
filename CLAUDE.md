@@ -20,6 +20,8 @@ A pilot build of `cetech_pim` in about one week (started 11 Nov 2026). Pass test
 9. This checkout has eleven linked worktrees on `D:\CETECH-*`. Do not run `git worktree prune` or `git gc --prune`.
 10. Every report to Frank says, in plain everyday English, what was done, what is next and what is left. Each time, including short turns such as a push or a CI check. Keep jargon, file names and commit numbers to the little that is needed as evidence. (Frank, 11 Nov.)
 
+11. Work in small finished slices so that whatever exists is usable if the project pauses: continuous development, integration, delivery, testing and deployment. `main` always works; each slice has its tests, its changelog line and its guide line; the route to the practice site is written down and scripted (`docs/DELIVERY.md`). This does not lift rules 3 and 5: pushes on Frank's confirmation, every change to the practice site on his go-ahead, he presses Deploy. (Frank, 12 Nov.)
+
 ## Verified on 11 Nov 2026 (and how)
 
 - Baseline at `e466915` (main, 0.8.2): 184 Python tests pass (154 + 30) on Frappe 16.52.0, ERPNext 16.51.1, Python 3.14; 54 JS tests pass on Node 24. Ran in a native bench in the Cowork cloud workspace on MariaDB 10.11, not 11.8 and not Docker. Re-run in Docker on the laptop before changing anything.
@@ -270,6 +272,30 @@ Evidence: `../Claude outputs/after_pilot_0.10_2026-11-12/` (the `b` files; two `
 - Still open after the upgrade, on his word: the 0.10 setup files (`../pilot_data/import_0.10/`), which give eight measurements their units.
 - Publishing the image to the registry is not needed for the Deploy. It protects against the image being cleaned off the server. It needs Frank's sign-in on the server with a token that may publish, as for 0.9.0, or D17.
 
+## Plan after 0.10.0 (Frank, 12 Nov: "do all")
+
+Frank was shown what could come next and said "do all", then asked that the work follow rule 11. Work is on branch `feat/0.11-after-pilot`, cut from `main`, one commit for each slice.
+
+| # | Item | State |
+|---|------|-------|
+| 24 | Push the record commits; load the units for measurements on the practice site | Done 12 Nov. Eight measurements on `pim.cetechbpa.com` list their units (backup `20261112_154549` first, copy on the laptop). Only `06_pim_attribute.csv` was loaded; no unit symbol was changed |
+| 25 | Pictures: show them on the product page, replace the main one, remove one, each in one step | Done on the branch, tested, seen on screen as Editor and Reviewer |
+| 26 | One enabled offer for each pack of an item | Done on the branch, tested, seen on screen. One older test said the opposite and was changed with the rule |
+| 27 | Hide the ERPNext tile for PIM-only staff | Cannot be done from the PIM: the tile is ERPNext's own entry, shown to every desk user (`erpnext.check_app_permission`). Done instead: a user whose only roles are PIM roles gets the PIM as Default App when the user is saved, so signing in lands on the PIM. Tested. Users that already exist get it the next time their user record is saved |
+| 28 | Import products from a sheet | Done on the branch, tested, seen on screen as Editor (six sizes of boots from one sheet; a wrong product left out whole). One family per sheet, at most 150 lines, because one request does the whole sheet; a larger import in the background is a later slice |
+| 29 | A second language for product text | Needed no code: already built and tested (text per language, a language per listing with no fallback, compulsory languages in PIM Settings). The staff guide now says how. Not translated: names of specifications, choices, units, offers (D20) |
+| 30 | Delivery set-up (rule 11) | `docs/DELIVERY.md`; the workflow `Suite image` also runs on a version tag, on the base in `dev/image/BASE_IMAGE`, and ends with a notice while D17's click is missing; `dev/practice_site/upgrade_site.sh`. The workflow change cannot be tried before it is on `main` |
+| 31 | Publish the 0.10.0 image to the registry | Not done. Needs Frank's sign-in on the server, as for 0.9.0. The site runs from the copy on the server |
+
+Evidence for 25, 26 and 28: `../Claude outputs/after_pilot_0.11_2026-11-12/` (`a` files: pictures and packs on `pilot.localhost`; `b` files: the import on `rehearsal.localhost`).
+
+Ran on the final code of the branch: 343 (280 + 63) Python tests, 100 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. No patch and no contract change: an upgrade from 0.10.0 needs `bench migrate` and nothing prepared again.
+
+Known and left:
+- The import reads Title and Short description for the main language only, and enters dates, links and several-choices values on the form afterwards (the dialog names them).
+- A check reports "already linked to PIM SKU PIM-SKU-000NN" for an Item used twice in one sheet; that number is the one the first line would get.
+- Laptop data: `pilot.localhost` gas hose has a replaced main picture and a removed second picture; `rehearsal.localhost` holds the imported boots (CT-000016 to CT-000021).
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -315,6 +341,9 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
 | D15 | Where the nightly backup of `pim.cetechbpa.com` goes (item 18) | **Decided 12 Nov**, by the recommendation: a nightly `bench backup --with-files` at 01:30 UTC (the same hour in Ghana), fourteen kept on the server, and a copy to storage away from the server. For the storage the recommendation is a Hetzner Storage Box, reached with a key made on the server whose public half Frank adds to the box, so no password passes through the assistant. To keep fourteen, two settings on the site are needed: site config `keep_backups_for_hours` 360 and System Settings `backup_limit` 14. State: script written, nothing installed, no setting changed (see item 18). Until it runs, backups are made by hand before each change and copied to the laptop. |
 | D16 | Staff logins (item 19) | **Decided 12 Nov**, by the recommendation: three different people for Editor, Reviewer and Manager, each with a login of their own, welcome email on so each sets a password nobody else sees. Cannot be done without their names, email addresses and roles from Frank. Until then: the three pilot logins. |
 | D17 | Automatic image build (item 17) | **Decided 12 Nov**, by the recommendation: the workflow `Suite image` in `WB-DevWorld/cetech_pim` builds and publishes the image. It stays hand-started until it has run well once; starting it by a version tag comes after that. One click only Frank can make: on GitHub, package `cetech-frappe-suite-pim`, Package settings, Manage Actions access, add repository `cetech_pim` with the role Write. First real use: the next version, so that the image that is rehearsed is the image that is published. Until then images are built by hand on the server. |
+| D18 | Continuous deployment to the practice site (rule 11 against rule 3) | Recommendation: everything up to a rehearsed image is automatic or one command; Deploy and the word for each change stay with Frank while real staff work on the site. Look again once D17's click is made and a few releases have gone through cleanly. Default: as recommended. |
+| D19 | Pushing without asking each time (rule 11 against the standing rule on pushes) | Recommendation: let the assistant push work branches to both remotes and open their draft pull requests without asking, so each slice is checked on GitHub as it is made. Merging into `main`, tags and anything on the practice site stay on Frank's word. Default: the rule as it stands, every push on his confirmation. |
+| D20 | Translating names of specifications, choices, units and offers | Recommendation: after the pilot. Needed from Frank: which languages, and who translates. Default: not built; product text per language works today. |
 | D10 | CI on the pilot branch | Settled 11 Nov, Frank said yes: draft pull request 9 on `origin` (`pilot/0.9` into `main`) is open so each push is tested. It uses GitHub Actions minutes on a private repository. |
 
 ## Pilot inputs
@@ -488,3 +517,10 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Local commit on `main`, not pushed.
   - Asked whether to install the nightly backup on the server, Frank answered "Not now". Nothing is installed and no setting is changed. Until he says otherwise: backups by hand before each change, each copied to the laptop. Do not raise it again unless he does, or before the next change to the site. Local commit, not pushed.
 - 2026-11-12 (Claude Code on the laptop, night): asked what could be done next, Frank was shown a list (rough spots from the walks; controlled bulk import; a second language; and three small things: push the record commits, load the units on the practice site, publish the 0.10.0 image) and said "do all". This line and the two record commits before it went out in the push that followed.
+- 2026-11-12 (Claude Code on the laptop, night, after "do all"): items 24 to 30 of "Plan after 0.10.0". Committed locally on `feat/0.11-after-pilot`; not pushed. One change on the practice site: the units file, after a backup.
+  - While the work was under way Frank sent five principles (continuous development, integration, delivery, testing, deployment) and asked that the project be set up so that whatever is done can be used if it pauses. Recorded as rule 11; the work was cut into slices with one commit each; `docs/DELIVERY.md` written. Where the principles meet his standing rules, the rules hold and the question is put to him as D18 and D19.
+  - Practice site: backup `20261112_154549`, then `06_pim_attribute.csv` from the 0.10 setup files through Data Import. Before: 15 attributes, no unit rows. After: 15 attributes, 13 unit rows on eight measurements, 70 Items and 244 units unchanged. The backup was copied to the laptop.
+  - Built: see the table. Files: `services/media.py` (replace, remove, list pictures), `services/offers.py` (`_reject_same_pack`), `permissions.py` and `hooks.py` (Default App for PIM-only users), `services/product_import.py`, `public/js/pim_product_import.js`, the product page and list scripts, `tests/test_polish_011.py`, `tests/test_product_import.py`, two JS test files, walk scripts 33 and 34, `docs/DELIVERY.md`, `dev/image/BASE_IMAGE`, `.github/workflows/suite-image.yml`, `dev/practice_site/upgrade_site.sh`, changelog, staff guide.
+  - Looked at first, in the installed source: how the apps screen decides which tiles to show, and what a new backup deletes.
+  - Could not run: the GitHub check (not pushed); the changed image workflow (needs `main` and D17's click); `upgrade_site.sh` on the site (it is for the next upgrade; its steps are the ones done by hand for 0.10.0).
+  - Next: Frank's yes to push; the check on GitHub; then merge, version 0.11.0, tag, image, rehearsal, his Deploy. From Frank: D15 storage and his word on the nightly backup, D16 names, D17 click, D18, D19, D20.
