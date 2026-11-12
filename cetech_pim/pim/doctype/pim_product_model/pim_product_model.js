@@ -205,9 +205,20 @@
 		var created = (outcome && outcome.created) || 0;
 		var skipped = (outcome && outcome.skipped) || 0;
 		var failed = (outcome && outcome.failed) || 0;
-		var summary = created + " " + translate(noun) + " " + translate("added") + ".";
-		if (skipped) summary += " " + skipped + " " + translate("were already there") + ".";
-		if (failed) summary += " " + failed + " " + translate("not added, with the reason below") + ".";
+		// `noun` is the plural: "items", "listings". One of them is written without its last letter.
+		var one = String(noun).replace(/s$/, "");
+		var summary = created + " " + translate(created === 1 ? one : noun) + " " + translate("added") + ".";
+		if (skipped) {
+			summary += " " + skipped + " " + translate(skipped === 1 ? "was already there" : "were already there") + ".";
+		}
+		if (failed) {
+			summary +=
+				" " +
+				failed +
+				" " +
+				translate(failed === 1 ? "was not added; the reason is below" : "were not added; the reasons are below") +
+				".";
+		}
 		parts.push("<p><strong>" + escapeHtml(summary) + "</strong></p>");
 		var problems = rows.filter(function (row) {
 			return row && !row.ok;
@@ -241,7 +252,7 @@
 		var text = translate("One line for each item. Pick its ERPNext Item");
 		text += inside.length ? " " + translate("and enter its") + " " + inside.join(", ") + "." : ".";
 		if (outside.length) {
-			text += " " + outside.join(", ") + " " + translate("cannot be entered here; enter it on each SKU afterwards.");
+			text += " " + outside.join(", ") + " " + translate("cannot be entered here; enter it on each item's SKU form afterwards.");
 		}
 		text += " " + translate("A line that breaks a rule is not saved and stays here with the reason.");
 		return '<p class="text-muted">' + escapeHtml(text) + "</p>";
@@ -304,7 +315,9 @@
 								if (!outcome) return;
 								if (!outcome.failed) {
 									dialog.hide();
-									services.alert(outcome.created + " " + translate("items added"));
+									services.alert(
+										outcome.created + " " + translate(outcome.created === 1 ? "item added" : "items added")
+									);
 									if (typeof frm.reload_doc === "function") frm.reload_doc();
 									return;
 								}
@@ -365,8 +378,15 @@
 						dialog.hide();
 						if (outcome.failed) services.message(resultHtml(outcome, "listings"));
 						else {
-							var text = outcome.created + " " + translate("listings added");
-							if (outcome.skipped) text += ", " + outcome.skipped + " " + translate("were already there");
+							var text =
+								outcome.created + " " + translate(outcome.created === 1 ? "listing added" : "listings added");
+							if (outcome.skipped) {
+								text +=
+									", " +
+									outcome.skipped +
+									" " +
+									translate(outcome.skipped === 1 ? "was already there" : "were already there");
+							}
 							services.alert(text);
 						}
 						if (typeof frm.reload_doc === "function") frm.reload_doc();

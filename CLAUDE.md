@@ -22,6 +22,15 @@ A pilot build of `cetech_pim` in about one week (started 11 Nov 2026). Pass test
 
 11. Work in small finished slices so that whatever exists is usable if the project pauses: continuous development, integration, delivery, testing and deployment. `main` always works; each slice has its tests, its changelog line and its guide line; the route to the practice site is written down and scripted (`docs/DELIVERY.md`). This does not lift rules 3 and 5: pushes on Frank's confirmation, every change to the practice site on his go-ahead, he presses Deploy. (Frank, 12 Nov.)
 
+12. On-screen text is checked against these wording rules before every release, with `dev/wording/list_new_text.py`. They come from the UX reference in the source package (`../CETECH_ERPNext_Project_Package_2026-11-08/07_BUSINESS_AND_UX_REFERENCE_EXPORTS/Menu UI UX Admin and Users Principles.txt`), from rule 10, and from how the app already writes. Frank asked on 12 Nov whether text had been checked against agreed rules; it had not been, as a deliberate pass.
+    - Use the words staff use, and one word for one thing, as in the Words table of `docs/PILOT_STAFF_GUIDE.md` (product, item, PIM code, offer, Store SKU, listing).
+    - A message says what is wrong and what to do next. "You cannot" alone is not enough.
+    - A label does not stand alone where its effect is not obvious: the field has a line under it in plain words.
+    - Numbers agree with their words: 1 item, 2 items; 1 was, 2 were.
+    - No success is shown before the server has accepted the change. A count is shown only when it was counted.
+    - A message does not give away names or records the person may not see.
+    - Spelling as the app already has it: colour, catalogue. Short sentences. No jargon, no file or function names on screen.
+
 ## Verified on 11 Nov 2026 (and how)
 
 - Baseline at `e466915` (main, 0.8.2): 184 Python tests pass (154 + 30) on Frappe 16.52.0, ERPNext 16.51.1, Python 3.14; 54 JS tests pass on Node 24. Ran in a native bench in the Cowork cloud workspace on MariaDB 10.11, not 11.8 and not Docker. Re-run in Docker on the laptop before changing anything.
@@ -607,3 +616,9 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Not known: how the browser came to be on `/helpdesk/home`. No screen was looked at.
   - Local commit on `main`, not pushed.
   - Frank then sent a third screenshot: the button is the entry "Desk" in Helpdesk's own Apps menu, which confirms the finding. He was told to use "CETECH PIM" in the same menu, or `/apps`. He asked for the check on `main` (green on the last push) and said "push both"; this line went out in that push.
+- 2026-11-12 (Claude Code on the laptop, night): Frank asked "have you crosschecked the grammar and language according to any of our preagreed rules?". The honest answer was no, not as a deliberate pass: text had been written in the style of rule 10 and of the app's older messages.
+  - Looked for the agreed rules: rule 10 here (reports), and wording principles in the UX reference export of the source package. No style guide for the app's own text existed in the repository. They are now rule 12.
+  - Listed the 154 pieces of on-screen text added since 0.9.0 and read each against them. Found and fixed, on branch `fix/0.12-wording`: wrong number agreement in five sentences ("1 items added", "1 were already there", "1 with problems were left out. Nothing of them was saved", "1 listings added", "(1 new, 1 items, 1 offers)"); about twenty messages that said what was wrong and not what to do; "In order" as a status; "the SKU" where the guide says item. Checked and left: field descriptions are present on the new fields; successes are shown only after the server answers; counts come from the server; spelling is consistent.
+  - Not checked in this pass: text written before 0.9.0; the staff guide, changelog and README beyond a read of the parts added today; reports to Frank.
+  - Ran: 350 Python tests (287 + 63), 105 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. Tests that quoted the old sentences were changed with them. Pushed to both remotes with a draft pull request, as D19 allows. Not released, not on the practice site.
+

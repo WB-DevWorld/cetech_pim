@@ -311,9 +311,13 @@ test("lines that were not saved stay, with the reason shown and nothing run as m
 	assert.deepEqual(api.failedSource(rows, results), [{ erp_item: "B" }]);
 	const html = api.resultHtml({ created: 2, failed: 1, skipped: 0, rows: results }, "items");
 	assert.match(html, /2 items added\./);
-	assert.match(html, /1 not added, with the reason below\./);
+	assert.match(html, /1 was not added; the reason is below\./);
 	assert.match(html, /<strong>B:<\/strong> &lt;b&gt;Colour&lt;\/b&gt; is missing/);
-	assert.match(api.resultHtml({ created: 1, skipped: 3, failed: 0, rows: [] }, "listings"), /1 listings added\. 3 were already there\./);
+	assert.match(api.resultHtml({ created: 1, skipped: 3, failed: 0, rows: [] }, "listings"), /1 listing added\. 3 were already there\./);
+	assert.match(
+		api.resultHtml({ created: 2, skipped: 1, failed: 2, rows: [] }, "items"),
+		/2 items added\. 1 was already there\. 2 were not added; the reasons are below\./
+	);
 	assert.match(api.introHtml({ dimensions: PAINT }), /enter its Volume, Colour\. Batch Date cannot be entered here/);
 });
 
@@ -405,7 +409,7 @@ test("creating items sends the table once, closes on success and reloads the pro
 		offer_label: "1 bucket",
 	});
 	assert.equal(dialog.hidden, true);
-	assert.deepEqual(services.state.alerts, ["1 items added"]);
+	assert.deepEqual(services.state.alerts, ["1 item added"]);
 	assert.equal(frm.reloads, 1);
 });
 
@@ -449,7 +453,7 @@ test("listings for all offers asks for the surface and reports what was added", 
 	assert.deepEqual(dialog.definition.fields.map((f) => f.fieldname), ["intro", "sales_surface", "locale"]);
 	dialog.definition.primary_action({ sales_surface: "web_store" });
 	assert.deepEqual(services.state.calls[0].args, { product_model: "paint_model", sales_surface: "web_store", locale: "" });
-	assert.deepEqual(services.state.alerts, ["2 listings added, 1 were already there"]);
+	assert.deepEqual(services.state.alerts, ["2 listings added, 1 was already there"]);
 	assert.equal(dialog.hidden, true);
 	assert.equal(frm.reloads, 1);
 });

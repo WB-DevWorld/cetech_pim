@@ -399,17 +399,20 @@ def _validate_allowed_units(doc):
 		return
 	if doc.data_type != "Measurement":
 		frappe.throw(
-			_("Allowed Units apply to a Measurement attribute only. {0} is {1}.").format(
-				doc.attribute_name or doc.attribute_code, doc.data_type
-			),
+			_(
+				"Allowed Units apply to a Measurement attribute only. {0} is {1}. Remove the units, or change the data type to Measurement."
+			).format(doc.attribute_name or doc.attribute_code, doc.data_type),
 			frappe.ValidationError,
 		)
 	seen = set()
 	for row in rows:
 		if not row.uom or not frappe.db.exists("UOM", row.uom):
-			frappe.throw(_("Unit {0} does not exist.").format(row.uom), frappe.ValidationError)
+			frappe.throw(
+				_("Unit {0} does not exist in ERPNext. Choose a unit from the list.").format(row.uom),
+				frappe.ValidationError,
+			)
 		if row.uom in seen:
-			frappe.throw(_("Unit {0} is listed twice.").format(row.uom), frappe.ValidationError)
+			frappe.throw(_("Unit {0} is listed twice. Remove one.").format(row.uom), frappe.ValidationError)
 		seen.add(row.uom)
 
 

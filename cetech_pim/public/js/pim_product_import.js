@@ -117,42 +117,49 @@
 		return html + "</ul>";
 	}
 
+	// "1 item", "2 items": the number with the right form of the word.
+	function counted(number, one, many) {
+		number = number || 0;
+		return number + " " + translate(number === 1 ? one : many);
+	}
+
 	function summaryText(result) {
 		var counts = result.counts || {};
 		var saved = !!result.saved;
 		var parts = [];
 		if (!counts.products) return "";
 		parts.push(
-			(saved ? translate("Saved") : translate("In order")) +
+			(saved ? translate("Saved") : translate("Ready to import")) +
 				": " +
 				(counts.products_in_order || 0) +
 				" " +
 				translate("of") +
 				" " +
-				counts.products +
-				" " +
-				translate("products") +
+				counted(counts.products, "product", "products") +
 				" (" +
 				(counts.new_products || 0) +
 				" " +
 				translate("new") +
 				", " +
-				(counts.items || 0) +
-				" " +
-				translate("items") +
+				counted(counts.items, "item", "items") +
 				", " +
-				(counts.offers || 0) +
-				" " +
-				translate("offers") +
+				counted(counts.offers, "offer", "offers") +
 				")."
 		);
-		if (counts.products_with_problems) {
+		var problems = counts.products_with_problems || 0;
+		if (problems === 1) {
 			parts.push(
-				counts.products_with_problems +
+				saved
+					? translate("1 product has a problem and was left out. Nothing of it was saved.")
+					: translate("1 product has a problem and would be left out.")
+			);
+		} else if (problems) {
+			parts.push(
+				problems +
 					" " +
 					(saved
-						? translate("with problems were left out. Nothing of them was saved.")
-						: translate("with problems would be left out."))
+						? translate("products have problems and were left out. Nothing of them was saved.")
+						: translate("products have problems and would be left out."))
 			);
 		}
 		if (!saved) parts.push(translate("Nothing has been saved yet."));
@@ -172,7 +179,7 @@
 				" <span class='text-muted'>(" + escapeHtml(product.product_code) + ")</span>";
 			var state = product.ok
 				? "<span class='indicator-pill green'>" +
-					escapeHtml(result.saved ? translate("Saved") : translate("In order")) +
+					escapeHtml(result.saved ? translate("Saved") : translate("Ready")) +
 					"</span>"
 				: "<span class='indicator-pill red'>" + escapeHtml(translate("Left out")) + "</span>";
 			html += "<div style='margin-top:10px'>" + state + " " + title + "</div>";
@@ -487,6 +494,7 @@
 		csvLine: csvLine,
 		notesHtml: notesHtml,
 		summaryText: summaryText,
+		counted: counted,
 		reportHtml: reportHtml,
 		canImport: canImport,
 		open: open,

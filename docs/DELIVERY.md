@@ -12,7 +12,7 @@ A slice is finished or it is not on `main`. Nothing half-built is merged.
 | Step | What happens | Who or what does it |
 |------|--------------|---------------------|
 | 1. Build | One slice on a branch cut from `main`. Tests are written with it. | Developer |
-| 2. Test on the laptop | Python suite in a real bench, JS tests, lint, and a look in the browser as Editor, Reviewer or Manager. | Developer (`dev/laptop/README.md`) |
+| 2. Test on the laptop | Python suite in a real bench, JS tests, lint, and a look in the browser as Editor, Reviewer or Manager. New on-screen text is listed with `dev/wording/list_new_text.py` and read against the wording rules (`CLAUDE.md`, rule 12). | Developer (`dev/laptop/README.md`) |
 | 3. Check on GitHub | Every push to a pull request, and every push to `main`, runs lint, the JS tests and the full Python suite on a fresh install. | Automatic (`.github/workflows/ci.yml`) |
 | 4. Merge | The branch is moved onto `main` on both remotes, only when step 3 is green. | Developer, on the owner's word |
 | 5. Release | The version in `cetech_pim/__init__.py`, the changelog section and a tag `vX.Y.Z` on both remotes. | Developer |

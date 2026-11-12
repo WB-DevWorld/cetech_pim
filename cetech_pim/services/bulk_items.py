@@ -75,10 +75,15 @@ def create_items(product_model, rows, offer_label=None):
 	"""
 	product = _readable_product(product_model)
 	if not frappe.has_permission("PIM SKU", "create"):
-		frappe.throw(_("You cannot add items to a product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not add items to a product. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
 	offer_label = (offer_label or "").strip()
 	if offer_label and not frappe.has_permission("PIM Sellable Offer", "create"):
-		frappe.throw(_("You cannot add offers."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not add offers. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	rows = [row for row in _rows(rows) if (row.get("erp_item") or "").strip()]
 	if not rows:
 		frappe.throw(_("Add at least one line with an ERPNext Item."), frappe.ValidationError)
@@ -99,7 +104,9 @@ def create_listings(product_model, sales_surface, locale=None, audiences=None):
 	"""Create a listing on one sales surface for every enabled offer of the product that has none there."""
 	product = _readable_product(product_model)
 	if not frappe.has_permission("PIM Listing", "create"):
-		frappe.throw(_("You cannot add listings."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not add listings. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	if not sales_surface or not frappe.db.exists("PIM Sales Surface", sales_surface):
 		frappe.throw(_("Choose a sales surface."), frappe.ValidationError)
 	from cetech_pim.services.locales import primary_locale
@@ -226,7 +233,9 @@ def _value_rows(values, dimensions):
 		dimension = dimensions.get(attribute)
 		if not dimension:
 			frappe.throw(
-				_("{0} is not something items of this product differ by.").format(attribute),
+				_(
+					"Items of this product do not differ by {0}. Leave it out, or ask a PIM Manager to mark it as a variant dimension on the family."
+				).format(attribute),
 				frappe.ValidationError,
 			)
 		row = _typed(dimension, value)
@@ -260,9 +269,9 @@ def _typed(dimension, value):
 	if kind == "Text":
 		return {"value_text": str(value).strip()}
 	frappe.throw(
-		_("{0} cannot be entered in this table. Enter it on the SKU after the item is created.").format(
-			dimension.attribute_name
-		),
+		_(
+			"{0} cannot be entered in this table. Enter it on the item's SKU form after the item is created."
+		).format(dimension.attribute_name),
 		frappe.ValidationError,
 	)
 
@@ -271,7 +280,9 @@ def _readable_product(product_model):
 	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
 		frappe.throw(_("Save the product first."), frappe.ValidationError)
 	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
-		frappe.throw(_("You cannot read this product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	return frappe.db.get_value("PIM Product Model", product_model, ["name", "product_name"], as_dict=True)
 
 

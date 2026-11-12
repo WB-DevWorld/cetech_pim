@@ -103,7 +103,7 @@ const CHECKED = {
 	counts: { lines: 4, products: 2, products_in_order: 1, products_with_problems: 1, new_products: 1, items: 2, offers: 2 },
 	products: [
 		{ product_code: "matt_paint", product_name: "Matt <b>Paint</b>", ok: true, existing: false, message: "", lines: [{ line: 2, ok: true, item: "P-1", message: "" }, { line: 3, ok: true, item: "P-2", message: "This pack is already offered (CT-000002)." }] },
-		{ product_code: "gloss_paint", product_name: "Gloss Paint", ok: false, message: "Not saved: correct the lines marked below and import the sheet again.", lines: [{ line: 4, ok: true, item: "P-3", message: "In order. Waits for the other lines of this product." }, { line: 5, ok: false, item: "P-4", message: "Colour: Purple is not one of the choices (Cream, Grey)." }] },
+		{ product_code: "gloss_paint", product_name: "Gloss Paint", ok: false, message: "Left out. Correct the lines marked below, then check the sheet again.", lines: [{ line: 4, ok: true, item: "P-3", message: "This line has no problem. It waits for the other lines of this product." }, { line: 5, ok: false, item: "P-4", message: "Colour: Purple is not one of the choices (Cream, Grey)." }] },
 	],
 };
 
@@ -237,8 +237,8 @@ test("a check needs the sheet, reports, and only then offers the import", () => 
 	check.callback({ message: CHECKED });
 
 	const report = dialog.fields_dict.report.$wrapper.content;
-	assert.match(report, /In order: 1 of 2 products \(1 new, 2 items, 2 offers\)\./);
-	assert.match(report, /1 with problems would be left out\./);
+	assert.match(report, /Ready to import: 1 of 2 products \(1 new, 2 items, 2 offers\)\./);
+	assert.match(report, /1 product has a problem and would be left out\./);
 	assert.match(report, /Nothing has been saved yet\./);
 	assert.match(report, /Matt &lt;b&gt;Paint&lt;\/b&gt;/);
 	assert.match(report, /Line 5 \(P-4\): Colour: Purple is not one of the choices/);
@@ -252,9 +252,27 @@ test("a check needs the sheet, reports, and only then offers the import", () => 
 	assert.equal(run.method, "cetech_pim.services.product_import.import_sheet");
 	run.callback({ message: Object.assign({}, CHECKED, { saved: true }) });
 	assert.match(dialog.fields_dict.report.$wrapper.content, /Saved: 1 of 2 products/);
-	assert.match(dialog.fields_dict.report.$wrapper.content, /were left out\. Nothing of them was saved\./);
+	assert.match(dialog.fields_dict.report.$wrapper.content, /1 product has a problem and was left out\. Nothing of it was saved\./);
 	assert.equal(dialog.secondary.hidden, true);
 	assert.equal(list.refreshes, 1);
+});
+
+test("numbers read with the right form of the word", () => {
+	const one = { saved: false, counts: { products: 1, products_in_order: 1, new_products: 1, items: 1, offers: 1 } };
+	assert.equal(
+		api.summaryText(one),
+		"Ready to import: 1 of 1 product (1 new, 1 item, 1 offer). Nothing has been saved yet."
+	);
+	const many = { saved: true, counts: { products: 5, products_in_order: 2, products_with_problems: 3, new_products: 2, items: 0, offers: 7 } };
+	assert.equal(
+		api.summaryText(many),
+		"Saved: 2 of 5 products (2 new, 0 items, 7 offers). 3 products have problems and were left out. Nothing of them was saved."
+	);
+	assert.match(
+		api.summaryText(Object.assign({}, many, { saved: false })),
+		/3 products have problems and would be left out\. Nothing has been saved yet\./
+	);
+	assert.match(api.reportHtml({ saved: false, counts: {}, products: [{ product_code: "a", product_name: "A", ok: true, lines: [] }] }), />Ready</);
 });
 
 test("a sheet that cannot be started shows its problem and offers no import", () => {

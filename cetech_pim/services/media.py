@@ -337,7 +337,7 @@ def validate_media_asset(doc):
 
 def validate_product_media(doc):
 	if not doc.product_model or not frappe.db.exists("PIM Product Model", doc.product_model):
-		frappe.throw(_("Product Model is required."), frappe.ValidationError)
+		frappe.throw(_("This product does not exist any more. Reload the page."), frappe.ValidationError)
 	if not doc.media_asset or not frappe.db.exists("PIM Media Asset", doc.media_asset):
 		frappe.throw(_("Media Asset is required."), frappe.ValidationError)
 	if not doc.media_role or not frappe.db.exists("PIM Media Role", doc.media_role):
@@ -747,12 +747,17 @@ def add_product_picture(product_model, file, media_role=PRIMARY_IMAGE_ROLE):
 def _checked_picture_file(product_model, file):
 	"""The uploaded file's record, after every check that does not depend on the role."""
 	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
-		frappe.throw(_("Product Model is required."), frappe.ValidationError)
+		frappe.throw(_("This product does not exist any more. Reload the page."), frappe.ValidationError)
 	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
-		frappe.throw(_("You cannot read this product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	for doctype in ("PIM Media Asset", "PIM Product Media"):
 		if not frappe.has_permission(doctype, "create"):
-			frappe.throw(_("You cannot add pictures to products."), frappe.PermissionError)
+			frappe.throw(
+				_("Your login may not add pictures to products. Ask a PIM Manager if it should."),
+				frappe.PermissionError,
+			)
 
 	row = frappe.db.get_value(
 		"File",
@@ -835,10 +840,15 @@ def remove_product_picture(product_media):
 	one, and the product then says so.
 	"""
 	if not product_media or not frappe.db.exists("PIM Product Media", product_media):
-		frappe.throw(_("This picture is no longer on the product."), frappe.ValidationError)
+		frappe.throw(_("This picture is no longer on the product. Reload the page."), frappe.ValidationError)
 	doc = frappe.get_doc("PIM Product Media", product_media)
 	if doc.media_role not in PICTURE_ROLES:
-		frappe.throw(_("Only a main picture or another picture can be removed here."), frappe.ValidationError)
+		frappe.throw(
+			_(
+				"Only a main picture or another picture can be removed here. Other media are switched off on their own Product Media record."
+			),
+			frappe.ValidationError,
+		)
 	if int(doc.enabled or 0):
 		_disable_placement(doc)
 	return {"product_media": doc.name, "product_model": doc.product_model, "media_role": doc.media_role}
@@ -846,7 +856,10 @@ def remove_product_picture(product_media):
 
 def _disable_placement(doc):
 	if not frappe.has_permission("PIM Product Media", "write", doc=doc):
-		frappe.throw(_("You cannot change the pictures of this product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not change the pictures of this product. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
 	doc.enabled = 0
 	doc.save()
 
@@ -859,9 +872,11 @@ def product_pictures(product_model):
 	record it is attached to, which is this product.
 	"""
 	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
-		frappe.throw(_("Product Model is required."), frappe.ValidationError)
+		frappe.throw(_("This product does not exist any more. Reload the page."), frappe.ValidationError)
 	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
-		frappe.throw(_("You cannot read this product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	if not frappe.has_permission("PIM Product Media", "read"):
 		return {"pictures": [], "can_change": False}
 	placements = frappe.get_all(

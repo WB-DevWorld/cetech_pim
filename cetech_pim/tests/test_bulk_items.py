@@ -124,7 +124,7 @@ class TestBulkItems(PIMTestCase):
 			model.name, [{"erp_item": "BI-4-CREAM", "values": {self.batch.name: "2026-11-12"}}]
 		)
 		self.assertEqual(outcome["failed"], 1)
-		self.assertIn("Enter it on the SKU", outcome["rows"][0]["message"])
+		self.assertIn("Enter it on the item's SKU form", outcome["rows"][0]["message"])
 
 	# ---------------------------------------------------------------- creating items
 

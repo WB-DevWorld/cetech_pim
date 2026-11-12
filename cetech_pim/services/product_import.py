@@ -238,7 +238,12 @@ def import_sheet(product_family, file_url):
 def _require_import_rights():
 	for doctype in ("PIM Product Model", "PIM SKU", "PIM Sellable Offer"):
 		if not frappe.has_permission(doctype, "create"):
-			frappe.throw(_("You cannot import products."), frappe.PermissionError)
+			frappe.throw(
+				_(
+					"Your login may not import products. It has to be able to create products, items and offers. Ask a PIM Manager."
+				),
+				frappe.PermissionError,
+			)
 
 
 def _sheet_rows(file_url):
@@ -322,7 +327,7 @@ def _cell(value):
 def _read_lines(rows, layout):
 	rows = [list(row) for row in rows or [] if any(_cell(cell) for cell in row)]
 	if not rows:
-		return [], [_("The sheet is empty.")]
+		return [], [_("The sheet is empty. Fill at least one line under the headings.")]
 	by_label = {_norm(column["label"]): column for column in layout["columns"]}
 	positions, unknown = {}, []
 	for index, heading in enumerate(rows[0]):
@@ -333,7 +338,9 @@ def _read_lines(rows, layout):
 		if not column:
 			unknown.append(heading)
 		elif column["key"] in positions:
-			return [], [_("The heading {0} is in the sheet twice.").format(heading)]
+			return [], [
+				_("The heading {0} is in the sheet twice. Remove one of the two columns.").format(heading)
+			]
 		else:
 			positions[column["key"]] = index
 	problems = []
@@ -344,10 +351,14 @@ def _read_lines(rows, layout):
 			).format(layout["family_name"], ", ".join(unknown))
 		)
 	if "product_name" not in positions:
-		problems.append(_("The sheet has no Product name column."))
+		problems.append(
+			_(
+				"The sheet has no Product name column. Download the sheet for this family and use its headings."
+			)
+		)
 	body = rows[1:]
 	if not body:
-		problems.append(_("The sheet has headings and no lines."))
+		problems.append(_("The sheet has headings and no lines. Add one line for each way an item is sold."))
 	if len(body) > MAX_LINES:
 		problems.append(
 			_("The sheet has {0} lines. Import at most {1} at a time.").format(len(body), MAX_LINES)
@@ -434,17 +445,22 @@ def _one_product(layout, group, number):
 		# One bad line leaves the whole product out, so a product is never half there.
 		frappe.db.rollback(save_point=point)
 		report["new_items"] = report["new_offers"] = 0
-		report["message"] = _("Not saved: correct the lines marked below and import the sheet again.")
+		report["message"] = _("Left out. Correct the lines marked below, then check the sheet again.")
 		for line in report["lines"]:
 			if line["ok"]:
-				line["message"] = _("In order. Waits for the other lines of this product.")
+				line["message"] = _("This line has no problem. It waits for the other lines of this product.")
 	return report
 
 
 def _product(layout, group, report):
 	code, name = group["code"], group["name"]
 	if not code:
-		frappe.throw(_("The first line of the sheet has no Product name."), frappe.ValidationError)
+		frappe.throw(
+			_(
+				"The first line of the sheet has no Product name. Every product needs its name on its first line."
+			),
+			frappe.ValidationError,
+		)
 	first = group["lines"][0]["cells"]
 	existing = frappe.db.get_value(
 		"PIM Product Model", code, ["name", "product_name", "product_family"], as_dict=True
@@ -452,19 +468,25 @@ def _product(layout, group, report):
 	if existing:
 		if existing.product_family != layout["family"]:
 			frappe.throw(
-				_("Product {0} already exists in the family {1}. This sheet is for {2}.").format(
-					code, existing.product_family, layout["family_name"]
-				),
+				_(
+					"Product {0} already exists in the family {1}. This sheet is for {2}. Use the sheet for that family, or give this product another code."
+				).format(code, existing.product_family, layout["family_name"]),
 				frappe.ValidationError,
 			)
 		if not frappe.has_permission("PIM Product Model", "read", doc=existing.name):
-			frappe.throw(_("You cannot read product {0}.").format(code), frappe.PermissionError)
+			frappe.throw(
+				_("Your login may not open product {0}. Ask a PIM Manager if it should.").format(code),
+				frappe.PermissionError,
+			)
 		report["existing"] = True
 		report["product_name"] = existing.product_name
 		report["message"] = _("Already in the PIM. Its own details are left as they are; items are added.")
 		return existing
 	if not name:
-		frappe.throw(_("Product {0} is new and has no Product name.").format(code), frappe.ValidationError)
+		frappe.throw(
+			_("Product {0} is new and has no Product name. Give its name on its first line.").format(code),
+			frappe.ValidationError,
+		)
 
 	model = cstr(first.get("manufacturer_model"))
 	no_model = _norm(model) in NONE_WORDS
@@ -511,7 +533,12 @@ def _category(value):
 			_("More than one category is called {0}. Give its code instead.").format(value),
 			frappe.ValidationError,
 		)
-	frappe.throw(_("There is no category {0}.").format(value), frappe.ValidationError)
+	frappe.throw(
+		_(
+			"There is no category {0}. Give a category's code or its exact name, or leave Category empty."
+		).format(value),
+		frappe.ValidationError,
+	)
 
 
 def _value_rows(layout, lines, kind):
@@ -528,9 +555,9 @@ def _value_rows(layout, lines, kind):
 				continue
 			if value and found != value:
 				frappe.throw(
-					_("Line {0} gives another {1} for the same product: {2}, after {3}.").format(
-						line["line"], column["label"], found, value
-					),
+					_(
+						"Line {0} gives {1} as {2}, but an earlier line of the same product gives {3}. A product has one value: use the same on every line, or leave the other lines empty."
+					).format(line["line"], column["label"], found, value),
 					frappe.ValidationError,
 				)
 			if not value:
@@ -565,7 +592,10 @@ def _typed(column, value, unit=""):
 	number = _number(value, label)
 	if kind == "Integer":
 		if number != int(number):
-			frappe.throw(_("{0}: {1} is not a whole number.").format(label, value), frappe.ValidationError)
+			frappe.throw(
+				_("{0}: {1} is not a whole number. Write a number such as 4.").format(label, value),
+				frappe.ValidationError,
+			)
 		return {"value_integer": int(number)}
 	if kind == "Decimal":
 		return {"value_decimal": number}
@@ -576,7 +606,10 @@ def _number(value, label):
 	try:
 		return float(cstr(value).replace(",", ""))
 	except ValueError:
-		frappe.throw(_("{0}: {1} is not a number.").format(label, value), frappe.ValidationError)
+		frappe.throw(
+			_("{0}: {1} is not a number. Write digits only, such as 4 or 4.5.").format(label, value),
+			frappe.ValidationError,
+		)
 
 
 def _unit(value):
@@ -603,7 +636,9 @@ def _one_line(layout, product, line, skus, report):
 		]
 		if filled:
 			frappe.throw(
-				_("This line fills {0} and has no ERPNext Item.").format(", ".join(filled)),
+				_(
+					"This line fills {0} and has no ERPNext Item. Add the Item's code, or clear those cells."
+				).format(", ".join(filled)),
 				frappe.ValidationError,
 			)
 		out["message"] = _("Product only: no item on this line.")
@@ -639,7 +674,10 @@ def _one_line(layout, product, line, skus, report):
 	if not label:
 		if cells.get("quantity") or cells.get("pack_unit"):
 			frappe.throw(
-				_("This line gives a quantity or pack unit and no Offer name."), frappe.ValidationError
+				_(
+					"This line gives a quantity or pack unit and no Offer name. Add an Offer name, or clear them."
+				),
+				frappe.ValidationError,
 			)
 		return out
 	quantity = _number(cells.get("quantity") or "1", _("Quantity"))

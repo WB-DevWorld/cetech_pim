@@ -289,9 +289,9 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(result["counts"]["products_with_problems"], 1)
 		matt, gloss = result["products"]
 		self.assertFalse(matt["ok"])
-		self.assertIn("Not saved", matt["message"])
+		self.assertIn("Left out", matt["message"])
 		self.assertIn("Purple is not one of the choices (Cream, Grey)", matt["lines"][1]["message"])
-		self.assertIn("Waits for the other lines", matt["lines"][0]["message"])
+		self.assertIn("waits for the other lines", matt["lines"][0]["message"])
 		self.assertFalse(frappe.db.exists("PIM Product Model", "import_matt_paint"))
 		self.assertFalse(frappe.db.exists("PIM SKU", {"erp_item": "PI-4-CREAM"}))
 		self.assertTrue(gloss["ok"])

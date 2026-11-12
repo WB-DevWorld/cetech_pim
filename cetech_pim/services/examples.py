@@ -99,9 +99,9 @@ def load_examples():
 	taken = [name for name in PRODUCTS if frappe.db.exists("PIM Product Model", name)]
 	if taken or frappe.db.exists("PIM Product Family", FAMILY):
 		frappe.throw(
-			_("Records with the example names already exist and were not made by this button: {0}.").format(
-				", ".join(taken or [FAMILY])
-			),
+			_(
+				"Records with the example names already exist and were not made by this button: {0}. Rename or delete them first."
+			).format(", ".join(taken or [FAMILY])),
 			frappe.ValidationError,
 		)
 

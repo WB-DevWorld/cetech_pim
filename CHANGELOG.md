@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### 0.12.1 — in progress on branch `fix/0.12-wording`
+
+Wording only. No change to what the app does, no patch, no contract change.
+
+- A check of all on-screen text added since 0.9.0 against the project's wording principles (`CLAUDE.md`, rule 12). About thirty messages changed.
+- Numbers now agree with their words: "1 item added", "1 was already there", "1 product has a problem and was left out" (before: "1 items added", "1 were already there", "1 with problems were left out. Nothing of them was saved").
+- Messages that only said what was wrong now also say what to do: an empty sheet, a missing or repeated heading, a line without an Item or an Offer name, a value that is not a number, an unknown category or unit, a picture that is no longer there.
+- "Your login may not ... Ask a PIM Manager if it should." in place of "You cannot ...".
+- In the import report, "Ready to import" and "Ready" in place of "In order"; "Left out. Correct the lines marked below, then check the sheet again." in place of "Not saved: ...".
+- "the item's SKU form" where a message said only "the SKU", to match the staff guide's word list.
+- `dev/wording/list_new_text.py` lists the text added between two versions, for the same check before each release.
+
 ## 0.12.0 — 2026-11-12
 
 Upgrading from 0.11.0: `bench migrate` creates one new record type (PIM Example Record) and the counter for example codes. No patch, no contract change, nothing prepared again.
