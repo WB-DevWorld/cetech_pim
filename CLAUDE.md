@@ -638,4 +638,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
 - 2026-11-12 (Claude Code on the laptop, night): Frank said "Deployed, go on". `pim.cetechbpa.com` runs 0.12.1; see "0.12.1 release". The example products are still loaded there, as he left them.
   - Open with Frank: pushing the record commits on `main`; whether to extend the wording check to text from before 0.9.0 and to the staff guide; D15, D16.
   - Local commit on `main`, not pushed.
-
+  - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The tag `v0.12.1` stays on the release commit; what came after it is records and one practice-site script, with no change to the app.
