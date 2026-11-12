@@ -11,6 +11,7 @@ The site runs on 49.12.212.170 as the Dokploy compose `cetecherpnext-erpfrontend
 | `rehearse_migrate_on_copy.sh` | On the server, for any later version: restore a backup into a throwaway site on its own network, count the records, migrate with the new image, count again, run `check_after_migrate.py`, remove everything | No |
 | `upgrade_site.sh` | After the owner's Deploy: checks that the containers hold the version named, backs up, migrates, compares the record counts before and after, runs `check_after_migrate.py` | Yes |
 | `nightly_backup.sh` | The nightly backup for decision D15, to be started by cron on the server. Written and not installed (see `CLAUDE.md`, D15) | Yes, once installed |
+| `try_examples_on_copy.py` | Used by `rehearse_migrate_on_copy.sh ... examples`: on the throwaway copy, loads the example products and removes them, and says whether everything is as before. Refuses the real site | No |
 | `rehearse_three_logins_on_copy.sh` | The same throwaway copy, then one product from nothing to a store plan as the three pilot logins | No |
 | `check_after_upgrade.py` | The checks used for the first upgrade, 0.8.2 to 0.9.0, on a site with no PIM data. Reads only | No |
 | `check_after_migrate.py` | Checks after any later `bench migrate` on a site in use. Reads only. With `counts` it prints one line of record counts, to take before and after | No |

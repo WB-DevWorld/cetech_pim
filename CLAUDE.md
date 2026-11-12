@@ -327,6 +327,16 @@ Evidence: `../Claude outputs/after_pilot_0.12_2026-11-12/`.
 - After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.11.0 /root/cetech-pim-image-0.10.0/checks` (backup, migrate, counts, checks).
 - Seen on the way: the server holds six backups from today although the limit is three; the hourly clean-up has not removed any yet. Left alone.
 
+## 0.12.0 release (12 Nov)
+
+- Released on Frank's "Yes, release 0.12.0": `main` on both remotes is at the release commit `317f695`, tag `v0.12.0` on both. Pull request 12 shows as merged. The GitHub check passed on that commit; on the laptop the same commit ran 350 Python tests (287 + 63) and 104 JS tests, Ruff clean, `test_safety_boundary.py` unchanged.
+- Image, built and published by GitHub from the tag (run 43276254847): `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.12.0-on-0557b4dd`, digest `sha256:586f695d565ec151dfe631f67330fbc3819ae88f84f9cb0feef82a8e4cb3cdc8`. Downloaded onto the server with Dokploy's sign-in and checked there: 0.12.0 on record, the other eleven apps and the Python environment file-for-file as in the base.
+- Backup before anything: `20261112_180621`, on the server and copied to the laptop (`..._before_0.12.0`, same checksum).
+- Rehearsal on a throwaway copy made from that backup: `bench migrate` 48 seconds, exit 0; record counts the same before and after; all checks passed. Then, on the copy only, the example products: the four example Items came in through Data Import (70 to 74 Items), one call loaded two products, four items with codes CT-990001 to CT-990004, five offers and the example family (27 records written down), one call removed all 27, and everything was as before the load with the real code counter unchanged. So the examples work next to the other eleven apps. Nothing named `pimrehearse` is left.
+- `pim.cetechbpa.com` itself still runs 0.11.0. The only change made there for 0.12.0 so far is the backup. The four example Items are not in its ERPNext.
+- For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:586f695d565ec151dfe631f67330fbc3819ae88f84f9cb0feef82a8e4cb3cdc8`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:394fc003c15513449750867d860d2782a7ddfb7f1f7fb0fbf8b2b09eff5e02c9` (0.11.0) and restore the backup.
+- After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.12.0 /root/cetech-pim-image-0.12.0/checks`. Loading the four example Items into the site's ERPNext is a separate change and needs his word of its own; after it a Manager can load the example products from the screen.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -575,4 +585,9 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The tag `v0.11.0` stays on the release commit; what came after it is records only.
 - 2026-11-12 (Claude Code on the laptop, night): the GitHub check on `main` after the records push passed. Frank asked for an import demo that can be removed; shown the two readings, he chose "Example products too". Built on `feat/0.12-examples`: see "Example products". Pushed to both remotes with a draft pull request, without asking, as D19 allows. Nothing changed on the practice site.
   - Next: the GitHub check; Frank's word to release 0.12.0 and, on the practice site, to load the four example Items and deploy.
+- 2026-11-12 (Claude Code on the laptop, night): Frank said "Yes, release 0.12.0". Released and rehearsed; see "0.12.0 release". The practice site still runs 0.11.0.
+  - `dev/practice_site/rehearse_migrate_on_copy.sh` can now also try the example products on the copy (`examples`), with `try_examples_on_copy.py`.
+  - A first try at changing that script from a shell here-document failed on an escaped line and changed nothing; done from a script file instead.
+  - Next: Frank's Deploy; then the upgrade; then, on his word, the example Items.
+  - Local commit on `main`, made after the release push, not pushed.
 

@@ -1,11 +1,14 @@
 #!/bin/bash
 # Rehearse a migrate of pim.cetechbpa.com to a new image on a throwaway copy of the site.
 #
-#   bash -s <image> <backup stamp> <checks folder> < rehearse_migrate_on_copy.sh    (on the server, as root)
+#   bash -s <image> <backup stamp> <checks folder> [examples] < rehearse_migrate_on_copy.sh    (on the server, as root)
 #
 #   <image>         the new suite image, by tag or digest
 #   <backup stamp>  the date part of a backup in the site's private/backups, e.g. 20261112_134603
 #   <checks folder> a folder on the server that holds check_after_migrate.py
+#   examples        also, on the copy only: load the four example Items with Data Import, load the
+#                   example products and remove them again (0.12 and later). The checks folder
+#                   must then also hold try_examples_on_copy.py
 #
 # Everything made here is named pimrehearse-*, has no published port, sits on its own network,
 # and is removed at the end, also when a step fails. The live stack is only read: its sites
@@ -17,6 +20,7 @@ STAMP="${2:?backup stamp}"
 LIVE_SITES=cetecherpnext-erpfrontend-q1zikz_suite-sites
 BACKUP="/livesites/pim.cetechbpa.com/private/backups/${STAMP}-pim_cetechbpa_com-database.sql.gz"
 CHECKS="${3:?checks folder}"
+EXAMPLES="${4:-}"
 DBP="$(openssl rand -hex 16)"
 ADM="$(openssl rand -hex 16)"
 
@@ -42,7 +46,7 @@ done
 docker run --rm --name pimrehearse-bench --network pimrehearse-net \
 	-v pimrehearse-sites:/home/frappe/frappe-bench/sites \
 	-v "$LIVE_SITES":/livesites:ro -v "$CHECKS":/checks:ro \
-	-e DBP="$DBP" -e ADM="$ADM" -e BACKUP="$BACKUP" \
+	-e DBP="$DBP" -e ADM="$ADM" -e BACKUP="$BACKUP" -e EXAMPLES="$EXAMPLES" \
 	--entrypoint bash "$NEW" -c '
 set -uo pipefail
 cd /home/frappe/frappe-bench
@@ -68,5 +72,11 @@ bench --site rehearse.local list-apps 2>/dev/null | grep cetech_pim
 (cd sites && ../env/bin/python /checks/check_after_migrate.py rehearse.local counts 2>/dev/null | tail -1 > /tmp/after.json; cat /tmp/after.json)
 if cmp -s /tmp/before.json /tmp/after.json; then echo "record counts: the same before and after"; else echo "record counts: DIFFERENT before and after"; fi
 (cd sites && ../env/bin/python /checks/check_after_migrate.py rehearse.local 2>&1 | quiet)
+if [ "$EXAMPLES" = "examples" ]; then
+	echo "== example products, on the copy only"
+	(cd sites && ../env/bin/python /checks/try_examples_on_copy.py rehearse.local items-file /tmp/pim_example_items.csv 2>&1 | quiet)
+	bench --site rehearse.local data-import --file /tmp/pim_example_items.csv --doctype Item --type insert --mute-emails 2>&1 | quiet | tail -1
+	(cd sites && ../env/bin/python /checks/try_examples_on_copy.py rehearse.local 2>&1 | quiet)
+fi
 '
 echo "== bench container exit code: $?"
