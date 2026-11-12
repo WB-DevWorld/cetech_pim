@@ -441,3 +441,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Docker Desktop on the laptop had stopped by itself again and was started; the stack and its data were intact.
   - Two safety checks on the assistant's side stopped commands: the fast-forward of `main`, and a command that would have deleted two leftover screenshots. Neither was worked around.
   - Next: Frank's word on the merge and on D13 to D17; item 16; then 0.10 to the practice site on his go-ahead.
+  - Frank said "Yes, push and go on". The branch `feat/0.10-after-pilot` went to both remotes with this line. No GitHub check runs on it yet: checks run on pull requests and on `main`, and this branch has no pull request. `main` is still at 0.8.2 on both remotes (item 10).
