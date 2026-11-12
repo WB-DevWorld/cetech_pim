@@ -36,6 +36,15 @@ Use the menu on the left, under Daily.
 
 The panel at the top of the product tells you what is still missing. You can only submit when it says the product is ready.
 
+## Editor: many products from one sheet
+
+In the Product Model list, the menu (three dots, top right) has **Import products from a sheet**.
+
+1. Choose the family and press **Download the sheet for this family**. Open it in Excel.
+2. Fill one line for each way an item is sold: the product's name on its first line, the ERPNext Item, what the item differs by (size, colour), and the offer (name, quantity, pack unit). The dialog lists what each column accepts.
+3. Save, upload the sheet in the dialog, and press **Check the sheet**. Nothing is saved by a check. It lists what would be created and every line with a mistake.
+4. When the report is as you want it, press **Import**. Products come in as drafts, ready for pictures, text and review. A product with a mistake on any line is left out whole; correct the sheet and import it again. What is already there is not added twice.
+
 ## Reviewer: check and pass it on
 
 Home shows how many products and listings are ready for review. Click a number to open the list. Open each record and read it as a customer would. Then use **Actions > Mark Reviewed**, or **Actions > Request Changes** to send it back to the Editor with the reason.
@@ -48,6 +57,15 @@ Home shows how many products and listings are ready for review. Click a number t
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero.
 
 Nothing is sent anywhere by any of these steps.
+
+## A second language
+
+Product text can be held in more than one language. This is ready to use; nothing new has to be switched on.
+
+- **Editor:** on the product, under Content, add a second **Localized Content** and choose the language. Title, descriptions and benefits are written again in that language.
+- **Editor:** a listing is in one language. **Items > Add listings for all offers** asks for the language; a listing in French takes the French text. English text is never used in its place: a French listing without French text says what is missing.
+- **Manager:** to make a language compulsory for every product, add it in **PIM Settings > Required Locales**. Every product without text in it then shows as incomplete.
+- Not translated yet: the names of specifications and their choices (Colour: Cream), units and offer names. They read the same in every language.
 
 ## When something stops you
 

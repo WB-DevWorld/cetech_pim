@@ -6,7 +6,7 @@ The catalogue foundation stores attribute definitions, product families, product
 
 ## Status
 
-`main` is version 0.8.2. The practice site runs 0.8.2 (checked on 11 November 2026). Branch `pilot/0.9` carries the pilot work towards 0.9.0 and is not released; `CHANGELOG.md` lists what it has changed so far, and `CLAUDE.md` holds the pilot plan, decisions, and progress log. Sections below describe `pilot/0.9` where they say so, and 0.8.2 otherwise.
+`main` is version 0.10.0, released on 12 November 2026 (tag `v0.10.0`). The practice site `pim.cetechbpa.com` runs 0.10.0 (checked that day). Work after it is on branch `feat/0.11-after-pilot` and is listed under Unreleased in `CHANGELOG.md`. `docs/DELIVERY.md` describes how a change gets from a branch to the practice site and what to read if the work has paused. `CLAUDE.md` holds the rules, the decisions and a dated progress log. Sections below that say `pilot/0.9` describe what came in with 0.9.0.
 
 ## Architecture boundary
 
@@ -387,7 +387,7 @@ PIM reads those rows. Ordinary offer create, edit, enable, and disable do not wr
 
 `quantity` is a decimal count of the stock UOM. `0.5` yard is valid when Yard has `must_be_whole_number` clear. Piece with that flag set cannot be offered as `0.5`, because ERPNext treats the stock unit as indivisible. PIM reads the flag and does not change the UOM master. When `erp_uom` is set, that quantity must equal the Item's conversion factor for that UOM. A mismatch is rejected. When `erp_uom` is empty, `offer_mapping` is `PIM Package`: the package is catalogue metadata and does not pretend ERPNext can sell that unit operationally. `base_uom` and `item_code` are overwritten from the Item.
 
-Enabled offers may share a quantity when they are PIM packages with different labels. Two enabled offers cannot claim the same ERP UOM on the same SKU. Disabled offers do not collide. On `pilot/0.9` two offers that are the same pack of the same item also have the same Store SKU, and a store plan refuses them together; see Packs below.
+Two enabled offers cannot claim the same ERP UOM on the same SKU. Disabled offers do not collide. Up to 0.10 enabled offers could be the same pack of the same item under different labels; they then had the same Store SKU and a store plan refused them together. From 0.11 the second such offer is refused when it is created, enabled or changed into that pack, and the message names the first; see Packs below.
 
 `minimum_quantity` and `multiple_of` are optional counts of the offer itself. Zero means unset. They are not price breaks.
 
@@ -456,6 +456,12 @@ Staff enter products. The records a product needs before that are loaded once fr
 - `create_listings(product_model, sales_surface, locale, audiences)` inserts a PIM Listing for every enabled offer of the product's enabled SKUs that has none for that surface and locale. Without audiences it uses the surface's own. Listings start in Draft.
 - The one-unit offer's code is the product code and the item's PIM code, for example `bronze_wood_screw_4x70-ct-000007`.
 - The table is not stricter than the SKU form: an item saved with a required variant value still empty is accepted, and the product reports it as incomplete.
+
+## Importing products from a sheet (0.11)
+
+The Product Model list has a menu entry, Import products from a sheet, for anyone who may create products, SKUs and offers. One sheet holds the products of one family. `cetech_pim.services.product_import.import_template` gives the column headings for a family: the product's name and classification, the family's specifications, ERPNext Item, the family's variant dimensions, and offer name, quantity and pack unit. One line is one way of selling one item. `check_sheet` runs the whole import inside a savepoint and rolls it back, so its report is what an import would do and no PIM code is used up. `import_sheet` saves each product whose lines are all in order, as a draft under the caller's own permissions, and rolls back each product with a problem as a whole. A sheet is a CSV or `.xlsx` file uploaded by the caller, at most 150 lines. Importing the same sheet again adds nothing. It reads no price and writes no Item.
+
+Pictures (0.11): the product page lists the product's pictures (`media.product_pictures`), and `media.replace_main_picture` and `media.remove_product_picture` change them in one step by disabling the old placement.
 
 ## Building the suite image (0.10)
 
