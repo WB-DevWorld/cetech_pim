@@ -296,6 +296,18 @@ Known and left:
 - A check reports "already linked to PIM SKU PIM-SKU-000NN" for an Item used twice in one sheet; that number is the one the first line would get.
 - Laptop data: `pilot.localhost` gas hose has a replaced main picture and a removed second picture; `rehearsal.localhost` holds the imported boots (CT-000016 to CT-000021).
 
+## 0.11.0 release (12 Nov)
+
+- Released on Frank's "Yes, release 0.11.0": `main` on both remotes is at the release commit `10cfbf2`, tag `v0.11.0` on both. Pull request 11 shows as merged. The GitHub check passed on that commit; on the laptop the same commit ran 343 Python tests (280 + 63) and 100 JS tests, Ruff clean, `test_safety_boundary.py` unchanged.
+- Image, built and published by GitHub when the tag arrived (workflow `Suite image`, run 43261694956, its first run from a tag, three minutes): `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.11.0-on-0557b4dd`, digest `sha256:394fc003c15513449750867d860d2782a7ddfb7f1f7fb0fbf8b2b09eff5e02c9`. Base as before, `0557b4dd...`, read from `dev/image/BASE_IMAGE`. This is the first release where nothing was built by hand.
+- The image was downloaded onto the server with the sign-in Dokploy already has, and checked there in a container with no network: version 0.11.0 on record, and every file of the other eleven apps and of the Python environment has the same path and size as in the base (the same two checksums as for 0.9.0 and 0.10.0).
+- Backup before anything: `20261112_164332`, on the server and copied to the laptop (`..._before_0.11.0`, same checksum).
+- Rehearsal on a throwaway copy made from that backup, with the published image: `bench migrate` took 31 seconds, exit 0; record counts the same before and after; `check_after_migrate.py`: all checks passed. Nothing named `pimrehearse` is left. Also tried on the laptop site that holds the walk data (`pilot.localhost`): migrate exit 0, counts unchanged.
+- `pim.cetechbpa.com` itself still runs 0.10.0. The only change made there for 0.11.0 so far is the backup.
+- For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:394fc003c15513449750867d860d2782a7ddfb7f1f7fb0fbf8b2b09eff5e02c9`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.10.0-on-0557b4dd` (the copy on the server) and restore the backup.
+- After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.11.0 /root/cetech-pim-image-0.10.0/checks` (backup, migrate, counts, checks).
+- Seen on the way: the server holds six backups from today although the limit is three; the hourly clean-up has not removed any yet. Left alone.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -530,3 +542,10 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - D17 tried at once: the workflow `Suite image` on `WB-DevWorld/cetech_pim`, started by hand for `v0.10.0` on base `0557b4dd`, run 43257863924. Every step passed, 16:22 to 16:25 UTC. Published digest `sha256:153986d3b587...` under the tag `pim-0.10.0-on-0557b4dd`. This is the version of the workflow that is on `main`; the version that also runs on a tag is on the 0.11 branch.
   - Not checked: that the server's download sign-in can read the new digest. Right after the run the server stopped accepting SSH from the laptop (port 22 times out, twice, about 16:30 UTC) while the site itself answers. Cause not known; many connections were made from the laptop today, so a block on the server's side is possible. Not retried further. Nothing on the server was being changed at the time.
   - Next: the check on pull request 11; Frank's word to merge and release 0.11.0. For the rehearsal and the upgrade the SSH access has to work again.
+- 2026-11-12 (Claude Code on the laptop, night): Frank said "Yes, release 0.11.0". 0.11.0 is released and ready for the practice site, which still runs 0.10.0. Details in "0.11.0 release".
+  - SSH from the laptop to the server did not work for about twenty minutes. The laptop had lost its connection and come back on a phone hotspot; from there the server's port 22 did not answer while other hosts' did. Back on the Wi-Fi it worked at once. So the server lets SSH in from the Wi-Fi's address and not from the hotspot's; why (an address list or a block) was not looked into. Nothing was changed on the server for it. A first reading of mine, that outgoing SSH was blocked everywhere, was wrong: the test had printed nothing for either host.
+  - While SSH was out: version, suite, GitHub check, merge, tag and the image build went ahead, since none needs the server.
+  - To wait for the check on the release commit and for the image build, one bounded `gh run watch` each was used.
+  - Next: Frank sets the image in Dokploy and presses Deploy, then says so; then `upgrade_site.sh`.
+  - This entry is a local commit on `main`, made after the release push.
+
