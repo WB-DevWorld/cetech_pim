@@ -105,7 +105,7 @@
    "options": "Language",
    "reqd": 1,
    "in_standard_filter": 1,
-   "description": "Content locale for this listing. It is not the Desk language, not the audience, and not the sales surface."
+   "description": "The language of this listing's text. It is not the language of your own screen, not the audience, and not the sales surface."
   },
   {
    "fieldname": "enabled",
@@ -125,7 +125,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "no_copy": 1,
-   "description": "Human listing review. Product approval does not approve the listing."
+   "description": "The review stage of this listing. Approving the product does not approve the listing."
   },
   {
    "fieldname": "approval_current",
@@ -249,7 +249,7 @@
    "read_only": 1,
    "in_standard_filter": 1,
    "search_index": 1,
-   "description": "Cache copied from the offer's SKU. Not an independent relationship and not a Link.",
+   "description": "Copied from the offer's item. It cannot be changed here.",
    "in_global_search": 1
   },
   {
@@ -287,7 +287,7 @@
    "hidden": 1,
    "no_copy": 1,
    "length": 450,
-   "description": "offer|surface|locale. The database rejects a second listing with the same identity."
+   "description": "The offer, sales surface and language together, filled by the PIM. Two listings cannot have the same three."
   },
   {
    "fieldname": "readiness_section",

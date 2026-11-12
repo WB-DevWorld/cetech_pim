@@ -12,7 +12,9 @@ LIFECYCLE_STATUSES = ("Draft", "Active", "Discontinued", "Archived")
 def validate_product_model(doc):
 	if not doc.product_model_code or not CODE_PATTERN.match(doc.product_model_code):
 		frappe.throw(
-			_("Product Model Code must be a stable lowercase identifier such as gsb_18v_50."),
+			_(
+				"Product Model Code must be small letters, digits and underscores, starting with a letter, such as gsb_18v_50."
+			),
 			frappe.ValidationError,
 		)
 	if doc.lifecycle_status not in LIFECYCLE_STATUSES:

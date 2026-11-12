@@ -217,7 +217,9 @@ def inactive_field_is_blank(fieldname, value):
 def _validate_code(code, label):
 	if not code or not CODE_PATTERN.match(code):
 		frappe.throw(
-			_("{0} must be a stable lowercase identifier such as voltage or flow_rate.").format(label),
+			_(
+				"{0} must be small letters, digits and underscores, starting with a letter, such as voltage or flow_rate."
+			).format(label),
 			frappe.ValidationError,
 		)
 
@@ -225,7 +227,7 @@ def _validate_code(code, label):
 def _validate_option_code(code):
 	if not code or not OPTION_CODE_PATTERN.match(code):
 		frappe.throw(
-			_("Option Code must be a stable lowercase identifier such as red or 18v."),
+			_("Option Code must be small letters, digits and underscores, such as red or 18v."),
 			frappe.ValidationError,
 		)
 

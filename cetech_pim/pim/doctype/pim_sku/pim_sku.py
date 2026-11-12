@@ -36,7 +36,9 @@ class PIMSKU(Document):
 				# Frappe has already queued "Active Item Key must be unique"; staff should see one message.
 				frappe.clear_last_message()
 				frappe.throw(
-					_("ERPNext Item {0} is already linked to an active PIM SKU.").format(self.erp_item),
+					_(
+						"ERPNext Item {0} is already linked to an active PIM SKU. Use that item, or choose another ERPNext Item."
+					).format(self.erp_item),
 					frappe.ValidationError,
 				)
 			if "sku_code" in text:

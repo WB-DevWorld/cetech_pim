@@ -47,7 +47,9 @@ def validate_offer(doc):
 def _validate_code(doc):
 	if not doc.offer_code or not OFFER_CODE_PATTERN.match(doc.offer_code):
 		frappe.throw(
-			_("Offer Code must be a stable identifier such as MASK-2-ROLL-5."),
+			_(
+				"Offer Code must be letters, digits, hyphens and underscores, starting with a letter, such as MASK-2-ROLL-5."
+			),
 			frappe.ValidationError,
 		)
 	existing = frappe.db.get_value("PIM Sellable Offer", {"offer_code": doc.offer_code}, "name")
@@ -161,7 +163,7 @@ def _apply_uom_mapping(doc, item):
 		frappe.throw(
 			_(
 				"ERPNext Item {0} converts 1 {1} to {2} {3}, not {4}. "
-				"The offer cannot claim a different operational conversion."
+				"Use that quantity, or leave ERP UOM empty."
 			).format(item.item_code, doc.erp_uom, factor, item.stock_uom, doc.quantity),
 			frappe.ValidationError,
 		)
@@ -184,9 +186,9 @@ def _reject_duplicate_active_mapping(doc):
 	)
 	if existing and existing != doc.name:
 		frappe.throw(
-			_("Enabled offer {0} already maps SKU {1} to ERP UOM {2}.").format(
-				existing, doc.sku, doc.erp_uom
-			),
+			_(
+				"Enabled offer {0} already maps SKU {1} to ERP UOM {2}. Use that offer, or leave ERP UOM empty on this one."
+			).format(existing, doc.sku, doc.erp_uom),
 			frappe.ValidationError,
 		)
 
@@ -276,7 +278,10 @@ def _decimal_or_none(value):
 	try:
 		return Decimal(str(value))
 	except (InvalidOperation, ValueError):
-		frappe.throw(_("Quantity {0} is not a decimal number.").format(value), frappe.ValidationError)
+		frappe.throw(
+			_("Quantity {0} is not a number. Write digits only, such as 5 or 0.5.").format(value),
+			frappe.ValidationError,
+		)
 
 
 def _same_quantity(left, right):

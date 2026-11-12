@@ -60,7 +60,7 @@ def build_woocommerce_plan(spec):
 	warnings = []
 	payloads = [row.get("payload") or {} for row in snapshots]
 	if topology == "Unconfigured":
-		reasons.append("WooCommerce topology is unconfigured.")
+		reasons.append("This profile is not set up yet. Choose Simple or Variable.")
 	elif topology == "Simple" and len(snapshots) != 1:
 		reasons.append("Simple topology needs exactly one participating listing.")
 	elif topology == "Variable" and len(snapshots) < 2:
@@ -71,9 +71,9 @@ def build_woocommerce_plan(spec):
 		reasons.append("WooCommerce topology is not Simple or Variable.")
 	missing = [row for row in snapshots if not row.get("current") or not row.get("payload")]
 	if missing and topology in {"Simple", "Variable"}:
-		reasons.append("Every participating listing needs a current publication snapshot.")
+		reasons.append("Every listing on this profile has to be prepared, and prepared again after a change.")
 	if payloads and _targets_differ(payloads):
-		reasons.append("Participating snapshots do not share one target.")
+		reasons.append("The prepared listings do not all belong to the same store.")
 	transformable = not reasons
 	documents = _documents(spec, payloads, topology, warnings) if transformable else _empty_documents()
 	blocking = list(documents["blocking"])

@@ -186,7 +186,7 @@ class TestWooCommerceProvider(PIMTestCase):
 		gapped = preflight_woocommerce_plan(gap.name)
 		self.assertFalse(gapped["transformable"])
 		self.assertIn(
-			"current publication snapshot",
+			"has to be prepared",
 			" ".join(row["message"] for row in gapped["blocking_dependencies"]),
 		)
 		self._act(frappe.get_doc("PIM Product Model", built["model"].name), "Reopen", built["manager"].name)

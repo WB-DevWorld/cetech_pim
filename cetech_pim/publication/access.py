@@ -26,7 +26,9 @@ def read_authorized(doctype, name):
 	if not row:
 		return None
 	if not _metadata_readable(doctype, row):
-		frappe.throw(_("You cannot read this record."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this record. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	return frappe.get_doc(doctype, row.name)
 
 

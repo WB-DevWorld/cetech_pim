@@ -49,7 +49,9 @@ def validate_offer_logistics(doc):
 	)
 	_apply_gross_weight(doc)
 	if doc.fulfillment_class not in FULFILLMENT_CLASSES:
-		frappe.throw(_("Fulfillment Class is not a known static class."), frappe.ValidationError)
+		frappe.throw(
+			_("Fulfilment Class is not one of the choices. Pick one from the list."), frappe.ValidationError
+		)
 	notes = (doc.special_handling_notes or "").strip()
 	if int(doc.special_handling or 0) and not notes:
 		frappe.throw(

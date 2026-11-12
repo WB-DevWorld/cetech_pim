@@ -58,12 +58,18 @@ def evaluate_woocommerce_plan_currentness(capture_name):
 		return {"current": False, "reasons": ["missing_capture"]}
 	user = frappe.session.user
 	if user != "Administrator" and not frappe.has_permission(DOCTYPE, "read", user=user):
-		frappe.throw(_("You cannot read this WooCommerce plan capture."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this WooCommerce plan capture. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
 	block = _source_block(user, _source_names_for_parent(capture_name))
 	if block:
 		return {"current": False, "reasons": [block]}
 	if not frappe.has_permission(DOCTYPE, "read", doc=capture_name):
-		frappe.throw(_("You cannot read this WooCommerce plan capture."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this WooCommerce plan capture. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
 	doc = frappe.get_doc(DOCTYPE, capture_name)
 	try:
 		collected = collect_woocommerce_specification(doc.woocommerce_profile)
@@ -402,7 +408,9 @@ def _reject_secret_target(manifest):
 	base_url = ((manifest.get("target") or {}).get("instance") or {}).get("base_url")
 	if _unsafe_target_url(base_url):
 		frappe.throw(
-			_("Target URL is not a canonical credential-free value and was not captured."),
+			_(
+				"The store's address is not usable: it has to be a plain http or https address with no user name or password in it. Nothing was captured."
+			),
 			frappe.ValidationError,
 		)
 

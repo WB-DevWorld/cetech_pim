@@ -358,7 +358,7 @@ test("check currentness uses only the accepted method and clears a positive resu
 		message: { current: false, reasons: ["plan_changed", "<script>alert(1)</script>"] },
 	});
 	assert.equal(statusText(view), review.STATUS.needs_capture);
-	assert.equal(reasonText(view).includes("provider plan no longer matches"), true);
+	assert.equal(reasonText(view).includes("store plan would now be different"), true);
 	assert.equal(reasonText(view).includes("Another difference was reported."), true);
 	view.check();
 	services.calls[4].callback({ message: { current: true, reasons: [] } });
@@ -372,11 +372,11 @@ test("check currentness uses only the accepted method and clears a positive resu
 	view.check();
 	services.calls[6].callback({ message: { current: false, reasons: ["missing_capture", "plan_changed"] } });
 	assert.equal(statusText(view), review.STATUS.unable);
-	assert.equal(reasonText(view).includes("provider plan no longer matches"), false);
+	assert.equal(reasonText(view).includes("store plan would now be different"), false);
 	view.check();
 	services.calls[7].callback({ message: { current: false, reasons: ["material_input_changed"] } });
 	assert.equal(statusText(view), review.STATUS.needs_capture);
-	assert.equal(reasonText(view).includes("material inputs no longer match"), true);
+	assert.equal(reasonText(view).includes("What the plan is made from has changed"), true);
 	assert.equal(tags(view.element).includes("SCRIPT"), false);
 	assert.equal(services.calls.every(function (call) { return call.method === review.CURRENTNESS_METHOD; }), true);
 	assert.equal(services.requests.length, 0);

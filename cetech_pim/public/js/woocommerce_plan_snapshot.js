@@ -35,10 +35,10 @@
 		target_disabled: "The publication target is disabled.",
 		snapshot_missing: "A source snapshot is missing.",
 		snapshot_ineligible: "A source snapshot is no longer eligible.",
-		plan_changed: "The provider plan no longer matches this capture.",
-		material_input_changed: "The material inputs no longer match this capture.",
+		plan_changed: "The store plan would now be different from this capture.",
+		material_input_changed: "What the plan is made from has changed since this capture.",
 		locale_changed: "The locale no longer matches this capture.",
-		topology_changed: "The topology no longer matches this capture.",
+		topology_changed: "Simple or Variable was changed after this capture.",
 		listing_participation_changed: "The participating listings no longer match this capture.",
 		profile_changed: "The product on the profile no longer matches this capture.",
 		snapshot_changed: "A source snapshot changed after capture.",
@@ -51,9 +51,9 @@
 		target_environment_changed: "The target environment changed after capture.",
 		target_mode_changed: "The target outbound mode changed after capture.",
 		target_audience_changed: "The target audience changed after capture.",
-		target_uom_gate_changed: "The target unit-of-measure gate changed after capture.",
-		target_transactional_changed: "The target transactional flag changed after capture.",
-		profile_not_transformable: "The profile can no longer be transformed into a plan.",
+		target_uom_gate_changed: "The sales surface's rule about ERPNext units changed after capture.",
+		target_transactional_changed: "Whether sales can be made on the sales surface changed after capture.",
+		profile_not_transformable: "A store plan can no longer be made from this profile.",
 	};
 
 	function mount(frm, services) {
@@ -307,7 +307,7 @@
 		);
 		section.appendChild(
 			el(documentRef, "p", {
-				text: "Hashes, source references, and the exact stored JSON remain in Technical capture.",
+				text: "The exact stored details remain under Technical capture.",
 			})
 		);
 		const status = el(documentRef, "p", {

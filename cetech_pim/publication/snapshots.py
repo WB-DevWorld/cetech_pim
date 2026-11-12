@@ -213,7 +213,10 @@ def _authorized_snapshot(name):
 
 	row = snapshot_permission_row(name)
 	if not row or not snapshot_metadata_readable(row):
-		frappe.throw(_("You cannot read this publication snapshot."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this publication snapshot. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
 	return frappe.get_doc("PIM Publication Snapshot", row.name)
 
 

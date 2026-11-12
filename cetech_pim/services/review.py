@@ -330,7 +330,7 @@ def evaluate_publication_eligibility(listing_name):
 	)
 	reasons = []
 	if not product_ready:
-		reasons.append(_("Product base catalogue readiness is not Ready."))
+		reasons.append(_("The product is not ready yet. Open it and clear its blocking findings."))
 	if not product_current:
 		reasons.append(_("Product approval is missing or stale."))
 	if not readiness.ready:
@@ -540,7 +540,7 @@ def _reject_locked_edit(previous):
 		)
 	if not _can_enrich():
 		frappe.throw(
-			_("Only a PIM Editor or PIM Manager can change enrichment data."),
+			_("Only a PIM Editor or PIM Manager can change these details."),
 			frappe.ValidationError,
 		)
 

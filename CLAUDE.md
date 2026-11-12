@@ -639,3 +639,10 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Open with Frank: pushing the record commits on `main`; whether to extend the wording check to text from before 0.9.0 and to the staff guide; D15, D16.
   - Local commit on `main`, not pushed.
   - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The tag `v0.12.1` stays on the release commit; what came after it is records and one practice-site script, with no change to the app.
+- 2026-11-12 (Claude Code on the laptop, night): Frank said "I want the wording check extended to the older text and the guide." Done on branch `fix/0.12-wording-older`; pushed to both remotes with a draft pull request, as D19 allows. Not released, not on the practice site.
+  - Listed all on-screen text in the app (973 pieces), took away what was checked the day's earlier pass, and read the remaining 654 sentences and 162 short labels against rule 12. 85 places changed; the changelog lists the kinds.
+  - Staff guide read in full: "sales channel" in the word list against "sales surface" everywhere else; the Topology box; a line for "Your login may not ...". Three places changed.
+  - Left on purpose, and why: descriptions of the record types themselves (shown to developers, not staff); the sentences about review state, approval and local preparation, which earlier acceptance reviews asked to be exact; "X is required." where X is the field's own label; "Localized" inside record names, which cannot be reworded without renaming records.
+  - Found on the way: Frappe brings a changed line under a field to an existing site on `bench migrate` without a date change in the file (read back from the database on the laptop test site). Workspaces still need the date, as found on 11 Nov.
+  - Ran: 350 Python tests (287 + 63), 105 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. Four tests that quoted old sentences were changed with them. Not looked at in a browser.
+

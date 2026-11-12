@@ -38,10 +38,14 @@ def validate_woocommerce_profile(doc):
 		_assert_listing_matches(doc, row.listing)
 		listings.append(row.listing)
 	if doc.topology == "Simple" and len(listings) != 1:
-		frappe.throw(_("Simple topology needs exactly one participating listing."), frappe.ValidationError)
+		frappe.throw(
+			_("A Simple product has exactly one listing. Remove the others, or choose Variable."),
+			frappe.ValidationError,
+		)
 	if doc.topology == "Variable" and len(listings) < 2:
 		frappe.throw(
-			_("Variable topology needs at least two participating listings."), frappe.ValidationError
+			_("A Variable product needs at least two listings. Add another, or choose Simple."),
+			frappe.ValidationError,
 		)
 	_reject_duplicate_profile(doc)
 

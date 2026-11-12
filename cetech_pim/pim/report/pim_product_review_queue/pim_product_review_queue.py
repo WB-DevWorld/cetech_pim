@@ -66,7 +66,7 @@ def execute(filters=None):
 	values = {}
 	queue = filters.get("queue") or "All review work"
 	if queue not in QUEUES:
-		frappe.throw(_("Unknown review queue."))
+		frappe.throw(_("That review queue does not exist. Choose one from the list."))
 	conditions.append(QUEUES[queue])
 	add_equals(conditions, values, "product_family", "product_family", filters)
 	where = " and ".join(conditions)

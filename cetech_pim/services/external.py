@@ -246,7 +246,9 @@ def _schedule_listings(function_name, job_id, **kwargs):
 def _require_code(value, label, example):
 	if not value or not CODE_PATTERN.match(value):
 		frappe.throw(
-			_("{0} must be a stable lowercase identifier such as {1}.").format(label, example),
+			_(
+				"{0} must be small letters, digits and underscores, starting with a letter, such as {1}."
+			).format(label, example),
 			frappe.ValidationError,
 		)
 

@@ -48,7 +48,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Registered application key such as missing_manufacturer_model. Not a Python expression."
+   "description": "The name of a check built into the PIM, such as missing_manufacturer_model. It is a name, not code."
   },
   {
    "fieldname": "severity",

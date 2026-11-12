@@ -38,21 +38,21 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Frappe Language such as en-GH or fr. A language is not a sales channel."
+   "description": "The language of this text, such as en-GH or fr. A language is not a sales channel."
   },
   {
    "fieldname": "title",
    "fieldtype": "Data",
    "label": "Localized Title",
    "in_list_view": 1,
-   "description": "Customer-facing title for this locale. Product Model Name stays the canonical internal name.",
+   "description": "The title customers read in this language. The product's own name stays the name used inside the PIM.",
    "in_global_search": 1
   },
   {
    "fieldname": "slug",
    "fieldtype": "Data",
    "label": "Slug",
-   "description": "Normalized web path, unique per locale. Leave blank until a slug is chosen. Not a WooCommerce id."
+   "description": "The web path for this product in this language: small letters and digits joined by hyphens, such as silverine-surface-pump. No two products can have the same one in a language. Leave empty until it is chosen. It is not a WooCommerce id."
   },
   {
    "fieldname": "slug_key",
@@ -63,7 +63,7 @@
    "read_only": 1,
    "hidden": 1,
    "no_copy": 1,
-   "description": "locale|slug for a populated slug. Blank becomes SQL NULL because Frappe stores an empty unique Data value as NULL, so many rows may omit a slug."
+   "description": "The language and web path together, filled by the PIM. Empty while no web path is chosen, so many products can be without one."
   },
   {
    "fieldname": "copy_section",

@@ -18,7 +18,9 @@ from cetech_pim.services.attributes import CODE_PATTERN
 def validate_category(doc):
 	if not doc.category_code or not CODE_PATTERN.match(doc.category_code):
 		frappe.throw(
-			_("Category Code must be a stable lowercase identifier such as surface_pumps."),
+			_(
+				"Category Code must be small letters, digits and underscores, starting with a letter, such as surface_pumps."
+			),
 			frappe.ValidationError,
 		)
 	if not (doc.category_name or "").strip():
@@ -55,7 +57,9 @@ def validate_category(doc):
 def validate_application(doc):
 	if not doc.application_code or not CODE_PATTERN.match(doc.application_code):
 		frappe.throw(
-			_("Application Code must be a stable lowercase identifier such as water_transfer."),
+			_(
+				"Application Code must be small letters, digits and underscores, starting with a letter, such as water_transfer."
+			),
 			frappe.ValidationError,
 		)
 	if not (doc.application_name or "").strip():

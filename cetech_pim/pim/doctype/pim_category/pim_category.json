@@ -46,7 +46,7 @@
    "fieldtype": "Check",
    "label": "Is Group",
    "default": "0",
-   "description": "A group can contain child categories. Nested Set requires this before children are added."
+   "description": "A group can hold other categories. Tick this before adding categories under it."
   },
   {
    "fieldname": "enabled",

@@ -234,7 +234,10 @@ def require_profile_read(profile_name):
 		print_logs=False,
 	):
 		return
-	frappe.throw(_("You cannot read this WooCommerce profile."), frappe.PermissionError)
+	frappe.throw(
+		_("Your login may not open this WooCommerce profile. Ask a PIM Manager if it should."),
+		frappe.PermissionError,
+	)
 
 
 def _authorized_latest_snapshot(listing):
@@ -243,7 +246,12 @@ def _authorized_latest_snapshot(listing):
 	if not row:
 		return None
 	if not snapshot_metadata_readable(row):
-		frappe.throw(_("You cannot read a source publication snapshot."), frappe.PermissionError)
+		frappe.throw(
+			_(
+				"Your login may not open one of the prepared listings this plan is made from. Ask a PIM Manager if it should."
+			),
+			frappe.PermissionError,
+		)
 	return frappe.get_doc("PIM Publication Snapshot", row.name)
 
 
@@ -396,7 +404,7 @@ def _first_listing(profile):
 
 def _blocked_message(plan):
 	messages = [row.get("message") for row in plan.get("blocking_dependencies") or [] if row.get("message")]
-	return " ".join(messages) or "Provider plan is not transformable."
+	return " ".join(messages) or "A store plan cannot be made from this profile as it stands."
 
 
 def _require_manager():

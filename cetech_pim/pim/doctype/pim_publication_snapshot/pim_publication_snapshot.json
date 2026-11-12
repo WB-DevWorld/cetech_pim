@@ -115,7 +115,7 @@
    "fieldtype": "Section Break",
    "label": "Technical record",
    "collapsible": 1,
-   "description": "Hash, payload, and the revisions captured with them. Authorized readers can still open this section. This row is a local capture, not a remote page."
+   "description": "The stored content, its fingerprint, and the revisions captured with them. Whoever may read this record can still open this section. It is a local capture, not a page on a store."
   },
   {
    "fieldname": "payload_hash",

@@ -67,7 +67,7 @@
    "reqd": 1,
    "precision": "9",
    "in_list_view": 1,
-   "description": "How many stock-UOM units one offer represents. 1 piece, 5 pieces, or 0.5 yard. Must be greater than zero. Not a discount tier."
+   "description": "How many of the item's stock unit are in one offer. 1 piece, 5 pieces, or 0.5 yard. Must be greater than zero. Not a discount tier."
   },
   {
    "fieldname": "base_uom",
@@ -121,7 +121,7 @@
    "no_copy": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "ERP UOM means the quantity matches an Item UOM Conversion Detail row. PIM Package means no operational conversion is claimed."
+   "description": "ERP UOM: the quantity matches a unit conversion on the ERPNext Item. PIM Package: a pack for the catalogue only, with no conversion in ERPNext."
   },
   {
    "fieldname": "erp_uom",
@@ -146,7 +146,7 @@
    "label": "Item Code",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Snapshot of the SKU's ERPNext Item code. Not a second item relationship.",
+   "description": "Copied from the item's ERPNext Item code. It cannot be changed here.",
    "in_global_search": 1
   },
   {

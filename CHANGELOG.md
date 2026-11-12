@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### 0.12.2 — in progress on branch `fix/0.12-wording-older`
+
+Wording only, for text written before 0.9.0 and for the staff guide. No change to what the app does, no patch, no contract change. `bench migrate` brings in the changed lines under fields.
+
+- All 654 older sentences and the staff guide were read against the wording rules (`CLAUDE.md`, rule 12). 85 places changed.
+- Lines under fields no longer use the PIM's inner words: "SQL NULL", "Nested Set", "File.is_private", "Item.weight_per_unit", "UOM Conversion Detail row", "idempotency key", "V1", "Desk language", "Python expression". They say what the field is for.
+- "Your login may not ... Ask a PIM Manager if it should." in place of "Not permitted to ..." and "You cannot read ..." (sixteen messages). "Ask a PIM Manager to check which role your login has." in place of "Ask your PIM administrator ...".
+- Codes: a refused code now says what a code may contain ("small letters, digits and underscores, starting with a letter") in place of "a stable lowercase identifier".
+- Findings and review say what to do: "This product has no item yet. Add an item (SKU) ...", "An item of this product has no offer. Add an offer ...", "The product is not ready yet. Open it and clear its blocking findings."
+- Store plan: "A Simple product has exactly one listing ...", "The prepared listings do not all belong to the same store.", "The store plan would now be different from this capture." in place of sentences about topology, targets and provider plans.
+- Numbers agree: "1 private media file will need an export"; no more "file(s)" or "placement(s)".
+- Spelling: Fulfilment Class.
+- Staff guide: "sales surface" everywhere, with its own line in the word list; where the Topology box is; what "Your login may not ..." means.
+- Left as they are, on purpose: descriptions of the record types themselves, which staff do not see; the careful sentences about review and local preparation that earlier reviews asked for; "is required" messages that name their field; the word Localized in the names of records.
+
 ## 0.12.1 — 2026-11-12
 
 Wording only. No change to what the app does, no patch, no contract change.

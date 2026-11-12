@@ -128,7 +128,7 @@
    "fieldtype": "Section Break",
    "label": "Technical record",
    "collapsible": 1,
-   "description": "Local hash and idempotency key. These stay available and do not mean a remote update."
+   "description": "Fingerprints kept for checking. They stay available and do not mean anything was sent."
   },
   {
    "fieldname": "payload_hash",

@@ -9,7 +9,10 @@ from frappe import _
 
 def require_report(doctype):
 	if not frappe.has_permission(doctype, "report"):
-		frappe.throw(_("Not permitted to report on {0}.").format(doctype), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not see reports on {0}. Ask a PIM Manager if it should.").format(doctype),
+			frappe.PermissionError,
+		)
 
 
 def add_equals(conditions, values, column, key, filters):

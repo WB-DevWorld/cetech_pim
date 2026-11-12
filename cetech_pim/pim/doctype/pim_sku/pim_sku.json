@@ -120,7 +120,7 @@
    "unique": 1,
    "hidden": 1,
    "no_copy": 1,
-   "description": "The ERPNext Item while this SKU is enabled, otherwise SQL NULL. Unique, so the database refuses a second enabled SKU for one Item."
+   "description": "Filled by the PIM with the ERPNext Item while this SKU is enabled, and empty otherwise. It is what stops a second enabled SKU for one Item."
   },
   {
    "fieldname": "variant_key",
@@ -131,7 +131,7 @@
    "hidden": 1,
    "no_copy": 1,
    "length": 64,
-   "description": "A fingerprint of the product and this SKU's variant values while the SKU is enabled and has values, otherwise SQL NULL. Unique, so the database refuses the same combination twice on one product."
+   "description": "Filled by the PIM from the product and this SKU's variant values while the SKU is enabled and has values, and empty otherwise. It is what stops the same combination twice on one product."
   }
  ],
  "index_web_pages_for_search": 0,

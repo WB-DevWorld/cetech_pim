@@ -10,7 +10,9 @@ from cetech_pim.services.attributes import CODE_PATTERN
 def validate_family(doc):
 	if not doc.family_code or not CODE_PATTERN.match(doc.family_code):
 		frappe.throw(
-			_("Family Code must be a stable lowercase identifier such as water_pumps."),
+			_(
+				"Family Code must be small letters, digits and underscores, starting with a letter, such as water_pumps."
+			),
 			frappe.ValidationError,
 		)
 

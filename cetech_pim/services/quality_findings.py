@@ -27,11 +27,15 @@ def get_open_product_findings(product_model: str):
 	if not product_model:
 		frappe.throw(_("A product is required."), frappe.ValidationError)
 	if not frappe.has_permission(PRODUCT, "read"):
-		frappe.throw(_("Not permitted to read this product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	if not frappe.db.exists(PRODUCT, product_model):
 		frappe.throw(_("Product {0} was not found.").format(product_model), frappe.DoesNotExistError)
 	if not frappe.has_permission(PRODUCT, "read", doc=product_model):
-		frappe.throw(_("Not permitted to read this product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	if not frappe.has_permission(ISSUE, "read"):
 		frappe.throw(_("Not permitted to read quality findings."), frappe.PermissionError)
 

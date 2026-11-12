@@ -66,9 +66,11 @@ def preflight_publication(listing):
 		private_count = sum(1 for row in payload["media"] if row.get("export_required"))
 		if private_count:
 			warnings.append(
-				_("{0} private media file(s) will need an export before a channel can show them.").format(
-					private_count
-				)
+				(
+					_("1 private media file will need an export before a channel can show it.")
+					if private_count == 1
+					else _("{0} private media files will need an export before a channel can show them.")
+				).format(private_count)
 			)
 		product_approved, listing_approved = _approved_revisions(listing)
 		identical = bool(

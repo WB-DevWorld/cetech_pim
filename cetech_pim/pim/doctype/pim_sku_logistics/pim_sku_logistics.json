@@ -127,7 +127,7 @@
    "fieldname": "erp_section",
    "fieldtype": "Section Break",
    "label": "ERPNext Item Weight",
-   "description": "Read from the Item on save. PIM does not write Item.weight_per_unit or Item.weight_uom."
+   "description": "Read from the ERPNext Item when you save. The PIM does not change the Item's weight."
   },
   {
    "fieldname": "erp_weight_per_unit",

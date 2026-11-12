@@ -19,7 +19,7 @@
    "label": "Primary Locale",
    "options": "Language",
    "reqd": 1,
-   "description": "Canonical catalogue language. V1 is en-GH. This is not a sales channel."
+   "description": "The main language of the catalogue, en-GH to start with. A language is not a sales channel."
   },
   {
    "fieldname": "required_locales",
@@ -33,7 +33,7 @@
    "fieldtype": "Table",
    "label": "Required Media Roles",
    "options": "PIM Required Media Role",
-   "description": "Media roles every product must satisfy. V1 seeds Primary Image once. Family requirements are additional."
+   "description": "Kinds of media every product must have. The main picture is put here once, at the start. A family can ask for more."
   },
   {
    "fieldname": "review_section",
@@ -54,7 +54,7 @@
    "default": "0",
    "hidden": 1,
    "read_only": 1,
-   "description": "Set when the V1 primary-image requirement has been offered once. Removing that row later is kept."
+   "description": "Ticked by the PIM once the main-picture requirement has been added. If you remove that row later, it stays removed."
   }
  ],
  "index_web_pages_for_search": 0,

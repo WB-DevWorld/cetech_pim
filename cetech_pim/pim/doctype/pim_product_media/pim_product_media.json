@@ -152,7 +152,7 @@
    "hidden": 1,
    "no_copy": 1,
    "length": 300,
-   "description": "product|role when an enabled placement uses a role whose maximum is 1. Otherwise SQL NULL, so other roles can repeat."
+   "description": "Filled by the PIM for a role that allows one placement on a product, such as the main picture. Empty for the others, so they can repeat."
   }
  ]
 }

@@ -15,7 +15,8 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 | PIM code | The item's permanent code, given by the PIM | CT-000012 |
 | Offer | One way an item is sold | 1 piece, Box of 200 |
 | Store SKU | The code the store will use for an offer | CT-000012, CT-000012-BX200 |
-| Listing | An offer shown on a sales channel, in one language | Box of 200 on the web store |
+| Listing | An offer shown on a sales surface, in one language | Box of 200 on the web store |
+| Sales surface | A place where offers are sold | the web store, the shop counter |
 
 ## Before anyone starts
 
@@ -53,7 +54,7 @@ Home shows how many products and listings are ready for review. Click a number t
 
 1. Home shows what is waiting for approval. Approve the product first, then its listings: **Actions > Approve**.
 2. On each approved listing: **Local preparation > Prepare**.
-3. Under Channels, open **WooCommerce Publication Profile > Add**. Choose the product and its listings. Topology is Simple for one listing, Variable for several.
+3. Under Channels, open **WooCommerce Publication Profile > Add**. Choose the product and its listings. In the Topology box choose Simple for one listing, Variable for several.
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero.
 
 Nothing is sent anywhere by any of these steps.
@@ -85,6 +86,7 @@ Product text can be held in more than one language. This is ready to use; nothin
 | "Another item of this product already has ..." | Two items of one product cannot have the same values. Correct one of them. |
 | "This item is already offered as this pack" | That pack of the item already has an offer, named in the message. Use it. For a better name, rename that offer. |
 | The Store SKU, quantity or pack unit will not change | A listing of that offer was approved, so its Store SKU is fixed. Create a new offer for the different pack and disable the old one. |
+| "Your login may not ..." | Your login does not have the role for that step. Ask the Manager. |
 | "You sent this for review yourself ..." | The person who submits a record cannot review or approve it. Someone else has to. |
 | An approved record shows "Approval Stale" | Something was changed after approval. The Manager uses Actions > Reopen, and it goes through review again. |
 | A listing shows "Product approval stale" | Its product needs approval again first. |

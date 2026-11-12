@@ -100,7 +100,10 @@ def read_specification_guidance(product_family, value_rows=None):
 			"reason": PREFILL_DEFERRED,
 		}
 	if not frappe.has_permission("PIM Product Family", "read", doc=product_family):
-		frappe.throw(_("You cannot read this product family."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this product family. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
 	family = frappe.get_doc("PIM Product Family", product_family)
 	names = [row.attribute for row in family.family_attributes or [] if row.attribute]
 	attributes = {}
@@ -199,7 +202,9 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 def read_listing_status(name):
 	"""Separate listing approval, product freshness, and combined preparation."""
 	if not name or not frappe.has_permission("PIM Listing", "read", doc=name):
-		frappe.throw(_("You cannot read this listing."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this listing. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	listing = frappe.get_doc("PIM Listing", name)
 	from cetech_pim.services.listings import listing_readiness
 

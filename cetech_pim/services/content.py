@@ -66,7 +66,9 @@ def normalize_slug(value):
 	text = re.sub(r"-{2,}", "-", text).strip("-")
 	if not text or not SLUG_PATTERN.match(text):
 		frappe.throw(
-			_("Slug must be a lowercase web path such as silverine-surface-pump."),
+			_(
+				"The web path must be small letters and digits joined by hyphens, such as silverine-surface-pump."
+			),
 			frappe.ValidationError,
 		)
 	return text

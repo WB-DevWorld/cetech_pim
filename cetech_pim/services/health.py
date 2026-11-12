@@ -199,7 +199,10 @@ def _refresh_keyset(filters, after_name):
 @frappe.whitelist()
 def refresh_product_model(product_model):
 	if not frappe.has_permission("PIM Product Model", "write", doc=product_model):
-		frappe.throw(_("Not permitted to refresh this product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not re-check this product. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
 	doc = refresh_product(product_model)
 	if doc is None:
 		frappe.throw(_("Product Model {0} does not exist.").format(product_model), frappe.DoesNotExistError)

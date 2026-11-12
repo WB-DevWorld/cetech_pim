@@ -116,7 +116,7 @@ def listing_defects(doc):
 			(
 				"listing_base_catalogue_not_ready",
 				"base_catalogue",
-				_("Product Model is not base-catalogue ready."),
+				_("The product is not ready yet. Open the product and clear its blocking findings."),
 			)
 		)
 	content = _content_row(product_name, doc.locale)
@@ -323,7 +323,10 @@ def _assign_locale(doc):
 def _overwrite_derived_identity(doc, offer):
 	sku = _sku_row(offer.sku)
 	if not sku or not sku.erp_item:
-		frappe.throw(_("Sellable Offer {0} has no PIM SKU.").format(offer.name), frappe.ValidationError)
+		frappe.throw(
+			_("Sellable Offer {0} has no item (SKU). Choose its SKU on the offer.").format(offer.name),
+			frappe.ValidationError,
+		)
 	item_code = frappe.db.get_value("Item", sku.erp_item, "item_code")
 	doc.sku = sku.name
 	doc.product_model = sku.product_model

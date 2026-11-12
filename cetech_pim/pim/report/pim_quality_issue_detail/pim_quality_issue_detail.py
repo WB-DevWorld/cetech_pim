@@ -23,7 +23,10 @@ STATUSES = ("Open", "Resolved")
 def execute(filters=None):
 	require_report(ISSUE)
 	if not frappe.has_permission(ISSUE, "read"):
-		frappe.throw(_("Not permitted to read quality findings."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not read quality findings. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
 	base, severities = accepted_filters(filters or {})
 	if base is None:
 		return columns(), [], _("No findings match these filters.")

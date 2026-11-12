@@ -202,7 +202,9 @@ def read_variant_dimensions(product_model=None):
 	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
 		return []
 	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
-		frappe.throw(_("You cannot read this product."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	return [
 		{
 			"attribute": dimension.attribute,

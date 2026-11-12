@@ -95,7 +95,9 @@ def item_link_query(doctype, txt, searchfield, start, page_len, filters):
 def read_item_snapshot(erp_item=None):
 	"""Code, name, and stock unit of one Item, shown on the SKU form before it is saved."""
 	if not frappe.has_permission("PIM SKU", "read"):
-		frappe.throw(_("You cannot read PIM SKUs."), frappe.PermissionError)
+		frappe.throw(
+			_("Your login may not open PIM SKUs. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
 	if not erp_item:
 		return {}
 	row = frappe.db.get_value("Item", erp_item, ITEM_SNAPSHOT_FIELDS, as_dict=True)
@@ -139,6 +141,8 @@ def _reject_duplicate_active_mapping(doc):
 	)
 	if existing and existing != doc.name:
 		frappe.throw(
-			_("ERPNext Item {0} is already linked to active PIM SKU {1}.").format(doc.erp_item, existing),
+			_(
+				"ERPNext Item {0} is already linked to active PIM SKU {1}. Use that item, or choose another ERPNext Item."
+			).format(doc.erp_item, existing),
 			frappe.ValidationError,
 		)

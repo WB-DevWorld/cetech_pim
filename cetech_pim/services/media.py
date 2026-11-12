@@ -222,7 +222,9 @@ def ensure_primary_image_requirement():
 def validate_media_role(doc):
 	if not doc.role_code or not CODE_PATTERN.match(doc.role_code):
 		frappe.throw(
-			_("Role Code must be a stable lowercase identifier such as primary_image."),
+			_(
+				"Role Code must be small letters, digits and underscores, starting with a letter, such as primary_image."
+			),
 			frappe.ValidationError,
 		)
 	if not (doc.role_name or "").strip():
@@ -316,7 +318,9 @@ def prevent_builtin_role_delete(doc):
 def validate_media_asset(doc):
 	if not doc.asset_code or not CODE_PATTERN.match(doc.asset_code):
 		frappe.throw(
-			_("Asset Code must be a stable lowercase identifier such as hammer_primary."),
+			_(
+				"Asset Code must be small letters, digits and underscores, starting with a letter, such as hammer_primary."
+			),
 			frappe.ValidationError,
 		)
 	if not (doc.asset_name or "").strip():
@@ -701,9 +705,9 @@ def _reject_over_cap(doc, role):
 	others = [name for name in names if name != doc.name]
 	if len(others) >= maximum:
 		frappe.throw(
-			_("Product already has the maximum of {0} enabled {1} placement(s).").format(
-				maximum, role.role_name
-			),
+			_(
+				"This product already has as many enabled {1} placements as it may have ({0}). Disable one before adding another."
+			).format(maximum, role.role_name),
 			frappe.ValidationError,
 		)
 

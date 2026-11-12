@@ -155,7 +155,7 @@
   {
    "fieldname": "fulfillment_class",
    "fieldtype": "Select",
-   "label": "Fulfillment Class",
+   "label": "Fulfilment Class",
    "options": "\nStandard\nCourier\nFreight\nPickup Only",
    "description": "A manual classification. Not a carrier rate or a delivery zone."
   },

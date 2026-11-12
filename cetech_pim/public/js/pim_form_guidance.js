@@ -194,8 +194,8 @@
 		roles = roles.filter(function (role) { return typeof role === "string" && role.length <= 140; });
 		var line = roles.length ?
 			translate("Workflow editing role for this stage:") + " " + roles.map(translate).join(", ") + ". " +
-				translate("Ask your PIM administrator to check your role assignment.") :
-			"Editing is locked by this workflow state. Ask your PIM administrator to check your role assignment.";
+				translate("Ask a PIM Manager to check which role your login has.") :
+			"Editing is locked by this workflow state. Ask a PIM Manager to check which role your login has.";
 		return '<p class="pim-guidance-warning">' + escapeHtml(translate(line)) + "</p>";
 	}
 

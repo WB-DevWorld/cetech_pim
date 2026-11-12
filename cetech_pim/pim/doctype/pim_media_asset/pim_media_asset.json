@@ -145,7 +145,7 @@
    "fieldtype": "Link",
    "label": "Frappe File",
    "options": "File",
-   "description": "Authoritative binary. PIM does not copy the file and does not change its privacy."
+   "description": "The file itself. The PIM does not copy it and does not change who can see it."
   },
   {
    "fieldname": "external_url",
@@ -164,7 +164,7 @@
    "fieldtype": "Section Break",
    "label": "File Metadata",
    "collapsible": 1,
-   "description": "Read from Frappe File on save, including the content hash. Not a second copy that can be edited."
+   "description": "Read from the file when you save. It cannot be edited here."
   },
   {
    "fieldname": "file_name",
@@ -183,7 +183,7 @@
    "fieldtype": "Check",
    "label": "Private",
    "read_only": 1,
-   "description": "Copied from File.is_private. Assigning media does not change the File."
+   "description": "Whether the file is private. Placing it on a product does not change that."
   },
   {
    "fieldname": "file_size",

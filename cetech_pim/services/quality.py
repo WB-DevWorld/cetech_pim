@@ -73,7 +73,9 @@ def validate_quality_rule(doc):
 
 	if not doc.rule_code or not CODE_PATTERN.match(doc.rule_code):
 		frappe.throw(
-			_("Rule Code must be a stable lowercase identifier such as missing_manufacturer_model."),
+			_(
+				"Rule Code must be small letters, digits and underscores, starting with a letter, such as missing_manufacturer_model."
+			),
 			frappe.ValidationError,
 		)
 	if doc.scope not in QUALITY_SCOPES:
@@ -432,7 +434,7 @@ def default_quality_rules():
 			"severity": "Error",
 			"blocks_readiness": 1,
 			"sort_order": 200,
-			"description": "The surface requires an ERP UOM mapping. PIM does not create the conversion.",
+			"description": "This sales surface needs an offer that matches a unit on the ERPNext Item. The PIM does not create that conversion: ask whoever looks after ERPNext.",
 		},
 	)
 
@@ -507,7 +509,7 @@ def evaluate_missing_active_sku(rule, product, context):
 		Finding(
 			rule=rule.name,
 			finding_key="active_sku",
-			message=_("No active PIM SKU links this product to an ERPNext Item."),
+			message=_("This product has no item yet. Add an item (SKU) and link it to its ERPNext Item."),
 			severity=rule.severity,
 			blocks_readiness=int(rule.blocks_readiness or 0),
 			fieldname="product_model",
@@ -580,7 +582,7 @@ def evaluate_missing_active_sellable_offer(rule, product, context):
 		Finding(
 			rule=rule.name,
 			finding_key="sellable_offer",
-			message=_("No enabled sellable offer is configured for an active SKU."),
+			message=_("An item of this product has no offer. Add an offer for each way the item is sold."),
 			severity=rule.severity,
 			blocks_readiness=int(rule.blocks_readiness or 0),
 			fieldname="product_model",
