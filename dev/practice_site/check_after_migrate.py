@@ -108,9 +108,37 @@ check(
 )
 others = dict(
 	frappe.db.sql(
-		"select app_name, app_version from `tabInstalled Application` where app_name != 'cetech_pim'"
+		"select app_name, app_version from `tabInstalled Application` where app_name not in ('cetech_pim', 'cetech_commerce_bridge')"
 	)
 )
+# The store app is the second CETECH app. It is checked by itself, here and not among the others.
+STORE_TYPES = (
+	"PIM WooCommerce Publication Profile",
+	"PIM WooCommerce Profile Listing",
+	"PIM WooCommerce Plan Snapshot",
+	"PIM WooCommerce Plan Snapshot Source",
+)
+store_app = one(
+	"select app_version from `tabInstalled Application` where app_name = 'cetech_commerce_bridge'"
+)
+owners = {name: frappe.db.get_value("DocType", name, "module") for name in STORE_TYPES}
+if store_app:
+	import cetech_commerce_bridge
+
+	check(
+		f"the site records the store app's installed version, {cetech_commerce_bridge.__version__}",
+		store_app == cetech_commerce_bridge.__version__,
+		store_app,
+	)
+	check(
+		"the store plan record types belong to the store app",
+		all(module == "Commerce Bridge" for module in owners.values()),
+		owners,
+	)
+else:
+	print(
+		f"note: the store app is not installed on this site; store plan record types are owned by: {owners}"
+	)
 expected = {
 	"frappe": "16.52.0", "erpnext": "16.51.1", "hrms": "16.51.0", "payments": "0.0.1", "lms": "2.66.0",
 	"telephony": "0.0.1", "helpdesk": "1.31.0", "crm": "1.88.0", "insights": "3.15.0", "lending": "16.6.2",
