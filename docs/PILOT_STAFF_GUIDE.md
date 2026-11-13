@@ -1,6 +1,6 @@
 # CETECH PIM pilot: guide for staff
 
-For the Editor, the Reviewer and the Manager. Version 0.12.1.
+For the Editor, the Reviewer and the Manager. Version 0.12.2.
 
 ## What this is
 

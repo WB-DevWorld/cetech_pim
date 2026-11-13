@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### 0.12.2 — in progress on branch `fix/0.12-wording-older`
+## 0.12.2 — 2026-11-13
 
 Wording only, for text written before 0.9.0 and for the staff guide. No change to what the app does, no patch, no contract change. `bench migrate` brings in the changed lines under fields.
 
