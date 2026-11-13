@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.0 — 2026-11-13
+
 Codes that say nothing, words that say everything. Nothing here publishes or sends, and nothing writes an Item.
 
 Upgrading from 0.12.2: `bench migrate` runs one patch, which gives every pack made before a plain code of its own and copies it onto the pack's listings. Publication and adapter contracts are 1.3, so every listing prepared before has to be prepared again and every captured plan captured again. PIM codes of items, approvals and everything staff typed are untouched. The patch also rewrites the Store SKU of a pack that was already fixed by an approval; no site had a real approved listing when this was released, and nothing has ever been sent to a store.
