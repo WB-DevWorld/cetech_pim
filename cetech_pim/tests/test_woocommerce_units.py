@@ -74,6 +74,20 @@ class TestWooCommerceUnits(unittest.TestCase):
 		self.assertIsNone(_option_text(None, "V"))
 		self.assertIsNone(_option_text({"doctype": "Item", "name": "X"}, "V"))
 
+	def test_a_choice_or_specification_writes_the_unit_out_in_full(self):
+		from cetech_pim.publication.woocommerce.transform import _entry_text
+
+		entry = _attribute("volume", "Volume", "Measurement", 4.0, "Litre")
+		entry["unit_symbol"] = "L"
+		self.assertEqual(_entry_text(entry), "4 Litre")
+		# A snapshot that carries only the short form is read with it.
+		entry["unit"] = None
+		self.assertEqual(_entry_text(entry), "4 L")
+		# A Select reads as its label, as before.
+		choice = _attribute("colour", "Colour", "Select", "cream")
+		choice["option_label"] = "Cream"
+		self.assertEqual(_entry_text(choice), "Cream")
+
 	def test_option_text_drops_trailing_zeros(self):
 		self.assertEqual(_option_text(4.5), "4.5")
 		self.assertEqual(_option_text(1.25, "Kg"), "1.25 Kg")
@@ -181,8 +195,10 @@ class TestWooCommerceVariants(unittest.TestCase):
 		self.assertEqual(plan["blocking_dependencies"], [])
 		parent = plan["variable_parent"]["document"]
 		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
-		# Volumes read by size, not as text, where "10 L" would come before "4 L".
-		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Volume": ["4 L", "10 L", "20 L"]})
+		# Volumes read by size, not as text, where "10 Litre" would come before "4 Litre".
+		self.assertEqual(
+			selectors, {"Colour": ["Cream", "Grey"], "Volume": ["4 Litre", "10 Litre", "20 Litre"]}
+		)
 		chosen = [
 			{row["name"]: row["option"] for row in variation["document"]["attributes"]}
 			for variation in plan["variations"]
@@ -190,10 +206,10 @@ class TestWooCommerceVariants(unittest.TestCase):
 		self.assertEqual(
 			chosen,
 			[
-				{"Colour": "Cream", "Volume": "4 L"},
-				{"Colour": "Grey", "Volume": "4 L"},
-				{"Colour": "Cream", "Volume": "10 L"},
-				{"Colour": "Grey", "Volume": "20 L"},
+				{"Colour": "Cream", "Volume": "4 Litre"},
+				{"Colour": "Grey", "Volume": "4 Litre"},
+				{"Colour": "Cream", "Volume": "10 Litre"},
+				{"Colour": "Grey", "Volume": "20 Litre"},
 			],
 		)
 		self.assertEqual(
@@ -216,13 +232,15 @@ class TestWooCommerceVariants(unittest.TestCase):
 			for variation in plan["variations"]
 		]
 		self.assertIn(default, offered)
-		# "Cream" and "10 L" are each first in their own list, and that pair does exist here.
-		self.assertEqual(default, {"Colour": "Cream", "Volume": "10 L"})
+		# "Cream" and "10 Litre" are each first in their own list, and that pair does exist here.
+		self.assertEqual(default, {"Colour": "Cream", "Volume": "10 Litre"})
 		gap = self._paint([(4.0, "Grey"), (10.0, "Cream")])
 		default = {
 			row["name"]: row["option"] for row in gap["variable_parent"]["document"]["default_attributes"]
 		}
-		self.assertIn(default, [{"Colour": "Grey", "Volume": "4 L"}, {"Colour": "Cream", "Volume": "10 L"}])
+		self.assertIn(
+			default, [{"Colour": "Grey", "Volume": "4 Litre"}, {"Colour": "Cream", "Volume": "10 Litre"}]
+		)
 
 	def test_a_value_every_item_shares_is_a_specification_not_a_selector(self):
 		plan = self._paint([(4.0, "Cream"), (10.0, "Cream")])
@@ -249,11 +267,11 @@ class TestWooCommerceVariants(unittest.TestCase):
 			[row["message"] for row in blocking],
 			[
 				"Listings PIM-LIST-1 and PIM-LIST-2 would be the same choice for the customer: "
-				"Cream / 4 L. Their items need different variant values, or their offers must be "
+				"Cream / 4 Litre. Their items need different variant values, or their offers must be "
 				"different packs."
 			],
 		)
-		self.assertEqual(blocking[0]["code"], "Cream / 4 L")
+		self.assertEqual(blocking[0]["code"], "Cream / 4 Litre")
 
 	def test_the_item_value_wins_over_one_left_on_the_product(self):
 		"""A product that still carries Volume from before step 4 does not hide the items' own."""
@@ -261,7 +279,7 @@ class TestWooCommerceVariants(unittest.TestCase):
 		plan = self._paint([(4.0, "Cream"), (10.0, "Grey")], extra=legacy)
 		parent = plan["variable_parent"]["document"]
 		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
-		self.assertEqual(selectors["Volume"], ["4 L", "10 L"])
+		self.assertEqual(selectors["Volume"], ["4 Litre", "10 Litre"])
 		self.assertTrue(all(row["name"] != "Volume" for row in parent["attributes"] if not row["variation"]))
 
 	def test_the_store_sku_is_the_pim_code_the_snapshot_carries(self):
@@ -367,8 +385,8 @@ class TestWooCommerceChoiceOrder(unittest.TestCase):
 		parent = build_woocommerce_plan(_spec("Variable", payloads, PAINT_DIMENSIONS))["variable_parent"][
 			"document"
 		]
-		self.assertEqual(_options(parent)["Volume"], ["4 L", "4.5 L", "10 L", "20 L"])
-		self.assertEqual(parent["default_attributes"], [{"name": "Volume", "option": "4 L"}])
+		self.assertEqual(_options(parent)["Volume"], ["4 Litre", "4.5 Litre", "10 Litre", "20 Litre"])
+		self.assertEqual(parent["default_attributes"], [{"name": "Volume", "option": "4 Litre"}])
 
 
 class TestWooCommercePacks(unittest.TestCase):
@@ -473,13 +491,13 @@ class TestWooCommercePacks(unittest.TestCase):
 		"""Contract 1.0: no `variant` key, values on the product, offers told apart by label."""
 		dimension = {"attribute_code": "volume", "attribute_name": "Volume"}
 		payloads = [
-			_payload("PIM-LIST-1", "CAN-45", "4.5 L", [_attribute("volume", "Volume", "Text", "mixed")]),
-			_payload("PIM-LIST-2", "CAN-20", "20 L", [_attribute("volume", "Volume", "Text", "mixed")]),
+			_payload("PIM-LIST-1", "CAN-45", "4.5 Litre", [_attribute("volume", "Volume", "Text", "mixed")]),
+			_payload("PIM-LIST-2", "CAN-20", "20 Litre", [_attribute("volume", "Volume", "Text", "mixed")]),
 		]
 		plan = build_woocommerce_plan(_spec("Variable", payloads, [dimension]))
 		parent = plan["variable_parent"]["document"]
 		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
-		self.assertEqual(selectors, {"Volume": ["20 L", "4.5 L"]})
+		self.assertEqual(selectors, {"Volume": ["20 Litre", "4.5 Litre"]})
 		self.assertEqual(plan["blocking_dependencies"], [])
 		self.assertEqual(
 			plan["warnings"],
@@ -492,4 +510,4 @@ class TestWooCommercePacks(unittest.TestCase):
 		payload["attributes"][0]["option_label"] = "Brushless"
 		plan = build_woocommerce_plan(_spec("Simple", [payload]))
 		options = _options(plan["simple_product"]["document"])
-		self.assertEqual(options, {"Motor type": ["Brushless"], "Volume": ["4 L"], "Colour": ["Cream"]})
+		self.assertEqual(options, {"Motor type": ["Brushless"], "Volume": ["4 Litre"], "Colour": ["Cream"]})

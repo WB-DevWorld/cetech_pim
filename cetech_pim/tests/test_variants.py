@@ -558,7 +558,8 @@ class TestVariantsReachTheStorePlan(PIMTestCase):
 			prepare_publication_snapshot(listing.name)
 
 		payload = build_publication_contract(listings[0].name)
-		self.assertEqual(payload["contract"]["contract_version"], "1.2")
+		self.assertEqual(payload["contract"]["contract_version"], "1.3")
+		# The label inside the PIM keeps the short form of the unit.
 		self.assertEqual(payload["variant"]["label"], "4 L / Cream")
 		by_code = {row["attribute_code"]: row for row in payload["variant"]["values"]}
 		self.assertEqual(
@@ -587,10 +588,11 @@ class TestVariantsReachTheStorePlan(PIMTestCase):
 		plan = preflight_woocommerce_plan(profile.name)
 		self.assertTrue(plan["transformable"])
 		self.assertEqual(plan["blocking_dependencies"], [])
-		self.assertEqual(plan["adapter"]["adapter_contract"], "1.2")
+		self.assertEqual(plan["adapter"]["adapter_contract"], "1.3")
 		parent = plan["variable_parent"]["document"]
 		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
-		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Volume": ["4 L", "10 L"]})
+		# What the customer chooses from writes the unit out in full.
+		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Volume": [f"4 {litre}", f"10 {litre}"]})
 		specifications = {row["name"]: row["options"] for row in parent["attributes"] if not row["variation"]}
 		self.assertEqual(specifications, {"Finish": ["Vinyl matt"]})
 		chosen = [
@@ -600,9 +602,9 @@ class TestVariantsReachTheStorePlan(PIMTestCase):
 		self.assertEqual(
 			chosen,
 			[
-				{"Colour": "Cream", "Volume": "4 L"},
-				{"Colour": "Grey", "Volume": "4 L"},
-				{"Colour": "Cream", "Volume": "10 L"},
+				{"Colour": "Cream", "Volume": f"4 {litre}"},
+				{"Colour": "Grey", "Volume": f"4 {litre}"},
+				{"Colour": "Cream", "Volume": f"10 {litre}"},
 			],
 		)
 		self.assertEqual(plan["warnings"], [])

@@ -10,7 +10,10 @@ publication contract, and it is not a transport client.
 ADAPTER_PROVIDER = "woocommerce"
 # 1.1 (app 0.9.0): store text keeps units and option labels; a variable product gets one
 # selector for every variant dimension that differs between its items, not only the first.
-ADAPTER_CONTRACT = "1.2"
+# 1.3 (app 0.13.0): a measurement in a choice or a specification writes its unit out in full,
+# "4 Litre" and not "4 L". A pack is told apart by its quantity and pack unit, read from the
+# snapshot, and no longer by letters in a code.
+ADAPTER_CONTRACT = "1.3"
 CAPTURE_CONTRACT = "1.0"
 WOO_API = "wc/v3"
 SAFE_STATUS = "draft"

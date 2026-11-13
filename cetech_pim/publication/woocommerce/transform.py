@@ -513,13 +513,19 @@ def _attribute_text(payload, code):
 
 
 def _entry_text(entry):
-	"""Store text for one attribute entry: the option's label, or the value with its unit."""
+	"""Store text for one attribute entry: the option's label, or the value with its unit.
+
+	The unit is written out in full, "4 Litre" and not "4 L". This text is what a customer
+	chooses from and what the specifications say, and not everyone knows the short forms.
+	The short form stays in titles and labels inside the PIM. A snapshot that carries only
+	a short form is read with that.
+	"""
 	if not entry:
 		return None
 	label = entry.get("option_label")
 	if isinstance(label, str) and label.strip():
 		return label.strip()
-	return _option_text(entry.get("value"), entry.get("unit_symbol") or entry.get("unit"))
+	return _option_text(entry.get("value"), entry.get("unit") or entry.get("unit_symbol"))
 
 
 def _option_text(value, unit=None):
