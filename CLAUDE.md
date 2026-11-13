@@ -662,4 +662,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Open with Frank: pushing the record commits on `main`; D15, D16.
   - Next: staff use the site with the guide; the next slices when asked (import of more than 150 lines in the background; whatever the pilot brings back).
   - Local commit on `main`, not pushed.
-
+  - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The tag `v0.12.2` stays on the release commit; what came after it is records only.
