@@ -364,7 +364,7 @@ Evidence: `../Claude outputs/after_pilot_0.12_2026-11-12/`.
 - Image, built and published by GitHub from the tag (run 43409891707): `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.12.2-on-0557b4dd`, digest `sha256:a070b32d8a4f042fd4d2743f08dd209ac6aafc6a6c11aeea2527a447daf929ff`. The workflow's own check passed (other apps as in the base). Downloaded onto the server with Dokploy's sign-in.
 - Backup before anything: `20261113_103323`, on the server and copied to the laptop (`..._before_0.12.2`, same checksum). Overnight the site's hourly clean-up had kept the newest three of yesterday's backups, as its limit says; all thirteen backups made so far are on the laptop.
 - Rehearsal on a throwaway copy made from that backup: `bench migrate` 39 seconds, exit 0; record counts the same before and after; all checks passed; the example products that are loaded on the site were removed on the copy, loaded again and removed again, all as expected. Nothing named `pimrehearse` is left.
-- `pim.cetechbpa.com` itself still runs 0.12.1, with the example products still loaded. The only change made there for 0.12.2 so far is the backup.
+- Upgrade of `pim.cetechbpa.com`, the same morning, on Frank's "Deployed, go on": `upgrade_site.sh`. All six app containers run the published image (id `f5abb0ea2422`). Backup `20261113_104937` right before, copied to the laptop (`..._just_before_migrate_to_0.12.2`, same checksum). `bench migrate` 31 seconds, exit 0; record counts the same before and after; all checks passed. Read on the site afterwards: the corrected lines under fields are there (the category group box, Fulfilment Class), no line under a PIM field says "SQL NULL" or "Nested Set" any more, and the screen file carries the new sentences. The two example products are still loaded. No screen was looked at on the live site.
 - For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:a070b32d8a4f042fd4d2743f08dd209ac6aafc6a6c11aeea2527a447daf929ff`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:3ac7d5e0995bbc3fb77b9bee17e12242604fb2e8e898ebdc060d48da2a33ae17` (0.12.1); no data change is involved.
 - After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.12.2 /root/cetech-pim-image-0.12.1/checks`.
 
@@ -658,4 +658,8 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
 - 2026-11-13 (Claude Code on the laptop): Frank said "Yes, release 0.12.2". Released and rehearsed; see "0.12.2 release". The practice site still runs 0.12.1.
   - Next: Frank's Deploy; then the upgrade.
   - Local commit on `main`, made after the release push, not pushed.
+- 2026-11-13 (Claude Code on the laptop): Frank said "Deployed, go on". `pim.cetechbpa.com` runs 0.12.2; see "0.12.2 release".
+  - Open with Frank: pushing the record commits on `main`; D15, D16.
+  - Next: staff use the site with the guide; the next slices when asked (import of more than 150 lines in the background; whatever the pilot brings back).
+  - Local commit on `main`, not pushed.
 
