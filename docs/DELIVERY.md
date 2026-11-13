@@ -16,12 +16,16 @@ A slice is finished or it is not on `main`. Nothing half-built is merged.
 | 3. Check on GitHub | Every push to a pull request, and every push to `main`, runs lint, the JS tests and the full Python suite on a fresh install. | Automatic (`.github/workflows/ci.yml`) |
 | 4. Merge | The branch is moved onto `main` on both remotes, only when step 3 is green. | Developer, on the owner's word |
 | 5. Release | The version in `cetech_pim/__init__.py`, the changelog section and a tag `vX.Y.Z` on both remotes. | Developer |
-| 6. Image | The suite image with that version in it: the pinned base image with only `apps/cetech_pim` replaced. | Automatic on a version tag once the one-time setting below is made (`.github/workflows/suite-image.yml`); until then by hand on the server with the same recipe (`dev/image/Dockerfile`) |
+| 6. Image | The suite image with that version in it: the pinned base image with only `apps/cetech_pim` replaced. | Automatic on a version tag, on the base named in `dev/image/BASE_IMAGE` (`.github/workflows/suite-image.yml`). In use since 0.11.0. The same recipe can still be run by hand on the server (`dev/image/Dockerfile`) |
 | 7. Rehearse | The upgrade is run on a throwaway copy of the site made from a fresh backup. | `dev/practice_site/rehearse_migrate_on_copy.sh` |
 | 8. Deploy | The image name is set in Dokploy and Deploy is pressed. | The owner |
 | 9. Upgrade | Backup, `bench migrate`, record counts before and after, checks. | `dev/practice_site/upgrade_site.sh`, on the owner's word |
 
 Steps 1 to 7 change nothing that staff use. Steps 8 and 9 do, and happen only when the owner says so.
+
+Step 6 relies on a one-time setting the owner made on 12 Nov 2026 (decision D17): GitHub, package
+`cetech-frappe-suite-pim`, Package settings, Manage Actions access, repository `cetech_pim` with the
+role Write. Without that setting the workflow stops with a notice instead of an error.
 
 ## What a version number means
 
@@ -45,7 +49,6 @@ To carry on: read `CLAUDE.md`, bring up the laptop stack (`dev/laptop/README.md`
 
 | Thing | State | What it waits for |
 |-------|-------|-------------------|
-| Image on a version tag | The workflow is written. On a tag it builds on the base named in `dev/image/BASE_IMAGE`. If it may not read or publish the package it stops with a notice instead of an error. | One click by the owner: GitHub, package `cetech-frappe-suite-pim`, Package settings, Manage Actions access, add repository `cetech_pim` with the role Write (decision D17) |
 | Deploy and upgrade of the practice site | By hand, scripted | The owner presses Deploy and gives the word for each change (rule 3). Decision D18 |
 | Nightly backup of the practice site | Script written, not installed | The owner's word (decision D15) |
 | Upgrade rehearsal in the GitHub check | Not built. The rehearsal runs on the server, on a copy of the real site | Would need a copy of site data on GitHub, which is not wanted |
