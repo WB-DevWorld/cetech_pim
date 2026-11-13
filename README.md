@@ -246,7 +246,7 @@ Frappe's field flag `search_index` creates a single column. Catalogue filters ne
 | `pim_surface_audience` (unique) | PIM Surface Audience | `parent`, `audience` | One audience row per surface |
 | `pim_listing_audience` (unique) | PIM Listing Audience | `parent`, `audience` | One audience row per listing |
 
-`offer_code` is the document name and is unique, so it already has the primary lookup index.
+`offer_code` is the document name and is unique, so it already has the primary lookup index. From 0.13 it is given by the PIM when left empty (`PIM-OFFER-00001` and up) and is not on the form.
 
 `completeness_state` and `base_publication_readiness` on PIM Product Model use Frappe single-column search indexes so product lists can filter cached health without recalculating the catalogue. `status`, `severity`, and `blocks_readiness` on PIM Quality Issue are indexed the same way for Desk filters. The composites above cover the multi-column paths.
 
@@ -387,7 +387,7 @@ PIM reads those rows. Ordinary offer create, edit, enable, and disable do not wr
 
 `quantity` is a decimal count of the stock UOM. `0.5` yard is valid when Yard has `must_be_whole_number` clear. Piece with that flag set cannot be offered as `0.5`, because ERPNext treats the stock unit as indivisible. PIM reads the flag and does not change the UOM master. When `erp_uom` is set, that quantity must equal the Item's conversion factor for that UOM. A mismatch is rejected. When `erp_uom` is empty, `offer_mapping` is `PIM Package`: the package is catalogue metadata and does not pretend ERPNext can sell that unit operationally. `base_uom` and `item_code` are overwritten from the Item.
 
-Two enabled offers cannot claim the same ERP UOM on the same SKU. Disabled offers do not collide. Up to 0.10 enabled offers could be the same pack of the same item under different labels; they then had the same Store SKU and a store plan refused them together. From 0.11 the second such offer is refused when it is created, enabled or changed into that pack, and the message names the first; see Packs below.
+Two enabled offers cannot claim the same ERP UOM on the same SKU. Disabled offers do not collide. Up to 0.10 enabled offers could be the same pack of the same item under different labels; a store plan refused them together. From 0.11 the second such offer is refused when it is created, enabled or changed into that pack, and the message names the first; see Packs below. From 0.13 two offers are the same pack when they hold the same quantity under the same pack unit (`sku_codes.pack_key`), and one stock unit is the same thing whatever it is called.
 
 `minimum_quantity` and `multiple_of` are optional counts of the offer itself. Zero means unset. They are not price breaks.
 
@@ -459,7 +459,7 @@ Staff enter products. The records a product needs before that are loaded once fr
 
 ## Importing products from a sheet (0.11)
 
-The Product Model list has a menu entry, Import products from a sheet, for anyone who may create products, SKUs and offers. One sheet holds the products of one family. `cetech_pim.services.product_import.import_template` gives the column headings for a family: the product's name and classification, the family's specifications, ERPNext Item, the family's variant dimensions, and offer name, quantity and pack unit. One line is one way of selling one item. `check_sheet` runs the whole import inside a savepoint and rolls it back, so its report is what an import would do and no PIM code is used up. `import_sheet` saves each product whose lines are all in order, as a draft under the caller's own permissions, and rolls back each product with a problem as a whole. A sheet is a CSV or `.xlsx` file uploaded by the caller, at most 150 lines. Importing the same sheet again adds nothing. It reads no price and writes no Item.
+The Product Model list has a menu entry, Import products from a sheet, for anyone who may create products, SKUs and offers. One sheet holds the products of one family. `cetech_pim.services.product_import.import_template` gives the column headings for a family: the product's name and classification, the family's specifications, ERPNext Item, the family's variant dimensions, and offer name, quantity and pack unit. One line is one way of selling one item. `check_sheet` runs the whole import inside a savepoint and rolls it back, so its report is what an import would do and no PIM code is used up. `import_sheet` saves each product whose lines are all in order, as a draft under the caller's own permissions, and rolls back each product with a problem as a whole. A sheet is a CSV or `.xlsx` file uploaded by the caller, at most 150 lines. Importing the same sheet again adds nothing. It reads no price and writes no Item. From 0.13 the sheet has no Product code column: a product is found by its name, and a new product gets its record code from the PIM. A sheet made earlier that still has the column is read as before.
 
 Pictures (0.11): the product page lists the product's pictures (`media.product_pictures`), and `media.replace_main_picture` and `media.remove_product_picture` change them in one step by disabling the old placement.
 
@@ -482,17 +482,22 @@ Each PIM SKU has a permanent code issued by the PIM, `CT-` plus six digits (`cet
 - `store_sku_for(sku_code, offer)` is the one place that decides what a shop is given as SKU. The snapshot stores its answer under `identity.store_sku`; the WooCommerce transform only reads it and falls back to `erp_reference.item_code` for a snapshot that has no `identity`. The single stock unit answers with the SKU's code; a pack adds its unit and quantity. See Packs below.
 - Patch `v0_9.backfill_sku_codes` gives codes to existing SKUs in order of creation and does not change `modified`.
 
-## Packs (pilot/0.9)
+## Packs (pilot/0.9, plain codes from 0.13)
 
 One Item is often sold several ways: by the piece, by the box, by the carton. Each is a PIM Sellable Offer on the same PIM SKU, and each has its own Store SKU.
 
-- `PIM Sellable Offer.store_sku` is written on every save by `cetech_pim.services.sku_codes.store_sku_for`. Quantity 1 with no pack unit is the SKU's code, `CT-000123`. Anything else is `CT-000123-<unit><quantity>`: `CT-000123-BX50`. Quantities read without trailing zeros (`PK0.5`).
-- The unit comes from `pack_unit` when one is chosen (a Select; names and codes are `PACK_UNITS` in the same module), else from `erp_uom` when that is not the stock UOM, else it is `PK`. An ERP UOM that is not in the list is shortened by rule (`Half Yard` is `HY`).
-- `store_sku_locked` is set by `services.offers.fix_store_sku` when a listing of the offer reaches Approved. From then on a save that would change the Store SKU is refused. The flag and the Store SKU cannot be sent from the form.
-- Uniqueness is not enforced on the offer: two enabled offers may be the same pack under two labels, as before. The store plan refuses them together and names both listings.
-- The snapshot carries `identity.store_sku` (the stored value), `identity.pack_unit` and `identity.pack_code` (`BX50`, or null for the single unit).
-- The WooCommerce transform adds one selector, `Pack size`, when the participating snapshots do not all have the same `pack_code`. Its options are the offer display labels in order of quantity. It is not a family attribute and needs no variant dimension. Snapshots without `pack_code` leave the plan as it was.
-- Patch `v0_9.backfill_offer_store_sku` fills existing offers and fixes those with an approved listing.
+- No code says what is in a pack. Up to 0.12 a pack's Store SKU spelt the pack after the item's code (`CT-000123-BX50`). From 0.13 one stock unit carries the SKU's code, `CT-000123`, and any other quantity is a pack with a code of its own from the same counter, `CT-000124`. What a code stands for is read from the offer.
+- `services.offers._apply_store_sku` writes `PIM Sellable Offer.store_sku` on every save. A pack is given its code by `sku_codes.allocate_pack_code` the first time the offer is saved as a pack and keeps it while it stays a pack. An offer changed to quantity 1 takes the SKU's code; changed back, it gets a new code, never an old one. A pack of an example item takes its code from the example range.
+- `pack_unit` is a Select of words (`PACK_UNITS`: Box, Carton, Pack and so on). It names the pack for staff and is no part of any code.
+- `store_sku_locked` is set by `services.offers.fix_store_sku` when a listing of the offer reaches Approved. From then on the offer's SKU and quantity cannot change; the label, the pack unit, the limits and Enabled can. The flag and the Store SKU cannot be sent from the form.
+- One enabled offer for each pack of an item: `sku_codes.pack_key` (quantity and pack unit, or the ERP UOM when no pack unit is chosen) decides whether two offers are the same pack.
+- The snapshot carries `identity.store_sku` (the stored value), `identity.pack_unit` and `identity.single_unit`. `identity.pack_code` is gone (publication contract 1.3).
+- The WooCommerce transform adds one selector, `Pack size`, when the participating snapshots are not all the same pack. Its options are the offer display labels in order of quantity. It is not a family attribute and needs no variant dimension.
+- Patch `v0_9.backfill_offer_store_sku` gives one-unit offers the SKU's code and fixes those with an approved listing. Patch `v0_13.plain_pack_codes` gives every pack made before a plain code, oldest first, and copies it onto the pack's listings.
+
+## Record codes (0.13)
+
+Staff type no code. A product is `PIM-PM-00001` and up, an offer `PIM-OFFER-00001` and up, both given in `before_naming` when the field is empty (`services.products.assign_product_code`, `services.offers.assign_offer_code`) and both hidden on the form. A code that is sent, as older sheets, scripts and tests do, is kept. Neither number is given again after a delete. A product is found by its name and an offer by its label and Store SKU.
 
 ## Variants (pilot/0.9)
 
@@ -504,7 +509,8 @@ On `pilot/0.9`:
 - A required variant dimension is a completeness requirement of every enabled SKU. With no enabled SKU it is unanswered. A value on the product does not answer it.
 - The snapshot payload carries `variant.label` and `variant.values`, and each attribute entry carries `unit_symbol` and `option_label`. The contract version is `1.1`.
 - The WooCommerce plan makes every dimension that differs between the participating listings a selector. A dimension all items share is a specification. When no dimension differs, the plan falls back to the earlier behaviour: one selector named after the first dimension, with the offer labels as options. The adapter contract is `1.1`.
-- Units read as ERPNext's `symbol` for the UOM when it is set and as the UOM name otherwise. The text shown is exactly what ERPNext holds: its symbol for Litre is a lowercase `l`.
+- Inside the PIM (the SKU's variant label, a listing's title) a unit reads as ERPNext's `symbol` for the UOM when it is set and as the UOM name otherwise. The text shown is exactly what ERPNext holds: its symbol for Litre is a lowercase `l`.
+- From 0.13 a choice or a specification on a store plan writes the unit out in full, the UOM name: `4 Litre`. Customers choose from that text, and not everyone knows the short forms. Adapter contract `1.3`.
 
 ## Logistics
 
@@ -763,7 +769,7 @@ Future transport
 WooCommerce REST
 ```
 
-Up to 0.8.2 the PIM contract is `1.0` and the WooCommerce adapter contract is its own `1.0`; on `pilot/0.9` both are `1.1`. The app version is `0.8.2`. Changing how the adapter writes a desired document changes the adapter contract, not the PIM contract.
+Up to 0.8.2 the PIM contract is `1.0` and the WooCommerce adapter contract is its own `1.0`; on `pilot/0.9` both are `1.1`, from 0.10.0 both are `1.2`, and from 0.13.0 both are `1.3` (plain pack codes in the PIM contract; units in full and packs told apart without a lettered code in the adapter contract). Changing how the adapter writes a desired document changes the adapter contract, not the PIM contract.
 
 The adapter is registered in application code under the provider code `woocommerce`. A profile cannot store a Python path. `PublicationTransport` is a protocol only. There is no sender, no credential field, and no WooCommerce client.
 

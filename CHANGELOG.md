@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+Codes that say nothing, words that say everything. Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.12.2: `bench migrate` runs one patch, which gives every pack made before a plain code of its own and copies it onto the pack's listings. Publication and adapter contracts are 1.3, so every listing prepared before has to be prepared again and every captured plan captured again. PIM codes of items, approvals and everything staff typed are untouched. The patch also rewrites the Store SKU of a pack that was already fixed by an approval; no site had a real approved listing when this was released, and nothing has ever been sent to a store.
+
+- **A pack has a plain code of its own.** Up to 0.12 the Store SKU of a pack spelt the pack after the item's code: `CT-000007-BX200`. Now one unit of an item carries the item's PIM code, `CT-000007`, and any other quantity is a pack that gets the next code from the same counter, `CT-000008`. No code says what is in the pack; the offer does. The letters for pack units (BX, CTN, PK and the rest) are gone, and the Pack Unit box is a word for staff only. One unit is the item itself whatever it is called: "1 pair" carries the item's code.
+- Once a listing of an offer is approved, the offer's item and quantity are fixed, as before. Its name and its pack unit can still change, because neither is part of the code any more.
+- One enabled offer for each pack of an item, as since 0.11. Two offers are the same pack when they hold the same quantity under the same pack unit.
+- **Staff type no code.** A product is given its record code when it is saved (`PIM-PM-00001` and up), and so is an offer (`PIM-OFFER-00001` and up). Both boxes are off the forms. A product is found by its name, an offer by its name and its Store SKU. A code sent by an older sheet or script is kept.
+- The sheet for **Import products from a sheet** has no Product code column any more. A product that is already in the PIM is found by its name, in the family of the sheet; the same name in another family stops that product with the reason. A sheet made before, with the column, is still read.
+- **Units in full where the customer chooses.** A choice or a specification on a store plan reads `4 Litre`, not `4 L`. Inside the PIM, an item's label and a listing's title keep the short form. The full word is the unit's name in ERPNext.
+- **Items > Add listings for all offers** takes several sales surfaces at once: one listing for each offer in each place chosen, where it has none yet. With no audience chosen, each listing takes the audiences of its own place.
+- Publication contract `1.3`: `identity.pack_code` is gone and `identity.single_unit` says whether the offer is one stock unit. Adapter contract `1.3`.
+- Example products: the box of 12 pairs takes the fifth example code, `CT-990005`. The real codes are still not touched.
+- Not changed, and why: an ERPNext Item keeps the code it was given in ERPNext. One number for the Item and the PIM item needs the PIM to create the Item, which waits for the pilot (decision D14). The 60 Items of the setup files keep their descriptive codes.
+
 ## 0.12.2 — 2026-11-13
 
 Wording only, for text written before 0.9.0 and for the staff guide. No change to what the app does, no patch, no contract change. `bench migrate` brings in the changed lines under fields.

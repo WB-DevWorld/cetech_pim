@@ -4,6 +4,7 @@ Run from the bench `sites` folder with the current code mounted. Prints one line
 and exits 1 if any fails. Laptop only.
 """
 
+import re
 import sys
 
 import frappe
@@ -55,10 +56,11 @@ check(
 	offers["up-pump-s-each"].store_sku == small,
 	offers["up-pump-s-each"].store_sku,
 )
+box_code = offers["up-pump-s-box"].store_sku or ""
 check(
-	"the box of 50 carries the pack",
-	offers["up-pump-s-box"].store_sku == f"{small}-PK50",
-	offers["up-pump-s-box"].store_sku,
+	"the box of 50 has a plain code of its own",
+	bool(re.match(r"^CT-\d{6}$", box_code)) and box_code != small,
+	box_code,
 )
 check(
 	"offers with an approved listing are fixed",

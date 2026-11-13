@@ -177,7 +177,7 @@ box = make(
 )
 check(
 	"store SKUs for piece and box",
-	(piece.store_sku, box.store_sku) == ("CT-000001", "CT-000001-BX200"),
+	(piece.store_sku, box.store_sku) == ("CT-000001", "CT-000002"),
 	(piece.store_sku, box.store_sku),
 )
 listings = [
@@ -265,7 +265,7 @@ check("the plan has no blockers", plan["blocking_dependencies"] == [], plan["blo
 check(
 	"the customer chooses the pack", selectors == [("Pack size", ["1 piece", "Box (200 pieces)"])], selectors
 )
-check("each pack has its own store SKU", variations == ["CT-000001", "CT-000001-BX200"], variations)
+check("each pack has its own store SKU", variations == ["CT-000001", "CT-000002"], variations)
 check(
 	"specifications read with their units",
 	specifications == ["Diameter: 4 Millimeter", "Length: 70 Millimeter", "Material: Bronze"]

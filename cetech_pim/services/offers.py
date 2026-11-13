@@ -268,9 +268,9 @@ def _reject_same_pack(doc, previous):
 
 	if is_single_unit(doc):
 		message = _(
-			"This item is already offered as one unit: {0} ({1}). Use that offer. A pack has "
-			"another quantity. If it is the same thing under a better name, change the name "
-			"of that offer instead."
+			"This item is already offered as one unit: {0} ({1}). Use that offer. For a pack, "
+			"give a quantity other than 1. If it is the same thing under a better name, change "
+			"the name of that offer instead."
 		)
 	else:
 		message = _(

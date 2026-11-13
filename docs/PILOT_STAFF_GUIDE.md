@@ -1,6 +1,6 @@
 # CETECH PIM pilot: guide for staff
 
-For the Editor, the Reviewer and the Manager. Version 0.12.2.
+For the Editor, the Reviewer and the Manager. Version 0.13.0.
 
 ## What this is
 
@@ -14,7 +14,7 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 | Item (SKU) | One thing on the shelf, linked to an ERPNext Item | the 4 litre bucket in Cream |
 | PIM code | The item's permanent code, given by the PIM | CT-000012 |
 | Offer | One way an item is sold | 1 piece, Box of 200 |
-| Store SKU | The code the store will use for an offer | CT-000012, CT-000012-BX200 |
+| Store SKU | The code the store will use for an offer. One unit has the item's PIM code. A pack has a code of its own. | CT-000012 for one piece, CT-000013 for the box of 200 |
 | Listing | An offer shown on a sales surface, in one language | Box of 200 on the web store |
 | Sales surface | A place where offers are sold | the web store, the shop counter |
 
@@ -26,13 +26,13 @@ The Items, brands and units must already be in ERPNext, and the families, attrib
 
 Use the menu on the left, under Daily.
 
-1. **Product Model > Add.** Give a code (small letters and underscores, such as `bronze_wood_screw_4x70`), the name, the family, the brand if there is one, and the category. Save.
+1. **Product Model > Add.** Give the name, the family, the brand if there is one, and the category. Save. You do not type a code for the product: the PIM gives it one, and you find the product by its name.
 2. **Specifications.** In the table on the product, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
 3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step. The pictures then show at the top of the page. A wrong one: **Remove** under it, or **Pictures > Replace main picture**.
 4. **Localized Content > Add.** Title, short description and long description, in English (en-GH).
 5. **Items.** For a product with several items, open the product and use **Items > Add several items**: one line for each item, with its ERPNext Item and what it differs by, and an offer name such as "1 bucket" to get the one-unit offer for each. For a single item, or to correct one: **SKU > Add**, once for each item. Pick the product and the ERPNext Item (type part of its code). If the form says items of this product differ by something, such as Size and Colour, add one row for each in Variant Values. Save. The item now shows its PIM code.
-6. **Sellable Offer > Add**, once for each way the item is sold. One piece: quantity 1. A pack: the quantity in it, and a Pack Unit such as Box. Save, and read the Store SKU it was given.
-7. **Listings.** On the product, **Items > Add listings for all offers** makes a listing for every offer on the sales surface you choose. Or **Listing > Add**, once for each offer: the offer, the sales surface, the language and the audience.
+6. **Sellable Offer > Add**, once for each way the item is sold. One piece: quantity 1. A pack: the quantity in it, and a Pack Unit such as Box. Save, and read the Store SKU it was given. A pack gets a code of its own. The code does not say what is in the pack; the offer does.
+7. **Listings.** On the product, **Items > Add listings for all offers** makes a listing for every offer on each sales surface you choose. Choose more than one when the product is sold in more than one place, such as the web store and the shop counter. Or **Listing > Add**, once for each offer: the offer, the sales surface, the language and the audience.
 8. **Send it for review.** On the product: Actions > Begin Enrichment, then Actions > Submit for Review. Then the same on each listing.
 
 The panel at the top of the product tells you what is still missing. You can only submit when it says the product is ready.
@@ -44,7 +44,7 @@ In the Product Model list, the menu (three dots, top right) has **Import product
 1. Choose the family and press **Download the sheet for this family**. Open it in Excel.
 2. Fill one line for each way an item is sold: the product's name on its first line, the ERPNext Item, what the item differs by (size, colour), and the offer (name, quantity, pack unit). The dialog lists what each column accepts.
 3. Save, upload the sheet in the dialog, and press **Check the sheet**. Nothing is saved by a check. It lists what would be created and every line with a mistake.
-4. When the report is as you want it, press **Import**. Products come in as drafts, ready for pictures, text and review. A product with a mistake on any line is left out whole; correct the sheet and import it again. What is already there is not added twice.
+4. When the report is as you want it, press **Import**. Products come in as drafts, ready for pictures, text and review. A product with a mistake on any line is left out whole; correct the sheet and import it again. What is already there is not added twice: a product is found by its name, so keep the name as it is in the PIM when you add items to it.
 
 ## Reviewer: check and pass it on
 
@@ -55,7 +55,7 @@ Home shows how many products and listings are ready for review. Click a number t
 1. Home shows what is waiting for approval. Approve the product first, then its listings: **Actions > Approve**.
 2. On each approved listing: **Local preparation > Prepare**.
 3. Under Channels, open **WooCommerce Publication Profile > Add**. Choose the product and its listings. In the Topology box choose Simple for one listing, Variable for several.
-4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero.
+4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero. On the plan a unit is written out in full, such as 4 Litre, because customers choose from it. Inside the PIM, titles keep the short form, 4 L.
 
 Nothing is sent anywhere by any of these steps.
 
@@ -85,7 +85,7 @@ Product text can be held in more than one language. This is ready to use; nothin
 | "ERPNext Item ... is already linked" | That Item already has a SKU. Find it by typing the Item code in the SKU list. |
 | "Another item of this product already has ..." | Two items of one product cannot have the same values. Correct one of them. |
 | "This item is already offered as this pack" | That pack of the item already has an offer, named in the message. Use it. For a better name, rename that offer. |
-| The Store SKU, quantity or pack unit will not change | A listing of that offer was approved, so its Store SKU is fixed. Create a new offer for the different pack and disable the old one. |
+| The item or the quantity of an offer will not change | A listing of that offer was approved, so what its Store SKU stands for is fixed. Create a new offer for the different pack and disable the old one. The name and the pack unit can still be changed. |
 | "Your login may not ..." | Your login does not have the role for that step. Ask the Manager. |
 | "You sent this for review yourself ..." | The person who submits a record cannot review or approve it. Someone else has to. |
 | An approved record shows "Approval Stale" | Something was changed after approval. The Manager uses Actions > Reopen, and it goes through review again. |
