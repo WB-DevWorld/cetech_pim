@@ -398,7 +398,22 @@ Evidence: `../Claude outputs/after_pilot_0.13_2026-11-13/` (start with `00_READ_
 - On the practice site after an upgrade: the example offers there (`CT-990001-PR1` and the like, `CT-990004-BX12`) become `CT-990001` to `CT-990004` for the pairs and `CT-990005` for the box. No real product exists there.
 
 
-## Fixes from the live walk (branch `fix/0.14.1-live-walk`, 13 Nov; not released)
+## 0.14.1 release, with the store app's 0.1.1 (13 Nov)
+
+- Released on Frank's "Yes, release 0.14.1": `main` on both remotes is at the release commit `a990833`, tag `v0.14.1` on both, moved forward without force. Pull request 17 shows as merged. The GitHub check passed on that commit (run 43485321216: 283 + 38 Python tests on a fresh install of the PIM alone, JS tests, lint); on the laptop the same commit ran 321 Python tests (283 + 38) and 99 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. What it changes: "Fixes from the live walk" below and the changelog.
+- The store app, right after: 0.1.1, with no change but its base image and version. `main` of `cetech_commerce_bridge` on both remotes at `7c539a5`, tag `v0.1.1`; its pull request 2 merged; its GitHub check passed against this app's `main` (run 43487437959: 31 + 27, JS, lint).
+- Image in two layers, both built and published by GitHub from the tags:
+  - this app's (run 43486808532): `...:pim-0.14.1-on-0557b4dd`, `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:75d10fbe0407113a564cccf0779384d970fde6a0de89414f887cad4b17fecefe`. Twelve apps; the base of the next one.
+  - the store app's (run 43488501779): `...:bridge-0.1.1-on-75d10fbe`, `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:73149d6ba55508b66a9a3115fc99d040ba6a2600b31ecb7f4433f6eba9a0b6e4`. Thirteen apps. Nothing but the store app's folder differs from its base.
+- The second image was downloaded onto the server from inside the Dokploy container (id `30c48431d371`) and checked in containers with no network: cetech_pim 0.14.1 and cetech_commerce_bridge 0.1.1 on record, thirteen app folders, and the other eleven apps and the Python environment with the same two checksums as the image the site runs now.
+- Read on the site before anything (reading only): the 0.14.0 two-app image in all six app containers; two products, both examples; no listing, no sales surface, no external system, no profile; fifteen logins.
+- Backup before anything: `20261113_190703`, on the server and copied to the laptop (`..._before_0.14.1_and_store_app_0.1.1`, same four checksums; the database file reads as a whole archive). Twenty backups on the laptop now.
+- Rehearsal on a throwaway copy made from that backup, with the new image (`cetech_commerce_bridge/dev/practice_site/rehearse_on_copy.sh ... examples`): the store app was already on the copy, so nothing was installed; `bench migrate` 32 seconds, exit 0; record counts the same before and after; all checks passed; the example products removed, loaded and removed again as expected. Nothing named `pimrehearse` is left.
+- For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:73149d6ba55508b66a9a3115fc99d040ba6a2600b31ecb7f4433f6eba9a0b6e4`, save, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:99012f6e4887abf454b8448068b670481ca440ca5cab6424b3411fc37786d319` (PIM 0.14.0 with store app 0.1.0); no restore is needed for that, since this upgrade changes no record, only the starting language of two boxes and lines of help.
+- After his Deploy, on his word, from the laptop: `cetech_commerce_bridge/dev/practice_site/upgrade_site.sh 0.14.1 0.1.1 /root/cetech-pim-image-0.14.0/checks`.
+- The site still runs 0.14.0 and 0.1.0. No screen of the new version was looked at on the live site.
+
+## Fixes from the live walk (13 Nov; released as 0.14.1)
 
 Frank, 13 Nov, after the three looks at the live site: "Yes, fix them... but what about making all the tiles visible just that PIM only roles can only do relevant PIM specific responsibilities/activities". Decision D26 below. Evidence: `../Claude outputs/fixes_0.14.1_2026-11-13/` and the findings in `../Claude outputs/live_walk_2026-11-13/`.
 
@@ -843,3 +858,8 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
 - 2026-11-13 (Claude Code on the laptop, evening): Frank said "Yes, fix them" and proposed that all tiles stay visible (D26). Built on branch `fix/0.14.1-live-walk`; see "Fixes from the live walk". Tested and seen on screen. Not released, not on the practice site.
   - The pane is still signed in on the live site as Juan; nothing was done there after the Reviewer's look.
   - Next: Frank's word to release 0.14.1; then the PIM image, the store app's image on top of it (a release of the store app, 0.1.1, with only its base changed), backup, rehearsal on a copy, his Deploy, the upgrade.
+- 2026-11-13 (Claude Code on the laptop, about 19:10 UTC): Frank said "Yes, release 0.14.1" and asked whether all the tiles show now. Released and rehearsed, with the store app's 0.1.1; see "0.14.1 release, with the store app's 0.1.1". The practice site still runs 0.14.0.
+  - Answered on the tiles: nothing about which tiles show was changed. A catalogue login sees six on this site, as it did before (ERPNext, Learning, Lending, Raven, CETECH PIM, CETECH Commerce Bridge). The other apps' tiles (Frappe HR, Payments, Telephony, Helpdesk, CRM, Insights) are not shown to a login without a role in them; that is each of those apps' own rule, and giving such a role would also give what it allows.
+  - Next: Frank's Deploy with the new two-app image; then the upgrade, on his word.
+  - Open with Frank: pushing this record commit; D22 ("Pack size"); the names for the three short forms; D15.
+  - Local commit on `main`, made after the release push, not pushed.
