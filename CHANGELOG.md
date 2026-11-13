@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.14.0 (not released yet)
+## 0.14.0 — 2026-11-13
 
 The PIM names no store. Nothing here publishes or sends, and nothing writes an Item.
 
