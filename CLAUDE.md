@@ -875,3 +875,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Seen on the way, and known since 12 Nov: the site's bare address, without `/desk` or `/login`, leads a signed-in person to the Helpdesk app's page. That is the site's home page setting, not the PIM's.
   - Open with Frank: pushing the record commits on `main` of both repositories; D22; the names for the three short forms; D15.
   - Local commit on `main`, not pushed.
+  - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The release tags stay on the release commits; what came after them is records and site scripts.
