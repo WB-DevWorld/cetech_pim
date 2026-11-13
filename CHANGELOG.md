@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.14.0 (not released yet)
+
+The PIM names no store. Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.13.0: this version goes onto a site together with the store app, `cetech_commerce_bridge` 0.1.0, in one image. On the site: `bench --site <site> install-app cetech_commerce_bridge`, then `bench --site <site> migrate`. Every WooCommerce profile and captured plan is kept. Without the store app the PIM works up to the approved listing and its prepared snapshot, and the plan screens are not there. No patch, no contract change, nothing prepared again.
+
+- **The WooCommerce part moved to the store app** (decision D24): the plan builder, the record types `PIM WooCommerce Publication Profile`, `PIM WooCommerce Profile Listing`, `PIM WooCommerce Plan Snapshot` and `PIM WooCommerce Plan Snapshot Source`, the Capture button, the plan review screen and their tests. They are unchanged there.
+- For a Manager: plans are made under **CETECH Commerce Bridge** on the apps screen, no longer under Channels in the PIM menu. Channels keeps the sales surface, the external system and instance, and the store ids.
+- `publication/adapter.py` fills its registry from the hook `pim_publication_adapters`, which a store app sets. The PIM itself registers no adapter.
+- The read checks for a snapshot are in `publication/access.py` (`snapshot_permission_row`, `snapshot_metadata_readable`), for the PIM and for store apps.
+- The three indexes of the moved record types are created by the store app. On a site that has them they stay as they are.
+- Tests: 49 moved with the code. One walk was split: the PIM's half ends at the sealed snapshot, the store app's half at the plan. A new test holds that the PIM registers no store adapter.
+
 ## 0.13.0 — 2026-11-13
 
 Codes that say nothing, words that say everything. Nothing here publishes or sends, and nothing writes an Item.

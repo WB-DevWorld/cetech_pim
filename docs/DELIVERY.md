@@ -27,6 +27,10 @@ Step 6 relies on a one-time setting the owner made on 12 Nov 2026 (decision D17)
 `cetech-frappe-suite-pim`, Package settings, Manage Actions access, repository `cetech_pim` with the
 role Write. Without that setting the workflow stops with a notice instead of an error.
 
+## Two apps, one image (from 0.14)
+
+The store app, `cetech_commerce_bridge`, is a second repository with the same route (`cetech_commerce_bridge/docs/DELIVERY.md`). The site runs one image that holds every app, built in two layers: this repository's workflow builds the suite image with the PIM in it, and the store app's workflow adds the store app on top of that image. A release of the PIM is therefore followed by a rebuild of the store app's image on the new base, and it is that second image the site runs once the store app is on it.
+
 ## What a version number means
 
 - `0.10.0` to `0.10.1`: fixes only. No new patch for the site, no contract change.

@@ -234,8 +234,10 @@ check(
 	product.approval_current == 1 and all(row.approval_current == 1 for row in listings),
 )
 frappe.set_user(MANAGER)
+# The plan is the store app's (cetech_commerce_bridge), which must be installed on the copy.
+from cetech_commerce_bridge.woocommerce.plan_snapshots import capture_woocommerce_plan
+
 from cetech_pim.publication.snapshots import prepare_publication_snapshot
-from cetech_pim.publication.woocommerce.plan_snapshots import capture_woocommerce_plan
 
 for listing in listings:
 	prepare_publication_snapshot(listing.name)

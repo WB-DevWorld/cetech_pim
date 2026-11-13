@@ -1,6 +1,6 @@
 # CETECH PIM pilot: guide for staff
 
-For the Editor, the Reviewer and the Manager. Version 0.13.0.
+For the Editor, the Reviewer and the Manager. Version 0.14.0.
 
 ## What this is
 
@@ -54,7 +54,7 @@ Home shows how many products and listings are ready for review. Click a number t
 
 1. Home shows what is waiting for approval. Approve the product first, then its listings: **Actions > Approve**.
 2. On each approved listing: **Local preparation > Prepare**.
-3. Under Channels, open **WooCommerce Publication Profile > Add**. Choose the product and its listings. In the Topology box choose Simple for one listing, Variable for several.
+3. On the apps screen, open **CETECH Commerce Bridge**. This is the store app; plans for a store are made there, not in the PIM. **Add PIM WooCommerce Publication Profile**. Choose the product and its listings. In the Topology box choose Simple for one listing, Variable for several.
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero. On the plan a unit is written out in full, such as 4 Litre, because customers choose from it. Inside the PIM, titles keep the short form, 4 L.
 
 Nothing is sent anywhere by any of these steps.
