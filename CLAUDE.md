@@ -788,3 +788,4 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Open with Frank: pushing the record commits on `main` of both repositories; D22 ("Pack size"); D15, D16.
   - Next: staff use the site with the guide. The store app's next slice waits for Frank: a staging store to send to (D13), after the pilot.
   - Local commit on `main`, not pushed.
+  - Frank said "Yes, push both". This line went out in that push, so `main` on both remotes and the laptop hold the same commits. The release tag stays on the release commit; what came after it is records and site scripts.
