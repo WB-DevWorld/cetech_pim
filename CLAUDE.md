@@ -720,3 +720,6 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Next: Frank's Deploy; then the upgrade, on his word.
   - Open with Frank: pushing this record commit on `main`; the two answers for item 38 (the repositories; whether "Pack size" stays a store choice); D15, D16.
   - Local commit on `main`, made after the release push, not pushed.
+- 2026-11-13 (Claude Code on the laptop, about 15:00 UTC): Frank said "Deployed, go on". Read on the server before doing anything: a Deploy did run (the stack's environment file was written at 15:01 UTC and the configurator container had just finished), but `FRAPPE_SUITE_IMAGE` in it is still the 0.12.2 digest (`a070b32d...`), all six app containers still run image `f5abb0ea2422` since 10:48 UTC, and the code in them is 0.12.2. So the new value was not in force when Deploy was pressed. Nothing was changed: no backup, no migrate. The 0.13.0 image (`3a71cbabdc22`) is still on the server. The site answers.
+  - Next: Frank sets the 0.13.0 value, saves it, and presses Deploy again; then the upgrade, on his word.
+  - Local commit on `main`, not pushed.
