@@ -73,6 +73,10 @@
 			confirm: function (message, yes) {
 				frappe.confirm(message, yes);
 			},
+			// The records a person may pick, for a box that takes several.
+			linkOptions: function (doctype, text) {
+				return frappe.db.get_link_options(doctype, text || "");
+			},
 			// A section at the top of the form. Frappe removes it on every refresh.
 			section: function (frm, html, label) {
 				if (!frm.dashboard || typeof frm.dashboard.add_section !== "function") return null;
@@ -354,10 +358,19 @@
 					fieldname: "intro",
 					options:
 						'<p class="text-muted">' +
-						escapeHtml(translate("Adds one listing for every enabled offer of this product that has none on the chosen sales surface. Each listing still goes through review on its own.")) +
+						escapeHtml(translate("Adds one listing for every enabled offer of this product on each sales surface you choose, where it has none yet. Each listing still goes through review on its own.")) +
 						"</p>",
 				},
-				{ fieldtype: "Link", fieldname: "sales_surface", options: "PIM Sales Surface", label: translate("Sales Surface"), reqd: 1 },
+				{
+					fieldtype: "MultiSelectList",
+					fieldname: "sales_surfaces",
+					label: translate("Sales Surfaces"),
+					reqd: 1,
+					description: translate("Choose every place these offers are sold, for example the web store and the shop counter."),
+					get_data: function (text) {
+						return services.linkOptions("PIM Sales Surface", text);
+					},
+				},
 				{
 					fieldtype: "Link",
 					fieldname: "locale",
@@ -368,9 +381,14 @@
 			],
 			primary_action_label: translate("Create listings"),
 			primary_action: function (values) {
+				var surfaces = ((values && values.sales_surfaces) || []).filter(Boolean);
+				if (!surfaces.length) {
+					services.message(translate("Choose at least one sales surface."));
+					return;
+				}
 				services.call({
 					method: LISTINGS_METHOD,
-					args: { product_model: product, sales_surface: values.sales_surface, locale: values.locale || "" },
+					args: { product_model: product, sales_surfaces: surfaces, locale: values.locale || "" },
 					freeze: true,
 					callback: function (answer) {
 						var outcome = answer && answer.message;

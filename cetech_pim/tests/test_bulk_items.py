@@ -289,6 +289,58 @@ class TestBulkItems(PIMTestCase):
 		again = self._as(self.editor, create_listings, self.model.name, surface.name)
 		self.assertEqual((again["created"], again["skipped"]), (0, 3))
 
+	def test_one_step_lists_the_offers_in_several_places(self):
+		outcome = self._as(
+			self.editor,
+			create_items,
+			self.model.name,
+			[self._row("BI-4-CREAM", 4, self.cream), self._row("BI-4-GREY", 4, self.grey)],
+			offer_label="1 bucket",
+		)
+		web = self._surface("bi_web_store")
+		counter = self._surface("bi_shop_counter")
+		frappe.db.set_value("PIM Sales Surface", counter.name, "surface_name", "Shop counter")
+		already = make_listing(outcome["rows"][0]["offer"], counter.name, audiences=["retail"])
+
+		listed = self._as(
+			self.editor, create_listings, self.model.name, sales_surfaces=[web.name, counter.name, web.name]
+		)
+		# Two offers in two places, one of the four was there already. A place named twice counts once.
+		self.assertEqual((listed["created"], listed["skipped"], listed["failed"]), (3, 1, 0))
+		self.assertEqual([row["row"] for row in listed["rows"]], [1, 2, 3, 4])
+		self.assertEqual(
+			[row["sales_surface"] for row in listed["rows"]], [web.name, web.name, counter.name, counter.name]
+		)
+		# With several places, each line says which place it is about.
+		self.assertTrue(listed["rows"][2]["label"].endswith("(Shop counter)"))
+		self.assertTrue(listed["rows"][2].get("skipped"))
+		for surface in (web, counter):
+			self.assertEqual(
+				frappe.db.count(
+					"PIM Listing", {"product_model": self.model.name, "sales_surface": surface.name}
+				),
+				2,
+			)
+		made = frappe.get_all(
+			"PIM Listing",
+			filters={"product_model": self.model.name, "name": ["!=", already.name]},
+			fields=["name", "owner", "editorial_state"],
+		)
+		self.assertTrue(all(row.owner == self.editor.name and row.editorial_state == "Draft" for row in made))
+		# The JSON a browser sends is read the same way, and a second run adds nothing.
+		again = self._as(
+			self.editor,
+			create_listings,
+			self.model.name,
+			sales_surfaces=frappe.as_json([web.name, counter.name]),
+		)
+		self.assertEqual((again["created"], again["skipped"]), (0, 4))
+		with self.assertRaises(frappe.ValidationError) as caught:
+			self._as(
+				self.editor, create_listings, self.model.name, sales_surfaces=[web.name, "no_such_place"]
+			)
+		self.assertIn("no_such_place does not exist", str(caught.exception))
+
 	def test_listings_need_offers_a_surface_and_the_right_to_add_them(self):
 		surface = self._surface("bi_surface_two")
 		with self.assertRaises(frappe.ValidationError) as caught:

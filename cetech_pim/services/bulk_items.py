@@ -100,26 +100,35 @@ def create_items(product_model, rows, offer_label=None):
 
 
 @frappe.whitelist()
-def create_listings(product_model, sales_surface, locale=None, audiences=None):
-	"""Create a listing on one sales surface for every enabled offer of the product that has none there."""
+def create_listings(product_model, sales_surface=None, locale=None, audiences=None, sales_surfaces=None):
+	"""Create a listing on each chosen sales surface for every enabled offer of the product that has none there.
+
+	``sales_surfaces`` is a list of surfaces: the web store and the shop counter in one step.
+	``sales_surface`` is one surface, as before. Each listing is created the ordinary way,
+	under the person's own rights, starts in Draft and goes through review on its own.
+	"""
 	product = _readable_product(product_model)
 	if not frappe.has_permission("PIM Listing", "create"):
 		frappe.throw(
 			_("Your login may not add listings. Ask a PIM Manager if it should."), frappe.PermissionError
 		)
-	if not sales_surface or not frappe.db.exists("PIM Sales Surface", sales_surface):
+	surfaces = []
+	for name in [*_rows(sales_surfaces), sales_surface]:
+		name = name.strip() if isinstance(name, str) else ""
+		if name and name not in surfaces:
+			surfaces.append(name)
+	if not surfaces:
 		frappe.throw(_("Choose a sales surface."), frappe.ValidationError)
+	for name in surfaces:
+		if not frappe.db.exists("PIM Sales Surface", name):
+			frappe.throw(
+				_("Sales surface {0} does not exist. Choose one from the list.").format(name),
+				frappe.ValidationError,
+			)
 	from cetech_pim.services.locales import primary_locale
 
 	locale = (locale or "").strip() or primary_locale()
 	chosen = [name for name in _rows(audiences) if isinstance(name, str) and name.strip()]
-	if not chosen:
-		chosen = frappe.get_all(
-			"PIM Surface Audience",
-			filters={"parent": sales_surface, "parenttype": "PIM Sales Surface"},
-			pluck="audience",
-			order_by="idx asc",
-		)
 	skus = frappe.get_all(
 		"PIM SKU",
 		filters={"product_model": product.name, "enabled": 1},
@@ -141,22 +150,43 @@ def create_listings(product_model, sales_surface, locale=None, audiences=None):
 			_("This product has no enabled offer yet. Add its items and offers first."),
 			frappe.ValidationError,
 		)
+	results = []
+	for surface in surfaces:
+		_listings_on_surface(surface, offers, locale, chosen, len(surfaces) > 1, results)
+	return _summary(results)
+
+
+def _listings_on_surface(surface, offers, locale, audiences, name_the_surface, results):
+	"""One sales surface: a listing for each offer that has none there in this language."""
+	if not audiences:
+		# Each place has its own audiences; with none chosen, a listing takes those of its place.
+		audiences = frappe.get_all(
+			"PIM Surface Audience",
+			filters={"parent": surface, "parenttype": "PIM Sales Surface"},
+			pluck="audience",
+			order_by="idx asc",
+		)
 	listed = set(
 		frappe.get_all(
 			"PIM Listing",
 			filters={
-				"sellable_offer": ["in", [o.name for o in offers]],
-				"sales_surface": sales_surface,
+				"sellable_offer": ["in", [offer.name for offer in offers]],
+				"sales_surface": surface,
 				"locale": locale,
 			},
 			pluck="sellable_offer",
 		)
 	)
-	results = []
-	for index, offer in enumerate(offers, start=1):
+	surface_name = frappe.db.get_value("PIM Sales Surface", surface, "surface_name") or surface
+	for offer in offers:
+		index = len(results) + 1
 		label = " ".join(part for part in (offer.store_sku, offer.display_label) if part)
+		if name_the_surface:
+			label = f"{label} ({surface_name})"
 		if offer.name in listed:
-			results.append({"row": index, "ok": True, "skipped": True, "label": label})
+			results.append(
+				{"row": index, "ok": True, "skipped": True, "label": label, "sales_surface": surface}
+			)
 			continue
 		point = f"pim_bulk_listing_{index}"
 		frappe.db.savepoint(point)
@@ -165,18 +195,21 @@ def create_listings(product_model, sales_surface, locale=None, audiences=None):
 				{
 					"doctype": "PIM Listing",
 					"sellable_offer": offer.name,
-					"sales_surface": sales_surface,
+					"sales_surface": surface,
 					"locale": locale,
 					"enabled": 1,
-					"listing_audiences": [{"audience": audience} for audience in chosen],
+					"listing_audiences": [{"audience": audience} for audience in audiences],
 				}
 			).insert()
-			results.append({"row": index, "ok": True, "label": label, "listing": listing.name})
+			results.append(
+				{"row": index, "ok": True, "label": label, "listing": listing.name, "sales_surface": surface}
+			)
 		except ROW_ERRORS as exc:
 			frappe.db.rollback(save_point=point)
 			frappe.clear_messages()
-			results.append({"row": index, "ok": False, "label": label, "message": _plain(exc)})
-	return _summary(results)
+			results.append(
+				{"row": index, "ok": False, "label": label, "message": _plain(exc), "sales_surface": surface}
+			)
 
 
 def _one_item(product, row, dimensions, offer_label, index):

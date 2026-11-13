@@ -442,7 +442,7 @@ test("with a line refused the table stays open on that line, and nothing is sent
 	assert.deepEqual(quiet.state.messages, ["Save the product first, then add its items."]);
 });
 
-test("listings for all offers asks for the surface and reports what was added", () => {
+test("listings for all offers asks for the surfaces and reports what was added", () => {
 	const frm = itemsForm();
 	const services = itemsServices({
 		creatable: ["PIM Listing"],
@@ -450,9 +450,18 @@ test("listings for all offers asks for the surface and reports what was added", 
 	});
 	api.openListings(frm, services);
 	const dialog = services.state.dialogs[0];
-	assert.deepEqual(dialog.definition.fields.map((f) => f.fieldname), ["intro", "sales_surface", "locale"]);
-	dialog.definition.primary_action({ sales_surface: "web_store" });
-	assert.deepEqual(services.state.calls[0].args, { product_model: "paint_model", sales_surface: "web_store", locale: "" });
+	assert.deepEqual(dialog.definition.fields.map((f) => f.fieldname), ["intro", "sales_surfaces", "locale"]);
+	assert.equal(dialog.definition.fields[1].fieldtype, "MultiSelectList");
+	// Nothing chosen: the person is told, and nothing is sent.
+	dialog.definition.primary_action({ sales_surfaces: [] });
+	assert.equal(services.state.calls.length, 0);
+	assert.deepEqual(services.state.messages, ["Choose at least one sales surface."]);
+	dialog.definition.primary_action({ sales_surfaces: ["web_store", "shop_counter"] });
+	assert.deepEqual(services.state.calls[0].args, {
+		product_model: "paint_model",
+		sales_surfaces: ["web_store", "shop_counter"],
+		locale: "",
+	});
 	assert.deepEqual(services.state.alerts, ["2 listings added, 1 was already there"]);
 	assert.equal(dialog.hidden, true);
 	assert.equal(frm.reloads, 1);
