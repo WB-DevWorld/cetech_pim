@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.14.1 (not released yet)
+## 0.14.1 — 2026-11-13
 
 Fixes from the first look at the live site, as an Editor, a Reviewer and a Manager. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
 
