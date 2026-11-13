@@ -27,7 +27,8 @@
    "options": "PIM-SKU-.#####",
    "default": "PIM-SKU-.#####",
    "reqd": 1,
-   "set_only_once": 1
+   "set_only_once": 1,
+   "hidden": 1
   },
   {
    "fieldname": "sku_code",
@@ -147,7 +148,7 @@
    "link_fieldname": "sku"
   }
  ],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-11-13 19:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM SKU",

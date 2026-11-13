@@ -73,6 +73,8 @@ class TestExampleProducts(PIMTestCase):
 
 		self.assertTrue(status["loaded"])
 		self.assertEqual(status["products"], ["example_work_gloves", "example_heavy_duty_gloves"])
+		# The dialog shows the names staff will look for in the list.
+		self.assertEqual(status["product_names"], ["Example: Work Gloves", "Example: Heavy Duty Gloves"])
 		self.assertEqual(status["missing_items"], [])
 		gloves = frappe.get_doc("PIM Product Model", "example_work_gloves")
 		self.assertEqual(gloves.editorial_state, "Draft")

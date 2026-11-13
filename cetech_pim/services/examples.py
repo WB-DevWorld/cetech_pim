@@ -74,6 +74,12 @@ def example_status():
 	return {
 		"loaded": bool(recorded),
 		"products": [row.reference_name for row in recorded if row.reference_doctype == "PIM Product Model"],
+		# What the dialog shows: the names staff will look for in the list, not the record codes.
+		"product_names": [
+			frappe.db.get_value("PIM Product Model", row.reference_name, "product_name") or row.reference_name
+			for row in recorded
+			if row.reference_doctype == "PIM Product Model"
+		],
 		"records": len(recorded),
 		"items": [code for code, _name in EXAMPLE_ITEMS],
 		"missing_items": [code for code, _name in EXAMPLE_ITEMS if not frappe.db.exists("Item", code)],

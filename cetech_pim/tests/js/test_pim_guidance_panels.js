@@ -62,7 +62,8 @@ test("normal metadata uses compact HTML fields and never replaces native introdu
 	assert.equal(frm.intros.length, 0);
 	const top = frm.panels[api.workingField];
 	assert.match(visibleLead(top), /Next step: Actions → Begin Enrichment/);
-	assert.match(visibleLead(top), /Workflow editing role.*PIM Editor/);
+	assert.match(visibleLead(top), /At this stage the record can be changed by: PIM Editor\./);
+	assert.doesNotMatch(top, /Ask a PIM Manager to check which role/);
 	assert.doesNotMatch(visibleLead(top), /Approve is not your action|Request Changes is not your action|No required family/);
 	assert.match(top, /<details[^>]*data-pim-help="review">/);
 	assert.doesNotMatch(top, /<details[^>]*\sopen(?:[\s>])/);
@@ -83,11 +84,51 @@ test("missing specifications appear by the table rather than in the next-step pa
 	assert.match(frm.panels[api.specificationField], /Zero and false/);
 });
 
-test("unassigned accounts get a role explanation and no invented action", () => {
+test("someone with no step at this stage is told whose turn it is, and no action is invented", () => {
 	const frm = form();
 	api.attachProduct(frm, services(review({ actions: [] })));
-	assert.match(visibleLead(frm.panels[api.workingField]), /No review action is available to this account/);
-	assert.doesNotMatch(visibleLead(frm.panels[api.workingField]), /Actions → Begin/);
+	const lead = visibleLead(frm.panels[api.workingField]);
+	assert.match(lead, /This record is still a draft\. A PIM Editor starts the work on it with Begin Enrichment\./);
+	assert.match(lead, /Nothing is needed from you at this stage\./);
+	assert.doesNotMatch(lead, /Actions → Begin/);
+	// Nothing is wrong with the person's login, so nobody is sent to have it checked.
+	assert.doesNotMatch(frm.panels[api.workingField], /Check your PIM role|No review action is available|Ask a PIM Manager to check/);
+});
+
+test("each stage names who it is waiting for", () => {
+	const expected = {
+		"Enrichment": /A PIM Editor is working on this record and sends it for review when it is ready\./,
+		"Ready for Review": /This record is waiting for a PIM Reviewer\./,
+		"Reviewed": /This record is waiting for a PIM Manager to approve it\./,
+		"Approved": /This record is approved\. Nothing is needed from you\./,
+		"Some Later Stage": /Nothing is needed from you at this stage of this record\./,
+	};
+	for (const [state, sentence] of Object.entries(expected)) {
+		const frm = form({ editorial_state: state });
+		api.attachProduct(frm, services(review({ state, actions: [] })));
+		assert.match(visibleLead(frm.panels[api.workingField]), sentence, state);
+	}
+	// A listing has the same stages and reads the same way.
+	const listing = form({ doctype: "PIM Listing", name: "PIM-LIST-00001", editorial_state: "Ready for Review" });
+	api.attachListing(listing, services(review({ state: "Ready for Review", actions: [] })));
+	assert.match(visibleLead(listing.panels[api.workingField]), /waiting for a PIM Reviewer/);
+});
+
+test("a form closed at this stage says who it is open to, or that it is closed", () => {
+	const open = form();
+	open.read_only = true;
+	api.attachProduct(open, services(review({ actions: [] })));
+	assert.match(open.panels[api.workingField], /At this stage the record can be changed by: PIM Editor\./);
+	const before = global.frappe.workflow.get_document_state_roles;
+	global.frappe.workflow.get_document_state_roles = () => [];
+	try {
+		const closed = form();
+		closed.read_only = true;
+		api.attachProduct(closed, services(review({ actions: [] })));
+		assert.match(closed.panels[api.workingField], /This record cannot be changed at this stage\./);
+	} finally {
+		global.frappe.workflow.get_document_state_roles = before;
+	}
 });
 
 test("new and dirty copies ask for save without claiming a current approval", () => {

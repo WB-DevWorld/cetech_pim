@@ -39,6 +39,11 @@ def has_app_permission() -> bool:
 
 # Roles every desk user holds without being given them.
 AUTOMATIC_ROLES = frozenset({"All", "Guest", "Desk User"})
+# Roles another app hands to every new login by itself, whoever the person is. They say nothing
+# about what the person was given, so they do not count against "only PIM roles". The Learning
+# app does this with LMS Student; seen on pim.cetechbpa.com on 13 Nov 2026, where it kept every
+# catalogue login from landing on the PIM.
+ROLES_GIVEN_TO_EVERYONE = frozenset({"LMS Student"})
 APP_NAME = "cetech_pim"
 
 
@@ -48,8 +53,10 @@ def pim_home_for_catalogue_staff(doc, method=None):
 	Frappe sends a user to their Default App when they sign in. This fills that
 	box with the PIM when it is empty and every role the user was given is a PIM
 	role. Someone with a role from another app, and anyone whose Default App is
-	already chosen, is left exactly as they are. The ERPNext tile itself is
-	ERPNext's and is shown to every desk user; this app cannot hide it.
+	already chosen, is left exactly as they are. A role another app gives to every
+	login by itself (`ROLES_GIVEN_TO_EVERYONE`) does not count as given. Every
+	other app's tile stays on the apps screen: this app hides none of them. What a
+	catalogue login can do behind those tiles is for each of those apps to say.
 	"""
 	if doc.get("default_app") or doc.get("user_type") == "Website User":
 		return
@@ -57,7 +64,9 @@ def pim_home_for_catalogue_staff(doc, method=None):
 		return
 	from cetech_pim.install import PIM_ROLES
 
-	given = {row.role for row in doc.get("roles") or [] if row.role} - AUTOMATIC_ROLES
+	given = (
+		{row.role for row in doc.get("roles") or [] if row.role} - AUTOMATIC_ROLES - ROLES_GIVEN_TO_EVERYONE
+	)
 	if given and given.issubset(PIM_ROLES):
 		doc.default_app = APP_NAME
 

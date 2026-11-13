@@ -107,7 +107,7 @@
    "read_only": 1,
    "no_copy": 1,
    "default": "0",
-   "description": "Ticked by the PIM when a listing of this offer is approved. From then on the SKU, quantity and pack unit of this offer cannot change in a way that would change the Store SKU."
+   "description": "Ticked by the PIM when a listing of this offer is approved. From then on the item and the quantity of this offer cannot change: a different pack is a new offer. The name and the pack unit can still be changed."
   },
   {
    "fieldname": "mapping_section",
@@ -184,7 +184,7 @@
    "link_fieldname": "sellable_offer"
   }
  ],
- "modified": "2026-11-13 12:30:00.000000",
+ "modified": "2026-11-13 19:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sellable Offer",

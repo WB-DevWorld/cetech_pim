@@ -357,7 +357,7 @@
 					)
 				) +
 				"</p><ul class='small' style='padding-left:18px'>";
-			(status.products || []).forEach(function (product) {
+			(status.product_names || status.products || []).forEach(function (product) {
 				html += "<li>" + escapeHtml(product) + "</li>";
 			});
 			html +=

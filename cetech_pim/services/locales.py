@@ -51,6 +51,49 @@ def ensure_pim_settings():
 	doc.save(ignore_permissions=True)
 
 
+LOCALE_FIELDS = (("PIM Listing", "locale"), ("PIM Localized Content", "locale"))
+
+
+def ensure_locale_defaults():
+	"""A new listing and a new text start in the catalogue's main language.
+
+	Frappe fills an empty Link to Language on a new form with the language of the person's
+	own screen (`en`), which is not the catalogue's (`en-GH`). A listing saved that way is in
+	a language that has no text. A default on the field itself comes before that (read in
+	`frappe/public/js/frappe/model/create_new.js`), so this keeps one on each locale field,
+	equal to PIM Settings' Primary Locale. It is a Property Setter, because the value is a
+	setting of the site and not of the app. A language chosen by the person, or passed by a
+	link that creates the record, is left as it is.
+
+	Safe to run again. Called at install, at migrate, and when PIM Settings is saved.
+	"""
+	if not frappe.db.exists("DocType", "PIM Settings"):
+		return
+	primary = primary_locale()
+	for doctype, fieldname in LOCALE_FIELDS:
+		if not frappe.db.exists("DocType", doctype):
+			continue
+		current = frappe.db.get_value(
+			"Property Setter",
+			{"doc_type": doctype, "field_name": fieldname, "property": "default"},
+			"value",
+		)
+		if current == primary:
+			continue
+		frappe.make_property_setter(
+			{
+				"doctype": doctype,
+				"doctype_or_field": "DocField",
+				"fieldname": fieldname,
+				"property": "default",
+				"value": primary,
+				"property_type": "Text",
+			},
+			validate_fields_for_doctype=False,
+		)
+		frappe.clear_cache(doctype=doctype)
+
+
 def required_locales():
 	"""Locales that participate in Content completeness.
 

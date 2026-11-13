@@ -182,6 +182,15 @@
 	function isDirty(frm) { return Boolean(frm.is_dirty && frm.is_dirty()); }
 	function isNew(frm) { return Boolean(frm.is_new && frm.is_new()); }
 
+	// Whose turn it is in each stage, for someone who has no step there.
+	var WAITING_FOR = {
+		"Draft": "This record is still a draft. A PIM Editor starts the work on it with Begin Enrichment. Nothing is needed from you at this stage.",
+		"Enrichment": "A PIM Editor is working on this record and sends it for review when it is ready. Nothing is needed from you at this stage.",
+		"Ready for Review": "This record is waiting for a PIM Reviewer. Nothing is needed from you at this stage.",
+		"Reviewed": "This record is waiting for a PIM Manager to approve it. Nothing is needed from you at this stage.",
+		"Approved": "This record is approved. Nothing is needed from you.",
+	};
+
 	function workflowLock(frm) {
 		if (!frm.read_only) return "";
 		var roles = [];
@@ -192,11 +201,11 @@
 			}
 		} catch (ignore) { roles = []; }
 		roles = roles.filter(function (role) { return typeof role === "string" && role.length <= 140; });
+		// It is not a fault of the person's login that the form is closed at this stage. Say who it is open to.
 		var line = roles.length ?
-			translate("Workflow editing role for this stage:") + " " + roles.map(translate).join(", ") + ". " +
-				translate("Ask a PIM Manager to check which role your login has.") :
-			"Editing is locked by this workflow state. Ask a PIM Manager to check which role your login has.";
-		return '<p class="pim-guidance-warning">' + escapeHtml(translate(line)) + "</p>";
+			translate("At this stage the record can be changed by:") + " " + roles.map(translate).join(", ") + "." :
+			translate("This record cannot be changed at this stage.");
+		return '<p class="pim-guidance-warning">' + escapeHtml(line) + "</p>";
 	}
 
 	function renderReview(review, frm) {
@@ -227,7 +236,10 @@
 		} else if (actions && actions.length) {
 			next = translate("Next step:") + " " + translate("Actions") + " → " + actions.map(translate).join(" / ") + ".";
 		} else if (actions) {
-			next = "No review action is available to this account in the current stage. Check your PIM role or wait for the next reviewer.";
+			// The person has no step at this stage. That is the normal case for most people most of the
+			// time, so say whose turn it is, and do not send them to check a login that is in order.
+			next = translate(WAITING_FOR[review.state || (frm.doc && frm.doc.editorial_state) || ""] ||
+				"Nothing is needed from you at this stage of this record.");
 		} else {
 			next = "Use the Actions menu for the review steps available to this account.";
 		}
@@ -368,7 +380,7 @@
 			"product_model_code",
 			"description",
 			translate(
-				"Stable product identifier, for example demo_scissors_200."
+				"The product's record code, given by the PIM. Staff do not type it."
 			)
 		);
 		frm.set_df_property(
@@ -452,7 +464,7 @@
 			"locale",
 			"description",
 			translate(
-				"Content locale for this listing. It is not the Desk language, not the audience, and not the sales surface."
+				"The language of this listing's text. It is not the language of your own screen, not the audience, and not the sales surface."
 			)
 		);
 		frm.set_df_property(

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.14.1 (not released yet)
+
+Fixes from the first look at the live site, as an Editor, a Reviewer and a Manager. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.14.0: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again. The migrate sets the starting language of two boxes (below) from PIM Settings.
+
+- **A new listing starts in the catalogue's language.** The Language box on a new listing, and on new product text, was filled with the language of the person's own screen (English) where the catalogue's text is in English (Ghana). A listing saved that way was in a language with no text and read Not Ready. Both boxes now start at the Primary Locale of PIM Settings and follow it when a Manager changes it. A language the person chooses is kept. "Add listings for all offers" never had this fault.
+- **Nobody is sent to have a working login checked.** Where a person has no step at the current stage, the panel said "No review action is available to this account... Check your PIM role" and "Ask a PIM Manager to check which role your login has", also to the PIM Manager. It now says whose turn it is: "This record is still a draft. A PIM Editor starts the work on it with Begin Enrichment. Nothing is needed from you at this stage.", and so on for each stage. Under it: "At this stage the record can be changed by: PIM Editor."
+- **Landing on the PIM.** A login with only PIM roles lands on the PIM, as since 0.11, also on a site where the Learning app gives every login its student role by itself. That role no longer counts as a role the person was given. Logins that exist already get this the next time their user record is saved. No tile is hidden: every app's tile stays on the apps screen.
+- The help under **Store SKU Is Fixed** on an offer says what 0.13 made true: the item and the quantity cannot change after approval; the name and the pack unit can.
+- The **Series** box is off the new item and new listing forms. It had one choice and asked nothing.
+- The empty **Sales Surface** page, and the two forms before it, say the order: first an External System, then an External Instance, then the Sales Surface.
+- The **Example products** box names the two products by their names, not by their record codes.
+- Two lines of help that the screen code wrote over the corrected ones are corrected too: under a listing's Language box, and for the product's record code.
+- Not changed, by the owner's choice: which tiles a catalogue login sees. All stay visible; what a login can do behind another app's tile is that app's to say.
+
 ## 0.14.0 — 2026-11-13
 
 The PIM names no store. Nothing here publishes or sends, and nothing writes an Item.

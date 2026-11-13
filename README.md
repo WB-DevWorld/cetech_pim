@@ -751,6 +751,10 @@ PIM External Instance has `outbound_mode`: Disabled, Dry Run, or Live. The defau
 
 A future adapter turns the canonical contract into a provider document. Transport stays separate. Adapter code is not chosen from a path stored on a document.
 
+## Starting language of a listing and of product text (0.14.1)
+
+Frappe fills an empty Link to Language on a new form with the language of the person's own screen, and a default on the field itself comes before that. `services.locales.ensure_locale_defaults` keeps a default on `PIM Listing.locale` and `PIM Localized Content.locale` equal to PIM Settings' Primary Locale, as a Property Setter, because the value is a setting of the site. It runs at install, at migrate and when PIM Settings is saved. The server still stores whatever language is sent.
+
 ## Store plans live in another app (0.14)
 
 What a store would be given for approved listings is no longer worked out in this app. From 0.14 the WooCommerce plan, its profile and plan snapshot record types, their screens and their tests are in the store app, `cetech_commerce_bridge` (decision D24 in `CLAUDE.md`; that app's `README.md` and `docs/WOOCOMMERCE_PLAN.md` describe them). Sections above that mention the WooCommerce plan or transform (Packs, Variants, Identity) describe behaviour that now lives there.
