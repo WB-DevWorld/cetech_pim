@@ -358,6 +358,16 @@ Evidence: `../Claude outputs/after_pilot_0.12_2026-11-12/`.
 - For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:3ac7d5e0995bbc3fb77b9bee17e12242604fb2e8e898ebdc060d48da2a33ae17`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:586f695d565ec151dfe631f67330fbc3819ae88f84f9cb0feef82a8e4cb3cdc8` (0.12.0); no data change is involved.
 - After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.12.1 /root/cetech-pim-image-0.12.1/checks`.
 
+## 0.12.2 release (13 Nov): wording of the older text and the staff guide
+
+- Released on Frank's "Yes, release 0.12.2": `main` on both remotes is at the release commit `735ec00`, tag `v0.12.2` on both. Pull request 14 shows as merged. The GitHub check passed on that commit; on the laptop the same commit ran 350 Python tests (287 + 63) and 105 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. Wording only; the changelog lists the kinds of change.
+- Image, built and published by GitHub from the tag (run 43409891707): `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.12.2-on-0557b4dd`, digest `sha256:a070b32d8a4f042fd4d2743f08dd209ac6aafc6a6c11aeea2527a447daf929ff`. The workflow's own check passed (other apps as in the base). Downloaded onto the server with Dokploy's sign-in.
+- Backup before anything: `20261113_103323`, on the server and copied to the laptop (`..._before_0.12.2`, same checksum). Overnight the site's hourly clean-up had kept the newest three of yesterday's backups, as its limit says; all thirteen backups made so far are on the laptop.
+- Rehearsal on a throwaway copy made from that backup: `bench migrate` 39 seconds, exit 0; record counts the same before and after; all checks passed; the example products that are loaded on the site were removed on the copy, loaded again and removed again, all as expected. Nothing named `pimrehearse` is left.
+- `pim.cetechbpa.com` itself still runs 0.12.1, with the example products still loaded. The only change made there for 0.12.2 so far is the backup.
+- For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:a070b32d8a4f042fd4d2743f08dd209ac6aafc6a6c11aeea2527a447daf929ff`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:3ac7d5e0995bbc3fb77b9bee17e12242604fb2e8e898ebdc060d48da2a33ae17` (0.12.1); no data change is involved.
+- After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.12.2 /root/cetech-pim-image-0.12.1/checks`.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -645,4 +655,7 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Left on purpose, and why: descriptions of the record types themselves (shown to developers, not staff); the sentences about review state, approval and local preparation, which earlier acceptance reviews asked to be exact; "X is required." where X is the field's own label; "Localized" inside record names, which cannot be reworded without renaming records.
   - Found on the way: Frappe brings a changed line under a field to an existing site on `bench migrate` without a date change in the file (read back from the database on the laptop test site). Workspaces still need the date, as found on 11 Nov.
   - Ran: 350 Python tests (287 + 63), 105 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. Four tests that quoted old sentences were changed with them. Not looked at in a browser.
+- 2026-11-13 (Claude Code on the laptop): Frank said "Yes, release 0.12.2". Released and rehearsed; see "0.12.2 release". The practice site still runs 0.12.1.
+  - Next: Frank's Deploy; then the upgrade.
+  - Local commit on `main`, made after the release push, not pushed.
 
