@@ -61,3 +61,22 @@ def _permission_fields(doctype):
 			if meta.has_field(fieldname) and fieldname not in fields:
 				fields.append(fieldname)
 	return fields
+
+
+SNAPSHOT = "PIM Publication Snapshot"
+
+
+def snapshot_permission_row(filters, order_by=None):
+	"""Permission metadata for one publication snapshot, without its canonical payload.
+
+	``filters`` is the snapshot's name or a filter. Used by the PIM before a snapshot is read
+	or reused, and by a store app before it builds anything from one.
+	"""
+	return frappe.db.get_value(
+		SNAPSHOT, filters, _permission_fields(SNAPSHOT), order_by=order_by, as_dict=True
+	)
+
+
+def snapshot_metadata_readable(row, user=None):
+	"""Apply native snapshot permissions to metadata already loaded for this read."""
+	return _metadata_readable(SNAPSHOT, row, user=user)

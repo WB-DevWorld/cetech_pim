@@ -458,15 +458,18 @@ class TestVariants(PIMTestCase):
 		self.assertEqual(frappe.db.get_value("PIM Product Model", self.paint.name, "approval_current"), 0)
 
 
-class TestVariantsReachTheStorePlan(PIMTestCase):
-	"""Real records, three roles, snapshots and a plan: paint in two volumes and two colours."""
+class TestVariantsReachTheSnapshot(PIMTestCase):
+	"""Real records, three roles and sealed snapshots: paint in two volumes and two colours.
 
-	def test_listings_are_named_and_the_plan_offers_both_choices(self):
+	What a store would be given from these snapshots is tested in the store app,
+	cetech_commerce_bridge.
+	"""
+
+	def test_listings_are_named_and_the_snapshot_carries_both_choices(self):
 		from frappe.model.workflow import apply_workflow
 
 		from cetech_pim.publication.contract import build_publication_contract
 		from cetech_pim.publication.snapshots import prepare_publication_snapshot
-		from cetech_pim.publication.woocommerce.plan import preflight_woocommerce_plan
 		from cetech_pim.tests.factories import (
 			make_category,
 			make_instance,
@@ -573,41 +576,6 @@ class TestVariantsReachTheStorePlan(PIMTestCase):
 		# The product's own specification carries its label too, and no variant value is repeated there.
 		self.assertEqual([row["attribute_code"] for row in payload["attributes"]], [finish.name])
 		self.assertEqual(payload["attributes"][0]["option_label"], "Vinyl matt")
-
-		profile = frappe.get_doc(
-			{
-				"doctype": "PIM WooCommerce Publication Profile",
-				"external_instance": instance.name,
-				"sales_surface": surface.name,
-				"product_model": model.name,
-				"locale": "en-GH",
-				"topology": "Variable",
-				"participating_listings": [{"listing": listing.name} for listing in listings],
-			}
-		).insert()
-		plan = preflight_woocommerce_plan(profile.name)
-		self.assertTrue(plan["transformable"])
-		self.assertEqual(plan["blocking_dependencies"], [])
-		self.assertEqual(plan["adapter"]["adapter_contract"], "1.3")
-		parent = plan["variable_parent"]["document"]
-		selectors = {row["name"]: row["options"] for row in parent["attributes"] if row["variation"]}
-		# What the customer chooses from writes the unit out in full.
-		self.assertEqual(selectors, {"Colour": ["Cream", "Grey"], "Volume": [f"4 {litre}", f"10 {litre}"]})
-		specifications = {row["name"]: row["options"] for row in parent["attributes"] if not row["variation"]}
-		self.assertEqual(specifications, {"Finish": ["Vinyl matt"]})
-		chosen = [
-			{row["name"]: row["option"] for row in variation["document"]["attributes"]}
-			for variation in plan["variations"]
-		]
-		self.assertEqual(
-			chosen,
-			[
-				{"Colour": "Cream", "Volume": f"4 {litre}"},
-				{"Colour": "Grey", "Volume": f"4 {litre}"},
-				{"Colour": "Cream", "Volume": f"10 {litre}"},
-			],
-		)
-		self.assertEqual(plan["warnings"], [])
 
 	def test_listing_title_follows_the_variant_and_the_backfill_fills_old_rows(self):
 		from cetech_pim.patches.v0_9.backfill_listing_title import execute

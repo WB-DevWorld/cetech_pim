@@ -406,6 +406,27 @@ class TestPublicationContract(PIMTestCase):
 		self.assertEqual(mapped.remote_identity_state, "Mapped")
 		self.assertEqual(current_payload_hash(listing), before_hash)
 
+	def test_store_adapters_come_from_installed_apps_and_the_pim_names_none(self):
+		from unittest.mock import patch
+
+		import cetech_pim.hooks as hooks
+		from cetech_pim.publication import adapter
+
+		self.assertFalse(hasattr(hooks, adapter.HOOK))
+		with self.assertRaises(KeyError):
+			adapter.get_adapter("not-a-provider")
+		# A store app registers its adapter by a dotted path in its own hooks.
+		registered = {"example_store": ["cetech_pim.tests.test_publication.ExampleAdapter"]}
+		with patch.object(adapter.frappe, "get_hooks", return_value=registered) as get_hooks:
+			self.assertEqual(
+				adapter.registered_adapters(),
+				{"example_store": "cetech_pim.tests.test_publication.ExampleAdapter"},
+			)
+			built = adapter.get_adapter("example_store")
+			get_hooks.assert_called_with(adapter.HOOK)
+		self.assertIsInstance(built, ExampleAdapter)
+		self.assertEqual(built.to_provider_document({"payload": 1}), {"seen": {"payload": 1}})
+
 	def test_dry_run_and_sync_log_stay_local(self):
 		built = self._approved("dry")
 		listing = built["listing"].name
@@ -788,3 +809,10 @@ def _keys(value):
 		for child in value:
 			found.update(_keys(child))
 	return found
+
+
+class ExampleAdapter:
+	"""Stands in for a store app's adapter in the registry test."""
+
+	def to_provider_document(self, envelope):
+		return {"seen": envelope}

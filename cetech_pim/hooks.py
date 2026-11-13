@@ -48,8 +48,6 @@ app_include_js = "/assets/cetech_pim/js/pim_form_guidance.js"
 
 # include js in doctype views
 doctype_js = {
-	"PIM WooCommerce Publication Profile": "public/js/woocommerce_publication_profile.js",
-	"PIM WooCommerce Plan Snapshot": "public/js/woocommerce_plan_snapshot.js",
 	"PIM Listing": "public/js/pim_listing_snapshot.js",
 	"PIM Product Model": "public/js/pim_product_quality.js",
 }
@@ -130,13 +128,11 @@ after_install = "cetech_pim.install.after_install"
 # Permissions evaluated in scripted ways
 
 permission_query_conditions = {
-	"PIM WooCommerce Plan Snapshot": "cetech_pim.publication.woocommerce.plan_snapshots.get_permission_query_conditions",
 	# Deny-only, and only for a user with a PIM role and no role that reads Items.
 	"Item": "cetech_pim.permissions.item_query_conditions",
 }
 
 has_permission = {
-	"PIM WooCommerce Plan Snapshot": "cetech_pim.publication.woocommerce.plan_snapshots.has_permission",
 	# Deny-only, same users: Frappe accepts `print` in place of `read`, and ERPNext gives it to every desk user.
 	"Item": "cetech_pim.permissions.item_has_permission",
 }

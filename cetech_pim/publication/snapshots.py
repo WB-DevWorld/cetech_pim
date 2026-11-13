@@ -209,7 +209,7 @@ def _existing(snapshot_key):
 
 def _authorized_snapshot(name):
 	"""Authorize this snapshot before its payload is read or a reuse is logged."""
-	from cetech_pim.publication.woocommerce.plan import snapshot_metadata_readable, snapshot_permission_row
+	from cetech_pim.publication.access import snapshot_metadata_readable, snapshot_permission_row
 
 	row = snapshot_permission_row(name)
 	if not row or not snapshot_metadata_readable(row):

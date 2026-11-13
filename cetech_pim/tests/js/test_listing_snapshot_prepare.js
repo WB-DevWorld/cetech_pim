@@ -89,11 +89,8 @@ function restorePreparer() {
 
 test("hooks register the Listing preparation script", () => {
 	assert.match(hooks, /"PIM Listing": "public\/js\/pim_listing_snapshot\.js"/);
-	assert.match(
-		hooks,
-		/"PIM WooCommerce Publication Profile": "public\/js\/woocommerce_publication_profile\.js"/
-	);
-	assert.match(hooks, /"PIM WooCommerce Plan Snapshot": "public\/js\/woocommerce_plan_snapshot\.js"/);
+	// Store plans and their screens live in the store app, cetech_commerce_bridge.
+	assert.doesNotMatch(hooks, /woocommerce/i);
 	assert.equal(typeof registered["PIM Listing"].refresh, "function");
 });
 

@@ -124,18 +124,6 @@ CATALOGUE_INDEXES = (
 	("PIM Sync Log", ("listing", "event_type", "status"), "pim_sync_listing_event"),
 	("PIM Sync Log", ("external_instance", "event_type"), "pim_sync_instance_event"),
 	("PIM Sync Log", ("correlation_id",), "pim_sync_correlation"),
-	(
-		"PIM WooCommerce Publication Profile",
-		("sales_surface", "product_model", "locale"),
-		"pim_woo_profile_surface_model_locale",
-		True,
-	),
-	(
-		"PIM WooCommerce Publication Profile",
-		("external_instance", "topology"),
-		"pim_woo_profile_instance_topology",
-	),
-	("PIM WooCommerce Profile Listing", ("parent", "listing"), "pim_woo_profile_listing", True),
 )
 
 

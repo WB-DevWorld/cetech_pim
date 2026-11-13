@@ -1,19 +1,23 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""Provider registry and the future transport boundary.
+"""Registry of store adapters, and the future transport boundary.
 
-Adapter choice is a fixed map in application code. A document cannot store
-an import path. Transport is declared and not implemented.
+The PIM knows no store. An app that knows one kind of store registers its adapter through
+the hook ``pim_publication_adapters`` in its own ``hooks.py``:
+
+    pim_publication_adapters = {"woocommerce": "that_app.woocommerce.transform.WooCommerceAdapter"}
+
+Adapter choice stays application code: the map is read from installed apps, and a document
+cannot store an import path. With no store app installed the registry is empty. Transport is
+declared here and not implemented.
 """
 
 from typing import Protocol
 
-from cetech_pim.publication.woocommerce.transform import WooCommerceAdapter
+import frappe
 
-ADAPTERS = {
-	"woocommerce": WooCommerceAdapter,
-}
+HOOK = "pim_publication_adapters"
 
 
 class PublicationAdapter(Protocol):
@@ -24,15 +28,21 @@ class PublicationAdapter(Protocol):
 
 
 class PublicationTransport(Protocol):
-	"""Future sender. Phase 9 has no implementation of this protocol."""
+	"""Future sender. No app implements this protocol yet."""
 
 	def send(self, operation_plan: dict) -> dict:
 		"""Hand a provider plan to a remote system. Not implemented."""
 
 
+def registered_adapters():
+	"""Provider code to dotted path, as the installed apps declare them. The last app wins."""
+	registered = frappe.get_hooks(HOOK) or {}
+	return {code: paths[-1] for code, paths in registered.items() if paths}
+
+
 def get_adapter(provider_code):
-	"""Return the application-owned adapter for a known provider code."""
-	adapter = ADAPTERS.get(provider_code)
-	if adapter is None:
+	"""Return the adapter an installed app registered for a provider code."""
+	path = registered_adapters().get(provider_code)
+	if not path:
 		raise KeyError(provider_code)
-	return adapter()
+	return frappe.get_attr(path)()
