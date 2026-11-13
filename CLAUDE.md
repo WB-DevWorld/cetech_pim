@@ -408,7 +408,7 @@ Evidence: `../Claude outputs/after_pilot_0.13_2026-11-13/` (start with `00_READ_
 - Also on the laptop: the site that began on 0.8.2 (`upgrade082.localhost`) was migrated; its box of 50 went from `CT-000001-PK50` to `CT-000005`. Its one-shot review check cannot run a second time on the same site and was not repeated from a fresh 0.8.2 site.
 - For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:13d81907b96b796b61fbed34fad57363c921c4fac9891d9527ee4b64d2b57663`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:a070b32d8a4f042fd4d2743f08dd209ac6aafc6a6c11aeea2527a447daf929ff` (0.12.2) and restore the backup, because this upgrade changes Store SKUs.
 - After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.13.0 /root/cetech-pim-image-0.13.0/checks` (backup, migrate, counts, checks).
-- The site still runs 0.12.2. No screen was looked at on the live site.
+- Upgrade of `pim.cetechbpa.com`, the same afternoon, on Frank's second "Deployed, go on" (his first Deploy ran with the 0.12.2 value still in place; that was read on the server and nothing was done): `upgrade_site.sh`. All six app containers run the published image (id `3a71cbabdc22`). Backup `20261113_150552` right before, copied to the laptop (`..._just_before_migrate_to_0.13.0`, same four checksums; sixteen backups on the laptop now). `bench migrate` 32 seconds, exit 0; record counts the same before and after; all checks passed, the three for plain codes included. Read on the site afterwards: the four example pairs carry their items' codes, `CT-990001` to `CT-990004`, and the example box of 12 is `CT-990005`; the real code counter is 0 and the example counter 990005; the product code and offer code boxes are hidden; the site hands out the new screen files. Still two products, both examples, and no listing. The server holds four backups until its hourly clean-up brings them back to three. No screen was looked at on the live site.
 
 ## Engineering notes for the build
 
@@ -722,4 +722,8 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Local commit on `main`, made after the release push, not pushed.
 - 2026-11-13 (Claude Code on the laptop, about 15:00 UTC): Frank said "Deployed, go on". Read on the server before doing anything: a Deploy did run (the stack's environment file was written at 15:01 UTC and the configurator container had just finished), but `FRAPPE_SUITE_IMAGE` in it is still the 0.12.2 digest (`a070b32d...`), all six app containers still run image `f5abb0ea2422` since 10:48 UTC, and the code in them is 0.12.2. So the new value was not in force when Deploy was pressed. Nothing was changed: no backup, no migrate. The 0.13.0 image (`3a71cbabdc22`) is still on the server. The site answers.
   - Next: Frank sets the 0.13.0 value, saves it, and presses Deploy again; then the upgrade, on his word.
+  - Local commit on `main`, not pushed.
+- 2026-11-13 (Claude Code on the laptop, 15:05 UTC): Frank said "Deployed, go on" again. This time all six app containers held 0.13.0. `pim.cetechbpa.com` runs 0.13.0; see "0.13.0 release".
+  - Open with Frank: pushing the record commits on `main`; the two answers for item 38; D15, D16.
+  - Next: staff use the site with the guide (version 0.13.0). No real listing was approved before the upgrade, so no pack code had been fixed in letters.
   - Local commit on `main`, not pushed.
