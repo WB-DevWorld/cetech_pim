@@ -126,6 +126,29 @@ check(
 	"no offer is without a Store SKU",
 	frappe.db.count("PIM Sellable Offer", {"store_sku": ["in", ["", None]]}) == 0,
 )
+try:
+	from cetech_pim.services.sku_codes import is_plain_code, is_single_unit
+except ImportError:
+	# Before 0.13 a pack's Store SKU spelt the pack in letters, and there is nothing to check.
+	is_plain_code = None
+if is_plain_code:
+	offers = frappe.db.sql(
+		"""
+		select offer.name, offer.quantity, offer.store_sku, sku.sku_code
+		from `tabPIM Sellable Offer` offer join `tabPIM SKU` sku on sku.name = offer.sku
+		""",
+		as_dict=True,
+	)
+	lettered = [row.store_sku for row in offers if not is_plain_code(row.store_sku)]
+	check("every Store SKU is a plain code, with no letters for a pack", not lettered, lettered[:5] or "")
+	wrong_unit = [row.name for row in offers if is_single_unit(row) and row.store_sku != row.sku_code]
+	check("one unit of an item carries the item's own code", not wrong_unit, wrong_unit[:5] or "")
+	packs = [row.store_sku for row in offers if not is_single_unit(row)]
+	item_codes = set(frappe.db.sql_list("select sku_code from `tabPIM SKU`"))
+	clash = [code for code in packs if code in item_codes] + [
+		code for code in set(packs) if packs.count(code) > 1
+	]
+	check("every pack has a code of its own", not clash, clash[:5] or "")
 
 if frappe.db.has_column("PIM Listing", "store_sku"):
 	behind = one(

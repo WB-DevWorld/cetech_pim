@@ -398,6 +398,18 @@ Evidence: `../Claude outputs/after_pilot_0.13_2026-11-13/` (start with `00_READ_
 - On the practice site after an upgrade: the example offers there (`CT-990001-PR1` and the like, `CT-990004-BX12`) become `CT-990001` to `CT-990004` for the pairs and `CT-990005` for the box. No real product exists there.
 
 
+## 0.13.0 release (13 Nov): plain codes, units in full, listings in several places
+
+- Released on Frank's "Yes, release 0.13.0": `main` on both remotes is at the release commit `6bc4602`, tag `v0.13.0` on both, moved forward without force. The GitHub check passed on that commit (run 43436575206: 296 + 65 Python tests, JS tests, lint); on the laptop the same commit ran 361 Python tests (296 + 65) and 105 JS tests, Ruff clean, `test_safety_boundary.py` unchanged. What it changes: "Plan after 0.12.2" above and the changelog.
+- Image, built and published by GitHub from the tag (run 43438310746): `ghcr.io/wb-devworld/cetech-frappe-suite-pim:pim-0.13.0-on-0557b4dd`, digest `sha256:13d81907b96b796b61fbed34fad57363c921c4fac9891d9527ee4b64d2b57663`. The workflow's own check passed (other apps as in the base). Downloaded onto the server from inside the Dokploy container, which holds the download-only sign-in; root on the server has none, and a pull as root is refused. On the server the image is id `3a71cbabdc22`. Checked there in containers with no network: 0.13.0 on record, and the other eleven apps and the Python environment have the same two checksums as the image the site runs now (`f47bf74c...`, `6170de07...`). The base image by its digest is no longer on the server, so the comparison was with the running 0.12.2 image.
+- Read on the site before anything (reading only): 0.12.2 in all six app containers; two products, four items, five offers, all of them the examples; no listing, no sales surface, no approved record, no real product.
+- Backup before anything: `20261113_134659`, on the server and copied to the laptop (`..._before_0.13.0`, same four checksums; the database file reads as a whole archive). Making it removed the backups older than 23 hours from the server, as that site does; all fourteen backups made so far are on the laptop.
+- Rehearsal on a throwaway copy made from that backup, with the published image (`rehearse_migrate_on_copy.sh ... examples`): `bench migrate` 31 seconds, exit 0; record counts the same before and after; `check_after_migrate.py`: all checks passed, with three new ones for this release (every Store SKU is a plain code, one unit carries the item's own code, every pack has a code of its own). The example products that are loaded on the site were removed on the copy, loaded again (items `CT-990006` to `CT-990009`, since the box took `CT-990005` in the upgrade) and removed again, all as expected; the real code counter did not move. Nothing named `pimrehearse` is left.
+- Also on the laptop: the site that began on 0.8.2 (`upgrade082.localhost`) was migrated; its box of 50 went from `CT-000001-PK50` to `CT-000005`. Its one-shot review check cannot run a second time on the same site and was not repeated from a fresh 0.8.2 site.
+- For Frank, in Dokploy (project Cetech-Erpnext-PIM, service erp-frontend, Environment): `FRAPPE_SUITE_IMAGE=ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:13d81907b96b796b61fbed34fad57363c921c4fac9891d9527ee4b64d2b57663`, then Deploy. To go back: `ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:a070b32d8a4f042fd4d2743f08dd209ac6aafc6a6c11aeea2527a447daf929ff` (0.12.2) and restore the backup, because this upgrade changes Store SKUs.
+- After his Deploy, on his word: `dev/practice_site/upgrade_site.sh 0.13.0 /root/cetech-pim-image-0.13.0/checks` (backup, migrate, counts, checks).
+- The site still runs 0.12.2. No screen was looked at on the live site.
+
 ## Engineering notes for the build
 
 - Variant values: reuse the typed child table `PIM Product Attribute Value` on `PIM SKU` (new table field), restricted to attributes the family flags `variant_dimension`. Keep `variant_label` as the composed, read-only label. Material change → bump product revision.
@@ -703,3 +715,8 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - `docs/DELIVERY.md` corrected on his word: the image build on a tag is in use since 0.11.0.
   - Item 38, the move into `cetech_commerce_bridge`, is not started. It waits for two answers from Frank (the repositories; whether "Pack size" stays a store choice).
   - Next: Frank's word to release 0.13.0; then tag, image, backup, rehearsal on a copy, his Deploy, the upgrade. Staff should not approve a real listing before 0.13.0 is on the site, because an approval fixes what a pack's code stands for.
+- 2026-11-13 (Claude Code on the laptop, afternoon): Frank said "Yes, release 0.13.0". Released and rehearsed; see "0.13.0 release". The practice site still runs 0.12.2.
+  - `check_after_migrate.py` has three more checks for plain codes; `verify_upgrade.py` counts a pack's code in the counter check. Both in this commit, after the tag; neither is in the image.
+  - Next: Frank's Deploy; then the upgrade, on his word.
+  - Open with Frank: pushing this record commit on `main`; the two answers for item 38 (the repositories; whether "Pack size" stays a store choice); D15, D16.
+  - Local commit on `main`, made after the release push, not pushed.

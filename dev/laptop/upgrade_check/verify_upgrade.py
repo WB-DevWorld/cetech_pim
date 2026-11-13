@@ -35,9 +35,13 @@ skus = frappe.get_all(
 )
 codes = [row.sku_code for row in skus]
 check("every SKU has a code, oldest first", codes == [f"CT-{n:06d}" for n in range(1, len(skus) + 1)], codes)
+# From 0.13 a pack takes a code from the same counter, so the highest code may be on an offer.
+given = [*codes, *frappe.get_all("PIM Sellable Offer", pluck="store_sku")]
+highest = max(int(code[3:]) for code in given if code and re.match(r"^CT-\d{6}$", code))
 check(
-	"the code counter stands at the highest code",
-	frappe.db.sql("select current from tabSeries where name = 'CETECH-PIM-SKU-CODE'")[0][0] == len(skus),
+	"the code counter stands at the highest code given to an item or a pack",
+	frappe.db.sql("select current from tabSeries where name = 'CETECH-PIM-SKU-CODE'")[0][0] == highest,
+	highest,
 )
 check(
 	"one enabled SKU per Item is stored for the database rule",
