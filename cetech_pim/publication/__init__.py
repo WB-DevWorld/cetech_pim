@@ -14,4 +14,8 @@ CONTRACT_NAME = "cetech_pim_publication"
 # keeps working; a 1.0 payload simply has none of these.
 # 1.2 (app 0.10.0): every attribute entry that is a Select option also carries
 # `option_sort_order`, the place staff gave the option. Nothing was removed or renamed.
-CONTRACT_VERSION = "1.2"
+# 1.3 (app 0.13.0): `identity.pack_code`, which spelt the pack unit and quantity in letters, is
+# gone. `identity.single_unit` says whether the offer is one stock unit of the item. A pack's
+# `identity.store_sku` is a plain code of its own and says nothing about what is in the pack;
+# the quantity is under `offer.quantity` and the pack's name under `identity.pack_unit`.
+CONTRACT_VERSION = "1.3"

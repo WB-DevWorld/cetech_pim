@@ -310,17 +310,17 @@ def _identity(sku, offer):
 	The ERPNext Item code stays under `erp_reference`: it is where stock and price
 	come from, and it is no longer what the shop is told.
 	"""
-	from cetech_pim.services.sku_codes import pack_code_for, store_sku_for
+	from cetech_pim.services.sku_codes import is_single_unit, store_sku_for
 
 	sku_code = (sku.get("sku_code") or "").strip() or None
-	# The offer's stored answer wins: it stays as it was approved. An offer saved before
-	# offers stored it is worked out here by the same rule.
+	# The offer's stored answer wins: it stays as it was approved. One stock unit saved before
+	# offers stored it carries the item's code. A pack has no code until its offer is saved.
 	stored = (offer.get("store_sku") or "").strip()
 	return {
 		"sku_code": sku_code,
 		"store_sku": stored or store_sku_for(sku_code, offer),
 		"pack_unit": (offer.get("pack_unit") or "").strip() or None,
-		"pack_code": pack_code_for(offer),
+		"single_unit": is_single_unit(offer),
 	}
 
 

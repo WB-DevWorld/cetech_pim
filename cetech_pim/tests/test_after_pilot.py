@@ -59,14 +59,17 @@ class TestAfterPilot(PIMTestCase):
 		piece_listing = make_listing(piece.name, surface.name, audiences=["retail"])
 		box_listing = make_listing(box.name, surface.name, audiences=["retail"], store_sku="MY-OWN")
 		self.assertEqual(piece_listing.store_sku, sku.sku_code)
-		self.assertEqual(box_listing.store_sku, f"{sku.sku_code}-BX50")
+		self.assertEqual(box_listing.store_sku, box.store_sku)
+		self.assertRegex(box.store_sku, r"^CT-\d{6}$")
+		self.assertNotEqual(box.store_sku, sku.sku_code)
 
-		# Not approved yet, so the pack may still change, and the listing follows.
+		# Not approved yet, so the pack may still change. Its code says nothing about the pack,
+		# so it stays, on the offer and on the listing.
+		given = box.store_sku
 		box.quantity = 100
 		box.save()
-		self.assertEqual(
-			frappe.db.get_value("PIM Listing", box_listing.name, "store_sku"), f"{sku.sku_code}-BX100"
-		)
+		self.assertEqual(box.store_sku, given)
+		self.assertEqual(frappe.db.get_value("PIM Listing", box_listing.name, "store_sku"), given)
 		meta = frappe.get_meta("PIM Listing")
 		self.assertTrue(meta.get_field("store_sku").read_only)
 		self.assertIn("store_sku", meta.search_fields.split(","))
@@ -77,9 +80,7 @@ class TestAfterPilot(PIMTestCase):
 		frappe.db.sql("update `tabPIM Listing` set store_sku = null")
 		execute()
 		self.assertEqual(frappe.db.get_value("PIM Listing", piece_listing.name, "store_sku"), sku.sku_code)
-		self.assertEqual(
-			frappe.db.get_value("PIM Listing", box_listing.name, "store_sku"), f"{sku.sku_code}-BX100"
-		)
+		self.assertEqual(frappe.db.get_value("PIM Listing", box_listing.name, "store_sku"), given)
 		self.assertEqual(frappe.db.get_value("PIM Listing", box_listing.name, "modified"), modified)
 
 	# ---------------------------------------------------------------- no manufacturer model

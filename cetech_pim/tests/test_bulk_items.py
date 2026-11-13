@@ -14,7 +14,6 @@ from cetech_pim.services.bulk_items import (
 	MAX_ROWS,
 	create_items,
 	create_listings,
-	one_unit_offer_code,
 	read_item_table,
 )
 from cetech_pim.tests.base import PIMTestCase
@@ -150,7 +149,8 @@ class TestBulkItems(PIMTestCase):
 		self.assertEqual(first.owner, self.editor.name)
 		self.assertEqual(first.erp_item, "BI-4-CREAM")
 		offer = frappe.get_doc("PIM Sellable Offer", outcome["rows"][0]["offer"])
-		self.assertEqual(offer.name, one_unit_offer_code(self.model.name, codes[0]))
+		# The offer's record code is given by the PIM; nobody types it.
+		self.assertRegex(offer.name, r"^PIM-OFFER-\d{5}$")
 		self.assertEqual((offer.display_label, offer.quantity, offer.sku), ("1 bucket", 1.0, first.name))
 		# The Items were only read.
 		self.assertEqual(frappe.db.get_value("Item", "BI-4-CREAM", "item_code"), "BI-4-CREAM")

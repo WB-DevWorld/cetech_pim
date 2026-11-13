@@ -1,19 +1,42 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
+import re
+
 import frappe
 from frappe import _
 
 from cetech_pim.services.attributes import CODE_PATTERN, validate_typed_value
 
 LIFECYCLE_STATUSES = ("Draft", "Active", "Discontinued", "Archived")
+PRODUCT_CODE_PREFIX = "PIM-PM-"
+ISSUED_PRODUCT_CODE = re.compile(r"^PIM-PM-\d{5,}$")
+
+
+def assign_product_code(doc):
+	"""Give a new product its record code when none was sent: PIM-PM-00001 and up.
+
+	Staff do not type it and do not need it: a product is known by its name. A code that is
+	sent, as older sheets and scripts do, is kept.
+	"""
+	if (doc.product_model_code or "").strip():
+		return
+	from frappe.model.naming import getseries
+
+	while True:
+		code = f"{PRODUCT_CODE_PREFIX}{getseries(PRODUCT_CODE_PREFIX, 5)}"
+		if not frappe.db.exists("PIM Product Model", code):
+			doc.product_model_code = code
+			return
 
 
 def validate_product_model(doc):
-	if not doc.product_model_code or not CODE_PATTERN.match(doc.product_model_code):
+	code = doc.product_model_code or ""
+	if not (CODE_PATTERN.match(code) or ISSUED_PRODUCT_CODE.match(code)):
 		frappe.throw(
 			_(
-				"Product Model Code must be small letters, digits and underscores, starting with a letter, such as gsb_18v_50."
+				"Product Model Code must be small letters, digits and underscores, starting with a "
+				"letter. Leave it empty and the PIM gives one."
 			),
 			frappe.ValidationError,
 		)

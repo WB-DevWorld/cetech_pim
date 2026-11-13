@@ -175,8 +175,7 @@
 		var summary = summaryText(result);
 		if (summary) html += "<p><b>" + escapeHtml(summary) + "</b></p>";
 		(result.products || []).forEach(function (product) {
-			var title = escapeHtml(product.product_name || product.product_code) +
-				" <span class='text-muted'>(" + escapeHtml(product.product_code) + ")</span>";
+			var title = escapeHtml(product.product_name || product.product_code);
 			var state = product.ok
 				? "<span class='indicator-pill green'>" +
 					escapeHtml(result.saved ? translate("Saved") : translate("Ready")) +

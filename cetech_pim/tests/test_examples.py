@@ -92,9 +92,15 @@ class TestExampleProducts(PIMTestCase):
 				"PIM Sellable Offer", filters={"item_code": ["like", "EXAMPLE-%"]}, pluck="store_sku"
 			)
 		)
+		# A pair is one unit and carries the item's code. The box of 12 pairs is a pack: it has
+		# the next code of the example range, and no code spells what is in it.
+		box = format_sku_code(EXAMPLE_FIRST_NUMBER + 4)
+		self.assertEqual(store_skus, sorted([*codes, box]))
 		self.assertEqual(
-			store_skus,
-			sorted([*(f"{code}-PR1" for code in codes), f"{codes[3]}-BX12"]),
+			frappe.db.get_value(
+				"PIM Sellable Offer", {"item_code": "EXAMPLE-HD-GLOVE-L", "quantity": 12}, "store_sku"
+			),
+			box,
 		)
 		for product in status["products"]:
 			self.assertTrue(
@@ -154,7 +160,8 @@ class TestExampleProducts(PIMTestCase):
 		again = load_examples()
 		self.assertTrue(again["loaded"])
 		first = frappe.db.get_value("PIM SKU", {"erp_item": "EXAMPLE-GLOVE-S"}, "sku_code")
-		self.assertEqual(first, format_sku_code(EXAMPLE_FIRST_NUMBER + 4))
+		# Four items and one pack took codes the first time; none of them is given again.
+		self.assertEqual(first, format_sku_code(EXAMPLE_FIRST_NUMBER + 5))
 
 	def test_a_real_product_in_the_example_family_stops_the_removal_and_nothing_is_removed(self):
 		self._items()

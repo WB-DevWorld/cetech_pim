@@ -424,16 +424,27 @@ def _split_dimensions(payloads, dimensions):
 def _packs_differ(payloads):
 	"""True when the participating offers are not all the same pack.
 
-	A snapshot made before offers carried a pack code says nothing about packs, and
-	then nothing changes for that plan.
+	Two offers are the same pack when they hold the same quantity under the same pack unit;
+	one stock unit is the same whatever it is called. A snapshot made before offers carried
+	any of this says nothing about packs, and then nothing changes for that plan.
 	"""
-	codes = set()
+	packs = set()
 	for payload in payloads:
 		identity = payload.get("identity") or {}
-		if "pack_code" not in identity:
+		if "single_unit" in identity:
+			if identity.get("single_unit"):
+				packs.add(("1", ""))
+			else:
+				offer = payload.get("offer") or {}
+				erp_uom = offer.get("erp_uom") if offer.get("erp_uom") != offer.get("base_uom") else None
+				unit = str(identity.get("pack_unit") or erp_uom or "")
+				packs.add((str(_pack_quantity(payload)), unit.strip().lower()))
+		elif "pack_code" in identity:
+			# A 1.1 or 1.2 snapshot, where the pack was spelt in letters.
+			packs.add(("code", identity.get("pack_code")))
+		else:
 			return False
-		codes.add(identity.get("pack_code"))
-	return len(codes) > 1
+	return len(packs) > 1
 
 
 def _pack_quantity(payload):

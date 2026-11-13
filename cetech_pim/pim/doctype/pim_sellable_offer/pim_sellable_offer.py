@@ -5,10 +5,13 @@ import frappe
 from frappe.model.document import Document
 
 from cetech_pim.services.health import refresh_product
-from cetech_pim.services.offers import validate_offer
+from cetech_pim.services.offers import assign_offer_code, validate_offer
 
 
 class PIMSellableOffer(Document):
+	def before_naming(self):
+		assign_offer_code(self)
+
 	def validate(self):
 		validate_offer(self)
 

@@ -157,7 +157,9 @@ class TestOnePackOnce(PIMTestCase):
 			make_offer("pack-box-again", self.sku.name, "200 pieces", 200, pack_unit="Box")
 		message = str(caught.exception)
 		self.assertIn("Box of 200", message)
-		self.assertIn("-BX200", message)
+		# The first offer is named with its own plain code. Nothing spells the pack in letters.
+		self.assertIn(frappe.db.get_value("PIM Sellable Offer", "pack-box", "store_sku"), message)
+		self.assertNotIn("BX200", message)
 
 	def test_one_unit_twice_is_refused_too(self):
 		make_offer("pack-one", self.sku.name, "1 piece")

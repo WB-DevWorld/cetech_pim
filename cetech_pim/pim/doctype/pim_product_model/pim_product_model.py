@@ -8,10 +8,13 @@ from cetech_pim.services.health import (
 	apply_product_health,
 	persist_product_findings,
 )
-from cetech_pim.services.products import validate_product_model
+from cetech_pim.services.products import assign_product_code, validate_product_model
 
 
 class PIMProductModel(Document):
+	def before_naming(self):
+		assign_product_code(self)
+
 	def validate(self):
 		validate_product_model(self)
 		apply_product_health(self)

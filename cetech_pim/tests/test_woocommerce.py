@@ -100,7 +100,7 @@ class TestWooCommerceProvider(PIMTestCase):
 		second = preflight_woocommerce_plan(profile.name)
 		self.assertEqual(first["provider_document_hash"], second["provider_document_hash"])
 		self.assertEqual(first["adapter"]["adapter_contract"], ADAPTER_CONTRACT)
-		self.assertEqual(first["inputs"]["publication_contract"], "1.2")
+		self.assertEqual(first["inputs"]["publication_contract"], "1.3")
 		self.assertIn("adapter_contract", first["adapter"])
 		self.assertIn("publication_contract", first["inputs"])
 		document = first["simple_product"]["document"]
@@ -281,10 +281,15 @@ class TestWooCommerceProvider(PIMTestCase):
 		by_pack = {
 			row["document"]["attributes"][0]["option"]: row["document"]["sku"] for row in plan["variations"]
 		}
-		self.assertEqual(
-			by_pack,
-			{"Single screw": code, "Box of 50": f"{code}-BX50", "Carton of 500": f"{code}-CTN500"},
-		)
+		# One unit carries the item's code; each pack has a plain code of its own.
+		stored = {
+			label: frappe.db.get_value("PIM Sellable Offer", offer.name, "store_sku")
+			for label, offer in (("Box of 50", box), ("Carton of 500", carton))
+		}
+		self.assertEqual(by_pack, {"Single screw": code, **stored})
+		self.assertEqual(len(set(by_pack.values())), 3)
+		for value in by_pack.values():
+			self.assertRegex(value, r"^CT-\d{6}$")
 		self.assertFalse(contains_price_or_stock(plan))
 		for offer in (built["offer"], box, carton):
 			self.assertEqual(frappe.db.get_value("PIM Sellable Offer", offer.name, "store_sku_locked"), 1)

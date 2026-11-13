@@ -16,7 +16,6 @@ from cetech_pim.services.product_import import (
 	check_sheet,
 	import_sheet,
 	import_template,
-	product_code_from_name,
 )
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
@@ -49,6 +48,10 @@ HEADINGS = [
 	"Quantity",
 	"Pack unit",
 ]
+# The sheet as it is handed out now. A sheet made before 0.13 also has a Product code column,
+# and is still read; the tests below upload that older sheet unless they say otherwise.
+SHEET = [heading for heading in HEADINGS if heading != "Product code"]
+PRODUCT = {"product_name": "Import Matt Paint"}
 
 
 def _counter():
@@ -153,18 +156,15 @@ class TestProductImport(PIMTestCase):
 		frappe.set_user(self.editor.name)
 		self.addCleanup(frappe.set_user, "Administrator")
 		template = import_template(self.family.name)
-		self.assertEqual(template["headings"], HEADINGS)
+		self.assertEqual(template["headings"], SHEET)
+		self.assertNotIn("Product code", " ".join(template["notes"]))
+		self.assertIn("found by its name", " ".join(template["notes"]))
 		self.assertEqual(template["left_out"], ["Batch Date"])
 		self.assertEqual(template["filename"], "pim_products_pi_paint.csv")
 		notes = " ".join(template["notes"])
 		self.assertIn("Colour is one of: Cream, Grey.", notes)
 		self.assertIn(f"Volume unit is one of: {self.litre}.", notes)
 		self.assertIn("Box, Carton", notes)
-
-	def test_a_code_is_made_from_the_name(self):
-		self.assertEqual(product_code_from_name("TOTAL Drill 18 V (Li-ion)"), "total_drill_18_v_li_ion")
-		self.assertEqual(product_code_from_name("  8 mm LPG Gas Hose "), "p_8_mm_lpg_gas_hose")
-		self.assertEqual(product_code_from_name("---"), "")
 
 	# ---------------------------------------------------------------- check, then import
 
@@ -187,10 +187,12 @@ class TestProductImport(PIMTestCase):
 				"offers": 3,
 			},
 		)
-		self.assertEqual(result["products"][0]["product_code"], "import_matt_paint")
+		# The product's record code is given by the PIM, not made from the name.
+		self.assertRegex(result["products"][0]["product_code"], r"^PIM-PM-\d{5}$")
+		self.assertEqual(result["products"][0]["product_name"], "Import Matt Paint")
 		self.assertEqual([line["line"] for line in result["products"][0]["lines"]], [2, 3, 4])
 		self.assertEqual(frappe.db.count("PIM Product Model"), products)
-		self.assertFalse(frappe.db.exists("PIM Product Model", "import_matt_paint"))
+		self.assertFalse(frappe.db.exists("PIM Product Model", PRODUCT))
 		self.assertFalse(frappe.db.exists("PIM SKU", {"erp_item": "PI-4-CREAM"}))
 		# No PIM code was used up by the check.
 		self.assertEqual(_counter(), before)
@@ -201,8 +203,9 @@ class TestProductImport(PIMTestCase):
 		self.assertTrue(result["ok"])
 		self.assertTrue(result["saved"])
 
-		product = frappe.get_doc("PIM Product Model", "import_matt_paint")
-		self.assertEqual(product.product_name, "Import Matt Paint")
+		product = frappe.get_doc("PIM Product Model", PRODUCT)
+		self.assertRegex(product.name, r"^PIM-PM-\d{5}$")
+		self.assertEqual(result["products"][0]["product_code"], product.name)
 		self.assertEqual(product.product_family, self.family.name)
 		self.assertEqual(product.lifecycle_status, "Draft")
 		self.assertEqual(product.editorial_state, "Draft")
@@ -223,7 +226,8 @@ class TestProductImport(PIMTestCase):
 			order_by="creation asc",
 		)
 		self.assertEqual([sku.erp_item for sku in skus], ["PI-4-CREAM", "PI-4-GREY", "PI-10-CREAM"])
-		self.assertEqual(_counter(), before + 3)
+		# Three items and one pack, the box of four, each took one code.
+		self.assertEqual(_counter(), before + 4)
 		self.assertIn("Cream", skus[0].variant_label)
 		self.assertIn("Grey", skus[1].variant_label)
 		offers = {
@@ -237,9 +241,10 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(offers[skus[0].name].store_sku, skus[0].sku_code)
 		self.assertEqual(offers[skus[0].name].display_label, "1 bucket")
 		box = offers[skus[2].name]
-		self.assertEqual(box.store_sku, f"{skus[2].sku_code}-BX4")
+		self.assertRegex(box.store_sku, r"^CT-\d{6}$")
+		self.assertNotIn(box.store_sku, [sku.sku_code for sku in skus])
 		self.assertEqual(box.pack_unit, "Box")
-		self.assertEqual(box.offer_code, f"import_matt_paint-{skus[2].sku_code.lower()}-bx4")
+		self.assertRegex(box.offer_code, r"^PIM-OFFER-\d{5}$")
 		# Nothing was written to ERPNext's Item.
 		self.assertEqual(frappe.db.count("Item", {"item_code": ["like", "PI-%"]}), 4)
 
@@ -270,10 +275,19 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(result["counts"]["items"], 1)
 		self.assertEqual(result["counts"]["offers"], 3)
 		sku = frappe.db.get_value("PIM SKU", {"erp_item": "PI-SCREW"}, ["name", "sku_code"], as_dict=True)
-		self.assertEqual(
-			sorted(frappe.get_all("PIM Sellable Offer", filters={"sku": sku.name}, pluck="store_sku")),
-			sorted([sku.sku_code, f"{sku.sku_code}-BX100", f"{sku.sku_code}-BX200"]),
+		codes = frappe.get_all(
+			"PIM Sellable Offer", filters={"sku": sku.name}, pluck="store_sku", order_by="quantity asc"
 		)
+		# One piece carries the item's code. Each box has a plain code of its own.
+		self.assertEqual(codes[0], sku.sku_code)
+		self.assertEqual(len(set(codes)), 3)
+		for code in codes:
+			self.assertRegex(code, r"^CT-\d{6}$")
+		# The same sheet again finds each pack by its quantity and unit, and adds nothing.
+		again = self._run(rows, save=True, family=self.other_family.name)
+		self.assertTrue(again["ok"], again)
+		self.assertEqual(again["counts"]["offers"], 0)
+		self.assertEqual(frappe.db.count("PIM Sellable Offer", {"sku": sku.name}), 3)
 
 	# ---------------------------------------------------------------- problems
 
@@ -292,10 +306,10 @@ class TestProductImport(PIMTestCase):
 		self.assertIn("Left out", matt["message"])
 		self.assertIn("Purple is not one of the choices (Cream, Grey)", matt["lines"][1]["message"])
 		self.assertIn("waits for the other lines", matt["lines"][0]["message"])
-		self.assertFalse(frappe.db.exists("PIM Product Model", "import_matt_paint"))
+		self.assertFalse(frappe.db.exists("PIM Product Model", PRODUCT))
 		self.assertFalse(frappe.db.exists("PIM SKU", {"erp_item": "PI-4-CREAM"}))
 		self.assertTrue(gloss["ok"])
-		self.assertTrue(frappe.db.exists("PIM Product Model", "import_gloss_paint"))
+		self.assertTrue(frappe.db.exists("PIM Product Model", {"product_name": "Import Gloss Paint"}))
 		# The left-out product used up no PIM code.
 		self.assertEqual(_counter(), before)
 
@@ -323,10 +337,26 @@ class TestProductImport(PIMTestCase):
 		self.assertIn("no Offer name", lines[2]["message"])
 
 	def test_a_product_in_another_family_is_refused_and_one_in_this_family_gets_items_added(self):
-		make_model("import_matt_paint", "Kept Name", self.other_family.name, [])
+		# A product is found by its name. The same name in another family stops the sheet.
+		elsewhere = make_model("pi_elsewhere", "Import Matt Paint", self.other_family.name, [])
 		refused = self._run(self._paint(), save=True)
 		self.assertFalse(refused["ok"])
 		self.assertIn("already exists in the family", refused["products"][0]["message"])
+		self.assertIn("another name", refused["products"][0]["message"])
+		self.assertEqual(frappe.db.count("PIM Product Model", PRODUCT), 1)
+		frappe.delete_doc("PIM Product Model", elsewhere.name, force=True)
+
+		# By name, in this family: its own details stay and the items are added.
+		named = make_model("pi_named", "Import Matt Paint", self.family.name, [])
+		by_name = self._run(self._paint(), save=True)
+		self.assertTrue(by_name["ok"], by_name)
+		self.assertTrue(by_name["products"][0]["existing"])
+		self.assertEqual(by_name["products"][0]["product_code"], named.name)
+		self.assertEqual(by_name["counts"]["new_products"], 0)
+		self.assertEqual(frappe.db.count("PIM Product Model", PRODUCT), 1)
+		self.assertEqual(frappe.db.count("PIM SKU", {"product_model": named.name}), 3)
+
+		# A sheet made before 0.13 may still name the product by its code.
 
 		make_model("pi_existing", "Existing Paint", self.family.name, [])
 		rows = [
@@ -335,10 +365,10 @@ class TestProductImport(PIMTestCase):
 				name="Renamed In The Sheet",
 				code="pi_existing",
 				finish="Silk",
-				item="PI-4-CREAM",
-				volume="4",
+				item="PI-SCREW",
+				volume="10",
 				unit=self.litre,
-				colour="Cream",
+				colour="Grey",
 			),
 		]
 		added = self._run(rows, save=True)
@@ -347,9 +377,17 @@ class TestProductImport(PIMTestCase):
 		product = frappe.get_doc("PIM Product Model", "pi_existing")
 		self.assertEqual(product.product_name, "Existing Paint")
 		self.assertEqual(len(product.attribute_values), 0)
-		self.assertTrue(
-			frappe.db.exists("PIM SKU", {"erp_item": "PI-4-CREAM", "product_model": "pi_existing"})
-		)
+		self.assertTrue(frappe.db.exists("PIM SKU", {"erp_item": "PI-SCREW", "product_model": "pi_existing"}))
+
+	def test_the_sheet_as_it_is_handed_out_has_no_product_code_and_imports(self):
+		keep = [index for index, heading in enumerate(HEADINGS) if heading != "Product code"]
+		rows = [[row[index] for index in keep] for row in self._paint()]
+		self.assertEqual(rows[0], SHEET)
+		result = self._run(rows, save=True)
+		self.assertTrue(result["ok"], result)
+		self.assertEqual(result["counts"]["new_products"], 1)
+		self.assertEqual(result["counts"]["items"], 3)
+		self.assertEqual(frappe.db.count("PIM Product Model", PRODUCT), 1)
 
 	def test_a_sheet_with_the_wrong_headings_or_nothing_in_it_is_not_started(self):
 		wrong = self._run([[*HEADINGS, "Price"], self._line(name="X")], save=True)
@@ -360,7 +398,7 @@ class TestProductImport(PIMTestCase):
 		self.assertIn("no lines", self._run([HEADINGS], save=True)["problems"][0])
 		many = [HEADINGS] + [self._line(name=f"P {n}") for n in range(MAX_LINES + 1)]
 		self.assertIn(str(MAX_LINES), self._run(many, save=True)["problems"][0])
-		self.assertFalse(frappe.db.exists("PIM Product Model", "x"))
+		self.assertFalse(frappe.db.exists("PIM Product Model", {"product_name": "X"}))
 
 	def test_a_reviewer_cannot_check_or_import(self):
 		with self.assertRaises(frappe.PermissionError):
@@ -386,10 +424,10 @@ class TestProductImport(PIMTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		checked = check_sheet(self.family.name, url)
 		self.assertTrue(checked["ok"], checked)
-		self.assertFalse(frappe.db.exists("PIM Product Model", "import_matt_paint"))
+		self.assertFalse(frappe.db.exists("PIM Product Model", PRODUCT))
 		saved = import_sheet(self.family.name, url)
 		self.assertTrue(saved["ok"])
-		self.assertTrue(frappe.db.exists("PIM Product Model", "import_matt_paint"))
+		self.assertTrue(frappe.db.exists("PIM Product Model", PRODUCT))
 
 	def test_someone_else_s_file_and_other_kinds_of_file_are_refused(self):
 		text = "\n".join(",".join(str(cell) for cell in row) for row in self._paint())
@@ -432,13 +470,13 @@ class TestProductImport(PIMTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		template = import_template(self.family.name)
 		first, second = template["example_rows"]
-		self.assertEqual(len(first), len(HEADINGS))
-		self.assertEqual(len(second), len(HEADINGS))
-		by_heading = dict(zip(HEADINGS, first, strict=True))
+		self.assertEqual(len(first), len(SHEET))
+		self.assertEqual(len(second), len(SHEET))
+		by_heading = dict(zip(SHEET, first, strict=True))
 		self.assertEqual(by_heading["ERPNext Item"], "ITEM-CODE-1")
 		self.assertEqual(by_heading["Colour"], "Cream")
 		self.assertEqual(by_heading["Volume unit"], self.litre)
-		self.assertEqual(dict(zip(HEADINGS, second, strict=True))["Pack unit"], "Box")
+		self.assertEqual(dict(zip(SHEET, second, strict=True))["Pack unit"], "Box")
 		self.assertEqual(template["example_filename"], "pim_products_pi_paint_example.csv")
 		# Showing the example saves nothing.
 		self.assertFalse(frappe.db.exists("PIM Product Model", "example_product"))

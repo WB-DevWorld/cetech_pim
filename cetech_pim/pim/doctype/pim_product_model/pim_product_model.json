@@ -55,11 +55,13 @@
    "fieldname": "product_model_code",
    "fieldtype": "Data",
    "label": "Product Model Code",
-   "reqd": 1,
+   "reqd": 0,
    "unique": 1,
-   "in_list_view": 1,
+   "in_list_view": 0,
    "in_global_search": 1,
-   "description": "Stable product identifier, for example demo_scissors_200."
+   "description": "The product's record code, given by the PIM. Staff do not type it.",
+   "hidden": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "product_name",
@@ -360,7 +362,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-11-13 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

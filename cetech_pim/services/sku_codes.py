@@ -21,11 +21,12 @@ transaction is blocking this one. Please try again in a few seconds." The
 next try gets the next number. Frappe's own document numbering behaves the
 same way on that database, and it runs before this code does.
 
-``store_sku_for`` is the one place that decides what a shop is given as SKU.
-The single stock unit of a SKU answers with the SKU's own code. Every other
-pack of it answers with the code, a short pack unit and the quantity:
-``CT-000123-BX50`` is a box of 50. The offer stores the answer, the
-publication contract carries it, and the provider plan only reads it.
+A pack is given a code of its own from the same counter, in the same form.
+One stock unit of a SKU is the item itself and carries the SKU's own code. Any
+other quantity is a pack: it gets the next free code when the offer is first
+saved as a pack, and keeps it. No code says what is inside. What a code stands
+for is read from the offer, never from the letters of the code. The offer stores
+its Store SKU, the publication contract carries it, and a store plan only reads it.
 """
 
 import re
@@ -46,29 +47,30 @@ HIGHEST_NUMBER = 10**CODE_DIGITS - 1
 EXAMPLE_SERIES_KEY = "CETECH-PIM-SKU-CODE-EXAMPLE"
 EXAMPLE_FIRST_NUMBER = 990001
 
-# What a pack can be called on an offer, and how that reads in a store SKU. The Select on
-# PIM Sellable Offer lists exactly these names. They are words for a pack, not ERPNext UOMs,
-# and choosing one claims no stock conversion.
-PACK_UNITS = {
-	"Box": "BX",
-	"Carton": "CTN",
-	"Pack": "PK",
-	"Bag": "BG",
-	"Roll": "RL",
-	"Bundle": "BDL",
-	"Set": "ST",
-	"Pair": "PR",
-	"Dozen": "DZ",
-	"Case": "CS",
-	"Drum": "DR",
-	"Bucket": "BKT",
-	"Tin": "TN",
-	"Bottle": "BTL",
-	"Sachet": "SCH",
-	"Pallet": "PLT",
-}
-DEFAULT_PACK_CODE = "PK"
-_PACK_CODES_BY_LOWER_NAME = {name.lower(): code for name, code in PACK_UNITS.items()}
+# What a pack can be called on an offer. The Select on PIM Sellable Offer lists exactly these
+# names. They are words for staff, not ERPNext UOMs: choosing one claims no stock conversion,
+# and no part of any code is made from them.
+PACK_UNITS = (
+	"Box",
+	"Carton",
+	"Pack",
+	"Bag",
+	"Roll",
+	"Bundle",
+	"Set",
+	"Pair",
+	"Dozen",
+	"Case",
+	"Drum",
+	"Bucket",
+	"Tin",
+	"Bottle",
+	"Sachet",
+	"Pallet",
+)
+
+
+_CODE_COLUMNS = (("PIM SKU", "sku_code"), ("PIM Sellable Offer", "store_sku"))
 
 
 def format_sku_code(number):
@@ -79,9 +81,12 @@ def ensure_code_counter():
 	"""Create the counter row, never below a code that already exists. Safe to run again."""
 	highest = 0
 	highest_example = EXAMPLE_FIRST_NUMBER - 1
-	if frappe.db.table_exists("PIM SKU") and frappe.db.has_column("PIM SKU", "sku_code"):
+	# Codes live on SKUs and, for packs, on offers. Both count.
+	for doctype, column in _CODE_COLUMNS:
+		if not frappe.db.table_exists(doctype) or not frappe.db.has_column(doctype, column):
+			continue
 		for code in frappe.db.sql_list(
-			"select sku_code from `tabPIM SKU` where sku_code like %s", (f"{CODE_PREFIX}%",)
+			f"select `{column}` from `tab{doctype}` where `{column}` like %s", (f"{CODE_PREFIX}%",)
 		):
 			if code and CODE_PATTERN.match(code):
 				number = int(code[len(CODE_PREFIX) :])
@@ -114,10 +119,8 @@ def allocate_sku_code(example=False):
 		current = frappe.db.sql(lock, (key,))
 	number = cint(current[0][0]) + 1
 	# Normally the first number is free. This only steps when the counter was set back by hand
-	# or by a partial restore, so that a code already on a SKU is never offered again.
-	while number <= HIGHEST_NUMBER and frappe.db.sql(
-		"select 1 from `tabPIM SKU` where sku_code = %s limit 1", (format_sku_code(number),)
-	):
+	# or by a partial restore, so that a code already on a SKU or a pack is never offered again.
+	while number <= HIGHEST_NUMBER and _code_in_use(format_sku_code(number)):
 		number += 1
 	if number > HIGHEST_NUMBER:
 		frappe.throw(
@@ -128,6 +131,22 @@ def allocate_sku_code(example=False):
 		)
 	frappe.db.sql("update `tabSeries` set `current` = %s where `name` = %s", (number, key))
 	return format_sku_code(number)
+
+
+def _code_in_use(code):
+	for doctype, column in _CODE_COLUMNS:
+		if not frappe.db.has_column(doctype, column):
+			continue
+		if frappe.db.sql(f"select 1 from `tab{doctype}` where `{column}` = %s limit 1", (code,)):
+			return True
+	return False
+
+
+def is_example_code(code):
+	"""True for a code from the example range, CT-990001 and up."""
+	if not code or not CODE_PATTERN.match(code):
+		return False
+	return int(code[len(CODE_PREFIX) :]) >= EXAMPLE_FIRST_NUMBER
 
 
 def assign_sku_code(doc):
@@ -149,57 +168,49 @@ def assign_sku_code(doc):
 		doc.sku_code = allocate_sku_code()
 
 
-def store_sku_for(sku_code, offer=None):
-	"""The SKU a shop is given for one offer of one PIM SKU.
+def is_single_unit(offer):
+	"""True when an offer is one stock unit of its item: the item itself, not a pack."""
+	return _quantity_text((offer or {}).get("quantity")) in ("", "1")
 
-	``offer`` is anything with ``get``: an offer document or a plain dict with
-	``quantity``, ``pack_unit``, ``erp_uom`` and ``base_uom``.
+
+def store_sku_for(sku_code, offer=None):
+	"""The Store SKU that follows from the item alone: its own code, for one stock unit.
+
+	A pack answers None here. Its code is given once by `allocate_pack_code` and stored on the
+	offer; it cannot be worked out from anything.
 	"""
 	if not sku_code:
 		return None
-	pack = pack_code_for(offer)
-	return f"{sku_code}-{pack}" if pack else sku_code
+	return sku_code if is_single_unit(offer) else None
 
 
-def pack_code_for(offer):
-	"""The part after the SKU code: ``BX50``. None for the single stock unit.
+def allocate_pack_code(sku_code=None):
+	"""The next free code, for a pack. A pack of an example item takes it from the example range."""
+	return allocate_sku_code(example=is_example_code(sku_code))
 
-	The unit is the offer's Pack Unit when one is chosen, else its ERP UOM when
-	that is not the stock unit itself, else ``PK``. One stock unit with no pack
-	unit is the item as it is, and has no suffix.
+
+def is_plain_code(value):
+	"""True for a code as the PIM gives it: CT- and six digits, nothing after."""
+	return bool(value and CODE_PATTERN.match(value))
+
+
+def pack_key(offer):
+	"""What makes two offers of one item the same pack: the quantity and what the pack is called.
+
+	One stock unit is the same thing whatever it is called. This key is compared, never shown,
+	and is no part of any code.
 	"""
-	if not offer:
-		return None
-	quantity = _quantity_text(offer.get("quantity"))
+	if not offer or is_single_unit(offer):
+		return ("1", "")
 	unit = (offer.get("pack_unit") or "").strip()
 	erp_uom = (offer.get("erp_uom") or "").strip()
 	if erp_uom and erp_uom == (offer.get("base_uom") or "").strip():
 		erp_uom = ""
-	if not unit and not erp_uom and quantity in ("", "1"):
-		return None
-	if unit or erp_uom:
-		code = unit_code(unit or erp_uom)
-	else:
-		code = DEFAULT_PACK_CODE
-	return f"{code}{quantity}"
-
-
-def unit_code(name):
-	"""Short capital letters for a pack or unit name: Box is BX, Half Yard is HY, Yard is YRD."""
-	known = _PACK_CODES_BY_LOWER_NAME.get((name or "").strip().lower())
-	if known:
-		return known
-	words = re.findall(r"[A-Za-z0-9]+", name or "")
-	if not words:
-		return DEFAULT_PACK_CODE
-	if len(words) > 1:
-		return "".join(word[0] for word in words)[:3].upper()
-	word = words[0].upper()
-	return (word[0] + re.sub(r"[AEIOU]", "", word[1:]))[:3]
+	return (_quantity_text(offer.get("quantity")), (unit or erp_uom).lower())
 
 
 def _quantity_text(value):
-	"""A quantity as it reads in a code: 50, 0.5. No trailing zeros."""
+	"""A quantity as plain text: 50, 0.5. No trailing zeros."""
 	if value is None or value == "":
 		return ""
 	try:

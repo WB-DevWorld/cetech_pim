@@ -28,10 +28,12 @@
    "fieldname": "offer_code",
    "fieldtype": "Data",
    "label": "Offer Code",
-   "reqd": 1,
+   "reqd": 0,
    "unique": 1,
-   "in_list_view": 1,
-   "description": "Stable identifier such as MASK-2-ROLL-5. Not a WooCommerce id."
+   "in_list_view": 0,
+   "description": "The offer's record code, given by the PIM. Staff do not type it.",
+   "hidden": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "display_label",
@@ -84,7 +86,7 @@
    "fieldtype": "Select",
    "label": "Pack Unit",
    "options": "\nBox\nCarton\nPack\nBag\nRoll\nBundle\nSet\nPair\nDozen\nCase\nDrum\nBucket\nTin\nBottle\nSachet\nPallet",
-   "description": "Optional. What this pack is, such as Box or Carton. It is used only in the Store SKU, for example BX50 for a box of 50. Leave empty for a single unit. A pack with no unit chosen reads PK."
+   "description": "Optional. What this pack is called, such as Box or Carton. A word for staff. It is no part of any code."
   },
   {
    "fieldname": "store_sku",
@@ -96,7 +98,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "length": 60,
-   "description": "The SKU the shop is given for this offer, written by the PIM when you save: the item's PIM code, and for a pack the pack unit and quantity. It stays as it is once a listing of this offer has been approved."
+   "description": "The code the store will use for this offer, given by the PIM when you save. One unit carries the item's PIM code. A pack gets a code of its own. The code does not say what is in the pack; read that from the offer. It stays as it is once a listing of this offer has been approved."
   },
   {
    "fieldname": "store_sku_locked",
@@ -182,7 +184,7 @@
    "link_fieldname": "sellable_offer"
   }
  ],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-11-13 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sellable Offer",
@@ -244,7 +246,7 @@
    "report": 1
   }
  ],
- "sort_field": "offer_code",
+ "sort_field": "modified",
  "sort_order": "ASC",
  "states": [],
  "track_changes": 1,

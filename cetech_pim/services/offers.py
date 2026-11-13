@@ -21,6 +21,7 @@ import frappe
 from frappe import _
 
 OFFER_CODE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+OFFER_CODE_PREFIX = "PIM-OFFER-"
 QUANTITY_SCALE = Decimal("0.000000001")
 MAPPING_ERP = "ERP UOM"
 MAPPING_PIM = "PIM Package"
@@ -44,11 +45,29 @@ def validate_offer(doc):
 	_apply_store_sku(doc, sku)
 
 
+def assign_offer_code(doc):
+	"""Give a new offer its record code when none was sent: PIM-OFFER-00001 and up.
+
+	Staff do not type it and do not need it: an offer is known by its name and its Store SKU.
+	A code that is sent, as older sheets and scripts do, is kept.
+	"""
+	if (doc.offer_code or "").strip():
+		return
+	from frappe.model.naming import getseries
+
+	while True:
+		code = f"{OFFER_CODE_PREFIX}{getseries(OFFER_CODE_PREFIX, 5)}"
+		if not frappe.db.exists("PIM Sellable Offer", code):
+			doc.offer_code = code
+			return
+
+
 def _validate_code(doc):
 	if not doc.offer_code or not OFFER_CODE_PATTERN.match(doc.offer_code):
 		frappe.throw(
 			_(
-				"Offer Code must be letters, digits, hyphens and underscores, starting with a letter, such as MASK-2-ROLL-5."
+				"Offer Code must be letters, digits, hyphens and underscores, starting with a letter. "
+				"Leave it empty and the PIM gives one."
 			),
 			frappe.ValidationError,
 		)
@@ -196,26 +215,33 @@ def _reject_duplicate_active_mapping(doc):
 def _apply_store_sku(doc, sku):
 	"""Write the Store SKU, and keep it once a listing of this offer has been approved.
 
-	Neither the Store SKU nor the fixed flag can be sent from the form. The flag
-	is set by `fix_store_sku` when a listing is approved.
+	One stock unit carries the item's own PIM code. A pack is given a code of its own the
+	first time the offer is saved as a pack, and keeps it while it stays a pack. Neither the
+	Store SKU nor the fixed flag can be sent from the form. The flag is set by
+	`fix_store_sku` when a listing is approved; from then on the item and the quantity stay.
 	"""
-	from cetech_pim.services.sku_codes import store_sku_for
+	from cetech_pim.services.sku_codes import allocate_pack_code, is_plain_code, is_single_unit
 
-	wanted = store_sku_for(sku.sku_code, doc)
 	previous = doc.get_doc_before_save()
 	fixed = bool(previous and int(previous.store_sku_locked or 0) and previous.store_sku)
 	doc.store_sku_locked = 1 if fixed else 0
-	if fixed and wanted != previous.store_sku:
-		frappe.throw(
-			_(
-				"The Store SKU of this offer is {0} and can no longer change, because a listing of it "
-				"has been approved. With this change it would become {1}. A different item, quantity "
-				"or pack unit is a different product in the shop: create a new offer for it, and "
-				"disable this one if it is no longer sold."
-			).format(previous.store_sku, wanted or _("empty")),
-			frappe.ValidationError,
-		)
-	doc.store_sku = wanted
+	if fixed:
+		if previous.sku != doc.sku or not _same_field(previous.quantity, doc.quantity, "quantity"):
+			frappe.throw(
+				_(
+					"The Store SKU of this offer is {0} and is fixed, because a listing of it has "
+					"been approved. A different item or quantity is a different thing to buy: "
+					"create a new offer for it, and disable this one if it is no longer sold."
+				).format(previous.store_sku),
+				frappe.ValidationError,
+			)
+		doc.store_sku = previous.store_sku
+	elif is_single_unit(doc):
+		doc.store_sku = sku.sku_code
+	elif previous and not is_single_unit(previous) and is_plain_code(previous.store_sku):
+		doc.store_sku = previous.store_sku
+	else:
+		doc.store_sku = allocate_pack_code(sku.sku_code)
 	_reject_same_pack(doc, previous)
 
 
@@ -225,31 +251,59 @@ PACK_FIELDS = ("sku", "quantity", "pack_unit", "erp_uom", "enabled")
 def _reject_same_pack(doc, previous):
 	"""One enabled offer for each pack of an item.
 
-	Two enabled offers of one SKU with the same Store SKU are the same thing in
-	a shop under two names, and a store plan cannot hold both. The check runs
-	when an offer is created, enabled, or changed in what makes its pack. An
-	offer saved for another reason is left alone, so pairs made before this
-	rule can still be opened and corrected one at a time.
+	Two enabled offers of one SKU with the same quantity and the same pack unit are the same
+	thing in a shop under two names, and a store plan cannot hold both. The check runs when an
+	offer is created, enabled, or changed in what makes its pack. An offer saved for another
+	reason is left alone, so pairs made before this rule can still be opened and corrected one
+	at a time.
 	"""
-	if not int(doc.enabled or 0) or not doc.store_sku:
+	if not int(doc.enabled or 0):
 		return
 	if previous and all(_same_field(previous.get(f), doc.get(f), f) for f in PACK_FIELDS):
 		return
-	other = frappe.db.get_value(
-		"PIM Sellable Offer",
-		{"sku": doc.sku, "store_sku": doc.store_sku, "enabled": 1, "name": ["!=", doc.name or ""]},
-		["name", "display_label"],
-		as_dict=True,
-	)
-	if other:
-		frappe.throw(
-			_(
-				"This item is already offered as this pack: {0} ({1}). Use that offer. If this is a "
-				"different pack, give it another quantity or pack unit. If it is the same pack under "
-				"a better name, change the name of that offer instead."
-			).format(other.display_label or other.name, doc.store_sku),
-			frappe.ValidationError,
+	other = find_enabled_offer_for_pack(doc.sku, doc, exclude=doc.name)
+	if not other:
+		return
+	from cetech_pim.services.sku_codes import is_single_unit
+
+	if is_single_unit(doc):
+		message = _(
+			"This item is already offered as one unit: {0} ({1}). Use that offer. A pack has "
+			"another quantity. If it is the same thing under a better name, change the name "
+			"of that offer instead."
 		)
+	else:
+		message = _(
+			"This item is already offered as this pack: {0} ({1}). Use that offer. If this is a "
+			"different pack, give it another quantity or pack unit. If it is the same pack under "
+			"a better name, change the name of that offer instead."
+		)
+	frappe.throw(
+		message.format(other.display_label or other.name, other.store_sku or other.name),
+		frappe.ValidationError,
+	)
+
+
+def find_enabled_offer_for_pack(sku_name, pack, exclude=None):
+	"""The enabled offer of this SKU that is the same pack, if there is one.
+
+	``pack`` is anything with ``get``: ``quantity``, ``pack_unit``, ``erp_uom``, ``base_uom``.
+	"""
+	from cetech_pim.services.sku_codes import pack_key
+
+	wanted = pack_key(pack)
+	rows = frappe.get_all(
+		"PIM Sellable Offer",
+		filters={"sku": sku_name, "enabled": 1},
+		fields=["name", "display_label", "store_sku", "quantity", "pack_unit", "erp_uom", "base_uom"],
+		order_by="creation asc",
+	)
+	for row in rows:
+		if exclude and row.name == exclude:
+			continue
+		if pack_key(row) == wanted:
+			return row
+	return None
 
 
 def _same_field(left, right, fieldname):

@@ -75,7 +75,7 @@ class TestPublicationContract(PIMTestCase):
 		payload = build_publication_contract(built["listing"].name)
 		text = canonical_json(payload)
 		self.assertEqual(payload["contract"]["contract_name"], CONTRACT_NAME)
-		self.assertEqual(payload["contract"]["contract_version"], "1.2")
+		self.assertEqual(payload["contract"]["contract_version"], "1.3")
 		self.assertNotEqual(CONTRACT_VERSION, cetech_pim.__version__)
 		self.assertEqual(
 			set(payload),
@@ -152,7 +152,7 @@ class TestPublicationContract(PIMTestCase):
 		self.assertRegex(sku_code, r"^CT-\d{6}$")
 		self.assertEqual(
 			payload["identity"],
-			{"sku_code": sku_code, "store_sku": sku_code, "pack_unit": None, "pack_code": None},
+			{"sku_code": sku_code, "store_sku": sku_code, "pack_unit": None, "single_unit": True},
 		)
 		self.assertFalse(_keys(payload) & FORBIDDEN_KEYS)
 
@@ -412,7 +412,7 @@ class TestPublicationContract(PIMTestCase):
 		file_private = frappe.db.get_value("File", built["primary_file"], "is_private")
 		mappings = frappe.db.count("PIM External Entity Mapping")
 		result = self._without_network(lambda: dry_run_publication(listing))
-		self.assertEqual(result.contract_version, "1.2")
+		self.assertEqual(result.contract_version, "1.3")
 		self.assertEqual(result.environment, "Staging")
 		self.assertEqual(result.target, built["instance"].name)
 		self.assertEqual(result.remote_identity_state, "Unmapped")

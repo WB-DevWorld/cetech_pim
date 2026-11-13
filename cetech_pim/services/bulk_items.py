@@ -205,7 +205,6 @@ def _one_item(product, row, dimensions, offer_label, index):
 			offer = frappe.get_doc(
 				{
 					"doctype": "PIM Sellable Offer",
-					"offer_code": one_unit_offer_code(product.name, sku.sku_code),
 					"display_label": offer_label,
 					"sku": sku.name,
 					"quantity": 1,
@@ -220,11 +219,6 @@ def _one_item(product, row, dimensions, offer_label, index):
 		frappe.db.rollback(save_point=point)
 		frappe.clear_messages()
 		return {"row": index, "ok": False, "label": label, "message": _plain(exc)}
-
-
-def one_unit_offer_code(product_model, sku_code):
-	"""A stable code for the one-unit offer of an item: the product's code and the item's PIM code."""
-	return f"{product_model}-{(sku_code or '').lower()}"
 
 
 def _value_rows(values, dimensions):

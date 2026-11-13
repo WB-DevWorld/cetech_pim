@@ -18,3 +18,4 @@ cetech_pim.patches.v0_9.enqueue_variant_health_refresh
 cetech_pim.patches.v0_9.backfill_sku_codes
 cetech_pim.patches.v0_9.backfill_offer_store_sku
 cetech_pim.patches.v0_10.backfill_listing_store_sku
+cetech_pim.patches.v0_13.plain_pack_codes

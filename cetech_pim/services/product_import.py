@@ -26,9 +26,10 @@ from frappe import _
 from frappe.utils import cint, cstr, flt, strip_html
 
 from cetech_pim.services.attributes import allowed_units
-from cetech_pim.services.bulk_items import TABLE_TYPES, one_unit_offer_code
+from cetech_pim.services.bulk_items import TABLE_TYPES
 from cetech_pim.services.locales import primary_locale
-from cetech_pim.services.sku_codes import PACK_UNITS, store_sku_for
+from cetech_pim.services.offers import find_enabled_offer_for_pack
+from cetech_pim.services.sku_codes import PACK_UNITS
 
 # One request does the whole sheet, twice (check, then import), and each line is several
 # documents with their checks. 150 lines stay well inside the web server's time limit.
@@ -69,13 +70,15 @@ def import_template(product_family):
 	"""The empty sheet for one family: its column headings, and how to fill them."""
 	_require_import_rights()
 	layout = _layout(product_family)
+	# The Product code column is still read from a sheet that has it, and is no longer handed out.
+	layout = dict(layout, columns=[column for column in layout["columns"] if not column.get("hidden")])
 	notes = [
 		_("One line is one way of selling one item. Lines with the same Product name belong to one product."),
 		_(
 			"Product name is needed on the first line of each product. On the lines under it, leave it empty or repeat it."
 		),
 		_(
-			"Product code can stay empty: it is then made from the name. Give it when the product already exists and you are adding items to it."
+			"A product that is already in the PIM is found by its name. Its own details are left as they are, and the items of the sheet are added to it."
 		),
 		_("ERPNext Item is the Item's code. The Item must exist in ERPNext already."),
 		_(
@@ -156,6 +159,9 @@ def _layout(product_family):
 		)
 	}
 	columns = [{"key": key, "label": label, "kind": "product"} for key, label in PRODUCT_COLUMNS]
+	for column in columns:
+		if column["key"] == "product_code":
+			column["hidden"] = True
 	taken = {_norm(column["label"]) for column in columns}
 	taken.update(_norm(label) for _key, label in (ITEM_COLUMN, *OFFER_COLUMNS))
 	specification, variant, left_out = [], [], []
@@ -372,17 +378,13 @@ def _read_lines(rows, layout):
 	return lines, []
 
 
-def product_code_from_name(name):
-	"""`TOTAL Drill 18 V` reads `total_drill_18_v`. A name that starts with a digit gets `p_` in front."""
-	code = re.sub(r"[^a-z0-9]+", "_", cstr(name).lower()).strip("_")[:120].strip("_")
-	if code and not code[0].isalpha():
-		code = f"p_{code}"
-	return code
-
-
 def _grouped(lines):
-	"""Lines of one product, in the order of the sheet. An empty name means: the product above."""
-	groups, by_code, current = [], {}, None
+	"""Lines of one product, in the order of the sheet. An empty name means: the product above.
+
+	Lines belong together by their Product name. A sheet that still carries a Product code
+	column groups by that code where it is filled.
+	"""
+	groups, by_key, current = [], {}, None
 	for line in lines:
 		cells = line["cells"]
 		name, code = cells.get("product_name", ""), cells.get("product_code", "")
@@ -392,11 +394,11 @@ def _grouped(lines):
 				groups.append(current)
 			current["lines"].append(line)
 			continue
-		key = code or product_code_from_name(name)
-		current = by_code.get(key)
+		key = ("code", code) if code else ("name", _norm(name))
+		current = by_key.get(key)
 		if current is None:
-			current = {"code": key, "name": name, "lines": []}
-			by_code[key] = current
+			current = {"code": code, "name": name, "lines": []}
+			by_key[key] = current
 			groups.append(current)
 		elif name and not current["name"]:
 			current["name"] = name
@@ -452,9 +454,30 @@ def _one_product(layout, group, number):
 	return report
 
 
+def _existing_product(code, name, family):
+	"""The product a group of lines means: by its code where the sheet gives one, else by its name.
+
+	A product of this family with that name comes first. One with the same name in another
+	family is still returned, so that a sheet for the wrong family is stopped and not doubled.
+	"""
+	fields = ["name", "product_name", "product_family"]
+	if code:
+		return frappe.db.get_value("PIM Product Model", code, fields, as_dict=True)
+	rows = frappe.get_all(
+		"PIM Product Model",
+		filters={"product_name": name},
+		fields=fields,
+		order_by="creation asc",
+	)
+	for row in rows:
+		if row.product_family == family:
+			return row
+	return rows[0] if rows else None
+
+
 def _product(layout, group, report):
 	code, name = group["code"], group["name"]
-	if not code:
+	if not code and not name:
 		frappe.throw(
 			_(
 				"The first line of the sheet has no Product name. Every product needs its name on its first line."
@@ -462,23 +485,23 @@ def _product(layout, group, report):
 			frappe.ValidationError,
 		)
 	first = group["lines"][0]["cells"]
-	existing = frappe.db.get_value(
-		"PIM Product Model", code, ["name", "product_name", "product_family"], as_dict=True
-	)
+	existing = _existing_product(code, name, layout["family"])
 	if existing:
+		shown = name or existing.product_name or code
 		if existing.product_family != layout["family"]:
 			frappe.throw(
 				_(
-					"Product {0} already exists in the family {1}. This sheet is for {2}. Use the sheet for that family, or give this product another code."
-				).format(code, existing.product_family, layout["family_name"]),
+					"Product {0} already exists in the family {1}. This sheet is for {2}. Use the sheet for that family, or give this product another name."
+				).format(shown, existing.product_family, layout["family_name"]),
 				frappe.ValidationError,
 			)
 		if not frappe.has_permission("PIM Product Model", "read", doc=existing.name):
 			frappe.throw(
-				_("Your login may not open product {0}. Ask a PIM Manager if it should.").format(code),
+				_("Your login may not open product {0}. Ask a PIM Manager if it should.").format(shown),
 				frappe.PermissionError,
 			)
 		report["existing"] = True
+		report["product_code"] = existing.name
 		report["product_name"] = existing.product_name
 		report["message"] = _("Already in the PIM. Its own details are left as they are; items are added.")
 		return existing
@@ -493,7 +516,7 @@ def _product(layout, group, report):
 	doc = frappe.get_doc(
 		{
 			"doctype": "PIM Product Model",
-			"product_model_code": code,
+			"product_model_code": code or None,
 			"product_name": name,
 			"product_family": layout["family"],
 			"brand": first.get("brand") or None,
@@ -505,6 +528,7 @@ def _product(layout, group, report):
 			"attribute_values": _value_rows(layout, group["lines"], "specification"),
 		}
 	).insert()
+	report["product_code"] = doc.name
 	title, short = first.get("title") or "", first.get("short_description") or ""
 	if title or short:
 		frappe.get_doc(
@@ -682,15 +706,14 @@ def _one_line(layout, product, line, skus, report):
 		return out
 	quantity = _number(cells.get("quantity") or "1", _("Quantity"))
 	pack_unit = _pack_unit(cells.get("pack_unit", ""))
-	store_sku = store_sku_for(sku.sku_code, {"quantity": quantity, "pack_unit": pack_unit})
-	if frappe.db.exists("PIM Sellable Offer", {"sku": sku.name, "store_sku": store_sku, "enabled": 1}):
-		out["message"] = _("This pack is already offered ({0}).").format(store_sku)
-		out["store_sku"] = store_sku
+	same = find_enabled_offer_for_pack(sku.name, {"quantity": quantity, "pack_unit": pack_unit})
+	if same:
+		out["message"] = _("This pack is already offered ({0}).").format(same.store_sku or same.display_label)
+		out["store_sku"] = same.store_sku
 		return out
 	offer = frappe.get_doc(
 		{
 			"doctype": "PIM Sellable Offer",
-			"offer_code": _offer_code(product.name, sku.sku_code, store_sku),
 			"display_label": label,
 			"sku": sku.name,
 			"quantity": quantity,
@@ -715,12 +738,6 @@ def _pack_unit(value):
 		_("Pack unit {0} is not one of: {1}.").format(value, ", ".join(PACK_UNITS)),
 		frappe.ValidationError,
 	)
-
-
-def _offer_code(product, sku_code, store_sku):
-	if store_sku == sku_code:
-		return one_unit_offer_code(product, sku_code)
-	return f"{product}-{re.sub(r'[^a-z0-9_-]+', '_', store_sku.lower())}"
 
 
 def _plain(exc):
