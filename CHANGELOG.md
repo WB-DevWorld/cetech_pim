@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+To be released as 0.14.2. Fixes from the first walk of the live site that saved records, 13 and 14 November 2026: an Editor, a Reviewer and a Manager took the two example products to approved listings and store plans, and every step of the staff guide worked. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.14.1: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again.
+
+- **Signing in lands on the PIM.** A catalogue login had the PIM as its starting app and still landed on Helpdesk's Tickets page after the sign-in page. Frappe's sign-in sends a desk login to the site's home page, which Helpdesk sets for everyone, and does not look at the starting app. A login whose starting app is the PIM is now sent to the PIM. Everyone else, and the site's own setting, are left as they are.
+- **A list offers only the steps the person may take.** In the product and listing lists, the Actions menu could show every step (Mark Reviewed, Approve, Reopen) to someone who may take one of them. Frappe puts all steps into that menu and takes the wrong ones out when the server has answered for the ticked rows; the menu that opens is a copy made at that moment, so one opened in the first moment after ticking showed them all. The server refused the others, so nothing wrong could be done; the menu said otherwise. The steps are now hidden the moment the ticks change and come back only when the server has named them. A menu opened too early shows no step, not all of them; opened again, it shows the right one.
+- **The three set-up forms say what their code is.** Under System Code, Instance Code and Surface Code: what the code may hold, and that it cannot be changed after the first save. "Stable identity such as woocommerce." and "Metadata only." are gone.
+- **A product's record code cannot be retyped.** Rename is off the product form's menu. Since 0.13 the PIM gives that code and staff type none. The product's name is an ordinary box and can be changed as before.
+- Staff guide: the Manager's step reads **Local preparation > Prepare catalogue snapshot**, as the menu does, and says where the menu is.
+- Not changed, and why: the three set-up forms still ask the Manager to type a code, and a Manager may delete an approved listing or product. Both are the owner's to decide. The store app's own fixes from the same walk are in its changelog (0.1.2).
+
 ## 0.14.1 — 2026-11-13
 
 Fixes from the first look at the live site, as an Editor, a Reviewer and a Manager. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.

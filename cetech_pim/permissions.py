@@ -71,6 +71,33 @@ def pim_home_for_catalogue_staff(doc, method=None):
 		doc.default_app = APP_NAME
 
 
+def land_on_pim_after_sign_in(login_manager=None):
+	"""A login whose starting app is the PIM lands on the PIM from the sign-in page too.
+
+	Frappe's sign-in does not look at a desk user's Default App. It sends them to the site's
+	home page (`frappe/auth.py`, `set_user_info`; `frappe/website/utils.py`, `get_home_page`),
+	and another app may have set that for the whole site: Helpdesk sets Portal Settings'
+	Default Portal Home to `/helpdesk`. Seen on pim.cetechbpa.com on 14 Nov 2026: the catalogue
+	logins had the PIM as their Default App and still landed on Helpdesk's ticket page.
+
+	`get_home_page` returns `frappe.local.flags.home_page` first when it is set, so this sets
+	it, for this one request, to the PIM's own address. Only for a login whose Default App is
+	the PIM, which is what `pim_home_for_catalogue_staff` gives catalogue-only staff. Everyone
+	else, and the site's setting, are left as they are. An address named in the sign-in link
+	(`redirect-to`) still comes first: the sign-in page reads that before the home page.
+	"""
+	user = getattr(login_manager, "user", None)
+	if not user or user in ("Administrator", "Guest"):
+		return
+	if frappe.get_cached_value("User", user, "default_app") != APP_NAME:
+		return
+	from frappe.apps import get_route
+
+	route = get_route(APP_NAME)
+	if route and route != "/apps":
+		frappe.local.flags.home_page = route
+
+
 def is_pick_only_pim_user(user=None) -> bool:
 	"""True for a user who holds a PIM role and whose roles do not read Items."""
 	user = user or frappe.session.user

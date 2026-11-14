@@ -561,10 +561,75 @@
 		});
 	}
 
+	// Frappe puts every workflow step into a list's Actions menu and hides the ones the person
+	// may not take once the server has answered for the ticked rows
+	// (frappe/public/js/frappe/list/list_view.js, set_actions_menu_items and
+	// toggle_workflow_actions). The menu that opens is a copy made at that moment
+	// (frappe/public/js/frappe/ui/page.js, build_dropdown_options) and does not change while
+	// it is open. So a menu opened before the answer has arrived, about a third of a second
+	// plus the journey to the server, shows every step. Seen on pim.cetechbpa.com on
+	// 14 Nov 2026: an Editor's menu offered Mark Reviewed, Approve and Reopen. The server
+	// refuses those, so nothing wrong could be done, but the menu said otherwise.
+	//
+	// This hides the steps the moment the ticks change, so a menu opened too early shows no
+	// step where it showed all of them. Which steps come back is still decided by Frappe from
+	// the server's answer. If the menu is opened and no step is on show although rows are
+	// ticked, the answer may be missing, and the server is asked again for the next opening.
+	function shown(node) {
+		var element = node && node[0];
+		return !element || !element.style || element.style.display !== "none";
+	}
+
+	function stepItems(listview) {
+		var items = (listview && listview.workflow_action_items) || {};
+		return Object.keys(items)
+			.map(function (key) { return items[key]; })
+			.filter(function (link) { return link && typeof link.toggle === "function"; });
+	}
+
+	function hideSteps(listview) {
+		stepItems(listview).forEach(function (link) {
+			link.toggle(false);
+			var row = typeof link.closest === "function" ? link.closest("li") : null;
+			if (row && typeof row.toggle === "function") row.toggle(false);
+		});
+	}
+
+	function anyStepShown(listview) {
+		return stepItems(listview).some(function (link) {
+			var row = typeof link.closest === "function" ? link.closest("li") : null;
+			return shown(link) && shown(row);
+		});
+	}
+
+	function guardStepMenu(listview) {
+		if (!listview) return;
+		hideSteps(listview);
+		if (listview.$result && typeof listview.$result.on === "function") {
+			listview.$result.on("change", "input.list-row-checkbox, input.list-check-all", function () {
+				hideSteps(listview);
+			});
+		}
+		var group = listview.page && listview.page.actions_btn_group;
+		var trigger = group && typeof group.find === "function" ? group.find("button") : null;
+		if (trigger && typeof trigger.on === "function") {
+			trigger.on("click", function () {
+				if (anyStepShown(listview)) return;
+				var rows = typeof listview.get_checked_items === "function" ? listview.get_checked_items() : [];
+				if (rows.length && typeof listview.toggle_workflow_actions === "function") {
+					listview.toggle_workflow_actions();
+				}
+			});
+		}
+	}
+
 	return {
 		mixedStages: mixedStages,
 		mixedSelectionMessage: mixedSelectionMessage,
 		watchSelection: watchSelection,
+		hideSteps: hideSteps,
+		anyStepShown: anyStepShown,
+		guardStepMenu: guardStepMenu,
 		unitQuery: UNIT_QUERY,
 		escapeHtml: escapeHtml,
 		renderReview: renderReview,

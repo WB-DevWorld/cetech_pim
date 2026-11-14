@@ -2,6 +2,8 @@ frappe.listview_settings["PIM Product Model"] = {
 	onload(listview) {
 		// Says why no action is offered when the ticked rows are in different stages.
 		if (window.pimFormGuidance) window.pimFormGuidance.watchSelection(listview);
+		// Keeps a step out of the Actions menu until the server has said the person may take it.
+		if (window.pimFormGuidance) window.pimFormGuidance.guardStepMenu(listview);
 		// Menu: Import products from a sheet (public/js/pim_product_import.js, loaded by a hook).
 		if (window.pimProductImport) window.pimProductImport.mount(listview);
 	},

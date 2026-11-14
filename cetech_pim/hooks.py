@@ -137,6 +137,12 @@ has_permission = {
 	"Item": "cetech_pim.permissions.item_has_permission",
 }
 
+# Sign-in
+# -------
+# A login whose starting app is the PIM lands on the PIM, whatever home page another app set
+# for the site. See permissions.land_on_pim_after_sign_in.
+on_login = "cetech_pim.permissions.land_on_pim_after_sign_in"
+
 # Document Events
 # ---------------
 # Hook on document methods and events

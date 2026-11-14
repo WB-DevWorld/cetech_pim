@@ -805,5 +805,99 @@ test("both review lists load the mixed-selection notice", () => {
 		const source = fs.readFileSync(path.join(root, file), "utf8");
 		assert.match(source, /onload\(listview\)/);
 		assert.match(source, /pimFormGuidance\.watchSelection\(listview\)/);
+		assert.match(source, /pimFormGuidance\.guardStepMenu\(listview\)/);
 	}
+});
+
+function fakeStep(visible) {
+	function node(start) {
+		const element = { style: { display: start ? "" : "none" } };
+		return {
+			0: element,
+			toggle(value) { element.style.display = value ? "" : "none"; },
+			get shown() { return element.style.display !== "none"; },
+		};
+	}
+	const link = node(visible);
+	link.row = node(visible);
+	link.closest = function () { return link.row; };
+	return link;
+}
+
+function fakeList(steps, checked) {
+	const handlers = {};
+	const listview = {
+		asked: 0,
+		handlers: handlers,
+		workflow_action_items: steps,
+		$result: { on(event, selector, fn) { handlers.change = fn; } },
+		page: {
+			actions_btn_group: {
+				find() { return { on(event, fn) { handlers["button." + event] = fn; } }; },
+			},
+		},
+		get_checked_items() { return checked.rows; },
+		// Frappe's own step: it shows what the server allowed. Here the server allows one.
+		toggle_workflow_actions() {
+			listview.asked += 1;
+			steps["Submit for Review"].toggle(true);
+			steps["Submit for Review"].row.toggle(true);
+		},
+	};
+	return listview;
+}
+
+test("a list's steps are hidden from the start and whenever the ticks change", () => {
+	const steps = { "Submit for Review": fakeStep(true), Approve: fakeStep(true), Reopen: fakeStep(true) };
+	const checked = { rows: [] };
+	const listview = fakeList(steps, checked);
+	api.guardStepMenu(listview);
+	for (const step of Object.values(steps)) {
+		assert.equal(step.shown, false);
+		assert.equal(step.row.shown, false);
+	}
+	// Frappe's answer puts the allowed step back; the next change of ticks hides it again.
+	listview.toggle_workflow_actions();
+	assert.equal(api.anyStepShown(listview), true);
+	checked.rows = [{ name: "A" }];
+	listview.handlers.change();
+	assert.equal(api.anyStepShown(listview), false);
+	assert.equal(listview.asked, 1, "ticking leaves the asking to Frappe");
+});
+
+test("opening the menu asks the server again only when no step is on show and rows are ticked", () => {
+	const steps = { "Submit for Review": fakeStep(true), Approve: fakeStep(true) };
+	const checked = { rows: [] };
+	const listview = fakeList(steps, checked);
+	api.guardStepMenu(listview);
+	// Nothing ticked: nothing to ask about.
+	listview.handlers["button.click"]();
+	assert.equal(listview.asked, 0);
+	// Rows ticked and no step on show: the answer may be missing, so it is fetched.
+	checked.rows = [{ name: "A" }];
+	listview.handlers["button.click"]();
+	assert.equal(listview.asked, 1);
+	assert.equal(steps["Submit for Review"].shown, true);
+	assert.equal(steps.Approve.shown, false);
+	// A step is on show: the answer is there, and the menu is left as it is.
+	listview.handlers["button.click"]();
+	assert.equal(listview.asked, 1);
+});
+
+test("a step is on show only when both its link and its row are", () => {
+	const step = fakeStep(true);
+	const listview = { workflow_action_items: { Approve: step } };
+	assert.equal(api.anyStepShown(listview), true);
+	step.row.toggle(false);
+	assert.equal(api.anyStepShown(listview), false);
+	assert.equal(api.anyStepShown({}), false);
+});
+
+test("a list without the pieces the step guard needs is left alone", () => {
+	api.guardStepMenu(null);
+	api.guardStepMenu({});
+	api.guardStepMenu({ $result: {}, page: {} });
+	api.guardStepMenu({ page: { actions_btn_group: { find() { return null; } } } });
+	api.hideSteps(null);
+	api.hideSteps({ workflow_action_items: { Approve: null, Reopen: {} } });
 });
