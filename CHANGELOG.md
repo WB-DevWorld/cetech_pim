@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-To be released as 0.14.2. Fixes from the first walk of the live site that saved records, 13 and 14 November 2026: an Editor, a Reviewer and a Manager took the two example products to approved listings and store plans, and every step of the staff guide worked. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
+## 0.14.2 — 2026-11-14
+
+Fixes from the first walk of the live site that saved records, 13 and 14 November 2026: an Editor, a Reviewer and a Manager took the two example products to approved listings and store plans, and every step of the staff guide worked. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
 
 Upgrading from 0.14.1: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again.
 
