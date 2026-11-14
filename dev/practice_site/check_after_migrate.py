@@ -135,9 +135,46 @@ if store_app:
 		all(module == "Commerce Bridge" for module in owners.values()),
 		owners,
 	)
+	store_listed = [
+		line.strip()
+		for line in open(frappe.get_app_path("cetech_commerce_bridge", "patches.txt"), encoding="utf-8")
+		if line.strip().startswith("cetech_commerce_bridge.patches.")
+	]
+	store_done = set(
+		frappe.db.sql_list("select patch from `tabPatch Log` where patch like 'cetech_commerce_bridge.%%'")
+	)
+	store_missing = [patch for patch in store_listed if patch not in store_done]
+	check(f"all {len(store_listed)} store app patches are recorded", not store_missing, store_missing or "")
+	# From store app 0.1.2: a profile has a name, and a new one starts in the catalogue's language.
+	if frappe.db.has_column("PIM WooCommerce Publication Profile", "profile_title"):
+		from cetech_pim.services.locales import primary_locale
+
+		unnamed = frappe.db.count(
+			"PIM WooCommerce Publication Profile", {"profile_title": ["in", ["", None]]}
+		)
+		check("every store profile has its name", unnamed == 0, unnamed)
+		starts = frappe.get_meta("PIM WooCommerce Publication Profile").get_field("locale").default
+		check(
+			f"a new store profile starts in the catalogue's main language, {primary_locale()}",
+			starts == primary_locale(),
+			starts,
+		)
 else:
 	print(
 		f"note: the store app is not installed on this site; store plan record types are owned by: {owners}"
+	)
+# From 0.14.2: a login that starts on the PIM is sent there by the sign-in page too, and a
+# product's record code cannot be retyped.
+import cetech_pim.permissions as pim_permissions
+
+if hasattr(pim_permissions, "land_on_pim_after_sign_in"):
+	check(
+		"the sign-in rule for catalogue logins is in force",
+		"cetech_pim.permissions.land_on_pim_after_sign_in" in frappe.get_hooks("on_login"),
+	)
+	check(
+		"Rename is off for a product's record code",
+		not int(frappe.get_meta("PIM Product Model").allow_rename or 0),
 	)
 expected = {
 	"frappe": "16.52.0", "erpnext": "16.51.1", "hrms": "16.51.0", "payments": "0.0.1", "lms": "2.66.0",
