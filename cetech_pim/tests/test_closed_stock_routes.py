@@ -27,10 +27,10 @@ class TestClosedStockRoutes(PIMTestCase):
 		frappe.db.set_value("Item", self.item.name, "valuation_rate", COST)
 		self.company = frappe.db.get_value("Company", {}, "name")
 		# The routes only look a warehouse up; a test site may have none.
-		self.warehouse = (
-			frappe.db.get_value("Warehouse", {"is_group": 0, "company": self.company}, "name")
-			or "PIM Probe Store"
+		self.real_warehouse = frappe.db.get_value(
+			"Warehouse", {"is_group": 0, "company": self.company}, "name"
 		)
+		self.warehouse = self.real_warehouse or "PIM Probe Store"
 		self.editor = make_user("cost.editor@example.com", "PIM Editor")
 		self.manager = make_user("cost.manager@example.com", "PIM Manager")
 		self.stock_user = make_user("cost.stock@example.com", "PIM Editor")
@@ -104,8 +104,13 @@ class TestClosedStockRoutes(PIMTestCase):
 		self.assertEqual(rate, COST)
 		details = self._call(self.stock_user, CLOSED_STOCK_ROUTES[1], args=self._warehouse_args())
 		self.assertEqual(details["basic_rate"], COST)
+		# From ERPNext 16.53.0 this route refuses a warehouse that does not exist. With none named
+		# it still answers, with nothing in stock.
 		stock = self._call(
-			self.stock_user, CLOSED_STOCK_ROUTES[2], item_code=self.item.name, warehouse=self.warehouse
+			self.stock_user,
+			CLOSED_STOCK_ROUTES[2],
+			item_code=self.item.name,
+			warehouse=self.real_warehouse or "",
 		)
 		self.assertIn("actual_qty", stock)
 
