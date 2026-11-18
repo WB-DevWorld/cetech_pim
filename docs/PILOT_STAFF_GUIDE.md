@@ -52,7 +52,7 @@ Home shows how many products and listings are ready for review. Click a number t
 
 ## Manager: approve and look at the plan
 
-Once, before the first listing can be made: in the menu on the left, under Channels, fill in three short forms in this order. **External System** (the kind of store, such as WooCommerce), then **External Instance** (the store itself), then **Sales Surface** (the place where offers are sold, with at least one audience). Each asks for a short code that cannot be changed afterwards. Saving them connects to nothing.
+Once, before the first listing can be made: in the menu on the left, under Channels, fill in three short forms in this order. **External System** (the kind of store, such as WooCommerce), then **External Instance** (the store itself), then **Sales Surface** (the place where offers are sold, with at least one audience). On External System, choose the kind of store under System Code; the list holds the kinds the store app works with. The other two ask only for a name: the PIM gives each its code. Saving them connects to nothing.
 
 1. Home shows what is waiting for approval. Approve the product first, then its listings: **Actions > Approve**.
 2. On each approved listing, in the menu (three dots, top right): **Local preparation > Prepare catalogue snapshot**. The page that opens is the sealed copy of what was approved; go back to do the next listing.
@@ -60,6 +60,8 @@ Once, before the first listing can be made: in the menu on the left, under Chann
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero. On the plan a unit is written out in full, such as 4 Litre, because customers choose from it. Inside the PIM, titles keep the short form, 4 L.
 
 Nothing is sent anywhere by any of these steps.
+
+An approved product or listing cannot be deleted, so who sent, reviewed and approved it is kept. To take it out of use, **Actions > Reopen**, then on a product set Lifecycle Status to Discontinued or Archived, or on a listing untick Enabled. What was never approved can still be deleted.
 
 ## Example products, for showing or trying
 

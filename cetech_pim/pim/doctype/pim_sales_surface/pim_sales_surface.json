@@ -20,10 +20,12 @@
    "fieldname": "surface_code",
    "fieldtype": "Data",
    "label": "Surface Code",
-   "reqd": 1,
+   "reqd": 0,
    "unique": 1,
-   "in_list_view": 1,
-   "description": "A short name for this sales surface, such as web_store or shop_counter: small letters, digits and underscores, starting with a letter. Choose it with care. It cannot be changed after the first save."
+   "in_list_view": 0,
+   "description": "The sales surface's record code, given by the PIM. Staff do not type it.",
+   "hidden": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "surface_name",
@@ -90,7 +92,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-14 12:00:00.000000",
+ "modified": "2026-11-18 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sales Surface",

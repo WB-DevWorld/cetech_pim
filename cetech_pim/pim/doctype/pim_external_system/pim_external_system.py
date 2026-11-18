@@ -3,7 +3,10 @@
 
 from frappe.model.document import Document
 
-from cetech_pim.services.external import schedule_system_listing_refresh, validate_external_system
+from cetech_pim.services.external import (
+	schedule_system_listing_refresh,
+	validate_external_system,
+)
 
 
 class PIMExternalSystem(Document):

@@ -14,12 +14,14 @@
  "fields": [
   {
    "fieldname": "system_code",
-   "fieldtype": "Data",
+   "fieldtype": "Select",
    "label": "System Code",
    "reqd": 1,
    "unique": 1,
    "in_list_view": 1,
-   "description": "A short name for this kind of store, such as woocommerce: small letters, digits and underscores, starting with a letter. Choose it with care. It cannot be changed after the first save."
+   "description": "The kind of store. The list holds the kinds of store the store app works with. It cannot be changed after the first save.",
+   "options": "",
+   "set_only_once": 1
   },
   {
    "fieldname": "system_name",
@@ -54,7 +56,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-14 12:00:00.000000",
+ "modified": "2026-11-18 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM External System",

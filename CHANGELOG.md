@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Two of the owner's decisions of 18 November (D27, D28). Released together with the store app's 0.3.3, which offers WooCommerce as a kind of store. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.14.4: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again. Existing set-up records keep their codes.
+
+- **An approved product or listing is retired, not deleted (D27).** Until now a PIM Manager could delete a product or a listing after it had been approved, and with it the record of who sent, reviewed and approved it. Once a product or listing has been approved, deleting it is now refused with what to do instead: Reopen it, then set a product's Lifecycle Status to Discontinued or Archived, or untick a listing's Enabled. A record reopened after approval is still covered. What was never approved can be deleted as before. **Remove example products** still takes example records away whatever their state, and a System Manager is not held back.
+- **A product with open findings can be deleted.** Found while building the above: a product that was never approved but had a check finding open could not be deleted at all ("is linked with PIM Quality Issue"). Its findings are now removed with it, as a listing's already were.
+- **The set-up forms ask for no typed code (D28).** A new External Instance (the store) and Sales Surface are given a plain code by the PIM, `PIM-STORE-00001` and `PIM-SURFACE-00001` and up, and the Manager types only their names. A code that is sent, as scripts and the tests do, is kept. On a new External System, System Code is a choice from the kinds of store the installed apps declare (hook `pim_store_systems`); the PIM declares none, the store app declares WooCommerce, and choosing it fills in System Name if it is empty. A saved record keeps its code. Rename stays off these forms, as before.
+- Staff guide: the three set-up forms and how to take an approved product or listing out of use.
+
 ## 0.14.4 — 2026-11-18
 
 One fix, found on 18 November. Released together with the store app's 0.3.2, which changes only its base. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.

@@ -3,10 +3,17 @@
 
 from frappe.model.document import Document
 
-from cetech_pim.services.external import schedule_surface_listing_refresh, validate_sales_surface
+from cetech_pim.services.external import (
+	assign_surface_code,
+	schedule_surface_listing_refresh,
+	validate_sales_surface,
+)
 
 
 class PIMSalesSurface(Document):
+	def before_naming(self):
+		assign_surface_code(self)
+
 	def validate(self):
 		validate_sales_surface(self)
 

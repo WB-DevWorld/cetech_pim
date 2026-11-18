@@ -9,6 +9,7 @@ namespace. This module stores identity only. It does not call a network API,
 and it does not store credentials.
 """
 
+import re
 from urllib.parse import urlparse
 
 import frappe
@@ -43,6 +44,16 @@ MAPPING_DOCTYPES = (
 	"PIM Listing",
 )
 BLANK_LOCALE = "-"
+# Apps that work with a kind of store declare it in their hooks.py (decision D28), for example
+# the store app: pim_store_systems = {"woocommerce": "WooCommerce"}. The key is the System Code,
+# the value is what the Manager is shown. The PIM itself declares none.
+STORE_SYSTEMS_HOOK = "pim_store_systems"
+# Record codes the PIM gives a store and a sales surface (decision D28). A code that is sent, as
+# older scripts and the tests do, is kept.
+INSTANCE_CODE_PREFIX = "PIM-STORE-"
+SURFACE_CODE_PREFIX = "PIM-SURFACE-"
+ISSUED_INSTANCE_CODE = re.compile(r"^PIM-STORE-\d{5,}$")
+ISSUED_SURFACE_CODE = re.compile(r"^PIM-SURFACE-\d{5,}$")
 SEEDED_AUDIENCES = (
 	("retail", "Retail", "Retail customers."),
 	("b2b", "B2B", "Business customers."),
@@ -76,6 +87,43 @@ def ensure_audiences():
 		).insert(ignore_permissions=True)
 
 
+def store_system_choices():
+	"""The kinds of store the installed apps work with: System Code to the name shown. Last wins."""
+	declared = frappe.get_hooks(STORE_SYSTEMS_HOOK) or {}
+	return {code: labels[-1] for code, labels in declared.items() if labels}
+
+
+@frappe.whitelist()
+def read_store_system_choices(current=None):
+	"""What the System Code box offers: the declared kinds, and a saved record's own code."""
+	choices = [{"value": code, "label": label} for code, label in store_system_choices().items()]
+	if current and current not in {row["value"] for row in choices}:
+		choices.append({"value": current, "label": current})
+	return choices
+
+
+def assign_instance_code(doc):
+	"""Give a new store its record code when none was sent: PIM-STORE-00001 and up."""
+	_give_code(doc, "instance_code", INSTANCE_CODE_PREFIX)
+
+
+def assign_surface_code(doc):
+	"""Give a new sales surface its record code when none was sent: PIM-SURFACE-00001 and up."""
+	_give_code(doc, "surface_code", SURFACE_CODE_PREFIX)
+
+
+def _give_code(doc, fieldname, prefix):
+	if (doc.get(fieldname) or "").strip():
+		return
+	from frappe.model.naming import getseries
+
+	while True:
+		code = f"{prefix}{getseries(prefix, 5)}"
+		if not frappe.db.exists(doc.doctype, code):
+			doc.set(fieldname, code)
+			return
+
+
 def validate_external_system(doc):
 	_require_code(doc.system_code, "System Code", "woocommerce")
 	if not (doc.system_name or "").strip():
@@ -89,7 +137,7 @@ OUTBOUND_MODES = ("Disabled", "Dry Run", "Live")
 
 
 def validate_external_instance(doc):
-	_require_code(doc.instance_code, "Instance Code", "woo_training")
+	_require_code(doc.instance_code, "Instance Code", "woo_training", issued=ISSUED_INSTANCE_CODE)
 	if not (doc.instance_name or "").strip():
 		frappe.throw(_("Instance Name is required."), frappe.ValidationError)
 	if not doc.external_system or not frappe.db.exists("PIM External System", doc.external_system):
@@ -113,7 +161,7 @@ def validate_audience(doc):
 
 
 def validate_sales_surface(doc):
-	_require_code(doc.surface_code, "Surface Code", "training_b2c")
+	_require_code(doc.surface_code, "Surface Code", "training_b2c", issued=ISSUED_SURFACE_CODE)
 	if not (doc.surface_name or "").strip():
 		frappe.throw(_("Surface Name is required."), frappe.ValidationError)
 	if doc.surface_kind not in SURFACE_KINDS:
@@ -243,7 +291,9 @@ def _schedule_listings(function_name, job_id, **kwargs):
 	)
 
 
-def _require_code(value, label, example):
+def _require_code(value, label, example, issued=None):
+	if value and issued is not None and issued.match(value):
+		return
 	if not value or not CODE_PATTERN.match(value):
 		frappe.throw(
 			_(
