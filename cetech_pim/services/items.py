@@ -68,19 +68,42 @@ def settings():
 	def value(fieldname):
 		return frappe.db.get_single_value("PIM Settings", fieldname)
 
-	# Read raw, as review.different_person_required does: a site upgraded from before 0.16 has
-	# no stored row yet, and the box's default is ticked.
-	rows = frappe.db.sql(
-		"select `value` from `tabSingles` where `doctype` = %s and `field` = %s",
-		("PIM Settings", "new_items_are_stock_items"),
-	)
-	stock = rows[0][0] if rows else None
+	# Read raw: where nothing is stored yet (before the first migrate on 0.16), the default is ticked.
+	stock = _stored(STOCK_ITEM_FIELD)
 	return frappe._dict(
 		enabled=bool(cint(value("make_erp_items"))),
 		item_group=value("new_item_group") or None,
 		stock_uom=value("new_item_stock_uom") or None,
 		is_stock_item=1 if stock is None else cint(stock),
 	)
+
+
+STOCK_ITEM_FIELD = "new_items_are_stock_items"
+
+
+def ensure_item_settings():
+	"""Store "New Items Are Stock Items" as ticked where it was never stored. Run on install and migrate.
+
+	Its default is ticked, but Frappe gives a Single's Check with no stored value as 0, to the
+	form as well: on a site upgraded from before 0.16 a PIM Manager's first save of PIM Settings
+	would store it unticked without anyone choosing that. Found by the store app's session on
+	18 Nov 2026 and seen on the laptop. A site that unticked it keeps that.
+	"""
+	if not frappe.db.exists("DocType", "PIM Settings"):
+		return
+	if not frappe.get_meta("PIM Settings").has_field(STOCK_ITEM_FIELD):
+		return
+	if _stored(STOCK_ITEM_FIELD) is None:
+		frappe.db.set_single_value("PIM Settings", STOCK_ITEM_FIELD, 1)
+
+
+def _stored(fieldname):
+	"""The raw stored value, or None when it was never stored."""
+	rows = frappe.db.sql(
+		"select `value` from `tabSingles` where `doctype` = %s and `field` = %s",
+		("PIM Settings", fieldname),
+	)
+	return rows[0][0] if rows else None
 
 
 def may_make_items(user=None):

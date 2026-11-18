@@ -115,6 +115,32 @@ class TestPIMMakesERPItems(PIMTestCase):
 		self.assertFalse(items.settings().enabled)
 		self.assertFalse(items.may_make_items("Administrator"))
 
+	def test_new_items_are_stock_items_is_stored_ticked_where_never_stored(self):
+		"""On an upgraded site the first save of PIM Settings must not untick it by itself."""
+		delete = "delete from `tabSingles` where `doctype` = 'PIM Settings' and `field` = %s"
+		frappe.db.sql(delete, (items.STOCK_ITEM_FIELD,))
+		frappe.clear_document_cache("PIM Settings", "PIM Settings")
+		# What Frappe gives the form and a script when nothing is stored: unticked.
+		self.assertFalse(frappe.get_single("PIM Settings").new_items_are_stock_items)
+		items.ensure_item_settings()
+		frappe.clear_document_cache("PIM Settings", "PIM Settings")
+		settings = frappe.get_single("PIM Settings")
+		self.assertEqual(settings.new_items_are_stock_items, 1)
+		settings.save()
+		self.assertEqual(items._stored(items.STOCK_ITEM_FIELD), "1")
+		# A site that unticked it keeps that.
+		frappe.db.set_single_value("PIM Settings", items.STOCK_ITEM_FIELD, 0)
+		items.ensure_item_settings()
+		self.assertEqual(items._stored(items.STOCK_ITEM_FIELD), "0")
+
+	def test_install_and_migrate_store_it(self):
+		# Not run here: ensure_pim_setup can create indexes, which would commit the test's data.
+		import inspect
+
+		from cetech_pim import install
+
+		self.assertIn("ensure_item_settings()", inspect.getsource(install.ensure_pim_setup))
+
 	def test_create_sku_with_item_is_refused_while_switched_off(self):
 		with self.assertRaises(frappe.ValidationError) as caught:
 			items.create_sku_with_item(self.model.name, {self.colour.name: self.cream.name})
