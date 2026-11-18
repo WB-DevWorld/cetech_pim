@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased (0.16.0)
+## Unreleased
 
-The PIM can make the ERPNext Item for a new item. Frank's decision of 18 November 2026, which moves D14 and rule 1 ("Yes, decide it now", after "i thought eventually PIM is meant to be able to create ERPNext Items"). It is off until a PIM Manager switches it on. With it off, nothing changes. Not released.
+## 0.16.0 — 2026-11-18
+
+The PIM can make the ERPNext Item for a new item. Frank's decision of 18 November 2026, which moves D14 and rule 1 ("Yes, decide it now", after "i thought eventually PIM is meant to be able to create ERPNext Items"). It is off until a PIM Manager switches it on. With it off, nothing changes. Released together with the store app's 0.4.0.
 
 Upgrading from 0.15.0: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again. Four new boxes on PIM Settings and one on PIM SKU; the switch starts unticked.
 
