@@ -1,6 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
+import frappe
 from frappe.model.document import Document
 
 from cetech_pim.services.health import (
@@ -25,3 +26,16 @@ class PIMProductModel(Document):
 	def on_update(self):
 		persist_product_findings(self)
 		_refresh_related_listings(self.name)
+
+	def on_trash(self):
+		from cetech_pim.services.review import refuse_deleting_approved
+
+		refuse_deleting_approved(self)
+		# Findings point back at this product. Remove them before Frappe's link check, as a
+		# listing does. Without this a product with an open finding could not be deleted at all.
+		for name in frappe.get_all(
+			"PIM Quality Issue",
+			filters={"entity_doctype": self.doctype, "entity_name": self.name},
+			pluck="name",
+		):
+			frappe.delete_doc("PIM Quality Issue", name, ignore_permissions=True, force=True)

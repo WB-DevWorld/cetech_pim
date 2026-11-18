@@ -445,6 +445,34 @@ def _apply_transition(doc, previous, kind):
 		doc.approved_revision = doc.editorial_revision
 
 
+def refuse_deleting_approved(doc):
+	"""Decision D27: a product or listing that has ever been approved is retired, not deleted.
+
+	Its approval marks are never cleared, so a record reopened after approval is still covered.
+	What was never approved may be deleted by whoever has the right to. Remove example products
+	takes example records away whatever their state, and a System Manager is not held back.
+	"""
+	if not doc.get("approved_on"):
+		return
+	from cetech_pim.services.examples import REMOVAL_FLAG
+
+	if doc.flags.get(REMOVAL_FLAG):
+		return
+	if frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles():
+		return
+	if doc.doctype == "PIM Listing":
+		message = _(
+			"This listing has been approved, so it cannot be deleted. To take it out of use, Reopen it "
+			"and untick Enabled."
+		)
+	else:
+		message = _(
+			"This product has been approved, so it cannot be deleted. To take it out of use, Reopen it "
+			"and set Lifecycle Status to Discontinued or Archived."
+		)
+	frappe.throw(message, frappe.ValidationError)
+
+
 SETTING_FIELD = "different_person_approval"
 # The two actions the person who submitted a record may not take on it.
 OTHER_PERSON_ACTIONS = ("Mark Reviewed", "Approve")

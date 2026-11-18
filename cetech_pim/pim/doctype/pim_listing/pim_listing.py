@@ -31,6 +31,9 @@ class PIMListing(Document):
 		persist_listing_findings(self)
 
 	def on_trash(self):
+		from cetech_pim.services.review import refuse_deleting_approved
+
+		refuse_deleting_approved(self)
 		# Findings point back at this listing. Remove them before Frappe's link check.
 		for name in frappe.get_all(
 			"PIM Quality Issue",
