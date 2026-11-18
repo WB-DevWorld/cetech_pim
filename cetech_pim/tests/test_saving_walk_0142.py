@@ -79,16 +79,18 @@ class TestSigningInLandsOnThePim(PIMTestCase):
 
 
 class TestWhatTheSetUpFormsSay(PIMTestCase):
-	def test_each_typed_code_says_what_it_may_hold_and_that_it_stays(self):
-		for folder, fieldname in (
-			("pim_external_system", "system_code"),
-			("pim_external_instance", "instance_code"),
-			("pim_sales_surface", "surface_code"),
+	def test_each_code_box_says_what_it_is(self):
+		"""0.14.2 explained each typed code. Since 0.15 (decision D28) none is typed: the store and
+		the sales surface are given theirs, and the store system's is chosen from a list."""
+		for folder, fieldname, words in (
+			("pim_external_system", "system_code", "It cannot be changed after the first save."),
+			("pim_external_instance", "instance_code", "given by the PIM"),
+			("pim_sales_surface", "surface_code", "given by the PIM"),
 		):
 			field = next(row for row in _definition(folder)["fields"] if row["fieldname"] == fieldname)
 			text = field.get("description") or ""
-			self.assertIn("small letters, digits and underscores, starting with a letter", text, folder)
-			self.assertIn("It cannot be changed after the first save.", text, folder)
+			self.assertIn(words, text, folder)
+			self.assertNotIn("small letters", text, folder)
 			self.assertNotIn("Stable identity", text, folder)
 
 	def test_the_environment_box_says_what_it_is_for(self):
