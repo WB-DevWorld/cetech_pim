@@ -90,7 +90,13 @@ test("the SKU fields no longer ask Frappe to fetch from the Item", () => {
 	for (const fieldname of api.snapshotFields) {
 		const df = meta.fields.find((row) => row.fieldname === fieldname);
 		assert.equal(df.fetch_from, undefined, fieldname);
-		assert.equal(df.read_only, 1, fieldname);
+		if (fieldname === "stock_uom") {
+			// 0.16: open only on a new SKU with no Item, where the PIM may make the Item with this unit.
+			// The server still copies the Item's own unit over it once an Item is linked.
+			assert.equal(df.read_only_depends_on, "eval:doc.erp_item || !doc.__islocal", fieldname);
+		} else {
+			assert.equal(df.read_only, 1, fieldname);
+		}
 	}
 });
 
@@ -196,4 +202,86 @@ test("the form redraws the hint under the variant table, not only its stored tex
 	assert.equal(drawn[0][0], "variant_values");
 	assert.match(drawn[0][1], /differ by: Size\./);
 	assert.equal(frm.properties["variant_values.description"], drawn[0][1]);
+});
+
+function makingForm(doc) {
+	const reqd = {};
+	const properties = {};
+	const df = { description: "Pick the Item." };
+	return {
+		doc: doc,
+		fields_dict: { erp_item: { df: df } },
+		reqd: reqd,
+		properties: properties,
+		toggle_reqd(fieldname, value) {
+			reqd[fieldname] = value;
+		},
+		set_df_property(fieldname, property, value) {
+			properties[fieldname + "." + property] = value;
+			if (fieldname === "erp_item") df[property] = value;
+		},
+	};
+}
+
+const MAKING = { enabled: true, may_make: true, item_group: "Paints", stock_uom: "Nos" };
+
+test("a PIM Manager may leave the Item empty on a new SKU when the PIM makes Items", () => {
+	const frm = makingForm({ __islocal: 1 });
+	api.applyItemMaking(frm, MAKING);
+	assert.equal(frm.reqd.erp_item, false);
+	const text = frm.properties["erp_item.description"];
+	assert.match(text, /PIM makes the ERPNext Item when you save/);
+	assert.match(text, /item group Paints/);
+	assert.match(text, /or Nos if none is chosen/);
+	assert.match(text, /No price, cost or stock is written/);
+});
+
+test("the Item stays required when the switch is off, for an Editor, or on a saved SKU", () => {
+	for (const making of [
+		{ ...MAKING, enabled: false },
+		{ ...MAKING, may_make: false },
+		null,
+	]) {
+		const frm = makingForm({ __islocal: 1 });
+		api.applyItemMaking(frm, making);
+		assert.equal(frm.reqd.erp_item, true);
+		assert.equal(frm.properties["erp_item.description"], "Pick the Item.");
+	}
+	const saved = makingForm({ name: "PIM-SKU-00001", erp_item: "CT-000001" });
+	api.applyItemMaking(saved, MAKING);
+	assert.equal(saved.reqd.erp_item, true);
+	const picked = makingForm({ __islocal: 1, erp_item: "SKU001" });
+	assert.equal(api.mayLeaveItemEmpty(picked, MAKING), false);
+});
+
+test("a saved SKU does not ask the server whether the Item may be made", () => {
+	let calls = 0;
+	const frm = makingForm({ name: "PIM-SKU-00001", erp_item: "CT-000001" });
+	api.showItemMaking(frm, { call: () => (calls += 1) });
+	assert.equal(calls, 0);
+	assert.equal(frm.reqd.erp_item, true);
+	const fresh = makingForm({ __islocal: 1 });
+	api.showItemMaking(fresh, {
+		call(options) {
+			calls += 1;
+			assert.equal(options.method, "cetech_pim.services.items.read_item_making");
+			options.callback({ message: MAKING });
+		},
+	});
+	assert.equal(calls, 1);
+	assert.equal(fresh.reqd.erp_item, false);
+});
+
+test("an empty setting reads as a dash, not as undefined", () => {
+	assert.match(api.itemMakingText({ item_group: "", stock_uom: null }), /item group -,/);
+});
+
+test("after the save the Item box gets its own help back", () => {
+	const frm = makingForm({ __islocal: 1 });
+	api.applyItemMaking(frm, MAKING);
+	assert.match(frm.properties["erp_item.description"], /Leave this empty/);
+	frm.doc = { name: "PIM-SKU-00001", erp_item: "CT-000001" };
+	api.showItemMaking(frm, { call: () => assert.fail("no call for a saved SKU") });
+	assert.equal(frm.properties["erp_item.description"], "Pick the Item.");
+	assert.equal(frm.reqd.erp_item, true);
 });

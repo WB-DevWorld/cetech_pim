@@ -20,6 +20,24 @@ class PIMSKU(Document):
 	def validate(self):
 		validate_sku(self)
 
+	def insert(self, *args, **kwargs):
+		"""A SKU saved without an Item may have its Item made by the PIM (services/items.py).
+
+		The Item and the SKU are one change: a savepoint makes sure that a SKU refused after the
+		Item was made takes the Item and its PIM code back with it, also when the caller catches
+		the error and carries on.
+		"""
+		# Not `is_new()`: Frappe marks the record new only once `insert` has started.
+		if (self.get("erp_item") or "").strip():
+			return super().insert(*args, **kwargs)
+		point = f"pim_sku_item_{frappe.generate_hash(length=10)}"
+		frappe.db.savepoint(point)
+		try:
+			return super().insert(*args, **kwargs)
+		except Exception:
+			frappe.db.rollback(save_point=point)
+			raise
+
 	def db_insert(self, *args, **kwargs):
 		self._one_active_sku_per_item(super().db_insert, *args, **kwargs)
 

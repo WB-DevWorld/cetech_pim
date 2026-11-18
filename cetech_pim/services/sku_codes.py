@@ -5,8 +5,9 @@
 
 Every PIM SKU receives one code of the form ``CT-000001`` when it is first
 saved. The code never changes and is never given to another SKU, also after
-the first one is disabled or deleted. The ERPNext Item is still created in
-ERPNext and linked; this code does not replace the Item code inside ERPNext.
+the first one is disabled or deleted. An ERPNext Item made in ERPNext keeps
+its own code. An Item the PIM makes (`services/items.py`, when PIM Settings allows it) takes this
+code as its Item code.
 
 The number comes from one counter row that only moves up. A save locks that
 row until it is committed, so two saves can never read the same number. If a
@@ -155,6 +156,9 @@ def assign_sku_code(doc):
 	A value typed or sent for a new SKU is ignored, and a change to an existing
 	code is undone: the code is given, not entered.
 	"""
+	# `services/items.make_item_for_sku` gave the code already, because the Item is named after it.
+	if doc.is_new() and doc.flags.get("sku_code_given") and doc.sku_code:
+		return
 	stored = None
 	if not doc.is_new():
 		stored = frappe.db.get_value("PIM SKU", doc.name, "sku_code")

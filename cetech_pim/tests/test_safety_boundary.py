@@ -1,12 +1,32 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
+"""The line the PIM does not cross in ERPNext.
+
+Until 0.16 (rule 1, decision D1): the PIM never writes an ERPNext Item, stock, price or ledger
+record. On 18 Nov 2026 Frank moved D14 ("Yes, decide it now"): the PIM may make the ERPNext
+Item for a new PIM SKU, through `services/items.py` and nothing else, when PIM Settings allows
+it. This file was changed on purpose for that, and holds the PIM to exactly it:
+
+- with the switch off, no PIM operation creates or changes an Item (the test from before 0.16);
+- with it on, an Item is made only for a SKU saved without one, named after the SKU's PIM code,
+  marked on the SKU, with every cost field empty, and still no price, stock or ledger record;
+- nowhere in the app's code, other than `services/items.py`, is an Item written, and nowhere at
+  all is a price, stock or ledger record written.
+"""
+
+import os
+import re
+
 import frappe
 
+from cetech_pim.services import items
 from cetech_pim.services.health import refresh_all
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
+	default_uom,
 	ensure_measured_uom,
+	leaf_item_group,
 	make_attribute,
 	make_family,
 	make_group,
@@ -24,6 +44,7 @@ from cetech_pim.tests.factories import (
 	make_sku_logistics,
 	make_surface,
 	make_system,
+	make_user,
 )
 
 OPERATIONAL_FIELDS = (
@@ -47,6 +68,83 @@ OPERATIONAL_FIELDS = (
 )
 
 
+# Records the PIM never writes, with the switch on or off.
+NEVER_WRITTEN = (
+	"Item Price",
+	"Pricing Rule",
+	"Bin",
+	"Stock Ledger Entry",
+	"Stock Entry",
+	"Stock Reconciliation",
+	"Serial and Batch Bundle",
+	"GL Entry",
+	"Payment Ledger Entry",
+	"Journal Entry",
+	"Item Group",
+	"Warehouse",
+	"UOM",
+)
+
+APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The one module that may write an Item.
+ITEM_WRITER = os.path.join("services", "items.py")
+
+ITEM_WRITE = re.compile(
+	r'"doctype":\s*"Item"|new_doc\(\s*"Item"|set_value\(\s*"Item"|delete_doc\(\s*"Item"'
+	r'|rename_doc\(\s*"Item"'
+	r"|(update|insert\s+into|replace\s+into|delete\s+from)\s+`tabItem`",
+	re.IGNORECASE,
+)
+
+
+def _write_pattern(doctypes):
+	names = "|".join(re.escape(doctype) for doctype in doctypes)
+	return re.compile(
+		rf'"doctype":\s*"({names})"|new_doc\(\s*"({names})"|set_value\(\s*"({names})"'
+		rf'|delete_doc\(\s*"({names})"|rename_doc\(\s*"({names})"'
+		rf"|(update|insert\s+into|replace\s+into|delete\s+from)\s+`tab({names})`",
+		re.IGNORECASE,
+	)
+
+
+def writes_outside_the_item_writer(root=APP_ROOT):
+	"""Every place in the app's code that writes an Item or a record in NEVER_WRITTEN.
+
+	A write of an Item in `services/items.py` is the one allowed. Tests are not app code.
+	"""
+	pattern = _write_pattern(("Item", *NEVER_WRITTEN))
+	found = []
+	for folder, subfolders, files in os.walk(root):
+		subfolders[:] = [name for name in subfolders if name not in ("tests", "node_modules", "__pycache__")]
+		for filename in files:
+			if not filename.endswith(".py"):
+				continue
+			path = os.path.join(folder, filename)
+			relative = os.path.relpath(path, root)
+			with open(path, encoding="utf-8") as handle:
+				text = handle.read()
+			for match in pattern.finditer(text):
+				if relative == ITEM_WRITER and ITEM_WRITE.fullmatch(match.group(0)):
+					continue
+				found.append(f"{relative}: {match.group(0)}")
+	return found
+
+
+def _never_written_counts():
+	return {doctype: frappe.db.count(doctype) for doctype in NEVER_WRITTEN}
+
+
+def _item_children_not_of(items_made):
+	"""Child rows of every Item, except those of the Items the PIM made in this test."""
+	counts = {}
+	for field in frappe.get_meta("Item").get_table_fields():
+		counts[field.options] = frappe.db.count(
+			field.options,
+			{"parenttype": "Item", "parent": ["not in", list(items_made) or [""]]},
+		)
+	return counts
+
+
 def _item_snapshot(item_name):
 	meta = frappe.get_meta("Item")
 	fields = [field for field in OPERATIONAL_FIELDS if field == "modified" or meta.has_field(field)]
@@ -54,12 +152,19 @@ def _item_snapshot(item_name):
 
 
 class TestPIMSafetyBoundary(PIMTestCase):
+	def tearDown(self):
+		frappe.db.set_single_value("PIM Settings", "make_erp_items", 0)
+		super().tearDown()
+
 	def test_pim_operations_do_not_mutate_stock_gl_or_item(self):
 		"""Stock ledger, GL, and ERP Item state stay unchanged across PIM edits.
 
-		This is the regression test for catalogue saves, including PIM SKU linking.
+		This is the regression test for catalogue saves, including PIM SKU linking. It runs with
+		"The PIM Makes ERPNext Items" off, which is how every site starts.
 		"""
+		frappe.db.set_single_value("PIM Settings", "make_erp_items", 0)
 		item = make_item("PIM-SAFE-001", item_name="Safety Drill", is_stock_item=1)
+		items_before = frappe.db.count("Item")
 		centimeter = ensure_measured_uom("Centimeter", "Length")
 		kilogram = ensure_measured_uom("Kg", "Weight")
 		item.weight_per_unit = 0.5
@@ -183,3 +288,112 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		self.assertEqual(frappe.db.count("UOM"), before["uom"])
 		self.assertEqual(frappe.db.count("UOM Conversion Detail"), before["uom_conversion"])
 		self.assertEqual(frappe.db.count("Item Barcode"), before["barcode"])
+		# With the switch off, a SKU without an Item is refused and no Item is made.
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc({"doctype": "PIM SKU", "product_model": model.name, "enabled": 1}).insert()
+		self.assertEqual(frappe.db.count("Item"), items_before)
+
+	def test_with_the_switch_on_only_the_item_for_the_sku_is_made(self):
+		"""The PIM makes the Item for a SKU saved without one, and nothing else in ERPNext."""
+		frappe.db.set_single_value("PIM Settings", "make_erp_items", 1)
+		frappe.db.set_single_value("PIM Settings", "new_item_group", leaf_item_group())
+		frappe.db.set_single_value("PIM Settings", "new_item_stock_uom", default_uom())
+		manager = "safety.manager@example.com"
+		if not frappe.db.exists("User", manager):
+			make_user(manager, "PIM Manager")
+		existing = make_item("PIM-SAFE-002", item_name="Safety Saw", is_stock_item=1)
+		existing_before = _item_snapshot(existing.name)
+		centimeter = ensure_measured_uom("Centimeter", "Length")
+		items_before = frappe.db.count("Item")
+		never_before = _never_written_counts()
+		children_before = _item_children_not_of([])
+
+		group = make_group("safety_on", "Safety On")
+		colour = make_attribute("safety_on_colour", "Colour", group.name, "Select")
+		red = make_option(colour.name, "safety_on_red", "Red")
+		blue = make_option(colour.name, "safety_on_blue", "Blue")
+		family = make_family(
+			"safety_on_family",
+			"Safety On Family",
+			[{"attribute": colour.name, "variant_dimension": 1, "sort_order": 1}],
+		)
+		model = make_model("safety_on_model", "Safety Saw Model", family.name)
+		picked_model = make_model("safety_on_picked", "Safety Picked Model", family.name)
+
+		frappe.set_user(manager)
+		# One through the store app's call, one through an ordinary save, one with an Item picked.
+		taken_in = items.create_sku_with_item(model.name, {colour.name: red.name})
+		saved = frappe.get_doc(
+			{
+				"doctype": "PIM SKU",
+				"product_model": model.name,
+				"enabled": 1,
+				"variant_values": [{"attribute": colour.name, "value_option": blue.name}],
+			}
+		).insert()
+		picked = frappe.get_doc(
+			{
+				"doctype": "PIM SKU",
+				"product_model": picked_model.name,
+				"erp_item": existing.name,
+				"enabled": 1,
+				"variant_values": [{"attribute": colour.name, "value_option": red.name}],
+			}
+		).insert()
+		frappe.set_user("Administrator")
+
+		made = {taken_in["sku"]: taken_in["erp_item"], saved.name: saved.erp_item}
+		# The SKU's later life writes nothing more in ERPNext.
+		for sku_name in made:
+			sku = frappe.get_doc("PIM SKU", sku_name)
+			sku.save()
+			make_sku_logistics(sku.name, length=5, dimension_uom=centimeter)
+			offer = make_offer(f"{sku.sku_code}-ONE", sku.name, "1 saw", quantity=1)
+			make_offer(f"{sku.sku_code}-TEN", sku.name, "Box of 10", quantity=10)
+			self.assertEqual(offer.store_sku, sku.erp_item)
+
+		self.assertEqual(frappe.db.count("Item"), items_before + len(made))
+		for sku_name, item_name in made.items():
+			sku = frappe.db.get_value(
+				"PIM SKU", sku_name, ["sku_code", "erp_item", "item_made_by_pim"], as_dict=True
+			)
+			self.assertEqual(item_name, sku.sku_code)
+			self.assertEqual(sku.erp_item, sku.sku_code)
+			self.assertEqual(sku.item_made_by_pim, 1)
+			item = frappe.get_doc("Item", item_name)
+			self.assertEqual(item.item_code, sku.sku_code)
+			for fieldname in items.COST_FIELDS:
+				self.assertFalse(item.get(fieldname), f"{item_name}.{fieldname}")
+			for row in item.get("item_defaults") or []:
+				for fieldname in (
+					"default_price_list",
+					"buying_cost_center",
+					"selling_cost_center",
+					"expense_account",
+					"income_account",
+				):
+					self.assertFalse(row.get(fieldname), f"{item_name} default {fieldname}")
+		self.assertEqual(picked.item_made_by_pim, 0)
+		self.assertEqual(_item_snapshot(existing.name), existing_before)
+		self.assertEqual(_never_written_counts(), never_before)
+		# Child rows of every other Item are untouched; the new Items' own rows belong to them.
+		self.assertEqual(_item_children_not_of(made.values()), children_before)
+		for doctype in ("Bin", "Stock Ledger Entry", "Item Price"):
+			self.assertFalse(frappe.db.exists(doctype, {"item_code": ["in", list(made.values())]}), doctype)
+
+	def test_no_other_code_in_the_app_writes_an_item_price_stock_or_ledger(self):
+		"""Only `services/items.py` writes an Item. No code in the app writes the records in NEVER_WRITTEN."""
+		self.assertEqual(
+			writes_outside_the_item_writer(),
+			[],
+			"Only services/items.py may write an ERPNext Item, and no PIM code may write these records.",
+		)
+
+	def test_the_item_writer_sets_only_the_agreed_fields(self):
+		"""`services/items.py` names no cost, price or stock field among what it writes."""
+		self.assertEqual(
+			set(items.ITEM_FIELDS_WRITTEN),
+			{"item_code", "item_name", "item_group", "stock_uom", "is_stock_item", "brand", "description"},
+		)
+		self.assertFalse(set(items.ITEM_FIELDS_WRITTEN).intersection(items.COST_FIELDS))
+		self.assertFalse(set(items.ITEM_FIELDS_WRITTEN).intersection(OPERATIONAL_FIELDS[5:]))
