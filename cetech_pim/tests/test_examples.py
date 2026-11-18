@@ -3,6 +3,8 @@
 
 """Example products: one click to load, one click to remove, nothing real touched."""
 
+from unittest.mock import patch
+
 import frappe
 
 from cetech_pim.services import examples
@@ -18,6 +20,7 @@ from cetech_pim.tests.factories import (
 	make_item,
 	make_listing,
 	make_model,
+	make_offer,
 	make_sku,
 	make_surface,
 	make_system,
@@ -25,6 +28,32 @@ from cetech_pim.tests.factories import (
 )
 
 CORE = ("PIM Product Model", "PIM SKU", "PIM Sellable Offer", "PIM Product Media", "PIM Media Asset")
+
+
+def _snapshot(listing):
+	"""A snapshot row on a listing, without the approval a real one needs: only its links matter."""
+	doc = frappe.get_doc({"doctype": "PIM Publication Snapshot", "listing": listing})
+	doc.flags.ignore_validate = True
+	doc.insert(ignore_permissions=True, ignore_mandatory=True)
+	return doc.name
+
+
+def _log_on(snapshot):
+	"""A log line that points at a snapshot and at nothing else."""
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "PIM Sync Log",
+				"correlation_id": f"test-{snapshot}",
+				"direction": "Outbound",
+				"event_type": "Snapshot Prepared",
+				"status": "Prepared",
+				"publication_snapshot": snapshot,
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
 
 
 def _counter(key="CETECH-PIM-SKU-CODE"):
@@ -164,6 +193,62 @@ class TestExampleProducts(PIMTestCase):
 		first = frappe.db.get_value("PIM SKU", {"erp_item": "EXAMPLE-GLOVE-S"}, "sku_code")
 		# Four items and one pack took codes the first time; none of them is given again.
 		self.assertEqual(first, format_sku_code(EXAMPLE_FIRST_NUMBER + 5))
+
+	def test_what_is_built_on_an_example_snapshot_goes_with_it_and_a_real_one_stays(self):
+		# Found on the practice site on 14 Nov: a record built on an example listing's snapshot
+		# (there a store plan, here the PIM's own log line) stopped the removal.
+		self._items()
+		self._as(self.manager)
+		load_examples()
+		frappe.set_user("Administrator")
+		system = make_system("ex_sys", "Example System")
+		instance = make_instance("ex_inst", "Example Instance", system.name)
+		surface = make_surface("ex_surface", "Example Surface", instance.name)
+		offer = frappe.db.get_value("PIM Sellable Offer", {"item_code": "EXAMPLE-GLOVE-S"}, "name")
+		example_snapshot = _snapshot(make_listing(offer, surface.name).name)
+		example_log = _log_on(example_snapshot)
+		# A real product beside it, with its own listing, snapshot and log line.
+		real = self._real_listing(surface.name)
+		real_snapshot = _snapshot(real)
+		real_log = _log_on(real_snapshot)
+
+		self._as(self.manager)
+		result = remove_examples()
+		self.assertFalse(result["status"]["loaded"])
+		self.assertFalse(frappe.db.exists("PIM Publication Snapshot", example_snapshot))
+		self.assertFalse(frappe.db.exists("PIM Sync Log", example_log))
+		self.assertTrue(frappe.db.exists("PIM Listing", real))
+		self.assertTrue(frappe.db.exists("PIM Publication Snapshot", real_snapshot))
+		self.assertTrue(frappe.db.exists("PIM Sync Log", real_log))
+
+	def test_a_record_reached_from_the_examples_is_told_so_when_it_is_deleted(self):
+		self._items()
+		self._as(self.manager)
+		load_examples()
+		frappe.set_user("Administrator")
+		seen = []
+		original = frappe.delete_doc
+
+		def watching(doctype, name, *args, **kwargs):
+			seen.append((doctype, (kwargs.get("flags") or {}).get(examples.REMOVAL_FLAG)))
+			return original(doctype, name, *args, **kwargs)
+
+		self._as(self.manager)
+		with patch.object(frappe, "delete_doc", watching):
+			remove_examples()
+		told = {doctype for doctype, flag in seen if flag}
+		self.assertIn("PIM Product Model", told)
+		self.assertIn("PIM SKU", told)
+		# The list of what was loaded is the removal's own bookkeeping, not an example record.
+		self.assertNotIn(examples.RECORD, told)
+
+	def _real_listing(self, surface):
+		family = make_family("ex_real_family", "Real Family", [])
+		model = make_model("ex_real_product", "Real Product", family.name, [])
+		item = make_item("EX-REAL-ITEM", item_name="Real Item", stock_uom=ensure_uom("Nos"))
+		sku = make_sku(model.name, item.name)
+		offer = make_offer("ex_real_offer", sku.name, "1 piece")
+		return make_listing(offer.name, surface).name
 
 	def test_a_real_product_in_the_example_family_stops_the_removal_and_nothing_is_removed(self):
 		self._items()

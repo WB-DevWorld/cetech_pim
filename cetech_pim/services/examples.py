@@ -47,10 +47,14 @@ CATEGORY = "example_products"
 SIZES = (("s", "S"), ("m", "M"), ("l", "L"))
 PRODUCTS = ("example_work_gloves", "example_heavy_duty_gloves")
 PICTURE = ("public", "images", "example_product.png")
-# Records built on a product, item, offer or listing are removed with it. Setup records
+# Records built on a product, item, offer or listing are removed with it, and so is whatever is
+# built on those in turn (a snapshot, and what another app built on the snapshot). Setup records
 # (family, attributes, category) are not followed: a real product that uses one stops the removal.
 FOLLOWED = ("PIM Product Model", "PIM SKU", "PIM Sellable Offer", "PIM Listing", "PIM Media Asset")
 RECORD = "PIM Example Record"
+# Set on every record this removal deletes, through Frappe's `delete_doc(flags=...)`. A record type
+# that refuses to be deleted by hand may let itself go when it sees this. Nothing else sets it.
+REMOVAL_FLAG = "removing_example_products"
 
 
 def _require_manager():
@@ -334,22 +338,25 @@ def remove_examples():
 	return {"removed": len(removed), "status": example_status()}
 
 
-def _remove(doctype, name, done, removed):
+def _remove(doctype, name, done, removed, built_on_example=False):
+	"""Delete one record, after what is built on it. `built_on_example`: it was reached from an
+	example record, so what is built on it is followed too, whatever its kind."""
 	key = (doctype, name)
 	if key in done:
 		return
 	done.add(key)
 	if not frappe.db.exists(doctype, name):
 		return
-	if doctype in FOLLOWED:
+	follow = built_on_example or doctype in FOLLOWED
+	if follow:
 		for other_doctype, other_name in _built_on(doctype, name):
-			_remove(other_doctype, other_name, done, removed)
+			_remove(other_doctype, other_name, done, removed, built_on_example=True)
 		for issue in frappe.get_all(
 			"PIM Quality Issue", filters={"entity_doctype": doctype, "entity_name": name}, pluck="name"
 		):
 			frappe.delete_doc("PIM Quality Issue", issue, ignore_permissions=True, force=True)
-	frappe.delete_doc(doctype, name, ignore_permissions=True)
-	if doctype in FOLLOWED:
+	frappe.delete_doc(doctype, name, ignore_permissions=True, flags={REMOVAL_FLAG: True})
+	if follow:
 		# Deleting an item or offer re-checks its product, which can write findings again.
 		for issue in frappe.get_all(
 			"PIM Quality Issue", filters={"entity_doctype": doctype, "entity_name": name}, pluck="name"
