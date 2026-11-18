@@ -176,6 +176,26 @@ if hasattr(pim_permissions, "land_on_pim_after_sign_in"):
 		"Rename is off for a product's record code",
 		not int(frappe.get_meta("PIM Product Model").allow_rename or 0),
 	)
+# From 0.14.4: the ERPNext routes that would give catalogue staff an item's cost or stock are
+# answered by the PIM's guards, and ERPNext still has each route under its name.
+if hasattr(pim_permissions, "CLOSED_STOCK_ROUTES"):
+	open_routes = [
+		route
+		for route in pim_permissions.CLOSED_STOCK_ROUTES
+		if not frappe.override_whitelisted_method(route).startswith("cetech_pim.permissions.")
+	]
+	check(
+		"the routes to an item's cost and stock are closed to catalogue staff",
+		not open_routes,
+		open_routes or "",
+	)
+	missing_routes = []
+	for route in pim_permissions.CLOSED_STOCK_ROUTES:
+		try:
+			frappe.get_attr(route)
+		except Exception:
+			missing_routes.append(route)
+	check("ERPNext still has each of those routes", not missing_routes, missing_routes or "")
 expected = {
 	"frappe": "16.52.0", "erpnext": "16.51.1", "hrms": "16.51.0", "payments": "0.0.1", "lms": "2.66.0",
 	"telephony": "0.0.1", "helpdesk": "1.31.0", "crm": "1.88.0", "insights": "3.15.0", "lending": "16.6.2",

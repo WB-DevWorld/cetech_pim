@@ -189,9 +189,13 @@ doc_events = {
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "cetech_pim.event.get_events"
-# }
+# Three ERPNext routes that would give catalogue staff an item's cost or stock. Each guard refuses
+# them and passes everyone else to ERPNext's route. See permissions.CLOSED_STOCK_ROUTES.
+override_whitelisted_methods = {
+	"erpnext.stock.utils.get_incoming_rate": "cetech_pim.permissions.get_incoming_rate",
+	"erpnext.stock.doctype.stock_entry.stock_entry.get_warehouse_details": "cetech_pim.permissions.get_warehouse_details",
+	"erpnext.stock.get_item_details.get_bin_details": "cetech_pim.permissions.get_bin_details",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

@@ -136,3 +136,45 @@ def item_query_conditions(user=None, doctype=None):
 	if is_pick_only_pim_user(user):
 		return "1=0"
 	return ""
+
+
+# ERPNext routes that answer anyone who may pick an Item. Catalogue staff may pick an Item, so
+# without this they could ask for an item's cost or its stock by calling these routes directly.
+# Found on 18 Nov 2026 by calling ERPNext's routes as a PIM Editor (ERPNext 16.51.1; the same in
+# 16.60.0): get_incoming_rate and the stock entry's get_warehouse_details return the item's cost,
+# get_bin_details its stock. Each is replaced, through `override_whitelisted_methods` in hooks.py,
+# by a guard below. The guard refuses catalogue staff and hands everyone else to ERPNext's own
+# route unchanged. Only calls from outside reach a guard; ERPNext's own code calls its functions
+# directly, and the forms that would call these (sales, buying, stock) are closed to catalogue staff.
+CLOSED_STOCK_ROUTES = (
+	"erpnext.stock.utils.get_incoming_rate",
+	"erpnext.stock.doctype.stock_entry.stock_entry.get_warehouse_details",
+	"erpnext.stock.get_item_details.get_bin_details",
+)
+
+
+def _route_closed_to_catalogue_staff(route, kwargs):
+	if is_pick_only_pim_user():
+		frappe.throw(
+			frappe._(
+				"An item's cost and stock are not shown to catalogue staff. "
+				"If you need them, ask someone who works with stock or accounts."
+			),
+			frappe.PermissionError,
+		)
+	return frappe.call(frappe.get_attr(route), **kwargs)
+
+
+@frappe.whitelist()
+def get_incoming_rate(**kwargs):
+	return _route_closed_to_catalogue_staff(CLOSED_STOCK_ROUTES[0], kwargs)
+
+
+@frappe.whitelist()
+def get_warehouse_details(**kwargs):
+	return _route_closed_to_catalogue_staff(CLOSED_STOCK_ROUTES[1], kwargs)
+
+
+@frappe.whitelist()
+def get_bin_details(**kwargs):
+	return _route_closed_to_catalogue_staff(CLOSED_STOCK_ROUTES[2], kwargs)
