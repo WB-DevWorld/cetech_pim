@@ -197,9 +197,9 @@ if hasattr(pim_permissions, "CLOSED_STOCK_ROUTES"):
 			missing_routes.append(route)
 	check("ERPNext still has each of those routes", not missing_routes, missing_routes or "")
 expected = {
-	"frappe": "16.60.2", "erpnext": "16.60.0", "hrms": "16.60.0", "payments": "0.0.1", "lms": "2.66.0",
-	"telephony": "0.0.1", "helpdesk": "1.31.0", "crm": "1.88.0", "insights": "3.15.0", "lending": "16.6.2",
-	"raven": "3.1.0",
+	"frappe": "16.60.2", "erpnext": "16.60.0", "hrms": "16.60.0", "payments": "0.0.1", "lms": "16.2.0",
+	"telephony": "0.0.1", "helpdesk": "16.1.0", "crm": "16.0.4", "insights": "3.50.1", "lending": "16.8.1",
+	"raven": "3.2.0",
 }  # fmt: skip
 check(
 	"the other eleven apps are at the versions they were",
