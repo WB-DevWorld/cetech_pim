@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.14.3 — 2026-11-18
+
+One fix, found on the practice site on 14 November. Released together with the store app's 0.3.1, which holds the other half. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.14.2: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again.
+
 - **Remove example products works when store plans were made on them.** Found on the practice site on 14 November: after the example products had been taken to approved listings, snapshots and store plans, **Remove example products** refused ("PIM-SNAP-00005 is linked with PIM WooCommerce Plan Snapshot PIM-WPLAN-00002") and changed nothing. The removal followed what is built on an example product, item, offer, listing or picture, and not what is built on those in turn. It now follows the whole chain from an example record: a snapshot, and whatever another app built on the snapshot. Setup records (the example family, attributes, category) are still not followed, so a real product placed in one still stops the removal with its name, and nothing is removed. Every record the removal deletes is marked as deleted by it (`services/examples.REMOVAL_FLAG`), so a record type that refuses to be deleted by hand can let itself go here and nowhere else. Needs the store app's 0.3.1 beside it for its captured plans, which refuse to be deleted otherwise.
 - Staff guide: the line on removing example products names the store profiles and plans.
 
