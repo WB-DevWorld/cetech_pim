@@ -58,7 +58,20 @@ paste <(run "$OLD" "$versions") <(run "$NEW" "$versions") | awk '{ printf "  %-2
 
 echo "== Python packages that differ (name, before, after)"
 pkgs='cd /home/frappe/frappe-bench && env/bin/python -m pip list --format=freeze 2>/dev/null | sort'
-diff <(run "$OLD" "$pkgs") <(run "$NEW" "$pkgs") | awk '/^[<>]/' | sed 's/==/ /' | awk '{ side = ($1 == "<") ? "before" : "after"; v[$2][side] = $3 } END { for (p in v) printf "  %-40s %-14s %s\n", p, (v[p]["before"] ? v[p]["before"] : "-"), (v[p]["after"] ? v[p]["after"] : "-") }' | sort
+"$(command -v python3 || command -v python)" - <(run "$OLD" "$pkgs") <(run "$NEW" "$pkgs") <<'PY'
+import sys
+def read(path):
+	out = {}
+	for line in open(path, encoding="utf-8"):
+		if "==" in line:
+			name, version = line.strip().split("==", 1)
+			out[name.lower()] = version
+	return out
+before, after = read(sys.argv[1]), read(sys.argv[2])
+for name in sorted(set(before) | set(after)):
+	if before.get(name) != after.get(name):
+		print(f"  {name:<40} {before.get(name, '-'):<14} {after.get(name, '-')}")
+PY
 
 echo "== Python and the build tools"
 tools='cd /home/frappe/frappe-bench && env/bin/python --version && cat /etc/debian_version'
