@@ -1,0 +1,25 @@
+# The eleven apps under the CETECH apps, one line each: app, version, the release's commit,
+# its repository on GitHub, and what the base-image recipe does with it.
+#
+#   keep     the app stays exactly as it is in the base image named in BASE
+#   replace  the app is put in again from the tag v<version> of its repository, which must
+#            be that commit
+#
+# To update one app: change its version and commit and set it to replace. Frappe itself
+# cannot be replaced by this recipe; a new Frappe needs a full build.
+#
+# The base holds these apps as its own sites/apps.json records them (built 19 Oct 2026, from
+# branches). The commits below for the kept apps are the ones it records.
+#
+# app        version   commit                                    repository                    action
+frappe       16.52.0   -                                         frappe/frappe                 keep
+erpnext      16.53.0   9cd11b19575bfc34f092a24f6c8b368c4dd69481  frappe/erpnext                replace
+hrms         16.51.0   2478afc7a8f4959d500f6d17522853f0d244e38f  frappe/hrms                   keep
+payments     0.0.1     cca07d9f9392e2ea0e521c5975151db9e4b6c321  frappe/payments               keep
+lms          2.66.0    aa8b53b0a7e940871cdb006962a212daccb52a09  frappe/lms                    keep
+insights     3.15.0    1f08dfadbd2781756a76f79741528b8cff2af730  frappe/insights               keep
+telephony    0.0.1     a611dee1431023183fbcde0320af588861e5a250  frappe/telephony              keep
+helpdesk     1.31.0    7d7e394e7571fbdbdda04a65a279566b0ac9ce7f  frappe/helpdesk               keep
+crm          1.88.0    0baa1e8ea462b92d2920bcfdc7a532a730329b6c  frappe/crm                    keep
+lending      16.6.2    0061add34de043a7afef2942273d38b86fb35d1e  frappe/lending                keep
+raven        3.1.0     d752e015adabdad61e99ab74f34b1e16eec8625f  The-Commit-Company/raven      keep

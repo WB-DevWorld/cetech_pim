@@ -31,6 +31,28 @@ role Write. Without that setting the workflow stops with a notice instead of an 
 
 The store app, `cetech_commerce_bridge`, is a second repository with the same route (`cetech_commerce_bridge/docs/DELIVERY.md`). The site runs one image that holds every app, built in two layers: this repository's workflow builds the suite image with the PIM in it, and the store app's workflow adds the store app on top of that image. A release of the PIM is therefore followed by a rebuild of the store app's image on the new base, and it is that second image the site runs once the store app is on it.
 
+## The other eleven apps (from 18 Nov 2026)
+
+Frappe, ERPNext and the nine other apps sit in a base image under the CETECH apps. The first one
+was built in October from branches, so building it again would have taken whatever those branches
+held that day. From now on they are updated like this:
+
+1. `dev/base-image/APPS` lists each app with its version and its release's commit. To update an
+   app, change its line and mark it `replace`. Frappe itself cannot be replaced this way.
+2. The workflow `Base image` (`.github/workflows/base-image.yml`, started by hand) takes the image
+   named in `dev/base-image/BASE`, puts each marked app in again from its release tag (and stops
+   if the tag is not the commit written down), rebuilds that app's screen files and translations,
+   and checks that every other app, the Python environment and the other screen files are the
+   same before it publishes. The same steps run on the laptop with `dev/base-image/prepare.sh`,
+   `docker build -f dev/base-image/Dockerfile` and `dev/base-image/check.sh`.
+3. Its digest goes into `dev/image/BASE_IMAGE`; the GitHub checks of both CETECH apps are moved
+   to the same versions; then the PIM image and the store app's image are built on it as usual,
+   rehearsed, deployed and upgraded (steps 6 to 9). The rehearsal then also runs the updated
+   app's own upgrade steps on a copy of the site.
+
+The first such update moves ERPNext from 16.51.1 to 16.53.0, which closes the twelve security
+advisories GitHub listed for 16.51.1 on 6 Nov 2026.
+
 ## What a version number means
 
 - `0.10.0` to `0.10.1`: fixes only. No new patch for the site, no contract change.

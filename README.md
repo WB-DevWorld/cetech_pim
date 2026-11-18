@@ -71,7 +71,7 @@ Verified on 16 October 2026 against the current v16 release line:
 | Component | Release used for this phase |
 | --- | --- |
 | Frappe | 16.52.0 |
-| ERPNext | 16.51.1 |
+| ERPNext | 16.53.0 (16.51.1 before 18 November 2026) |
 | Python | 3.14 |
 | Node.js | 24 |
 | MariaDB | 11.8 |
@@ -80,7 +80,7 @@ Verified on 16 October 2026 against the current v16 release line:
 
 Do not develop this app against `develop`, `master`, or an unpinned `latest` image. Patch releases on the v16 line move; record the pair you actually installed when you upgrade.
 
-The official image `frappe/erpnext:v16.51.1` contains ERPNext 16.51.1 and Frappe 16.52.0. That pair is compatible for local testing.
+The official image `frappe/erpnext:v16.51.1` contains ERPNext 16.51.1 and Frappe 16.52.0. That pair is compatible for local testing; the laptop stack in `dev/laptop/` still uses it. The GitHub check and the image the practice site runs use ERPNext 16.53.0 on Frappe 16.52.0 (`dev/base-image/APPS`).
 
 ## Local development setup
 
@@ -89,7 +89,7 @@ Install Bench, MariaDB 11.8, Redis, Python 3.14, Node 24, and Yarn 1.22 on the m
 ```bash
 bench init --frappe-branch v16.52.0 frappe-bench
 cd frappe-bench
-bench get-app erpnext --branch v16.51.1
+bench get-app erpnext --branch v16.53.0
 bench get-app https://github.com/janelove-tech/cetech_pim --branch main
 bench new-site cetech.localhost --admin-password admin
 bench --site cetech.localhost install-app erpnext

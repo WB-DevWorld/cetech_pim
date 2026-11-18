@@ -1,0 +1,88 @@
+name: Base image
+
+# Builds the base under the CETECH apps and publishes it to the registry: the suite image named
+# in dev/base-image/BASE, with the apps marked "replace" in dev/base-image/APPS put in again
+# from their releases (dev/base-image/Dockerfile). Every other app stays as it is in that base,
+# and the check proves it before anything is published.
+#
+# Started by hand only. It does not deploy and builds no CETECH app. After it, the digest it
+# prints goes into dev/image/BASE_IMAGE, and the PIM image and then the store app's image are
+# built on it as usual.
+#
+# It publishes into the same package as the suite image, so the one-time "Manage Actions
+# access" setting made for the workflow "Suite image" covers it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: suite-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, check and publish
+    # The package belongs to WB-DevWorld. The same file on another remote does nothing.
+    if: github.repository_owner == 'WB-DevWorld'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PACKAGE: ghcr.io/wb-devworld/cetech-frappe-suite-pim
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Read what to build
+        run: |
+          base="$(head -n 1 dev/base-image/BASE | tr -d '[:space:]')"
+          case "$base" in
+            ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:*) ;;
+            *) echo "The base must be the suite package with a digest. Got: $base"; exit 1 ;;
+          esac
+          what="$(grep -v -e '^#' -e '^[[:space:]]*$' dev/base-image/APPS | awk '$5 == "replace" {print $1 "-" $2}' | paste -sd_ -)"
+          digest="${base##*@sha256:}"
+          echo "BASE_IMAGE=$base" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=base-$what-on-${digest:0:8}" >> "$GITHUB_ENV"
+
+      - name: Make room on the runner
+        # The base image is about 10 GB unpacked.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Sign in to the registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Take each replaced app's release
+        run: dev/base-image/prepare.sh "$RUNNER_TEMP/build"
+
+      - name: Build
+        run: |
+          docker pull -q "$BASE_IMAGE"
+          docker build -f dev/base-image/Dockerfile \
+            --build-arg "BASE=$BASE_IMAGE" \
+            -t "$PACKAGE:$IMAGE_TAG" \
+            "$RUNNER_TEMP/build"
+
+      - name: Check that only the replaced apps changed
+        run: dev/base-image/check.sh "$BASE_IMAGE" "$PACKAGE:$IMAGE_TAG"
+
+      - name: Publish
+        run: |
+          docker push "$PACKAGE:$IMAGE_TAG"
+          published="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PACKAGE:$IMAGE_TAG")"
+          {
+            echo "### Base image published"
+            echo ""
+            echo "- built on: \`$BASE_IMAGE\`"
+            echo "- replaced: $(cat "$RUNNER_TEMP/build/ctx/replace.txt" | paste -sd, -)"
+            echo "- tag: \`$PACKAGE:$IMAGE_TAG\`"
+            echo "- for \`dev/image/BASE_IMAGE\`: \`$published\`"
+            echo ""
+            echo "Nothing was deployed. No CETECH app is in this change."
+          } >> "$GITHUB_STEP_SUMMARY"
