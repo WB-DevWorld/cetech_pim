@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.14.4 — 2026-11-18
+
+One fix, found on 18 November. Released together with the store app's 0.3.2, which changes only its base. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
+
+Upgrading from 0.14.3: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again. The migrate clears the site's cache, which is what puts the three guards in place.
+
 - **Catalogue staff cannot reach an item's cost or stock through ERPNext's routes.** Found on 18 November by calling ERPNext's routes as a PIM Editor: three of them ask only whether the person may pick an Item, which catalogue staff may (D5), and answered with the item's cost (`erpnext.stock.utils.get_incoming_rate`, and the stock entry's `get_warehouse_details`) or its stock (`erpnext.stock.get_item_details.get_bin_details`). They are the same in ERPNext 16.60.0, so no update of ERPNext closes them. The PIM now answers those three routes itself (`override_whitelisted_methods`): a login whose only roles are PIM roles is refused with "An item's cost and stock are not shown to catalogue staff. If you need them, ask someone who works with stock or accounts."; everyone else is handed to ERPNext's route unchanged. ERPNext's own code calls its functions directly and is not affected. The other ERPNext routes that touch a cost or a stock figure were tried the same way and refuse catalogue staff already. `check_after_migrate.py` checks the three on the site.
 
 ## 0.14.3 — 2026-11-18
