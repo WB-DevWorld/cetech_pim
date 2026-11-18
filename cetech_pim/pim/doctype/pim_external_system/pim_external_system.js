@@ -16,7 +16,7 @@ frappe.ui.form.on("PIM External System", {
 				frm.set_df_property("system_code", "options", [{ value: "", label: "" }, ...choices]);
 				if (frm.is_new() && !choices.length) {
 					frm.set_intro(
-						__("No app that works with a store is installed, so there is no kind of store to choose."),
+						__("No app that works with a store is installed, so there is no kind of store to choose. Ask whoever looks after the site."),
 						"orange",
 					);
 				}
