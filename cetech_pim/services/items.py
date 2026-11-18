@@ -249,7 +249,10 @@ def create_sku_with_item(
 			frappe.ValidationError,
 		)
 	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
-		frappe.throw(_("Product Model {0} does not exist.").format(product_model), frappe.ValidationError)
+		frappe.throw(
+			_("Product {0} does not exist. Save the product first, then add its item.").format(product_model),
+			frappe.ValidationError,
+		)
 	if not frappe.has_permission("PIM SKU", "create"):
 		frappe.throw(
 			_("Your login may not add items to a product. Ask a PIM Manager if it should."),
