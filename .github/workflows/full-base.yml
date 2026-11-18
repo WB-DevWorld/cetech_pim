@@ -81,7 +81,10 @@ jobs:
           df -h /mnt
 
       - name: Compare with today's base
+        # The build's cache (about 30 GB) is not needed any more; today's base needs the room.
         run: |
+          docker builder prune -af > /dev/null
+          df -h /mnt
           docker pull -q "$CURRENT_BASE"
           dev/full-base/check.sh "$CURRENT_BASE" "$PACKAGE:$IMAGE_TAG" | tee "$RUNNER_TEMP/check.txt"
           grep -q "ALL FULL BASE CHECKS PASSED" "$RUNNER_TEMP/check.txt"
