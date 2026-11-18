@@ -250,6 +250,29 @@ if frappe.db.has_column("PIM Listing", "store_sku"):
 		frappe.db.has_column("PIM Product Model", "no_manufacturer_model"),
 	)
 
+# 0.16: the PIM may make the ERPNext Item for a new item (D14). Only when switched on.
+if frappe.db.has_column("PIM SKU", "item_made_by_pim"):
+
+	def stored(field):
+		row = frappe.db.sql(
+			"select `value` from `tabSingles` where `doctype` = 'PIM Settings' and `field` = %s", (field,)
+		)
+		return row[0][0] if row else None
+
+	switched_on = str(stored("make_erp_items") or "0") == "1"
+	check(
+		"New Items Are Stock Items is stored (ticked unless someone unticked it)",
+		stored("new_items_are_stock_items") is not None,
+		stored("new_items_are_stock_items"),
+	)
+	print(f"note: The PIM Makes ERPNext Items is {'ON' if switched_on else 'off'}")
+	made = frappe.db.count("PIM SKU", {"item_made_by_pim": 1})
+	check(
+		"no Item was made by the PIM while the switch is off",
+		switched_on or made == 0,
+		made,
+	)
+
 stale = 0
 if frappe.db.table_exists("PIM Publication Snapshot"):
 	stale = frappe.db.count("PIM Publication Snapshot", {"contract_version": ["!=", CONTRACT_VERSION]})
