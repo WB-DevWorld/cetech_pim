@@ -938,3 +938,12 @@ Put to Frank on 11 Nov. Each has a default that applies if he does not comment. 
   - Not done: no Deploy, no upgrade. The fix for the removal of the example products is still not started. The staff guide line the handover names changes when 0.3.0 reaches the site.
   - Open with Frank: his Deploy of 0.3.0 and the upgrade, each on his word; the removal fault; pushing the record commits on `main`; findings 21 and the typed codes; the real names for the three short forms; D22; D15; D16.
   - Local commit on `main`, not pushed.
+- 2026-11-18 (Claude Code on the laptop, about 00:36 to 00:45 UTC): Frank said "deployed", after being given the 0.3.0 value. The practice site runs the store app 0.3.0 next to cetech_pim 0.14.2.
+  - Read first: all six app containers run the 0.3.0 image (id `cd6c87c66f7d`) since 00:36 UTC, with cetech_pim 0.14.2 and cetech_commerce_bridge 0.3.0 in them; the scripts in `/root/cetech-bridge-0.3.0/` had the same checksums as the laptop's.
+  - `upgrade_site.sh 0.14.2 0.3.0 /root/cetech-bridge-0.3.0/checks`, started detached, exit 0. Backup `20261118_003716` right before, copied to the laptop (`..._just_before_store_app_0.3.0`, same four checksums; twenty-eight there now). Nothing to install; `bench migrate` 46 seconds, exit 0, store app 0.1.2 to 0.3.0 on record; record counts the same before and after; ALL CHECKS PASSED; ALL SEND LIST CHECKS PASSED, the four overview checks among them; the list is empty, no attempt recorded; the site answers. Log: `../Claude outputs/release_store_app_0.3.0_2026-11-17/04_upgrade_of_the_site.txt`.
+  - Read afterwards: the scheduler is on, and the send list's round ran for the first time at 00:40 UTC with nothing to do. Nothing in the Error Log since the Deploy. No screen was looked at on the live site.
+  - So the half-way state found on 17 Nov (0.2.0 code, 0.1.2 database) is over. To go back from here: the 0.1.2 value (`...@sha256:92e7b273...`) and restore backup `20261118_003716`.
+  - `docs/PILOT_STAFF_GUIDE.md`, Manager step 3: the store app opens on an overview; Store plans > Store Profiles in its menu leads to the profiles. Wording read against rule 12; the menu path read from the store app's shipped menu.
+  - Not done: the fix for the removal of the example products (not started).
+  - Open with Frank: pushing the record commits on `main`; the removal fault; findings 21 and the typed codes; the real names for the three short forms; D22; D15; D16.
+  - Local commit on `main`, not pushed.
