@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.0 — 2026-11-18
+
 Two of the owner's decisions of 18 November (D27, D28). Released together with the store app's 0.3.3, which offers WooCommerce as a kind of store. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
 
 Upgrading from 0.14.4: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again. Existing set-up records keep their codes.
