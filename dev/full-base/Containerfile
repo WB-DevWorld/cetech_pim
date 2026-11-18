@@ -14,7 +14,9 @@
 # branch or tag, each app is fetched at its commit and checked, then bench installs their
 # Python and screen packages and builds every screen file. The layout is the recipe's own:
 # screen files in /home/frappe/frappe-bench/assets, linked into the sites volume at start.
-# cetech_pim and the store app are not in it; their own recipes add them.
+# bench rewrites sites/apps.txt in its own order while installing; the order of APPS, which is
+# today's base's, is written back after the build. cetech_pim and the store app are not in it;
+# their own recipes add them.
 ARG BUILD_IMAGE
 ARG BASE_IMAGE
 
@@ -43,6 +45,7 @@ RUN --mount=type=bind,source=ctx,target=/ctx \
 	done < /ctx/apps.txt; \
 	env/bin/python -c "import frappe; assert frappe.__version__ == '$frappe_version', frappe.__version__"; \
 	bench build --production; \
+	cp /ctx/apps-order.txt sites/apps.txt; \
 	cp /ctx/apps.json sites/apps.json; \
 	echo "{}" > sites/common_site_config.json; \
 	find apps -mindepth 1 -path "*/.git" | xargs rm -fr; \
