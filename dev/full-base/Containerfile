@@ -1,0 +1,69 @@
+# syntax=docker/dockerfile:1
+# The full base under the CETECH apps: Frappe and the ten apps, each from the commit written in
+# APPS, built from nothing with Frappe's own build images (TOOLS). Use it when Frappe itself
+# moves; for one app on top of an existing base, dev/base-image/ is smaller.
+#
+#   dev/full-base/prepare.sh <folder>
+#   docker build -f dev/full-base/Containerfile \
+#     --build-arg BUILD_IMAGE=<build_image from TOOLS> --build-arg BASE_IMAGE=<base_image from TOOLS> \
+#     -t ghcr.io/wb-devworld/cetech-frappe-suite-pim:full-base-frappe-<version> <folder>
+#   dev/full-base/check.sh <current base> <new image>
+#
+# It is Frappe's layered recipe (frappe_docker images/layered/Containerfile at the commit in
+# TOOLS) with one change: instead of `bench init --apps_path`, which can take an app only by a
+# branch or tag, each app is fetched at its commit and checked, then bench installs their
+# Python and screen packages and builds every screen file. The layout is the recipe's own:
+# screen files in /home/frappe/frappe-bench/assets, linked into the sites volume at start.
+# cetech_pim and the store app are not in it; their own recipes add them.
+ARG BUILD_IMAGE
+ARG BASE_IMAGE
+
+FROM ${BUILD_IMAGE} AS builder
+USER frappe
+RUN --mount=type=bind,source=ctx,target=/ctx \
+	set -eu; \
+	read -r frappe_version frappe_commit < /ctx/frappe.txt; \
+	bench init \
+		--frappe-branch "v${frappe_version}" \
+		--frappe-path https://github.com/frappe/frappe \
+		--no-procfile --no-backups --skip-redis-config-generation --verbose \
+		/home/frappe/frappe-bench; \
+	cd /home/frappe/frappe-bench; \
+	test "$(git -C apps/frappe rev-parse HEAD)" = "$frappe_commit"; \
+	while read -r app version commit repo; do \
+		git init -q "apps/$app"; \
+		git -C "apps/$app" fetch -q --depth 1 "https://github.com/$repo" "$commit"; \
+		git -C "apps/$app" checkout -q FETCH_HEAD; \
+		test "$(git -C "apps/$app" rev-parse HEAD)" = "$commit"; \
+	done < /ctx/apps.txt; \
+	cp /ctx/apps-order.txt sites/apps.txt; \
+	bench setup requirements; \
+	while read -r app version commit repo; do \
+		env/bin/python -c "import importlib, importlib.metadata as m; a, want = '$app', '$version'; mod = importlib.import_module(a); assert mod.__version__ == want, (a, mod.__version__, want); assert m.version(a) == want, (a, m.version(a), want)"; \
+	done < /ctx/apps.txt; \
+	env/bin/python -c "import frappe; assert frappe.__version__ == '$frappe_version', frappe.__version__"; \
+	bench build --production; \
+	cp /ctx/apps.json sites/apps.json; \
+	echo "{}" > sites/common_site_config.json; \
+	find apps -mindepth 1 -path "*/.git" | xargs rm -fr; \
+	cp /ctx/APPS /home/frappe/frappe-bench/cetech-full-base-apps.txt; \
+	chmod -R g=u /home/frappe/frappe-bench
+
+FROM ${BASE_IMAGE} AS backend
+USER frappe
+COPY --from=builder --chown=frappe:0 /home/frappe/frappe-bench /home/frappe/frappe-bench
+WORKDIR /home/frappe/frappe-bench
+RUN chmod g=u /home/frappe/frappe-bench && \
+	cp -r /home/frappe/frappe-bench/sites/assets /home/frappe/frappe-bench/assets && \
+	rm -rf /home/frappe/frappe-bench/sites/assets
+VOLUME [ "/home/frappe/frappe-bench/sites", "/home/frappe/frappe-bench/logs" ]
+USER root
+COPY ctx/main-entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 755 /usr/local/bin/entrypoint.sh
+COPY ctx/start.sh /usr/local/bin/start.sh
+RUN chmod 755 /usr/local/bin/start.sh
+USER frappe
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["start.sh"]
+LABEL org.opencontainers.image.title="cetech-frappe-suite-pim" \
+      org.opencontainers.image.description="CETECH full base: Frappe and ten apps from pinned commits (cetech_pim dev/full-base)"
