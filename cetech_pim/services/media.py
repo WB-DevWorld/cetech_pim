@@ -750,6 +750,19 @@ def add_product_picture(product_model, file, media_role=PRIMARY_IMAGE_ROLE):
 
 def _checked_picture_file(product_model, file):
 	"""The uploaded file's record, after every check that does not depend on the role."""
+	return _checked_upload(
+		product_model,
+		file,
+		PICTURE_FILE_TYPES,
+		may_not=_("Your login may not add pictures to products. Ask a PIM Manager if it should."),
+		not_uploaded=_("The picture was not uploaded. Try again."),
+		other_record=_("Add the picture from this product's own page."),
+		wrong_type=_("Choose a picture file: JPG, PNG, WebP or GIF."),
+	)
+
+
+def _checked_upload(product_model, file, file_types, may_not, not_uploaded, other_record, wrong_type):
+	"""The uploaded file's record, for a picture or a document. The words are the caller's."""
 	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
 		frappe.throw(_("This product does not exist any more. Reload the page."), frappe.ValidationError)
 	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
@@ -758,10 +771,7 @@ def _checked_picture_file(product_model, file):
 		)
 	for doctype in ("PIM Media Asset", "PIM Product Media"):
 		if not frappe.has_permission(doctype, "create"):
-			frappe.throw(
-				_("Your login may not add pictures to products. Ask a PIM Manager if it should."),
-				frappe.PermissionError,
-			)
+			frappe.throw(may_not, frappe.PermissionError)
 
 	row = frappe.db.get_value(
 		"File",
@@ -778,12 +788,12 @@ def _checked_picture_file(product_model, file):
 		as_dict=True,
 	)
 	if not row or int(row.is_folder or 0) or not row.file_url:
-		frappe.throw(_("The picture was not uploaded. Try again."), frappe.ValidationError)
+		frappe.throw(not_uploaded, frappe.ValidationError)
 	if row.attached_to_doctype != "PIM Product Model" or row.attached_to_name != product_model:
-		frappe.throw(_("Add the picture from this product's own page."), frappe.ValidationError)
+		frappe.throw(other_record, frappe.ValidationError)
 	file_type = (row.file_type or (row.file_name or "").rpartition(".")[2]).lower()
-	if file_type not in PICTURE_FILE_TYPES:
-		frappe.throw(_("Choose a picture file: JPG, PNG, WebP or GIF."), frappe.ValidationError)
+	if file_type not in file_types:
+		frappe.throw(wrong_type, frappe.ValidationError)
 	return row
 
 
@@ -936,10 +946,172 @@ def has_main_picture(product_model):
 
 def _next_picture_code(product_model, media_role):
 	"""A stable asset code from the product code: `drill_main`, then `drill_picture`, `drill_picture_2`."""
-	base = f"{product_model[:110]}_{PICTURE_CODE_SUFFIX[media_role]}"
+	return _next_asset_code(product_model, PICTURE_CODE_SUFFIX[media_role])
+
+
+def _next_asset_code(product_model, suffix):
+	base = f"{product_model[:110]}_{suffix}"
 	code = base
 	number = 1
 	while frappe.db.exists("PIM Media Asset", code):
 		number += 1
 		code = f"{base}_{number}"
 	return code
+
+
+# ---------------------------------------------------------------- documents in one step
+#
+# A manual, a datasheet, a safety data sheet or a certificate is placed on a product the way a
+# picture is: one upload from the product's page, and the PIM makes the Media Asset and the
+# placement. The kinds offered are the media roles that take a document, so a kind a PIM
+# Manager adds is offered too. The three-record route stays for videos, web addresses and
+# for one document placed on several products.
+
+DOCUMENT_FILE_TYPES = frozenset({"pdf"})
+
+
+def document_kinds():
+	"""The media roles a document can be placed as, in their order."""
+	return frappe.get_all(
+		"PIM Media Role",
+		filters={"allows_document": 1, "enabled": 1},
+		fields=["name", "role_name", "maximum_per_product"],
+		order_by="sort_order asc, role_name asc",
+	)
+
+
+def _may_change_documents():
+	return bool(
+		frappe.has_permission("PIM Product Media", "write")
+		and frappe.has_permission("PIM Product Media", "create")
+		and frappe.has_permission("PIM Media Asset", "create")
+	)
+
+
+@frappe.whitelist()
+def add_product_document(product_model, file, media_role):
+	"""Place one uploaded PDF on a product as a manual, datasheet or other kind, in a single step.
+
+	As `add_product_picture`: under the caller's own permissions, in one transaction, and only
+	for a file attached to this same product.
+	"""
+	kinds = {kind.name: kind for kind in document_kinds()}
+	if media_role not in kinds:
+		frappe.throw(
+			_("Choose what kind of document this is: {0}.").format(
+				", ".join(kind.role_name for kind in kinds.values())
+			),
+			frappe.ValidationError,
+		)
+	row = _checked_upload(
+		product_model,
+		file,
+		DOCUMENT_FILE_TYPES,
+		may_not=_("Your login may not add documents to products. Ask a PIM Manager if it should."),
+		not_uploaded=_("The document was not uploaded. Try again."),
+		other_record=_("Add the document from this product's own page."),
+		wrong_type=_("Choose a PDF file. A Word or Excel file has to be saved as a PDF first."),
+	)
+	product_name = frappe.db.get_value("PIM Product Model", product_model, "product_name") or product_model
+	kind = kinds[media_role]
+	asset = frappe.get_doc(
+		{
+			"doctype": "PIM Media Asset",
+			"asset_code": _next_asset_code(product_model, media_role),
+			"asset_name": f"{product_name} ({kind.role_name})"[:140],
+			"asset_kind": "Document",
+			"source_type": SOURCE_FRAPPE_FILE,
+			"file": row.name,
+			"enabled": 1,
+		}
+	).insert()
+	placement = frappe.get_doc(
+		{
+			"doctype": "PIM Product Media",
+			"product_model": product_model,
+			"media_asset": asset.name,
+			"media_role": media_role,
+			"enabled": 1,
+		}
+	).insert()
+	return {"media_asset": asset.name, "product_media": placement.name, "media_role": media_role}
+
+
+@frappe.whitelist()
+def remove_product_document(product_media):
+	"""Take one document off its product. The placement is disabled, not deleted, as for a picture."""
+	if not product_media or not frappe.db.exists("PIM Product Media", product_media):
+		frappe.throw(_("This document is no longer on the product. Reload the page."), frappe.ValidationError)
+	doc = frappe.get_doc("PIM Product Media", product_media)
+	kind = frappe.db.get_value("PIM Media Asset", doc.media_asset, "asset_kind")
+	if kind != "Document":
+		frappe.throw(
+			_(
+				"Only a document can be removed here. A picture is removed under the product's pictures, and a video on its own Product Media record."
+			),
+			frappe.ValidationError,
+		)
+	if int(doc.enabled or 0):
+		if not frappe.has_permission("PIM Product Media", "write", doc=doc):
+			frappe.throw(
+				_("Your login may not change the documents of this product. Ask a PIM Manager if it should."),
+				frappe.PermissionError,
+			)
+		doc.enabled = 0
+		doc.save()
+	return {"product_media": doc.name, "product_model": doc.product_model, "media_role": doc.media_role}
+
+
+@frappe.whitelist()
+def product_documents(product_model):
+	"""The documents on a product and the kinds one can be added as, for the product page. Read-only."""
+	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
+		frappe.throw(_("This product does not exist any more. Reload the page."), frappe.ValidationError)
+	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+	if not frappe.has_permission("PIM Product Media", "read"):
+		return {"documents": [], "kinds": [], "can_change": False}
+	kinds = document_kinds()
+	names = {kind.name: kind.role_name for kind in kinds}
+	placements = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": product_model, "enabled": 1},
+		fields=["name", "media_asset", "media_role", "sort_order"],
+		order_by="sort_order asc, creation asc",
+	)
+	assets = {
+		row.name: row
+		for row in frappe.get_all(
+			"PIM Media Asset",
+			filters={"name": ["in", [p.media_asset for p in placements] or [""]], "asset_kind": "Document"},
+			fields=["name", "asset_name", "enabled", "source_type", "file_url", "file_name", "external_url"],
+		)
+	}
+	documents = []
+	for placement in placements:
+		asset = assets.get(placement.media_asset)
+		if not asset or not int(asset.enabled or 0):
+			continue
+		url = asset.file_url if asset.source_type == SOURCE_FRAPPE_FILE else asset.external_url
+		if not url:
+			continue
+		documents.append(
+			{
+				"product_media": placement.name,
+				"media_role": placement.media_role,
+				"kind": names.get(placement.media_role)
+				or frappe.db.get_value("PIM Media Role", placement.media_role, "role_name")
+				or placement.media_role,
+				"label": asset.file_name or asset.asset_name or asset.name,
+				"url": url,
+			}
+		)
+	order = {kind.name: index for index, kind in enumerate(kinds)}
+	documents.sort(key=lambda document: order.get(document["media_role"], len(order)))
+	return {
+		"documents": documents,
+		"kinds": [{"media_role": kind.name, "name": kind.role_name} for kind in kinds],
+		"can_change": _may_change_documents(),
+	}
