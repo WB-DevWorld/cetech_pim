@@ -14,7 +14,9 @@ apply: the Item must exist and be free, the variant values must be complete
 and not repeat, a measurement must use an allowed unit. A line that breaks a
 rule is not saved and is reported with the reason; the other lines are.
 
-Nothing here reads a price or writes an ERPNext Item.
+Nothing here reads a price. Nothing here writes an ERPNext Item either: where
+PIM Settings lets the PIM make Items, a line may leave the Item empty, and the
+item's own save has `services/items.py` make it, exactly as the SKU form does.
 """
 
 import frappe
@@ -22,6 +24,8 @@ from frappe import _
 from frappe.utils import cint, flt, strip_html
 
 from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.items import may_make_items
+from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.variants import product_variant_dimensions
 
 MAX_ROWS = 60
@@ -39,6 +43,7 @@ ROW_ERRORS = (
 def read_item_table(product_model):
 	"""What the table needs to draw itself: the product's variant dimensions and how each is entered."""
 	product = _readable_product(product_model)
+	making = bool(frappe.has_permission("PIM SKU", "create")) and may_make_items()
 	dimensions = []
 	for dimension in product_variant_dimensions(product.name):
 		if not dimension.enabled:
@@ -62,6 +67,9 @@ def read_item_table(product_model):
 		"can_create_offers": bool(frappe.has_permission("PIM Sellable Offer", "create")),
 		"can_create_listings": bool(frappe.has_permission("PIM Listing", "create")),
 		"max_rows": MAX_ROWS,
+		# A line may leave the ERPNext Item empty only for someone the PIM makes Items for.
+		"may_make_items": making,
+		"new_item_stock_uom": (item_settings().stock_uom or "") if making else "",
 	}
 
 
@@ -72,6 +80,10 @@ def create_items(product_model, rows, offer_label=None):
 	``rows`` is a list of ``{"erp_item": ..., "values": {attribute: value}}``. A value is the
 	option's name for a Select, ``{"value": number, "uom": unit}`` for a Measurement, and the
 	plain value otherwise. Returns what happened to each line.
+
+	A line with values and no ``erp_item`` counts only for someone the PIM makes Items for
+	(`services.items.may_make_items`): the item's save then makes its ERPNext Item. For everyone
+	else such a line is left out, as before 0.16.
 	"""
 	product = _readable_product(product_model)
 	if not frappe.has_permission("PIM SKU", "create"):
@@ -84,9 +96,17 @@ def create_items(product_model, rows, offer_label=None):
 		frappe.throw(
 			_("Your login may not add offers. Ask a PIM Manager if it should."), frappe.PermissionError
 		)
-	rows = [row for row in _rows(rows) if (row.get("erp_item") or "").strip()]
+	making = may_make_items()
+	rows = [row for row in _rows(rows) if _is_filled(row, making)]
 	if not rows:
-		frappe.throw(_("Add at least one line with an ERPNext Item."), frappe.ValidationError)
+		frappe.throw(
+			_(
+				"Add at least one line. Pick its ERPNext Item, or leave that box empty and fill the other columns: the PIM then makes the Item."
+			)
+			if making
+			else _("Add at least one line with an ERPNext Item."),
+			frappe.ValidationError,
+		)
 	if len(rows) > MAX_ROWS:
 		frappe.throw(
 			_("That is {0} lines. Add at most {1} at a time.").format(len(rows), MAX_ROWS),
@@ -212,8 +232,28 @@ def _listings_on_surface(surface, offers, locale, audiences, name_the_surface, r
 			)
 
 
+def _is_filled(row, making):
+	"""A line with an ERPNext Item. For someone the PIM makes Items for, also one with any value."""
+	if not isinstance(row, dict):
+		return False
+	if (row.get("erp_item") or "").strip():
+		return True
+	if not making:
+		return False
+	values = row.get("values") or {}
+	return any(_has_value(value) for value in values.values())
+
+
+def _has_value(value):
+	if isinstance(value, dict):
+		value = value.get("value")
+	return value not in (None, "")
+
+
 def _one_item(product, row, dimensions, offer_label, index):
-	label = (row.get("erp_item") or "").strip()
+	item = (row.get("erp_item") or "").strip()
+	# A line without an Item has no code to be called by until it is saved.
+	label = item or _("Line {0}").format(index)
 	point = f"pim_bulk_item_{index}"
 	frappe.db.savepoint(point)
 	try:
@@ -221,7 +261,7 @@ def _one_item(product, row, dimensions, offer_label, index):
 			{
 				"doctype": "PIM SKU",
 				"product_model": product.name,
-				"erp_item": label,
+				"erp_item": item or None,
 				"enabled": 1,
 				"variant_values": _value_rows(row.get("values") or {}, dimensions),
 			}
@@ -229,9 +269,11 @@ def _one_item(product, row, dimensions, offer_label, index):
 		result = {
 			"row": index,
 			"ok": True,
-			"label": label,
+			"label": item or sku.sku_code,
 			"sku": sku.name,
 			"sku_code": sku.sku_code,
+			"erp_item": sku.erp_item,
+			"item_made": bool(cint(sku.get("item_made_by_pim"))),
 			"variant_label": sku.variant_label or "",
 		}
 		if offer_label:

@@ -16,7 +16,9 @@ Nothing is half-saved.
 
 Every record is created the ordinary way, as a draft, under the signed-in
 person's own permissions. Products still go through review and approval.
-Nothing here reads a price or writes an ERPNext Item.
+Nothing here reads a price. Nothing here writes an ERPNext Item either: where
+PIM Settings lets the PIM make Items, a line may leave ERPNext Item empty, and
+the item's own save has `services/items.py` make it, as the SKU form does.
 """
 
 import re
@@ -27,6 +29,7 @@ from frappe.utils import cint, cstr, flt, strip_html
 
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.bulk_items import TABLE_TYPES
+from cetech_pim.services.items import may_make_items
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.offers import find_enabled_offer_for_pack
 from cetech_pim.services.sku_codes import PACK_UNITS
@@ -35,6 +38,11 @@ from cetech_pim.services.sku_codes import PACK_UNITS
 # documents with their checks. 150 lines stay well inside the web server's time limit.
 MAX_LINES = 150
 SHEET_TYPES = ("csv", "xlsx")
+# What a cell of the sheet can hold. A link to another record is still entered on the form.
+SHEET_VALUE_TYPES = (*TABLE_TYPES, "Long Text", "Date", "Multi Select", "URL")
+# Several choices in one cell are separated by a semicolon: "Wood; Metal".
+CHOICE_SEPARATOR = ";"
+DATE_PATTERN = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]00:00(?::00(?:\.0+)?)?)?$")
 NONE_WORDS = frozenset({"none", "no model", "n/a", "na", "-"})
 YES_WORDS = frozenset({"1", "yes", "y", "true"})
 NO_WORDS = frozenset({"0", "no", "n", "false"})
@@ -80,7 +88,11 @@ def import_template(product_family):
 		_(
 			"A product that is already in the PIM is found by its name. Its own details are left as they are, and the items of the sheet are added to it."
 		),
-		_("ERPNext Item is the Item's code. The Item must exist in ERPNext already."),
+		_(
+			"ERPNext Item is the Item's code. Leave it empty and the PIM makes the Item for that line. Two lines of one product that differ in nothing but how the item is sold are one item."
+		)
+		if may_make_items()
+		else _("ERPNext Item is the Item's code. The Item must exist in ERPNext already."),
 		_(
 			"Offer name, Quantity and Pack unit say how the item is sold: 1 piece, or a Box of 200. Leave Offer name empty to add the item without an offer."
 		),
@@ -89,8 +101,18 @@ def import_template(product_family):
 		_("A sheet holds at most {0} lines. Check it first; nothing is saved by a check.").format(MAX_LINES),
 	]
 	for column in layout["columns"]:
-		if column.get("choices"):
+		if column.get("data_type") == "Multi Select":
+			notes.append(
+				_("{0} takes one or more of: {1}. Put a semicolon between them.").format(
+					column["label"], ", ".join(column["choices"])
+				)
+			)
+		elif column.get("choices"):
 			notes.append(_("{0} is one of: {1}.").format(column["label"], ", ".join(column["choices"])))
+		if column.get("data_type") == "Date":
+			notes.append(
+				_("{0} is a date, written year-month-day, such as 2026-11-19.").format(column["label"])
+			)
 		if column.get("units"):
 			notes.append(_("{0} is one of: {1}.").format(column["label"], ", ".join(column["units"])))
 	return {
@@ -115,24 +137,30 @@ def _example_rows(layout):
 		if column.get("unit_of"):
 			return (column.get("units") or [""])[0]
 		kind = column.get("data_type")
-		if kind == "Select":
+		if kind in ("Select", "Multi Select"):
 			return (column.get("choices") or [""])[0]
 		if kind == "Boolean":
 			return "yes"
-		if kind == "Text":
+		if kind in ("Text", "Long Text"):
 			return _("text")
+		if kind == "Date":
+			return "2026-01-31"
+		if kind == "URL":
+			return "https://example.com/page"
 		return "1"
 
+	# Where the PIM makes Items the example leaves the box empty, as staff will.
+	item = "" if may_make_items() else "ITEM-CODE-1"
 	product = {
 		"product_name": _("Example product"),
 		"manufacturer_model": "none",
 		"title": _("Example product"),
 		"short_description": _("One sentence about the product."),
-		"erp_item": "ITEM-CODE-1",
+		"erp_item": item,
 		"offer_label": _("1 piece"),
 		"quantity": "1",
 	}
-	box = {"erp_item": "ITEM-CODE-1", "offer_label": _("Box of 10"), "quantity": "10", "pack_unit": "Box"}
+	box = {"erp_item": item, "offer_label": _("Box of 10"), "quantity": "10", "pack_unit": "Box"}
 	first, second = [], []
 	for column in layout["columns"]:
 		if "attribute" in column or column.get("unit_of"):
@@ -170,7 +198,7 @@ def _layout(product_family):
 		attribute = meta.get(row.attribute)
 		if not attribute or not cint(attribute.enabled):
 			continue
-		if attribute.data_type not in TABLE_TYPES:
+		if attribute.data_type not in SHEET_VALUE_TYPES:
 			left_out.append(attribute.attribute_name)
 			continue
 		label = attribute.attribute_name
@@ -185,7 +213,7 @@ def _layout(product_family):
 			"attribute_name": attribute.attribute_name,
 			"data_type": attribute.data_type,
 		}
-		if attribute.data_type == "Select":
+		if attribute.data_type in ("Select", "Multi Select"):
 			column["options"] = _options(attribute.name)
 			column["choices"] = [option["label"] for option in column["options"]]
 		target = variant if cint(row.variant_dimension) else specification
@@ -586,10 +614,41 @@ def _value_rows(layout, lines, kind):
 				)
 			if not value:
 				value, unit = found, cells.get(f"u:{column['attribute']}", "")
-		typed = _typed(column, value, unit)
-		if typed:
+		for typed in _typed_rows(column, value, unit):
 			rows.append({"attribute": column["attribute"], **typed})
 	return rows
+
+
+def _typed_rows(column, value, unit=""):
+	"""The value rows of one cell: one, or one for each choice of a several-choices cell."""
+	if value == "":
+		return []
+	if column["data_type"] != "Multi Select":
+		typed = _typed(column, value, unit)
+		return [typed] if typed else []
+	rows, seen = [], set()
+	for part in value.split(CHOICE_SEPARATOR):
+		part = part.strip()
+		if not part:
+			continue
+		name = _option_name(column, part)
+		if name not in seen:
+			seen.add(name)
+			rows.append({"value_option": name})
+	return rows
+
+
+def _option_name(column, value):
+	wanted = _norm(value)
+	for option in column["options"]:
+		if wanted in (_norm(option["label"]), _norm(option["code"]), _norm(option["name"])):
+			return option["name"]
+	frappe.throw(
+		_("{0}: {1} is not one of the choices ({2}).").format(
+			column["label"], value, ", ".join(column["choices"])
+		),
+		frappe.ValidationError,
+	)
 
 
 def _typed(column, value, unit=""):
@@ -597,14 +656,22 @@ def _typed(column, value, unit=""):
 		return None
 	kind, label = column["data_type"], column["label"]
 	if kind == "Select":
-		wanted = _norm(value)
-		for option in column["options"]:
-			if wanted in (_norm(option["label"]), _norm(option["code"]), _norm(option["name"])):
-				return {"value_option": option["name"]}
-		frappe.throw(
-			_("{0}: {1} is not one of the choices ({2}).").format(label, value, ", ".join(column["choices"])),
-			frappe.ValidationError,
-		)
+		return {"value_option": _option_name(column, value)}
+	if kind == "Long Text":
+		return {"value_long_text": value}
+	if kind == "URL":
+		from frappe.utils import validate_url
+
+		if not validate_url(value, throw=False, valid_schemes=("http", "https")):
+			frappe.throw(
+				_("{0}: {1} is not a web address. Write it in full, starting with https://.").format(
+					label, value
+				),
+				frappe.ValidationError,
+			)
+		return {"value_url": value}
+	if kind == "Date":
+		return {"value_date": _date(value, label)}
 	if kind == "Boolean":
 		if _norm(value) in YES_WORDS:
 			return {"value_boolean": 1}
@@ -636,6 +703,22 @@ def _number(value, label):
 		)
 
 
+def _date(value, label):
+	"""A date written year-month-day. An Excel date cell arrives so, with a midnight after it."""
+	import datetime
+
+	match = DATE_PATTERN.match(cstr(value).strip())
+	try:
+		if not match:
+			raise ValueError
+		return datetime.date(*(int(part) for part in match.groups())).isoformat()
+	except ValueError:
+		frappe.throw(
+			_("{0}: {1} is not a date. Write it year-month-day, such as 2026-11-19.").format(label, value),
+			frappe.ValidationError,
+		)
+
+
 def _unit(value):
 	"""A unit by its name, or by its short symbol when exactly one unit has it."""
 	value = cstr(value).strip()
@@ -658,17 +741,19 @@ def _one_line(layout, product, line, skus, report):
 			for column in layout["columns"]
 			if column["kind"] in ("variant", "offer") and cells.get(column["key"])
 		]
-		if filled:
+		if not filled:
+			out["message"] = _("Product only: no item on this line.")
+			return out
+		if not may_make_items():
 			frappe.throw(
 				_(
 					"This line fills {0} and has no ERPNext Item. Add the Item's code, or clear those cells."
 				).format(", ".join(filled)),
 				frappe.ValidationError,
 			)
-		out["message"] = _("Product only: no item on this line.")
-		return out
-
-	sku = skus.get(item)
+		sku = _item_without_code(layout, product, line, skus, report, out)
+	else:
+		sku = skus.get(item)
 	if not sku:
 		found = frappe.db.get_value(
 			"PIM SKU",
@@ -725,6 +810,62 @@ def _one_line(layout, product, line, skus, report):
 	out["new_offer"] = True
 	out["store_sku"] = offer.store_sku
 	return out
+
+
+def _item_without_code(layout, product, line, skus, report, out):
+	"""The item a line without an ERPNext Item means, made when the product has none like it.
+
+	Lines of one product with the same variant values are one item: the first makes it (and
+	the PIM makes its ERPNext Item, `services/items.py`), the others add their offers to it.
+	An item the product already has with those values is used as it is.
+	"""
+	from cetech_pim.services.variants import variant_key_for
+
+	rows = _value_rows(layout, [line], "variant")
+	doc = frappe.get_doc(
+		{
+			"doctype": "PIM SKU",
+			"product_model": product.name,
+			"erp_item": None,
+			"enabled": 1,
+			"variant_values": rows,
+		}
+	)
+	key = ("made", variant_key_for(doc) if rows else None)
+	if key in skus:
+		return skus[key]
+	found = _item_on_product(product, key[1])
+	if found:
+		out["message"] = _("Item already on this product ({0}).").format(found.sku_code)
+		skus[key] = found
+		return found
+	doc.insert()
+	report["new_items"] += 1
+	out["new_item"] = True
+	out["item"] = doc.erp_item
+	out["item_made"] = True
+	skus[key] = doc
+	return doc
+
+
+def _item_on_product(product, variant_key):
+	fields = ["name", "sku_code", "variant_label"]
+	if variant_key:
+		return frappe.db.get_value(
+			"PIM SKU", {"product_model": product.name, "variant_key": variant_key}, fields, as_dict=True
+		)
+	# No variant values on the line: it can only mean the one item of a product that has one.
+	items = frappe.get_all(
+		"PIM SKU", filters={"product_model": product.name, "enabled": 1}, fields=fields, limit=2
+	)
+	if len(items) > 1:
+		frappe.throw(
+			_(
+				"This product has several items and this line does not say which one. Fill the columns its items differ by, or write the item's ERPNext Item."
+			),
+			frappe.ValidationError,
+		)
+	return items[0] if items else None
 
 
 def _pack_unit(value):

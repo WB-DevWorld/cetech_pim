@@ -72,7 +72,8 @@ class TestProductImport(PIMTestCase):
 		)
 		colour = make_attribute("pi_colour", "Colour", group.name, "Select")
 		finish = make_attribute("pi_finish", "Finish", group.name, "Text")
-		batch = make_attribute("pi_batch_date", "Batch Date", group.name, "Date")
+		# A link to another record is the one kind of value the sheet still leaves to the form.
+		batch = make_attribute("pi_brand_ref", "Brand Ref", group.name, "Link", link_doctype="Brand")
 		make_option(colour.name, "cream", "Cream")
 		make_option(colour.name, "grey", "Grey")
 		self.family = make_family(
@@ -159,7 +160,7 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(template["headings"], SHEET)
 		self.assertNotIn("Product code", " ".join(template["notes"]))
 		self.assertIn("found by its name", " ".join(template["notes"]))
-		self.assertEqual(template["left_out"], ["Batch Date"])
+		self.assertEqual(template["left_out"], ["Brand Ref"])
 		self.assertEqual(template["filename"], "pim_products_pi_paint.csv")
 		notes = " ".join(template["notes"])
 		self.assertIn("Colour is one of: Cream, Grey.", notes)
