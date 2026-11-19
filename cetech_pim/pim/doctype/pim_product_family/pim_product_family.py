@@ -1,6 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
+from frappe import _
 from frappe.model.document import Document
 
 from cetech_pim.services.families import family_health_inputs_changed, validate_family
@@ -9,6 +10,9 @@ from cetech_pim.services.families import family_health_inputs_changed, validate_
 class PIMProductFamily(Document):
 	def validate(self):
 		validate_family(self)
+		from cetech_pim.services.items import validate_leaf_item_group
+
+		validate_leaf_item_group(self.get("erp_item_group"), _("ERPNext Item Group"))
 
 	def on_update(self):
 		if not family_health_inputs_changed(self):

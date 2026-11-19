@@ -273,6 +273,25 @@ if frappe.db.has_column("PIM SKU", "item_made_by_pim"):
 		made,
 	)
 
+# 0.18: each family carries the item group its new Items go in.
+if frappe.db.has_column("PIM Product Family", "erp_item_group"):
+	heading_groups = frappe.db.sql(
+		"""
+		select family.name from `tabPIM Product Family` family
+		join `tabItem Group` grp on grp.name = family.erp_item_group
+		where grp.is_group = 1
+		"""
+	)
+	check(
+		"no family points at an item group with groups under it",
+		not heading_groups,
+		[row[0] for row in heading_groups][:5] or "",
+	)
+	without = frappe.db.count("PIM Product Family", {"erp_item_group": ["in", ["", None]]})
+	print(
+		f"note: families with an item group: {frappe.db.count('PIM Product Family') - without}; without one: {without}"
+	)
+
 stale = 0
 if frappe.db.table_exists("PIM Publication Snapshot"):
 	stale = frappe.db.count("PIM Publication Snapshot", {"contract_version": ["!=", CONTRACT_VERSION]})
