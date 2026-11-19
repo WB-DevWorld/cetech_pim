@@ -16,9 +16,14 @@ MCP_FIELD = "enable_mcp"
 MCP_DONE_KEY = "cetech_pim_mcp_switched_off"
 
 
+def has_mcp_setting():
+	"""Whether this Frappe has the MCP setting (16.53.0 and later)."""
+	return frappe.get_meta("System Settings").has_field(MCP_FIELD)
+
+
 def switch_mcp_off_once():
 	"""Switch Frappe's MCP route off the first time the setting exists. Returns True if it did."""
-	if not frappe.get_meta("System Settings").has_field(MCP_FIELD):
+	if not has_mcp_setting():
 		return False
 	if frappe.db.get_default(MCP_DONE_KEY):
 		return False

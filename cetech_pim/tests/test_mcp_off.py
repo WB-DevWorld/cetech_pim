@@ -11,28 +11,6 @@ from cetech_pim.services import site_settings
 from cetech_pim.tests.base import PIMTestCase
 
 
-class _Meta:
-	def __init__(self, has):
-		self._has = has
-
-	def has_field(self, fieldname):
-		return self._has and fieldname == site_settings.MCP_FIELD
-
-
-_real_get_meta = frappe.get_meta
-
-
-def _meta_with_mcp(has):
-	"""System Settings described with or without the MCP setting; every other type as it is."""
-
-	def get_meta(doctype, *args, **kwargs):
-		if doctype == "System Settings":
-			return _Meta(has)
-		return _real_get_meta(doctype, *args, **kwargs)
-
-	return get_meta
-
-
 class TestMcpSwitchedOffOnce(PIMTestCase):
 	def setUp(self):
 		super().setUp()
@@ -40,7 +18,7 @@ class TestMcpSwitchedOffOnce(PIMTestCase):
 
 	def test_nothing_happens_on_a_frappe_without_the_setting(self):
 		with (
-			patch.object(site_settings.frappe, "get_meta", side_effect=_meta_with_mcp(False)),
+			patch.object(site_settings, "has_mcp_setting", return_value=False),
 			patch.object(site_settings.frappe.db, "set_single_value") as setter,
 		):
 			self.assertFalse(site_settings.switch_mcp_off_once())
@@ -49,7 +27,7 @@ class TestMcpSwitchedOffOnce(PIMTestCase):
 
 	def test_it_is_switched_off_the_first_time_and_remembered(self):
 		with (
-			patch.object(site_settings.frappe, "get_meta", side_effect=_meta_with_mcp(True)),
+			patch.object(site_settings, "has_mcp_setting", return_value=True),
 			patch.object(site_settings.frappe.db, "set_single_value") as setter,
 		):
 			self.assertTrue(site_settings.switch_mcp_off_once())
@@ -60,7 +38,7 @@ class TestMcpSwitchedOffOnce(PIMTestCase):
 			setter.assert_called_once()
 
 	def test_on_a_frappe_that_has_mcp_the_setting_ends_off(self):
-		if not frappe.get_meta("System Settings").has_field(site_settings.MCP_FIELD):
+		if not site_settings.has_mcp_setting():
 			self.skipTest("this Frappe has no MCP setting (before 16.53.0)")
 		frappe.db.set_single_value("System Settings", site_settings.MCP_FIELD, 1)
 		self.assertTrue(site_settings.switch_mcp_off_once())
