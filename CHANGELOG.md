@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **MCP switched off (D30).** Frappe 16.53.0 and later switch on, for every site, a route at which an AI tool signed in as a user can read and change records as that user. The PIM's install and migrate switch it off once, the first time the setting exists, and remember that: a System Manager who switches it on later keeps it on. On a Frappe without the setting nothing happens.
+
 ## 0.15.0 — 2026-11-18
 
 Two of the owner's decisions of 18 November (D27, D28). Released together with the store app's 0.3.3, which offers WooCommerce as a kind of store. No change to what a product, a listing or a plan is. Nothing here publishes or sends, and nothing writes an Item.
