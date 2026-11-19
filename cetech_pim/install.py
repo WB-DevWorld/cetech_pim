@@ -172,6 +172,9 @@ def ensure_pim_setup():
 		ensure_review_workflows()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False
+	from cetech_pim.services.site_settings import switch_mcp_off_once
+
+	switch_mcp_off_once()
 
 
 def ensure_roles():
