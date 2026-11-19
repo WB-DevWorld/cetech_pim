@@ -1,0 +1,26 @@
+# Frappe and the ten apps of the full base, one line each, in the order the site's apps.txt has
+# them: app, version, the release's commit, its repository on GitHub.
+#
+# Every app is taken at the commit written here and nowhere else; the build stops if the
+# commit is not what it fetched. Frappe is taken by its tag v<version> and checked against
+# the commit. Payments and Telephony have no releases: their version is what their code
+# says, and the commit is the one the site has run since October.
+#
+# To update: change the line (version and commit together), build, check, rehearse.
+#
+# CRM, Learning and Insights build their screens against the interface library inside Frappe
+# (apps/frappe/ui), so they must be releases made for the Frappe named here: CRM 1.88.0, for
+# Frappe 16.52.0, does not build on any later Frappe (tried 18 Nov 2026).
+#
+# app        version   commit                                    repository
+frappe       16.60.2   2df0425571ebbaed878eabc3edc5b7e7c3327ae0  frappe/frappe
+lms          16.2.0    7a372b100c144b7e38d12c36195bde8cb1920885  frappe/lms
+crm          16.0.4    9ace234fceb3c5e7bd630b74f44ba1779e831abe  frappe/crm
+insights     3.50.1    4cdc09e0ec15edfaefb2a9d180efd1b6b552394e  frappe/insights
+hrms         16.60.0   1b2d7e034e0de8e30a9e513541d7741710587ad5  frappe/hrms
+helpdesk     16.1.0    e326986329341c803dd4bf094322670ad0591ca5  frappe/helpdesk
+lending      16.8.1    838df2cce8e80ca02ff5dae2de4171ccb160a156  frappe/lending
+telephony    0.0.1     a611dee1431023183fbcde0320af588861e5a250  frappe/telephony
+payments     0.0.1     cca07d9f9392e2ea0e521c5975151db9e4b6c321  frappe/payments
+raven        3.2.0     5a5e4c48e477831d82943ba241e20cc9fb6ce578  The-Commit-Company/raven
+erpnext      16.60.0   886ab6ae187244e7f1b852393384ab6019d56264  frappe/erpnext

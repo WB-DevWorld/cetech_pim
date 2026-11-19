@@ -1,0 +1,13 @@
+# What the full base is built with, each pinned so a build next month gives the same image.
+#
+# The two images come from Frappe's own Docker recipe (frappe_docker, images/layered); the
+# two scripts are copied from that recipe at the commit below, which is the one our first
+# base was built with in October (its start scripts are byte for byte the same). prepare.sh
+# checks each script's checksum.
+#
+# name              value
+build_image         frappe/build@sha256:1291c2d8f3851a88a31ef986906dfc5bf9b0a0d6fc4d04c1523a27ae7a308796
+base_image          frappe/base@sha256:6e6d38024de36528de73cb6ac32989aa005c1ffdcc96149c710ada5096eb76df
+frappe_docker       d5e8f9585c0fa4c04347b2ca631eef4be8166cc8
+main-entrypoint.sh  bb850ec1e13cccf326c8fdc9bb64a4b90c219d7f39295481822207251f25aebd
+start.sh            194a7225d6fb0a49dc0591d1ac450e3ff8060b93ee4a47be503ef40e61bbb48a

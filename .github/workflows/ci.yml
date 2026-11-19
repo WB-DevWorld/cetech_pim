@@ -135,7 +135,7 @@ jobs:
           bench init \
             --skip-redis-config-generation \
             --skip-assets \
-            --frappe-branch v16.52.0 \
+            --frappe-branch v16.60.2 \
             --python "$(which python)" \
             ~/frappe-bench
           cd ~/frappe-bench
@@ -148,7 +148,7 @@ jobs:
         env:
           CI: "Yes"
         run: |
-          bench get-app erpnext --branch v16.53.0
+          bench get-app erpnext --branch v16.60.0
           bench get-app cetech_pim "$GITHUB_WORKSPACE"
           bench new-site test_site \
             --db-root-password root \

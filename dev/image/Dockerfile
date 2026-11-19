@@ -21,7 +21,11 @@ WORKDIR /home/frappe/frappe-bench
 # The old version's package record goes too, so only one version is on record.
 RUN rm -rf apps/cetech_pim env/lib/python3.*/site-packages/cetech_pim-*.dist-info && mkdir apps/cetech_pim
 COPY --chown=frappe:root ctx/ apps/cetech_pim/
+# A full base (dev/full-base) has no cetech_pim yet: the screen files' link and the app's line in
+# sites/apps.txt are made here when missing. On a base that has them, nothing changes.
 RUN env/bin/python -m pip install --no-cache-dir --no-deps -e apps/cetech_pim \
+ && { test -L assets/cetech_pim || ln -s /home/frappe/frappe-bench/apps/cetech_pim/cetech_pim/public assets/cetech_pim; } \
+ && { grep -qx cetech_pim sites/apps.txt || echo cetech_pim >> sites/apps.txt; } \
  && env/bin/python -c "import cetech_pim, importlib.metadata as m; want='${PIM_VERSION}'; assert cetech_pim.__version__ == want, (cetech_pim.__version__, want); assert m.version('cetech_pim') == want; assert cetech_pim.__file__.startswith('/home/frappe/frappe-bench/apps/cetech_pim/')" \
  && test -f assets/cetech_pim/js/pim_form_guidance.js
 LABEL org.opencontainers.image.title="cetech-frappe-suite-pim" \

@@ -1,1 +1,5 @@
-ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:95bf8e08ae43543969153fefaba756ec9ab712869783782a302ab7cc687de990
+ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:043b0e7bc7356aadbf004a3808e7e4a231055c8289dce770ca57b435042ff751
+# The line above is the full base full-base-frappe-16.60.2-0dc6c5ba, built from nothing on 19 Nov 2026
+# by the workflow Full base from dev/full-base/APPS (Frappe 16.60.2, ERPNext 16.60.0 and the others
+# at their releases for Frappe 16). It holds no CETECH app; the PIM image recipe adds cetech_pim.
+# Before it: ...@sha256:95bf8e08... (base-erpnext-16.53.0-on-0557b4dd, Frappe 16.52.0).

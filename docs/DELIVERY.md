@@ -53,6 +53,19 @@ held that day. From now on they are updated like this:
 The first such update moves ERPNext from 16.51.1 to 16.53.0, which closes the twelve security
 advisories GitHub listed for 16.51.1 on 6 Nov 2026.
 
+### When Frappe itself moves (from 19 Nov 2026)
+
+The recipe above cannot change Frappe: Frappe builds every app's screen files and sets the shared
+Python environment. `dev/full-base/` builds the whole base from nothing instead: Frappe and each
+app at the commit written in `dev/full-base/APPS`, with Frappe's own build images named in
+`dev/full-base/TOOLS`. The workflow `Full base` (`.github/workflows/full-base.yml`) runs on a push
+to a branch named `base/full-...` that changes those files, builds on GitHub (it needs about
+45 GB of disk), compares the result with the base in `dev/image/BASE_IMAGE` (`check.sh`) and
+publishes it as `full-base-frappe-<version>-<commit>`. Its digest then goes into
+`dev/image/BASE_IMAGE`, the GitHub checks of both apps move to the same Frappe and ERPNext, and
+the rest is steps 6 to 9 as usual. Apps that build their screens with Frappe's own interface
+library (CRM, Learning, Insights) must move to their releases for the same Frappe.
+
 ## What a version number means
 
 - `0.10.0` to `0.10.1`: fixes only. No new patch for the site, no contract change.
