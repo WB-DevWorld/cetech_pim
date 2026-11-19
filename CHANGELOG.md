@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.17.0 — 2026-11-19
+
+Frappe and the other apps move up. Frank's word of 19 November 2026 ("Now, after the checks"), after a trial on a copy of the site. Built on a new base made from nothing (`dev/full-base`), not on the October image. Released together with the store app's 0.4.1, which changes only its base.
+
+Upgrading from 0.16.0: `bench migrate`, which this time also runs the other apps' own upgrade steps (Frappe's, ERPNext's, and those of CRM, Helpdesk, Learning and Insights, which move to new major releases). No PIM patch, no contract change, nothing prepared again. Rehearsed on a copy of the site: 96 seconds, record counts the same before and after, every check passed. Take a backup first: going back needs the old image and that backup, because the other apps' upgrade steps change their records.
+
+| App | Before | Now |
+| --- | --- | --- |
+| Frappe | 16.52.0 | 16.60.2 |
+| ERPNext | 16.53.0 | 16.60.0 |
+| HR | 16.51.0 | 16.60.0 |
+| CRM | 1.88.0 | 16.0.4 |
+| Helpdesk | 1.31.0 | 16.1.0 |
+| Learning | 2.66.0 | 16.2.0 |
+| Insights | 3.15.0 | 3.50.1 |
+| Lending | 16.6.2 | 16.8.1 |
+| Raven | 3.1.0 | 3.2.0 |
+| Payments, Telephony | as before | as before |
+
+- **Why the others move with Frappe.** CRM, Learning and Insights build their screens with an interface library that ships inside Frappe. CRM 1.88.0 does not build on any Frappe after 16.52.0, so each such app moves to its release for Frappe 16.
+- **A new base, built from nothing.** `dev/full-base`: Frappe and every app taken at a commit written down in `APPS`, built with Frappe's own build images (`TOOLS`), and compared with the base before it (`check.sh`: starts the same way, same start scripts, same layout, each app at its version). The workflow `Full base` builds, compares and publishes it. `dev/image/BASE_IMAGE` now names it. The PIM image recipe makes the PIM's screen-file link and `apps.txt` line when the base has none.
+- **What staff may notice.** On a narrow screen Frappe shows a bar at the bottom (Home, Search, Notifications, Profile), and a list's Actions menu opens from the bottom. Everyone may have to sign in again once (Frappe now stores sign-in sessions differently).
 - **MCP switched off (D30).** Frappe 16.53.0 and later switch on, for every site, a route at which an AI tool signed in as a user can read and change records as that user. The PIM's install and migrate switch it off once, the first time the setting exists, and remember that: a System Manager who switches it on later keeps it on. On a Frappe without the setting nothing happens.
 
 ## 0.16.0 — 2026-11-18
