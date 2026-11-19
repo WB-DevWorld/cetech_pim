@@ -129,6 +129,8 @@ def validate_typed_value(row, attribute, option=None, previous=None):
 		attribute.link_doctype if not isinstance(attribute, dict) else attribute.get("link_doctype")
 	)
 	attribute_name = attribute.name if not isinstance(attribute, dict) else attribute["name"]
+	# What staff call it. The messages below name the specification by this, not by its code.
+	label = attribute.get("attribute_name") or attribute_name
 
 	if data_type not in VALUE_FIELDS:
 		frappe.throw(
@@ -139,15 +141,15 @@ def validate_typed_value(row, attribute, option=None, previous=None):
 	if data_type == "Link":
 		row.value_link_doctype = link_doctype
 
-	_assert_value_present(row, data_type, attribute_name)
+	_assert_value_present(row, data_type, label)
 	if data_type in SELECT_TYPES:
-		_validate_option_assignment(row, attribute_name, option, previous)
+		_validate_option_assignment(row, attribute_name, option, previous, label)
 	elif data_type == "Measurement":
-		_validate_measurement(row, attribute_name, previous)
+		_validate_measurement(row, label, previous)
 	elif data_type == "Link":
-		_validate_link_value(row, attribute_name, link_doctype)
+		_validate_link_value(row, label, link_doctype)
 	elif data_type == "URL":
-		_validate_url_value(row, attribute_name)
+		_validate_url_value(row, label)
 
 	row.display_value = _display_value(row, data_type, option)[:140]
 
@@ -309,7 +311,7 @@ def _reject_inactive_storage(row, data_type):
 		)
 
 
-def _assert_value_present(row, data_type, attribute_name):
+def _assert_value_present(row, data_type, label):
 	missing = False
 	if data_type == "Text":
 		missing = not (row.value_text or "").strip()
@@ -326,34 +328,49 @@ def _assert_value_present(row, data_type, attribute_name):
 	elif data_type == "URL":
 		missing = not (row.value_url or "").strip()
 	# Integer, Decimal, and Boolean treat 0 / 0.0 / false as real values.
+	if missing and data_type == "Measurement":
+		frappe.throw(
+			_("{0} needs both a number and a unit. Enter them, or remove its line.").format(label),
+			frappe.ValidationError,
+		)
 	if missing:
 		frappe.throw(
-			_("Attribute {0} requires a {1} value.").format(attribute_name, data_type),
+			_("{0} has no value. Enter one, or remove its line.").format(label),
 			frappe.ValidationError,
 		)
 
 
-def _validate_option_assignment(row, attribute_name, option, previous):
+def _validate_option_assignment(row, attribute_name, option, previous, label=None):
+	label = label or attribute_name
 	if not option:
 		frappe.throw(
-			_("Option {0} does not exist.").format(row.value_option),
+			_("The choice {0} is no longer there. Pick one from the list for {1}.").format(
+				row.value_option, label
+			),
 			frappe.ValidationError,
 		)
 	option_attribute = option.attribute if not isinstance(option, dict) else option["attribute"]
 	option_enabled = option.enabled if not isinstance(option, dict) else option["enabled"]
 	if option_attribute != attribute_name and option_attribute != row.attribute:
 		frappe.throw(
-			_("Option {0} does not belong to attribute {1}.").format(row.value_option, row.attribute),
+			_("{0} is not one of the choices for {1}. Pick one from its list.").format(
+				_option_label(option, row.value_option), label
+			),
 			frappe.ValidationError,
 		)
 	previous_option = previous.value_option if previous else None
 	if row.value_option != previous_option and not option_enabled:
 		frappe.throw(
-			_("Option {0} is disabled and cannot be assigned to a new product value.").format(
-				row.value_option
-			),
+			_(
+				"{0} is switched off as a choice for {1}, so it cannot be newly chosen. Pick another, or ask a PIM Manager to switch it on."
+			).format(_option_label(option, row.value_option), label),
 			frappe.ValidationError,
 		)
+
+
+def _option_label(option, fallback):
+	found = option.get("option_label") if option else None
+	return found or fallback
 
 
 def allowed_units(attribute):
@@ -421,7 +438,9 @@ def _validate_allowed_units(doc):
 def _validate_measurement(row, attribute_name, previous=None):
 	if not frappe.db.exists("UOM", row.measurement_uom):
 		frappe.throw(
-			_("Measurement unit {0} does not exist.").format(row.measurement_uom),
+			_("The unit {0} for {1} does not exist in ERPNext. Choose a unit from the list.").format(
+				row.measurement_uom, attribute_name
+			),
 			frappe.ValidationError,
 		)
 	# A unit that was accepted when it was entered stays; the list is asked of a new or changed unit.
@@ -441,9 +460,9 @@ def _validate_measurement(row, attribute_name, previous=None):
 		enabled = frappe.db.get_value("UOM", row.measurement_uom, "enabled")
 		if not enabled:
 			frappe.throw(
-				_("Measurement unit {0} is disabled and cannot be used for {1}.").format(
-					row.measurement_uom, attribute_name
-				),
+				_(
+					"The unit {0} is switched off in ERPNext, so it cannot be used for {1}. Choose another unit."
+				).format(row.measurement_uom, attribute_name),
 				frappe.ValidationError,
 			)
 
@@ -451,18 +470,20 @@ def _validate_measurement(row, attribute_name, previous=None):
 def _validate_link_value(row, attribute_name, link_doctype):
 	if not link_doctype:
 		frappe.throw(
-			_("Attribute {0} has no Link DocType configured.").format(attribute_name),
+			_(
+				"{0} is set up to point at another record, but not at which kind. Ask a PIM Manager to complete it on the attribute."
+			).format(attribute_name),
 			frappe.ValidationError,
 		)
 	if row.value_link_doctype and row.value_link_doctype != link_doctype:
 		frappe.throw(
-			_("Attribute {0} must link to {1}.").format(attribute_name, link_doctype),
+			_("{0} takes a {1}. Pick one from its list.").format(attribute_name, link_doctype),
 			frappe.ValidationError,
 		)
 	row.value_link_doctype = link_doctype
 	if not frappe.db.exists(link_doctype, row.value_link_name):
 		frappe.throw(
-			_("{0} {1} does not exist for attribute {2}.").format(
+			_("{0} {1} does not exist. Pick one from the list for {2}.").format(
 				link_doctype, row.value_link_name, attribute_name
 			),
 			frappe.ValidationError,
@@ -472,7 +493,9 @@ def _validate_link_value(row, attribute_name, link_doctype):
 def _validate_url_value(row, attribute_name):
 	if not validate_url(row.value_url, throw=False):
 		frappe.throw(
-			_("Attribute {0} requires a valid http or https URL.").format(attribute_name),
+			_("{0}: {1} is not a web address. Write it in full, starting with https://.").format(
+				attribute_name, row.value_url
+			),
 			frappe.ValidationError,
 		)
 
