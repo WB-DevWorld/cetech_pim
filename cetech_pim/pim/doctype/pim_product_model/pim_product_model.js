@@ -6,6 +6,8 @@
 // create the Media Asset and the placement. The person never handles a File record.
 // The product's pictures are shown in a strip at the top of the page; whoever may change
 // them can remove one there, and replace the main picture from the Pictures menu.
+// Documents (a manual, a datasheet, a safety data sheet, a certificate) are added the same
+// way from the Documents menu, as a PDF, and are listed under the pictures.
 // Nothing here publishes anything, and nothing changes the file's privacy.
 
 (function (root, factory) {
@@ -18,6 +20,7 @@
 			refresh: function (frm) {
 				api.mount(frm, api.desk(root));
 				api.mountPictures(frm, api.desk(root));
+				api.mountDocuments(frm, api.desk(root));
 				api.mountItems(frm, api.desk(root));
 			},
 		});
@@ -33,6 +36,11 @@
 	var REPLACE_METHOD = "cetech_pim.services.media.replace_main_picture";
 	var REMOVE_METHOD = "cetech_pim.services.media.remove_product_picture";
 	var PICTURES_METHOD = "cetech_pim.services.media.product_pictures";
+	var DOCUMENTS_GROUP = "Documents";
+	var DOCUMENT_LABEL = "Add a document";
+	var DOCUMENTS_METHOD = "cetech_pim.services.media.product_documents";
+	var ADD_DOCUMENT_METHOD = "cetech_pim.services.media.add_product_document";
+	var REMOVE_DOCUMENT_METHOD = "cetech_pim.services.media.remove_product_document";
 	var TABLE_METHOD = "cetech_pim.services.bulk_items.read_item_table";
 	var ITEMS_METHOD = "cetech_pim.services.bulk_items.create_items";
 	var LISTINGS_METHOD = "cetech_pim.services.bulk_items.create_listings";
@@ -98,15 +106,16 @@
 	// ---- Several items in one table -------------------------------------------------------
 
 	// One column for the ERPNext Item, then one for each thing the product's items differ by.
-	// A measurement takes two: the number and its unit.
-	function itemColumns(dimensions) {
+	// A measurement takes two: the number and its unit. `mayMake`: the PIM makes the Item of a
+	// line that leaves it empty (PIM Settings, and only for someone it does that for).
+	function itemColumns(dimensions, mayMake) {
 		var columns = [
 			{
 				fieldname: "erp_item",
 				fieldtype: "Link",
 				options: "Item",
 				label: translate("ERPNext Item"),
-				reqd: 1,
+				reqd: mayMake ? 0 : 1,
 				in_list_view: 1,
 				columns: 3,
 				get_query: function () {
@@ -162,11 +171,25 @@
 		return columns;
 	}
 
+	// A line counts when it names an ERPNext Item. Where the PIM makes Items it also counts
+	// when anything else is filled in; a tick box left unticked is not something filled in.
+	function isFilled(row, dimensions, mayMake) {
+		if (!row) return false;
+		if (row.erp_item) return true;
+		if (!mayMake) return false;
+		return (dimensions || []).some(function (dimension) {
+			if (!dimension || !dimension.in_table) return false;
+			var value = row["v_" + dimension.attribute];
+			if (dimension.data_type === "Boolean") return !!value;
+			return !(value === undefined || value === null || value === "");
+		});
+	}
+
 	// What is sent for each filled line: the Item and its values by attribute.
-	function itemPayload(rows, dimensions) {
+	function itemPayload(rows, dimensions, mayMake) {
 		return (rows || [])
 			.filter(function (row) {
-				return row && row.erp_item;
+				return isFilled(row, dimensions, mayMake);
 			})
 			.map(function (row) {
 				var values = {};
@@ -185,14 +208,14 @@
 						values[dimension.attribute] = value;
 					}
 				});
-				return { erp_item: row.erp_item, values: values };
+				return { erp_item: row.erp_item || "", values: values };
 			});
 	}
 
 	// The lines that were not saved, so the person can correct just those.
-	function failedSource(rows, results) {
+	function failedSource(rows, results, dimensions, mayMake) {
 		var filled = (rows || []).filter(function (row) {
-			return row && row.erp_item;
+			return isFilled(row, dimensions, mayMake);
 		});
 		var failed = {};
 		(results || []).forEach(function (result) {
@@ -255,6 +278,12 @@
 			});
 		var text = translate("One line for each item. Pick its ERPNext Item");
 		text += inside.length ? " " + translate("and enter its") + " " + inside.join(", ") + "." : ".";
+		if (info && info.may_make_items && inside.length) {
+			text += " " + translate("Leave ERPNext Item empty on a line and the PIM makes the Item for it");
+			text += info.new_item_stock_uom
+				? ", " + translate("with the stock unit") + " " + info.new_item_stock_uom + "."
+				: ".";
+		}
 		if (outside.length) {
 			text += " " + outside.join(", ") + " " + translate("cannot be entered here; enter it on each item's SKU form afterwards.");
 		}
@@ -275,6 +304,7 @@
 				var info = response && response.message;
 				if (!info) return;
 				var dimensions = info.dimensions || [];
+				var mayMake = !!info.may_make_items;
 				var data = [];
 				var dialog = services.dialog({
 					title: translate(ITEMS_LABEL),
@@ -291,7 +321,7 @@
 							get_data: function () {
 								return data;
 							},
-							fields: itemColumns(dimensions),
+							fields: itemColumns(dimensions, mayMake),
 						},
 						{
 							fieldtype: "Data",
@@ -305,9 +335,15 @@
 					primary_action_label: translate("Create items"),
 					primary_action: function (values) {
 						var source = (values && values.items) || data;
-						var rows = itemPayload(source, dimensions);
+						var rows = itemPayload(source, dimensions, mayMake);
 						if (!rows.length) {
-							services.message(translate("Add at least one line with an ERPNext Item."));
+							services.message(
+								translate(
+									mayMake
+										? "Add at least one line. Pick its ERPNext Item, or leave that box empty and fill the other columns: the PIM then makes the Item."
+										: "Add at least one line with an ERPNext Item."
+								)
+							);
 							return;
 						}
 						services.call({
@@ -325,7 +361,7 @@
 									if (typeof frm.reload_doc === "function") frm.reload_doc();
 									return;
 								}
-								var kept = failedSource(source, outcome.rows);
+								var kept = failedSource(source, outcome.rows, dimensions, mayMake);
 								data.length = 0;
 								kept.forEach(function (row) {
 									data.push(row);
@@ -570,6 +606,138 @@
 		});
 	}
 
+	// ---- Documents: a manual, a datasheet, a certificate ----------------------------------
+
+	function documentsHtml(documents, canChange) {
+		var html = '<ul class="pim-documents list-unstyled" style="margin:0">';
+		(documents || []).forEach(function (document) {
+			html +=
+				'<li class="pim-document">' +
+				escapeHtml(document.kind) +
+				': <a href="' +
+				escapeHtml(document.url) +
+				'" target="_blank" rel="noopener">' +
+				escapeHtml(document.label) +
+				"</a>";
+			if (canChange) {
+				html +=
+					' <a href="#" class="small text-muted pim-document-remove" data-placement="' +
+					escapeHtml(document.product_media) +
+					'">' +
+					escapeHtml(translate("Remove")) +
+					"</a>";
+			}
+			html += "</li>";
+		});
+		return html + "</ul>";
+	}
+
+	function removeDocument(frm, services, placement) {
+		services.confirm(translate("Remove this document from this product? The file itself is kept."), function () {
+			services.call({
+				method: REMOVE_DOCUMENT_METHOD,
+				args: { product_media: placement },
+				freeze: true,
+				callback: function (response) {
+					if (!response || !response.message) return;
+					services.alert(translate("Document removed"));
+					if (typeof frm.reload_doc === "function") frm.reload_doc();
+				},
+			});
+		});
+	}
+
+	// Ask what kind of document it is, then take the PDF and place it.
+	function addDocument(frm, services, kinds) {
+		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
+			services.message(translate("Save the product first, then add the document."));
+			return;
+		}
+		var product = frm.doc.name;
+		var dialog = services.dialog({
+			title: translate(DOCUMENT_LABEL),
+			fields: [
+				{
+					fieldtype: "Select",
+					fieldname: "media_role",
+					label: translate("Kind of document"),
+					reqd: 1,
+					// An empty first line, so that no kind is taken without being chosen.
+					options: [{ label: "", value: "" }].concat(
+						(kinds || []).map(function (kind) {
+							return { label: kind.name, value: kind.media_role };
+						})
+					),
+					description: translate("The file has to be a PDF. Choose the kind, then choose the file."),
+				},
+			],
+			primary_action_label: translate("Choose the file"),
+			primary_action: function (values) {
+				var role = values && values.media_role;
+				if (!role) return;
+				dialog.hide();
+				services.upload({
+					doctype: frm.doctype,
+					docname: product,
+					allow_multiple: false,
+					restrictions: { allowed_file_types: [".pdf"] },
+					on_success: function (file) {
+						if (!file || !file.name) return;
+						services.call({
+							method: ADD_DOCUMENT_METHOD,
+							args: { product_model: product, file: file.name, media_role: role },
+							freeze: true,
+							callback: function (response) {
+								if (!response || !response.message) return;
+								services.alert(translate("Document added"));
+								if (typeof frm.reload_doc === "function") frm.reload_doc();
+							},
+						});
+					},
+				});
+			},
+		});
+		dialog.show();
+	}
+
+	// The Documents menu for whoever may add one, and the product's documents on the page.
+	function mountDocuments(frm, services) {
+		if (!frm || !frm.doc || (typeof frm.is_new === "function" && frm.is_new())) return;
+		var product = frm.doc.name;
+		services.call({
+			method: DOCUMENTS_METHOD,
+			args: { product_model: product },
+			callback: function (response) {
+				var answer = response && response.message;
+				if (!answer || !frm.doc || frm.doc.name !== product) return;
+				var kinds = answer.kinds || [];
+				if (canShow(frm, services) && kinds.length) {
+					frm.add_custom_button(
+						translate(DOCUMENT_LABEL),
+						function () {
+							addDocument(frm, services, kinds);
+						},
+						translate(DOCUMENTS_GROUP)
+					);
+				}
+				var documents = answer.documents || [];
+				if (!documents.length) return;
+				var body = services.section(
+					frm,
+					documentsHtml(documents, !!answer.can_change),
+					translate(DOCUMENTS_GROUP)
+				);
+				if (!body || !answer.can_change || typeof body.on !== "function") return;
+				body.on("click", ".pim-document-remove", function (event) {
+					if (event && typeof event.preventDefault === "function") event.preventDefault();
+					var link = event && event.currentTarget;
+					var placement = link && link.getAttribute && link.getAttribute("data-placement");
+					if (placement) removeDocument(frm, services, placement);
+				});
+			},
+		});
+	}
+
 	function mount(frm, services) {
 		if (!canShow(frm, services)) return;
 		var product = frm.doc.name;
@@ -611,6 +779,15 @@
 		removePicture: removePicture,
 		replaceMainPicture: replaceMainPicture,
 		mountPictures: mountPictures,
+		documentsGroup: DOCUMENTS_GROUP,
+		documentLabel: DOCUMENT_LABEL,
+		documentsMethod: DOCUMENTS_METHOD,
+		addDocumentMethod: ADD_DOCUMENT_METHOD,
+		removeDocumentMethod: REMOVE_DOCUMENT_METHOD,
+		documentsHtml: documentsHtml,
+		addDocument: addDocument,
+		removeDocument: removeDocument,
+		mountDocuments: mountDocuments,
 		itemsGroup: ITEMS_GROUP,
 		itemsLabel: ITEMS_LABEL,
 		listingsLabel: LISTINGS_LABEL,
@@ -618,6 +795,7 @@
 		itemsMethod: ITEMS_METHOD,
 		listingsMethod: LISTINGS_METHOD,
 		itemColumns: itemColumns,
+		isFilled: isFilled,
 		itemPayload: itemPayload,
 		failedSource: failedSource,
 		resultHtml: resultHtml,

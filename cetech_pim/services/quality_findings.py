@@ -79,11 +79,27 @@ def _context(product_model, rows):
 		"sku_names": _skus(product_model, refs, readable),
 		"media_assets": _known("PIM Media Asset", refs["media_assets"], readable),
 		"media_roles": _known("PIM Media Role", refs["media_roles"], readable),
+		"document_roles": _document_roles(),
 		"categories": _known("PIM Category", refs["categories"], readable),
 		"applications": _known("PIM Application", refs["applications"], readable),
 		"readable": readable,
 		"creatable": creatable,
 	}
+
+
+def _document_roles():
+	"""The kinds of media that are a document and nothing else: a manual, a datasheet, a certificate.
+
+	The product page adds one of these in one step (Documents > Add a document), so a finding
+	that one is missing points there.
+	"""
+	return set(
+		frappe.get_all(
+			"PIM Media Role",
+			filters={"enabled": 1, "allows_document": 1, "allows_image": 0, "allows_video": 0},
+			pluck="name",
+		)
+	)
 
 
 def _content(product_model, refs, readable):

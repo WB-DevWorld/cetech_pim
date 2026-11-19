@@ -1,0 +1,220 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""A manual, a datasheet or a certificate is added to a product in one step.
+
+As for pictures since 0.9: one upload from the product's page, and the PIM makes the Media
+Asset and the placement under the person's own rights. The file has to be a PDF attached to
+this same product. Removing a document disables its placement; nothing is deleted.
+"""
+
+import frappe
+
+from cetech_pim.services.media import (
+	add_product_document,
+	add_product_picture,
+	product_documents,
+	remove_product_document,
+	remove_product_picture,
+)
+from cetech_pim.tests.base import PIMTestCase
+from cetech_pim.tests.factories import make_attribute, make_family, make_group, make_model, make_user
+
+
+def _pdf(title):
+	"""A real one-page PDF: Frappe reads a PDF when it is uploaded and refuses a broken one."""
+	from io import BytesIO
+
+	from pypdf import PdfWriter
+
+	writer = PdfWriter()
+	writer.add_blank_page(width=72, height=72)
+	writer.add_metadata({"/Title": title})
+	out = BytesIO()
+	writer.write(out)
+	return out.getvalue()
+
+
+class TestProductDocument(PIMTestCase):
+	def setUp(self):
+		super().setUp()
+		group = make_group("doc_group", "Document")
+		note = make_attribute("doc_note", "Note", group.name, "Text")
+		family = make_family("doc_family", "Document Family", [{"attribute": note.name}])
+		self.model = make_model(
+			"doc_drill", "Document Drill", family.name, [{"attribute": note.name, "value_text": "x"}]
+		)
+		self.other = make_model(
+			"doc_saw", "Document Saw", family.name, [{"attribute": note.name, "value_text": "y"}]
+		)
+		self.editor = make_user("doc.editor@example.com", "PIM Editor")
+		self.reviewer = make_user("doc.reviewer@example.com", "PIM Reviewer")
+		self.viewer = make_user("doc.viewer@example.com", "PIM Viewer")
+		self.manager = make_user("doc.manager@example.com", "PIM Manager")
+		frappe.clear_cache()
+
+	def _upload(self, file_name="drill-manual.pdf", product=None, attached=True, owner=None):
+		"""Stands for the upload box: a private file attached to the product."""
+		fields = {
+			"doctype": "File",
+			"file_name": file_name,
+			"content": _pdf(file_name) if file_name.endswith(".pdf") else b"pim-test-" + file_name.encode(),
+			"is_private": 1,
+			"decode": False,
+		}
+		if attached:
+			fields["attached_to_doctype"] = "PIM Product Model"
+			fields["attached_to_name"] = (product or self.model).name
+		file_doc = frappe.get_doc(fields)
+		file_doc.insert(ignore_permissions=True)
+		if owner:
+			frappe.db.set_value("File", file_doc.name, "owner", owner, update_modified=False)
+		return file_doc
+
+	def _as(self, user):
+		frappe.set_user(user.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_editor_adds_a_manual_in_one_call(self):
+		manual = self._upload(owner=self.editor.name)
+		self._as(self.editor)
+		result = add_product_document(self.model.name, manual.name, "manual")
+		frappe.set_user("Administrator")
+
+		asset = frappe.get_doc("PIM Media Asset", result["media_asset"])
+		self.assertEqual(asset.asset_code, "doc_drill_manual")
+		self.assertEqual(asset.asset_name, "Document Drill (Manual)")
+		self.assertEqual((asset.asset_kind, asset.source_type), ("Document", "Frappe File"))
+		self.assertEqual(asset.file, manual.name)
+		self.assertEqual(asset.owner, self.editor.name)
+		placement = frappe.get_doc("PIM Product Media", result["product_media"])
+		self.assertEqual(
+			(placement.product_model, placement.media_asset, placement.media_role, placement.enabled),
+			(self.model.name, asset.name, "manual", 1),
+		)
+		# The file was not adopted, moved, or made public.
+		row = frappe.db.get_value(
+			"File", manual.name, ["is_private", "attached_to_name", "owner"], as_dict=True
+		)
+		self.assertEqual(
+			(row.is_private, row.attached_to_name, row.owner), (1, self.model.name, self.editor.name)
+		)
+
+	def test_the_page_is_told_the_documents_in_the_order_of_their_kinds_and_who_may_change_them(self):
+		self._as(self.editor)
+		add_product_document(self.model.name, self._upload("b-certificate.pdf").name, "certificate")
+		add_product_document(self.model.name, self._upload("a-datasheet.pdf").name, "datasheet")
+		add_product_document(self.model.name, self._upload("second-datasheet.pdf").name, "datasheet")
+		told = product_documents(self.model.name)
+		self.assertTrue(told["can_change"])
+		self.assertEqual(
+			[(document["kind"], document["label"]) for document in told["documents"]],
+			[
+				("Datasheet", "a-datasheet.pdf"),
+				("Datasheet", "second-datasheet.pdf"),
+				("Certificate", "b-certificate.pdf"),
+			],
+		)
+		self.assertTrue(all(document["url"].startswith("/private/files/") for document in told["documents"]))
+		kinds = [kind["media_role"] for kind in told["kinds"]]
+		for role in ("datasheet", "manual", "sds", "certificate", "installation_guide"):
+			self.assertIn(role, kinds)
+		# A kind that takes pictures or a video only is not offered.
+		self.assertNotIn("primary_image", kinds)
+		self.assertNotIn("video", kinds)
+		# A second document of one kind got a code of its own.
+		self.assertTrue(frappe.db.exists("PIM Media Asset", "doc_drill_datasheet_2"))
+		frappe.set_user(self.reviewer.name)
+		seen = product_documents(self.model.name)
+		self.assertEqual(len(seen["documents"]), 3)
+		self.assertFalse(seen["can_change"])
+		# Another product has none of them.
+		frappe.set_user(self.editor.name)
+		self.assertEqual(product_documents(self.other.name)["documents"], [])
+
+	def test_only_a_pdf_attached_to_this_product_and_a_kind_that_takes_documents_are_accepted(self):
+		loose = self._upload("loose.pdf", attached=False)
+		elsewhere = self._upload("elsewhere.pdf", product=self.other)
+		word = self._upload("manual.docx")
+		good = self._upload("good.pdf")
+		self._as(self.editor)
+		before = frappe.db.count("PIM Media Asset")
+		for file_name, role, words in (
+			(loose.name, "manual", "this product's own page"),
+			(elsewhere.name, "manual", "this product's own page"),
+			(word.name, "manual", "Choose a PDF file. A Word or Excel file has to be saved as a PDF first."),
+			("no-such-file", "manual", "was not uploaded"),
+			(good.name, "primary_image", "Choose what kind of document this is"),
+			(good.name, "no_such_kind", "Choose what kind of document this is"),
+		):
+			with self.subTest(file=file_name, role=role):
+				with self.assertRaises(frappe.ValidationError) as caught:
+					add_product_document(self.model.name, file_name, role)
+				self.assertIn(words, str(caught.exception))
+		with self.assertRaises(frappe.ValidationError):
+			add_product_document("no-such-product", good.name, "manual")
+		self.assertEqual(frappe.db.count("PIM Media Asset"), before)
+		self.assertEqual(frappe.db.count("PIM Product Media", {"product_model": self.model.name}), 0)
+
+	def test_viewer_and_reviewer_cannot_add_a_document_and_manager_can(self):
+		manual = self._upload("refused.pdf")
+		for user in (self.viewer, self.reviewer):
+			frappe.set_user(user.name)
+			try:
+				with self.subTest(user=user.name):
+					with self.assertRaises(frappe.PermissionError) as caught:
+						add_product_document(self.model.name, manual.name, "manual")
+					self.assertIn("may not add documents to products", str(caught.exception))
+			finally:
+				frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count("PIM Product Media", {"product_model": self.model.name}), 0)
+		self._as(self.manager)
+		self.assertEqual(
+			add_product_document(self.model.name, manual.name, "manual")["media_asset"], "doc_drill_manual"
+		)
+
+	def test_a_missing_document_points_at_the_one_step_route(self):
+		from cetech_pim.services.quality_findings import _context
+		from cetech_pim.services.quality_presentation import destination_for
+
+		self._as(self.editor)
+		context = _context(self.model.name, [])
+		for role in ("manual", "datasheet", "sds", "certificate", "installation_guide"):
+			with self.subTest(role=role):
+				self.assertIn(role, context["document_roles"])
+				found = destination_for({"fieldname": "media", "finding_key": f"media:{role}"}, context)
+				self.assertEqual(found["kind"], "here")
+				self.assertEqual(found["label"], "Use Documents, Add a document, at the top of this product")
+		# A kind that is not a document only keeps the full form.
+		for role in ("video", "in_use_image"):
+			with self.subTest(role=role):
+				self.assertNotIn(role, context["document_roles"])
+				found = destination_for({"fieldname": "media", "finding_key": f"media:{role}"}, context)
+				self.assertEqual(found["kind"], "new")
+		# Someone who cannot create the asset cannot use the one-step route and is not sent to it.
+		placer = dict(context, creatable={"PIM Product Media"})
+		found = destination_for({"fieldname": "media", "finding_key": "media:manual"}, placer)
+		self.assertEqual(found["kind"], "new")
+
+	def test_removing_a_document_switches_its_placement_off_and_keeps_the_records(self):
+		self._as(self.editor)
+		added = add_product_document(self.model.name, self._upload().name, "manual")
+		picture = add_product_picture(self.model.name, self._upload("drill.png").name)
+		removed = remove_product_document(added["product_media"])
+		self.assertEqual(removed["product_model"], self.model.name)
+		self.assertEqual(frappe.db.get_value("PIM Product Media", added["product_media"], "enabled"), 0)
+		self.assertTrue(frappe.db.exists("PIM Media Asset", added["media_asset"]))
+		self.assertEqual(product_documents(self.model.name)["documents"], [])
+		# Removing it again changes nothing and is not an error.
+		remove_product_document(added["product_media"])
+		# Each kind is removed in its own place, and says where the other is.
+		with self.assertRaises(frappe.ValidationError) as caught:
+			remove_product_document(picture["product_media"])
+		self.assertIn("A picture is removed under the product's pictures", str(caught.exception))
+		again = add_product_document(self.model.name, self._upload("new.pdf").name, "manual")
+		with self.assertRaises(frappe.ValidationError):
+			remove_product_picture(again["product_media"])
+		frappe.set_user(self.reviewer.name)
+		with self.assertRaises(frappe.PermissionError):
+			remove_product_document(again["product_media"])
+		self.assertEqual(frappe.db.get_value("PIM Product Media", again["product_media"], "enabled"), 1)

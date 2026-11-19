@@ -72,32 +72,45 @@ def validate_product_model(doc):
 
 	for row in doc.attribute_values or []:
 		if not row.attribute:
-			frappe.throw(_("Attribute is required on each product value."), frappe.ValidationError)
-		if row.attribute not in schema:
 			frappe.throw(
-				_("Attribute {0} is not part of family {1}.").format(row.attribute, family.name),
+				_(
+					"A line under Attribute Values does not say which attribute it is for. Choose it, or remove the line."
+				),
 				frappe.ValidationError,
 			)
 		attribute = attributes.get(row.attribute)
+		# What staff call it; the code only where the record is gone.
+		label = (attribute.attribute_name if attribute else None) or row.attribute
+		if row.attribute not in schema:
+			frappe.throw(
+				_(
+					"{0} is not one of the attributes of the family {1}. Remove its line, or ask a PIM Manager to add it to the family."
+				).format(label, family.get("family_name") or family.name),
+				frappe.ValidationError,
+			)
 		if not attribute:
-			frappe.throw(_("Attribute {0} does not exist.").format(row.attribute), frappe.ValidationError)
+			frappe.throw(
+				_("The attribute {0} does not exist any more. Remove its line.").format(row.attribute),
+				frappe.ValidationError,
+			)
 
 		previous = previous_rows.get(row.name)
 		newly_assigned = previous is None or previous.attribute != row.attribute
 		if newly_assigned and not attribute.enabled:
 			frappe.throw(
-				_("Attribute {0} is disabled and cannot be assigned to a new product value.").format(
-					row.attribute
-				),
+				_(
+					"{0} is switched off, so it cannot be newly entered. Remove its line, or ask a PIM Manager to switch it on."
+				).format(label),
 				frappe.ValidationError,
 			)
 
 		if attribute.data_type == "Multi Select":
 			key = (row.attribute, row.value_option)
 			if key in seen_multi:
+				chosen = options.get(row.value_option) if row.value_option else None
 				frappe.throw(
-					_("Option {0} is already selected for attribute {1}.").format(
-						row.value_option, row.attribute
+					_("{0} is chosen twice for {1}. Remove one of the two lines.").format(
+						(chosen.option_label if chosen else None) or row.value_option, label
 					),
 					frappe.ValidationError,
 				)
@@ -105,7 +118,9 @@ def validate_product_model(doc):
 		else:
 			if row.attribute in seen_single:
 				frappe.throw(
-					_("Attribute {0} can only have one value on a product model.").format(row.attribute),
+					_(
+						"{0} is entered twice. A product has one value for it: remove one of the two lines."
+					).format(label),
 					frappe.ValidationError,
 				)
 			seen_single.add(row.attribute)
@@ -134,7 +149,7 @@ def _load_attributes(names):
 	rows = frappe.get_all(
 		"PIM Attribute",
 		filters={"name": ["in", names]},
-		fields=["name", "data_type", "enabled", "link_doctype"],
+		fields=["name", "attribute_name", "data_type", "enabled", "link_doctype"],
 	)
 	return {row.name: row for row in rows}
 
