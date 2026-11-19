@@ -164,6 +164,9 @@ def ensure_pim_setup():
 		from cetech_pim.services.review import ensure_review_settings
 
 		ensure_review_settings()
+		from cetech_pim.services.items import ensure_item_settings
+
+		ensure_item_settings()
 		ensure_primary_image_requirement()
 		ensure_audiences()
 		ensure_default_quality_rules()

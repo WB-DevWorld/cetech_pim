@@ -6,7 +6,7 @@ The catalogue foundation stores attribute definitions, product families, product
 
 ## Status
 
-`main` is version 0.15.0, released on 18 November 2026 (tag `v0.15.0`). `CLAUDE.md` says which version the practice site `pim.cetechbpa.com` runs and holds the rules, the decisions and a dated progress log. `docs/DELIVERY.md` describes how a change gets from a branch to the practice site and what to read if the work has paused. Sections below that say `pilot/0.9` describe what came in with 0.9.0.
+`main` is version 0.16.0, released on 18 November 2026 (tag `v0.16.0`). `CLAUDE.md` says which version the practice site `pim.cetechbpa.com` runs and holds the rules, the decisions and a dated progress log. `docs/DELIVERY.md` describes how a change gets from a branch to the practice site and what to read if the work has paused. Sections below that say `pilot/0.9` describe what came in with 0.9.0.
 
 ## Architecture boundary
 
@@ -31,6 +31,8 @@ CETECH PIM owns product-information concepts:
 - The enrichment link from a product model to an existing ERPNext Item
 
 PIM SKU stores `erp_item` as the authoritative relationship. `item_code`, `item_name`, and `stock_uom` are fetched from that Item and are read-only. On `pilot/0.9` each PIM SKU also carries its own permanent code, `sku_code`; see Identity below. Saving a PIM document reads the Item so the PIM row can show the current identity. It does not save the Item, post a Stock Ledger Entry, or post a GL Entry.
+
+From 0.16 (D14, moved by Frank on 18 November 2026) there is one exception, off until PIM Settings switches it on: `services/items.py` makes the ERPNext Item for a new PIM SKU saved without one. Item code = the SKU's PIM code; name, item group, stock unit, stock item and brand only; no price, cost, stock or ledger record. `tests/test_safety_boundary.py` allows exactly that and nothing else. The store app takes a product in as new with `cetech_pim.services.items.create_sku_with_item` (see the changelog).
 
 Brand is the ERPNext Brand master. This app does not create a second brand list.
 

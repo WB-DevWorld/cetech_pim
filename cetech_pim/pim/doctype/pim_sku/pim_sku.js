@@ -5,7 +5,11 @@
 //
 // Variant values: a new row can only pick one of the family's variant dimensions, and the
 // form says which dimensions this product's items differ by. The label is written by the
-// server from the values. Nothing here writes the Item.
+// server from the values.
+//
+// Item made by the PIM: where PIM Settings lets the PIM make ERPNext Items and the person may,
+// the Item box of a new SKU may be left empty, and the box says what will happen. The Item is
+// made by the server when the SKU is saved (services/items.py). Nothing here writes the Item.
 
 (function (root, factory) {
 	var api = factory(root);
@@ -20,12 +24,14 @@
 			},
 			refresh: function (frm) {
 				api.showVariantDimensions(frm, root.frappe);
+				api.showItemMaking(frm, root.frappe);
 			},
 			product_model: function (frm) {
 				api.showVariantDimensions(frm, root.frappe);
 			},
 			erp_item: function (frm) {
 				api.showItemSnapshot(frm, root.frappe);
+				api.showItemMaking(frm, root.frappe);
 			},
 		});
 	}
@@ -37,6 +43,9 @@
 	var UNIT_QUERY = "cetech_pim.services.attributes.unit_query";
 	var DIMENSION_METHOD = "cetech_pim.services.variants.read_variant_dimensions";
 	var VARIANT_TABLE = "variant_values";
+	var MAKING_METHOD = "cetech_pim.services.items.read_item_making";
+	var MAKING_TEXT =
+		"Leave this empty and the PIM makes the ERPNext Item when you save. Its Item code will be this item's PIM code. It goes in item group {0}, with the stock unit chosen below, or {1} if none is chosen. No price, cost or stock is written.";
 	var NO_DIMENSIONS =
 		"This product's family has no variant dimensions, so there is nothing to enter here. If this product comes in sizes, colours or similar, ask a PIM Manager to mark those attributes as variant dimensions on the family.";
 	var CHOOSE_PRODUCT = "Choose the product first to see what its items differ by.";
@@ -139,8 +148,61 @@
 		});
 	}
 
+	function format(text, values) {
+		return text.replace(/\{(\d+)\}/g, function (match, index) {
+			var value = values[Number(index)];
+			return value === undefined || value === null || value === "" ? "-" : String(value);
+		});
+	}
+
+	// True when this new SKU may be saved without an Item, because the PIM will make it.
+	function mayLeaveItemEmpty(frm, making) {
+		return Boolean(
+			making && making.enabled && making.may_make && frm.doc && frm.doc.__islocal && !frm.doc.erp_item
+		);
+	}
+
+	function itemMakingText(making) {
+		return format(translate(MAKING_TEXT), [making && making.item_group, making && making.stock_uom]);
+	}
+
+	// The box's own help, kept the first time it is replaced, so that it comes back after the save.
+	function ownHelp(frm) {
+		if (frm.__pimItemHelp === undefined) {
+			var field = frm.fields_dict && frm.fields_dict.erp_item;
+			frm.__pimItemHelp = (field && field.df && field.df.description) || "";
+		}
+		return frm.__pimItemHelp;
+	}
+
+	function applyItemMaking(frm, making) {
+		var leave = mayLeaveItemEmpty(frm, making);
+		var help = ownHelp(frm);
+		frm.toggle_reqd("erp_item", !leave);
+		frm.set_df_property("erp_item", "description", leave ? itemMakingText(making) : help);
+	}
+
+	function showItemMaking(frm, desk) {
+		// Only a new SKU can have its Item made. A saved SKU always names its Item.
+		if (!frm.doc || !frm.doc.__islocal) {
+			applyItemMaking(frm, null);
+			return;
+		}
+		desk.call({
+			method: MAKING_METHOD,
+			callback: function (response) {
+				applyItemMaking(frm, response && response.message);
+			},
+		});
+	}
+
 	return {
 		itemQuery: ITEM_QUERY,
+		makingMethod: MAKING_METHOD,
+		mayLeaveItemEmpty: mayLeaveItemEmpty,
+		itemMakingText: itemMakingText,
+		applyItemMaking: applyItemMaking,
+		showItemMaking: showItemMaking,
 		snapshotMethod: SNAPSHOT_METHOD,
 		snapshotFields: SNAPSHOT_FIELDS,
 		dimensionQuery: DIMENSION_QUERY,

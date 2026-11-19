@@ -7,6 +7,9 @@ The ERPNext Item named by `erp_item` is authoritative for item code, stock UOM,
 stock ledger, valuation, price, and accounting. This module only reads that
 Item so the PIM record can show a read-only snapshot. It must not save the
 Item or post stock or ledger documents.
+
+The one exception is `services/items.py`: when PIM Settings allows it, a new SKU
+saved without an Item gets one made for it there (D14, 18 Nov 2026).
 """
 
 import frappe
@@ -20,6 +23,11 @@ def validate_sku(doc):
 	from cetech_pim.services.variants import validate_variant_values
 
 	validate_variant_values(doc)
+	from cetech_pim.services.items import make_item_for_sku
+
+	_keep_item_made_by_pim(doc)
+	# Only when the switch is on and the SKU names no Item. It gives the PIM code first.
+	make_item_for_sku(doc)
 	item = _read_item(doc.erp_item)
 	# Copy the operational identity onto the PIM row. This does not write the Item.
 	doc.item_code = item.item_code
@@ -31,6 +39,14 @@ def validate_sku(doc):
 	from cetech_pim.services.sku_codes import assign_sku_code
 
 	assign_sku_code(doc)
+
+
+def _keep_item_made_by_pim(doc):
+	"""The mark says the PIM made the Item. It is set by `make_item_for_sku` only, never entered."""
+	if doc.is_new():
+		doc.item_made_by_pim = 0
+		return
+	doc.item_made_by_pim = frappe.db.get_value("PIM SKU", doc.name, "item_made_by_pim") or 0
 
 
 def copy_item_snapshot(doc):
@@ -124,7 +140,12 @@ def _validate_product_model(doc):
 
 def _read_item(erp_item):
 	if not erp_item:
-		frappe.throw(_("ERPNext Item is required."), frappe.ValidationError)
+		frappe.throw(
+			_(
+				"Choose the ERPNext Item for this item. If it is not offered, ask whoever looks after ERPNext Items."
+			),
+			frappe.ValidationError,
+		)
 	item = frappe.db.get_value("Item", erp_item, ["name", *ITEM_SNAPSHOT_FIELDS], as_dict=True)
 	if not item:
 		frappe.throw(_("ERPNext Item {0} does not exist.").format(erp_item), frappe.ValidationError)

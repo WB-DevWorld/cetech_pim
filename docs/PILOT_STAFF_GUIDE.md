@@ -1,6 +1,6 @@
 # CETECH PIM pilot: guide for staff
 
-For the Editor, the Reviewer and the Manager. Version 0.15.0.
+For the Editor, the Reviewer and the Manager. Version 0.16.0.
 
 ## What this is
 
@@ -60,6 +60,8 @@ Once, before the first listing can be made: in the menu on the left, under Chann
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero. On the plan a unit is written out in full, such as 4 Litre, because customers choose from it. Inside the PIM, titles keep the short form, 4 L.
 
 Nothing is sent anywhere by any of these steps.
+
+Where the Item for an item is not in ERPNext yet, a Manager can have the PIM make it, once PIM Settings has **The PIM Makes ERPNext Items** ticked under ERPNext Items. On a new SKU, leave the ERPNext Item empty, choose the stock unit if it is not the usual one, and save. The Item gets the item's PIM code as its code. It has no price, cost or stock; those are entered in ERPNext by whoever does that work. An Editor still picks an Item, or asks the Manager.
 
 An approved product or listing cannot be deleted, so who sent, reviewed and approved it is kept. To take it out of use, **Actions > Reopen**, then on a product set Lifecycle Status to Discontinued or Archived, or on a listing untick Enabled. What was never approved can still be deleted.
 
