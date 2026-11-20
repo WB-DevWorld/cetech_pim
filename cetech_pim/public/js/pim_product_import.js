@@ -283,7 +283,8 @@
 			}
 			html += changesHtml(product.changes);
 			var listed = (product.lines || []).filter(function (line) {
-				return !line.ok || line.message;
+				// A product refused as a whole says why once: its lines have nothing to add.
+				return line.message || (!line.ok && !product.message);
 			});
 			if (listed.length) {
 				html += "<ul class='small' style='padding-left:18px;margin-bottom:0'>";

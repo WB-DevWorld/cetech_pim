@@ -368,6 +368,33 @@ test("with the tick, the check and its import ask for changes and the report lis
 	assert.match(dialog.fields_dict.report.$wrapper.content, /Saved: 2 of 2 products \(0 new, 1 changed, 0 items, 0 offers\)\./);
 });
 
+test("a product refused as a whole says why once, not once for each of its lines", () => {
+	const refused = {
+		saved: false,
+		problems: [],
+		counts: { products: 1, products_in_order: 0, products_with_problems: 1, new_products: 0, items: 0, offers: 0 },
+		products: [
+			{
+				product_name: "Matt Paint",
+				ok: false,
+				message: "Reopen this record to Enrichment before changing reviewed information.",
+				lines: [
+					{ line: 2, ok: false, message: "" },
+					{ line: 3, ok: false, message: "" },
+				],
+			},
+		],
+	};
+	const html = api.reportHtml(refused);
+	assert.match(html, /Left out/);
+	assert.match(html, /Reopen this record to Enrichment/);
+	assert.doesNotMatch(html, /Line 2/);
+	assert.doesNotMatch(html, /not saved/);
+	// Without a reason for the product, its lines are still named.
+	refused.products[0].message = "";
+	assert.match(api.reportHtml(refused), /Line 2: not saved/);
+});
+
 test("a long sheet checked with the tick is imported with it", () => {
 	const desk = services({ longSheets: true });
 	const dialog = api.open(listview(), desk);
