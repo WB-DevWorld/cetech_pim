@@ -205,7 +205,7 @@ def _products(created):
 	"""The two products come in through the import from a sheet, so they are made exactly as staff's are."""
 	from cetech_pim.services import product_import
 
-	layout = product_import._layout(FAMILY)
+	layout = product_import.sheet_layout(FAMILY)
 	headings = [column["label"] for column in layout["columns"]]
 
 	def line(**cells):

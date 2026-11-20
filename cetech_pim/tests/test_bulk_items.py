@@ -181,7 +181,8 @@ class TestBulkItems(PIMTestCase):
 		self.assertIn("BI-NO-SUCH-ITEM", by_row[2]["message"])
 		self.assertIn("already has", by_row[3]["message"])
 		self.assertIn("is not one of these units", by_row[4]["message"])
-		self.assertIn("already linked to active PIM SKU", by_row[6]["message"])
+		# The item is named by its own code and its product, not by a record number.
+		self.assertRegex(by_row[6]["message"], r"is already item CT-\d{6} of the product .+\. Use that item")
 		# What failed left nothing behind: no item, no offer, and no gap in the codes.
 		self.assertEqual(frappe.db.count("PIM SKU", {"product_model": self.model.name}), 2)
 		self.assertEqual(
@@ -222,7 +223,7 @@ class TestBulkItems(PIMTestCase):
 			self.editor, create_items, self.model.name, [self._row("BI-4-CREAM", 4, self.cream)]
 		)
 		self.assertEqual(outcome["failed"], 1)
-		self.assertIn("already linked to active PIM SKU", outcome["rows"][0]["message"])
+		self.assertRegex(outcome["rows"][0]["message"], r"is already item CT-\d{6} of the product ")
 
 	def test_only_someone_who_may_add_items_can_use_it(self):
 		rows = [self._row("BI-4-CREAM", 4, self.cream)]

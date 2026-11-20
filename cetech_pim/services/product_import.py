@@ -38,8 +38,8 @@ from cetech_pim.services.sku_codes import PACK_UNITS
 # documents with their checks. 150 lines stay well inside the web server's time limit.
 MAX_LINES = 150
 SHEET_TYPES = ("csv", "xlsx")
-# What a cell of the sheet can hold. A link to another record is still entered on the form.
-SHEET_VALUE_TYPES = (*TABLE_TYPES, "Long Text", "Date", "Multi Select", "URL")
+# What a cell of the sheet can hold: every kind of value the form takes.
+SHEET_VALUE_TYPES = (*TABLE_TYPES, "Long Text", "Date", "Multi Select", "URL", "Link")
 # Several choices in one cell are separated by a semicolon: "Wood; Metal".
 CHOICE_SEPARATOR = ";"
 DATE_PATTERN = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]00:00(?::00(?:\.0+)?)?)?$")
@@ -77,7 +77,7 @@ OFFER_COLUMNS = (
 def import_template(product_family):
 	"""The empty sheet for one family: its column headings, and how to fill them."""
 	_require_import_rights()
-	layout = _layout(product_family)
+	layout = sheet_layout(product_family)
 	# The Product code column is still read from a sheet that has it, and is no longer handed out.
 	layout = dict(layout, columns=[column for column in layout["columns"] if not column.get("hidden")])
 	notes = [
@@ -109,6 +109,12 @@ def import_template(product_family):
 			)
 		elif column.get("choices"):
 			notes.append(_("{0} is one of: {1}.").format(column["label"], ", ".join(column["choices"])))
+		if column.get("data_type") == "Link":
+			notes.append(
+				_("{0} is a {1}. Write its name exactly as its own list shows it.").format(
+					column["label"], _(column["link_doctype"])
+				)
+			)
 		if column.get("data_type") == "Date":
 			notes.append(
 				_("{0} is a date, written year-month-day, such as 2026-11-19.").format(column["label"])
@@ -147,6 +153,9 @@ def _example_rows(layout):
 			return "2026-01-31"
 		if kind == "URL":
 			return "https://example.com/page"
+		if kind == "Link":
+			# A made-up name would be refused, and a real one is not this sheet's to show.
+			return ""
 		return "1"
 
 	# Where the PIM makes Items the example leaves the box empty, as staff will.
@@ -172,7 +181,7 @@ def _example_rows(layout):
 	return [first, second]
 
 
-def _layout(product_family):
+def sheet_layout(product_family):
 	if not product_family or not frappe.db.exists("PIM Product Family", product_family):
 		frappe.throw(_("Choose a product family."), frappe.ValidationError)
 	family = frappe.get_doc("PIM Product Family", product_family)
@@ -183,7 +192,7 @@ def _layout(product_family):
 		for row in frappe.get_all(
 			"PIM Attribute",
 			filters={"name": ["in", names or [""]]},
-			fields=["name", "attribute_name", "data_type", "enabled"],
+			fields=["name", "attribute_name", "data_type", "enabled", "link_doctype"],
 		)
 	}
 	columns = [{"key": key, "label": label, "kind": "product"} for key, label in PRODUCT_COLUMNS]
@@ -216,6 +225,8 @@ def _layout(product_family):
 		if attribute.data_type in ("Select", "Multi Select"):
 			column["options"] = _options(attribute.name)
 			column["choices"] = [option["label"] for option in column["options"]]
+		if attribute.data_type == "Link":
+			column["link_doctype"] = attribute.link_doctype
 		target = variant if cint(row.variant_dimension) else specification
 		target.append(column)
 		if attribute.data_type == "Measurement":
@@ -304,7 +315,7 @@ def _sheet_rows(file_url):
 
 def _run(product_family, rows, save):
 	_require_import_rights()
-	layout = _layout(product_family)
+	layout = sheet_layout(product_family)
 	lines, problems = _read_lines(rows, layout)
 	result = {
 		"saved": bool(save),
@@ -316,6 +327,8 @@ def _run(product_family, rows, save):
 	if problems:
 		return _counted(result)
 	products = _grouped(lines)
+	# Where each ERPNext Item of this sheet was first used: an Item belongs to one product.
+	layout = dict(layout, items_in_sheet={})
 	frappe.db.savepoint("pim_import_all")
 	for number, group in enumerate(products, start=1):
 		result["products"].append(_one_product(layout, group, number))
@@ -672,6 +685,11 @@ def _typed(column, value, unit=""):
 		return {"value_url": value}
 	if kind == "Date":
 		return {"value_date": _date(value, label)}
+	if kind == "Link":
+		return {
+			"value_link_doctype": column["link_doctype"],
+			"value_link_name": _linked_record(column, value),
+		}
 	if kind == "Boolean":
 		if _norm(value) in YES_WORDS:
 			return {"value_boolean": 1}
@@ -717,6 +735,33 @@ def _date(value, label):
 			_("{0}: {1} is not a date. Write it year-month-day, such as 2026-11-19.").format(label, value),
 			frappe.ValidationError,
 		)
+
+
+def _linked_record(column, value):
+	"""The record a cell names: by its own name, or by its title when exactly one has it."""
+	doctype, label = column["link_doctype"], column["label"]
+	name = frappe.db.get_value(doctype, value, "name")
+	if name:
+		return name
+	title_field = frappe.get_meta(doctype).get_title_field()
+	matches = []
+	if title_field and title_field != "name":
+		matches = frappe.get_all(doctype, filters={title_field: value}, pluck="name", limit=2)
+	if len(matches) == 1:
+		return matches[0]
+	if matches:
+		frappe.throw(
+			_("{0}: more than one {1} is called {2}. Write its code instead.").format(
+				label, _(doctype), value
+			),
+			frappe.ValidationError,
+		)
+	frappe.throw(
+		_("{0}: there is no {1} called {2}. Write its name exactly as its own list shows it.").format(
+			label, _(doctype), value
+		),
+		frappe.ValidationError,
+	)
 
 
 def _unit(value):
@@ -765,6 +810,18 @@ def _one_line(layout, product, line, skus, report):
 			sku = found
 			out["message"] = _("Item already on this product ({0}).").format(found.sku_code)
 		else:
+			first = layout.setdefault("items_in_sheet", {}).setdefault(
+				item, {"line": line["line"], "product": product.name, "product_name": product.product_name}
+			)
+			if first["product"] != product.name:
+				# Said here, in the sheet's own words. The form's message would name an item
+				# by a code that a check gives back.
+				frappe.throw(
+					_(
+						"ERPNext Item {0} is on line {1} of this sheet too, under the product {2}. An Item belongs to one product: correct one of the two lines."
+					).format(item, first["line"], first["product_name"]),
+					frappe.ValidationError,
+				)
 			sku = frappe.get_doc(
 				{
 					"doctype": "PIM SKU",

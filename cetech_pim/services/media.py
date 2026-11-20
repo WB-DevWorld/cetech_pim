@@ -964,8 +964,9 @@ def _next_asset_code(product_model, suffix):
 # A manual, a datasheet, a safety data sheet or a certificate is placed on a product the way a
 # picture is: one upload from the product's page, and the PIM makes the Media Asset and the
 # placement. The kinds offered are the media roles that take a document, so a kind a PIM
-# Manager adds is offered too. The three-record route stays for videos, web addresses and
-# for one document placed on several products.
+# Manager adds is offered too. A document the PIM already holds goes on one more product
+# without a second upload (`use_product_document`). The three-record route stays for videos
+# and web addresses.
 
 DOCUMENT_FILE_TYPES = frozenset({"pdf"})
 
@@ -1034,6 +1035,75 @@ def add_product_document(product_model, file, media_role):
 			"enabled": 1,
 		}
 	).insert()
+	return {"media_asset": asset.name, "product_media": placement.name, "media_role": media_role}
+
+
+@frappe.whitelist()
+def use_product_document(product_model, media_asset, media_role):
+	"""Place a document the PIM already holds on one more product, in a single step.
+
+	One manual often belongs to several products. Nothing is uploaded again: the same Media
+	Asset gets one more placement, under the caller's own permissions. A placement that was
+	removed from this product earlier is switched on again.
+	"""
+	kinds = {kind.name: kind for kind in document_kinds()}
+	if media_role not in kinds:
+		frappe.throw(
+			_("Choose what kind of document this is: {0}.").format(
+				", ".join(kind.role_name for kind in kinds.values())
+			),
+			frappe.ValidationError,
+		)
+	if not product_model or not frappe.db.exists("PIM Product Model", product_model):
+		frappe.throw(_("This product does not exist any more. Reload the page."), frappe.ValidationError)
+	if not frappe.has_permission("PIM Product Model", "read", doc=product_model):
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+	may_not = _("Your login may not add documents to products. Ask a PIM Manager if it should.")
+	if not frappe.has_permission("PIM Product Media", "create"):
+		frappe.throw(may_not, frappe.PermissionError)
+	asset = None
+	if media_asset:
+		asset = frappe.db.get_value(
+			"PIM Media Asset", media_asset, ["name", "asset_kind", "enabled"], as_dict=True
+		)
+	if (
+		not asset
+		or asset.asset_kind != "Document"
+		or not int(asset.enabled or 0)
+		or not frappe.has_permission("PIM Media Asset", "read", doc=asset.name)
+	):
+		frappe.throw(
+			_("Choose a document that is already in the PIM and switched on."), frappe.ValidationError
+		)
+	earlier = frappe.db.get_value(
+		"PIM Product Media",
+		{"product_model": product_model, "media_asset": asset.name, "media_role": media_role},
+		["name", "enabled"],
+		as_dict=True,
+	)
+	if earlier and int(earlier.enabled or 0):
+		frappe.throw(
+			_("This document is already on this product as its {0}.").format(kinds[media_role].role_name),
+			frappe.ValidationError,
+		)
+	if earlier:
+		placement = frappe.get_doc("PIM Product Media", earlier.name)
+		if not frappe.has_permission("PIM Product Media", "write", doc=placement):
+			frappe.throw(may_not, frappe.PermissionError)
+		placement.enabled = 1
+		placement.save()
+	else:
+		placement = frappe.get_doc(
+			{
+				"doctype": "PIM Product Media",
+				"product_model": product_model,
+				"media_asset": asset.name,
+				"media_role": media_role,
+				"enabled": 1,
+			}
+		).insert()
 	return {"media_asset": asset.name, "product_media": placement.name, "media_role": media_role}
 
 

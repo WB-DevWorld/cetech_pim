@@ -16,6 +16,7 @@ from cetech_pim.services.media import (
 	product_documents,
 	remove_product_document,
 	remove_product_picture,
+	use_product_document,
 )
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import make_attribute, make_family, make_group, make_model, make_user
@@ -195,6 +196,56 @@ class TestProductDocument(PIMTestCase):
 		placer = dict(context, creatable={"PIM Product Media"})
 		found = destination_for({"fieldname": "media", "finding_key": "media:manual"}, placer)
 		self.assertEqual(found["kind"], "new")
+
+	def test_a_document_the_pim_already_holds_goes_on_another_product_without_a_second_upload(self):
+		self._as(self.editor)
+		added = add_product_document(self.model.name, self._upload().name, "manual")
+		assets, files = frappe.db.count("PIM Media Asset"), frappe.db.count("File")
+		placed = use_product_document(self.other.name, added["media_asset"], "manual")
+		self.assertEqual(placed["media_asset"], added["media_asset"])
+		self.assertNotEqual(placed["product_media"], added["product_media"])
+		# Nothing was uploaded or copied: both products show the same file.
+		self.assertEqual((frappe.db.count("PIM Media Asset"), frappe.db.count("File")), (assets, files))
+		first = product_documents(self.model.name)["documents"]
+		second = product_documents(self.other.name)["documents"]
+		self.assertEqual([(d["kind"], d["url"]) for d in second], [(d["kind"], d["url"]) for d in first])
+		# The same document may also be another kind on the same product.
+		use_product_document(self.other.name, added["media_asset"], "installation_guide")
+		with self.assertRaises(frappe.ValidationError) as caught:
+			use_product_document(self.other.name, added["media_asset"], "manual")
+		self.assertIn("This document is already on this product as its Manual.", str(caught.exception))
+		# Taken off and used again: the earlier placement is switched back on, not doubled.
+		remove_product_document(placed["product_media"])
+		again = use_product_document(self.other.name, added["media_asset"], "manual")
+		self.assertEqual(again["product_media"], placed["product_media"])
+		self.assertEqual(frappe.db.get_value("PIM Product Media", placed["product_media"], "enabled"), 1)
+
+	def test_only_a_document_that_is_switched_on_is_taken_and_only_from_someone_who_may_add_one(self):
+		self._as(self.editor)
+		added = add_product_document(self.model.name, self._upload().name, "manual")
+		picture = add_product_picture(self.model.name, self._upload("drill.png").name)
+		for asset, role, words in (
+			(picture["media_asset"], "manual", "Choose a document that is already in the PIM"),
+			("no-such-asset", "manual", "Choose a document that is already in the PIM"),
+			("", "manual", "Choose a document that is already in the PIM"),
+			(added["media_asset"], "primary_image", "Choose what kind of document this is"),
+		):
+			with self.subTest(asset=asset, role=role):
+				with self.assertRaises(frappe.ValidationError) as caught:
+					use_product_document(self.other.name, asset, role)
+				self.assertIn(words, str(caught.exception))
+		frappe.db.set_value("PIM Media Asset", added["media_asset"], "enabled", 0)
+		with self.assertRaises(frappe.ValidationError):
+			use_product_document(self.other.name, added["media_asset"], "manual")
+		frappe.db.set_value("PIM Media Asset", added["media_asset"], "enabled", 1)
+		for user in (self.viewer, self.reviewer):
+			frappe.set_user(user.name)
+			with self.subTest(user=user.name):
+				with self.assertRaises(frappe.PermissionError) as caught:
+					use_product_document(self.other.name, added["media_asset"], "manual")
+				self.assertIn("may not add documents to products", str(caught.exception))
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count("PIM Product Media", {"product_model": self.other.name}), 0)
 
 	def test_removing_a_document_switches_its_placement_off_and_keeps_the_records(self):
 		self._as(self.editor)
