@@ -27,15 +27,26 @@ function html() {
 	return node;
 }
 
+const STATE = "cetech_pim.services.long_sheets.long_sheet_state";
+
 function services(options = {}) {
-	const log = { calls: [], dialogs: [], messages: [], downloads: [] };
+	const log = { calls: [], dialogs: [], messages: [], downloads: [], files: [], waits: [], asked: [] };
 	return {
 		log,
 		canCreate: (doctype) =>
 			(options.creatable || ["PIM Product Model", "PIM SKU", "PIM Sellable Offer"]).includes(doctype),
 		call(callOptions) {
+			// Opening the import asks whether a long sheet was started earlier. Unless a test is
+			// about that, the answer is no, and the question is kept out of the list of calls.
+			if (callOptions.method === STATE && !callOptions.args.job && !options.longSheets) {
+				log.asked.push(callOptions.args);
+				callOptions.callback({ message: { state: "none" } });
+				return;
+			}
 			log.calls.push(callOptions);
 		},
+		downloadFile: (filename, content) => log.files.push({ filename, content }),
+		later: (work, wait) => log.waits.push({ work, wait }),
 		message: (message) => log.messages.push(message),
 		alert: (message) => (log.alerts = (log.alerts || []).concat([message])),
 		confirm(message, yes) {
@@ -143,22 +154,15 @@ test("the download asks for a family, saves its products as a sheet and says how
 	assert.deepEqual(call.args, { product_family: "paint" });
 	call.callback({
 		message: {
-			filename: "pim_products_paint_2026-11-20.csv",
-			headings: ["Product name", "Colour", "Offer name"],
-			rows: [
-				['Matt "Silk" Paint', "Cream", "1 bucket"],
-				["Matt \"Silk\" Paint", "Grey, dark", ""],
-			],
+			filename: "pim_products_paint_2026-11-20.xlsx",
+			content: "UEsDBA==",
 			counts: { products: 1, items: 2, offers: 1, lines: 2 },
-			max_lines: 150,
+			max_lines: 2000,
 		},
 	});
-	assert.deepEqual(desk.log.downloads, [
-		{
-			filename: "pim_products_paint_2026-11-20.csv",
-			text: 'Product name,Colour,Offer name\r\n"Matt ""Silk"" Paint",Cream,1 bucket\r\n"Matt ""Silk"" Paint","Grey, dark",\r\n',
-		},
-	]);
+	// The server made the Excel file; the page only saves it.
+	assert.deepEqual(desk.log.files, [{ filename: "pim_products_paint_2026-11-20.xlsx", content: "UEsDBA==" }]);
+	assert.equal(desk.log.downloads.length, 0);
 	assert.equal(dialog.fields_dict.report.$wrapper.content, "<p>1 product, 2 items, 2 lines downloaded.</p>");
 });
 
@@ -167,18 +171,18 @@ test("an empty family downloads nothing, and a long sheet says how much an impor
 	const dialog = api.openExport(listview(), desk);
 	dialog.options.primary_action({ product_family: "empty" });
 	desk.log.calls[0].callback({
-		message: { filename: "x.csv", headings: ["Product name"], rows: [], counts: { products: 0, lines: 0 }, max_lines: 150 },
+		message: { filename: "x.xlsx", counts: { products: 0, lines: 0 }, max_lines: 2000 },
 	});
-	assert.equal(desk.log.downloads.length, 0);
+	assert.equal(desk.log.files.length, 0);
 	assert.match(dialog.fields_dict.report.$wrapper.content, /This family has no products yet, so there is nothing to download\./);
 	assert.equal(
-		api.exportSummary({ counts: { products: 90, items: 200, lines: 240 }, max_lines: 150 }),
-		"90 products, 200 items, 240 lines downloaded. An import takes at most 150 lines at a time. " +
+		api.exportSummary({ counts: { products: 900, items: 2000, lines: 2400 }, max_lines: 2000 }),
+		"900 products, 2000 items, 2400 lines downloaded. An import takes at most 2000 lines in one sheet. " +
 			"To bring lines back in, copy them into smaller sheets, each with the headings."
 	);
 });
 
-test("choosing a family shows how to fill the sheet and downloads its headings", () => {
+test("choosing a family shows how to fill the sheet and downloads it as an Excel file", () => {
 	const desk = services();
 	const dialog = api.open(listview(), desk);
 	assert.equal(dialog.shown, true);
@@ -188,9 +192,8 @@ test("choosing a family shows how to fill the sheet and downloads its headings",
 	assert.deepEqual(desk.log.calls[0].args, { product_family: "paint" });
 	desk.log.calls[0].callback({
 		message: {
-			filename: "pim_products_paint.csv",
+			product_family: "paint",
 			headings: ["Product name", 'Size, in "mm"', "Colour"],
-			example_filename: "pim_products_paint_example.csv",
 			example_rows: [["Example <product>", "1", "Cream"], ["", "", ""]],
 			notes: ["One line is one way of selling one item."],
 			left_out: ["Batch Date"],
@@ -202,15 +205,23 @@ test("choosing a family shows how to fill the sheet and downloads its headings",
 	assert.match(how.content, /enter on the product afterwards:<\/li>|afterwards: Batch Date/);
 	assert.match(how.content, /A filled sheet looks like this/);
 	assert.match(how.content, /<td>Example &lt;product&gt;<\/td>/);
+	// Each button asks the server for the file and saves what comes back.
 	how.handlers[".pim-import-download"]();
 	how.handlers[".pim-import-example"]();
-	assert.deepEqual(desk.log.downloads, [
-		{ filename: "pim_products_paint.csv", text: 'Product name,"Size, in ""mm""",Colour\r\n' },
-		{
-			filename: "pim_products_paint_example.csv",
-			text: 'Product name,"Size, in ""mm""",Colour\r\nExample <product>,1,Cream\r\n,,\r\n',
-		},
+	const [empty, example] = desk.log.calls.slice(1);
+	assert.equal(empty.method, "cetech_pim.services.product_import.template_file");
+	assert.deepEqual(empty.args, { product_family: "paint", example: 0 });
+	assert.deepEqual(example.args, { product_family: "paint", example: 1 });
+	empty.callback({ message: { filename: "pim_products_paint.xlsx", content: "QQ==" } });
+	example.callback({ message: { filename: "pim_products_paint_example.xlsx", content: "Qg==" } });
+	assert.deepEqual(desk.log.files, [
+		{ filename: "pim_products_paint.xlsx", content: "QQ==" },
+		{ filename: "pim_products_paint_example.xlsx", content: "Qg==" },
 	]);
+	// A refusal saves nothing.
+	how.handlers[".pim-import-download"]();
+	desk.log.calls[3].callback({});
+	assert.equal(desk.log.files.length, 2);
 });
 
 test("the made-up Item code is explained only where the example has one", () => {
@@ -323,6 +334,112 @@ test("a check needs the sheet, reports, and only then offers the import", () => 
 	assert.match(dialog.fields_dict.report.$wrapper.content, /1 product has a problem and was left out\. Nothing of it was saved\./);
 	assert.equal(dialog.secondary.hidden, true);
 	assert.equal(list.refreshes, 1);
+});
+
+const LONG = { job: "j1", saved: false, product_family: "paint", file_url: "/private/files/long.xlsx", lines: 400, done: 0, total: 0 };
+
+test("a long sheet is followed in the background until its report is there", () => {
+	const desk = services();
+	const list = listview();
+	const dialog = api.open(list, desk);
+	dialog.state.family = "paint";
+	dialog.state.sheet = "/private/files/long.xlsx";
+	dialog.options.primary_action();
+	// The server answers with where the sheet stands, not with a report.
+	desk.log.calls[0].callback({ message: Object.assign({ state: "waiting" }, LONG) });
+	const report = dialog.fields_dict.report.$wrapper;
+	assert.match(report.content, /This sheet has 400 lines, so the server works on it in the background\. It has not started yet\./);
+	assert.match(report.content, /You can close this window\./);
+	assert.equal(dialog.secondary.hidden, true);
+	assert.equal(desk.log.waits.length, 1);
+	assert.equal(desk.log.waits[0].wait, 2000);
+
+	// While it is being worked on, a second check is not started.
+	dialog.options.primary_action();
+	assert.deepEqual(desk.log.messages, ["A long sheet of yours is still being worked on. Wait until it has finished."]);
+	assert.equal(desk.log.calls.length, 1);
+
+	desk.log.waits[0].work();
+	const asked = desk.log.calls[1];
+	assert.equal(asked.method, STATE);
+	assert.deepEqual(asked.args, { job: "j1" });
+	assert.match(api.progressHtml(Object.assign({}, LONG, { state: "running" })), /It is reading the sheet/);
+	asked.callback({ message: Object.assign({}, LONG, { state: "running", done: 12, total: 85 }) });
+	assert.match(report.content, /Checking in the background: 12 of 85 products done\./);
+	assert.equal(desk.log.waits.length, 2);
+
+	desk.log.waits[1].work();
+	desk.log.calls[2].callback({ message: Object.assign({}, LONG, { state: "done", result: CHECKED }) });
+	assert.match(report.content, /Ready to import: 1 of 2 products/);
+	assert.equal(desk.log.waits.length, 2);
+	assert.equal(dialog.secondary.label, "Import 1 product");
+	assert.equal(dialog.secondary.hidden, false);
+
+	// The import is of the sheet that was checked, and is followed the same way.
+	dialog.state.sheet = "";
+	dialog.secondary.action();
+	const run = desk.log.calls[3];
+	assert.equal(run.method, "cetech_pim.services.product_import.import_sheet");
+	assert.deepEqual(run.args, { product_family: "paint", file_url: "/private/files/long.xlsx" });
+	run.callback({ message: Object.assign({}, LONG, { job: "j2", saved: true, state: "running", done: 1, total: 1 }) });
+	assert.match(report.content, /Importing in the background: 1 of 1 product done\./);
+	desk.log.waits[2].work();
+	desk.log.calls[4].callback({
+		message: Object.assign({}, LONG, { job: "j2", saved: true, state: "done", result: Object.assign({}, CHECKED, { saved: true }) }),
+	});
+	assert.match(report.content, /Saved: 1 of 2 products/);
+	assert.equal(list.refreshes, 1);
+});
+
+test("a long sheet that stopped says so, and a closed window stops asking", () => {
+	const desk = services();
+	const dialog = api.open(listview(), desk);
+	dialog.state.family = "paint";
+	dialog.state.sheet = "/private/files/long.xlsx";
+	dialog.options.primary_action();
+	desk.log.calls[0].callback({ message: Object.assign({ state: "running" }, LONG, { done: 3, total: 9 }) });
+	desk.log.waits[0].work();
+	desk.log.calls[1].callback({ message: Object.assign({}, LONG, { state: "failed", message: "The check stopped before the end. <Nothing> was saved." }) });
+	const report = dialog.fields_dict.report.$wrapper;
+	assert.match(report.content, /text-danger'>The check stopped before the end\. &lt;Nothing&gt; was saved\./);
+	assert.equal(desk.log.waits.length, 1);
+	// After that a new check can be started.
+	dialog.options.primary_action();
+	assert.equal(desk.log.calls.length, 3);
+
+	desk.log.calls[2].callback({ message: Object.assign({ state: "running" }, LONG, { done: 1, total: 9 }) });
+	dialog.display = false;
+	desk.log.waits[1].work();
+	assert.equal(desk.log.calls.length, 3);
+});
+
+test("opening the import shows a long sheet started earlier", () => {
+	const desk = services({ longSheets: true });
+	const dialog = api.open(listview(), desk);
+	const first = desk.log.calls[0];
+	assert.equal(first.method, STATE);
+	assert.deepEqual(first.args, {});
+	// Finished while the window was closed: its report, and the import of that same sheet.
+	first.callback({ message: Object.assign({}, LONG, { state: "done", result: CHECKED }) });
+	const report = dialog.fields_dict.report.$wrapper;
+	assert.match(report.content, /This is the report of the long sheet you started earlier\./);
+	assert.match(report.content, /Ready to import: 1 of 2 products/);
+	dialog.secondary.action();
+	assert.deepEqual(desk.log.calls[1].args, { product_family: "paint", file_url: "/private/files/long.xlsx" });
+
+	// Still being worked on: it is followed.
+	const other = services({ longSheets: true });
+	const again = api.open(listview(), other);
+	other.log.calls[0].callback({ message: Object.assign({}, LONG, { state: "running", done: 40, total: 85 }) });
+	assert.match(again.fields_dict.report.$wrapper.content, /Checking in the background: 40 of 85 products done\./);
+	assert.equal(other.log.waits.length, 1);
+
+	// Nothing started earlier: nothing is shown.
+	const none = services({ longSheets: true });
+	const plain = api.open(listview(), none);
+	none.log.calls[0].callback({ message: { state: "none" } });
+	assert.equal(plain.fields_dict.report.$wrapper.content, "");
+	assert.equal(none.log.waits.length, 0);
 });
 
 test("numbers read with the right form of the word", () => {

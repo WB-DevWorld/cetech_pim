@@ -19,6 +19,11 @@
 	root.pimProductImport = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var TEMPLATE_METHOD = "cetech_pim.services.product_import.import_template";
+	var TEMPLATE_FILE_METHOD = "cetech_pim.services.product_import.template_file";
+	var STATE_METHOD = "cetech_pim.services.long_sheets.long_sheet_state";
+	// How often the page asks how far a long sheet is.
+	var FOLLOW_EVERY = 2000;
+	var EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 	var CHECK_METHOD = "cetech_pim.services.product_import.check_sheet";
 	var IMPORT_METHOD = "cetech_pim.services.product_import.import_sheet";
 	var MENU_LABEL = "Import products from a sheet";
@@ -72,16 +77,26 @@
 				link.click();
 				scope.document.body.removeChild(link);
 			},
+			// An Excel file from the server: its bytes arrive as base64 text.
+			downloadFile: function (filename, content) {
+				var binary = scope.atob(content);
+				var bytes = new Uint8Array(binary.length);
+				for (var index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+				var address = scope.URL.createObjectURL(new Blob([bytes], { type: EXCEL_TYPE }));
+				var link = scope.document.createElement("a");
+				link.href = address;
+				link.download = filename;
+				scope.document.body.appendChild(link);
+				link.click();
+				scope.document.body.removeChild(link);
+				scope.setTimeout(function () {
+					scope.URL.revokeObjectURL(address);
+				}, 1000);
+			},
+			later: function (work, wait) {
+				return scope.setTimeout(work, wait);
+			},
 		};
-	}
-
-	function csvLine(cells) {
-		return (cells || [])
-			.map(function (cell) {
-				var text = String(cell === undefined || cell === null ? "" : cell);
-				return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
-			})
-			.join(",");
 	}
 
 	// How a filled sheet looks: the family's own headings with two made-up lines.
@@ -224,6 +239,48 @@
 		return html;
 	}
 
+	// ---- A long sheet, worked on in the background -----------------------------------------
+
+	function isWorking(state) {
+		return !!state && (state.state === "waiting" || state.state === "running");
+	}
+
+	function progressHtml(state) {
+		var text;
+		if (state.state === "waiting") {
+			text = translate(
+				"This sheet has {0} lines, so the server works on it in the background. It has not started yet."
+			).replace("{0}", state.lines || 0);
+		} else if (!state.total) {
+			text = translate(
+				"This sheet has {0} lines, so the server works on it in the background. It is reading the sheet."
+			).replace("{0}", state.lines || 0);
+		} else {
+			text =
+				(state.saved ? translate("Importing in the background") : translate("Checking in the background")) +
+				": " +
+				(state.done || 0) +
+				" " +
+				translate("of") +
+				" " +
+				counted(state.total, "product", "products") +
+				" " +
+				translate("done") +
+				".";
+		}
+		return (
+			"<p><b>" +
+			escapeHtml(text) +
+			"</b></p><p class='small text-muted'>" +
+			escapeHtml(
+				translate(
+					"You can close this window. The work goes on, and its report is shown here the next time you open the import."
+				)
+			) +
+			"</p>"
+		);
+	}
+
 	function canImport(services) {
 		return NEEDED.every(function (doctype) {
 			return services.canCreate(doctype);
@@ -232,6 +289,7 @@
 
 	function open(listview, services) {
 		var template = null;
+		var working = false;
 		var dialog = services.dialog({
 			title: translate(MENU_LABEL),
 			size: "large",
@@ -304,49 +362,111 @@
 					var wrapper = dialog.fields_dict.how.$wrapper;
 					if (wrapper && typeof wrapper.find === "function") {
 						wrapper.find(".pim-import-download").on("click", function () {
-							services.download(template.filename, csvLine(template.headings) + "\r\n");
+							saveSheet(template.product_family, 0);
 						});
 						wrapper.find(".pim-import-example").on("click", function () {
-							var lines = [template.headings].concat(template.example_rows || []).map(csvLine);
-							services.download(template.example_filename, lines.join("\r\n") + "\r\n");
+							saveSheet(template.product_family, 1);
 						});
 					}
 				},
 			});
 		}
 
-		function run(method) {
-			var values = dialog.get_values();
-			if (!values) return;
-			if (!values.sheet) {
-				services.message(translate("Upload the filled sheet first."));
+		// The sheet for a family is an Excel file made by the server, every cell as text.
+		function saveSheet(family, example) {
+			services.call({
+				method: TEMPLATE_FILE_METHOD,
+				args: { product_family: family, example: example },
+				callback: function (response) {
+					var file = response && response.message;
+					if (file && file.content) services.downloadFile(file.filename, file.content);
+				},
+			});
+		}
+
+		// `source` is the sheet a long check was made of; without it the dialog's own sheet is used.
+		function run(method, source) {
+			if (working) {
+				services.message(
+					translate("A long sheet of yours is still being worked on. Wait until it has finished.")
+				);
 				return;
+			}
+			var sheet = source;
+			if (!sheet) {
+				var values = dialog.get_values();
+				if (!values) return;
+				if (!values.sheet) {
+					services.message(translate("Upload the filled sheet first."));
+					return;
+				}
+				sheet = { product_family: values.product_family, file_url: values.sheet };
 			}
 			services.call({
 				method: method,
-				args: { product_family: values.product_family, file_url: values.sheet },
+				args: { product_family: sheet.product_family, file_url: sheet.file_url },
 				freeze: true,
 				freeze_message: method === IMPORT_METHOD ? translate("Importing") : translate("Checking"),
 				callback: function (response) {
 					var result = response && response.message;
 					if (!result) return;
-					setHtml("report", reportHtml(result));
-					var ready = !result.saved && (result.counts || {}).products_in_order > 0;
-					if (ready && typeof dialog.set_secondary_action === "function") {
-						dialog.set_secondary_action(function () {
-							run(IMPORT_METHOD);
-						});
-						var count = result.counts.products_in_order;
-						dialog.set_secondary_action_label(
-							translate("Import") + " " + count + " " + translate(count === 1 ? "product" : "products")
-						);
-						if (dialog.get_secondary_btn) dialog.get_secondary_btn().removeClass("hide");
-					} else {
-						clearSecondary();
-					}
-					if (result.saved && listview && typeof listview.refresh === "function") listview.refresh();
+					// A long sheet answers with where it stands, not with its report.
+					if (result.job) follow(result, "");
+					else show(result, sheet, "");
 				},
 			});
+		}
+
+		function show(result, sheet, note) {
+			setHtml("report", (note ? "<p class='text-muted'>" + escapeHtml(note) + "</p>" : "") + reportHtml(result));
+			var ready = !result.saved && (result.counts || {}).products_in_order > 0;
+			if (ready && typeof dialog.set_secondary_action === "function") {
+				dialog.set_secondary_action(function () {
+					run(IMPORT_METHOD, sheet);
+				});
+				var count = result.counts.products_in_order;
+				dialog.set_secondary_action_label(
+					translate("Import") + " " + count + " " + translate(count === 1 ? "product" : "products")
+				);
+				if (dialog.get_secondary_btn) dialog.get_secondary_btn().removeClass("hide");
+			} else {
+				clearSecondary();
+			}
+			if (result.saved && listview && typeof listview.refresh === "function") listview.refresh();
+		}
+
+		// Show where a long sheet stands and ask again in a moment, until it is finished.
+		function follow(state, note) {
+			if (!state || !state.job) {
+				working = false;
+				return;
+			}
+			if (isWorking(state)) {
+				working = true;
+				clearSecondary();
+				setHtml("report", progressHtml(state));
+				services.later(function () {
+					// A closed window stops asking. The work itself goes on.
+					if (dialog.display === false) return;
+					services.call({
+						method: STATE_METHOD,
+						args: { job: state.job },
+						callback: function (response) {
+							follow(response && response.message, note);
+						},
+					});
+				}, FOLLOW_EVERY);
+				return;
+			}
+			working = false;
+			if (state.state === "failed") {
+				clearSecondary();
+				setHtml("report", "<p class='text-danger'>" + escapeHtml(state.message) + "</p>");
+				return;
+			}
+			if (state.result) {
+				show(state.result, { product_family: state.product_family, file_url: state.file_url }, note);
+			}
 		}
 
 		function clearSecondary() {
@@ -354,6 +474,14 @@
 		}
 
 		dialog.show();
+		// A long sheet started earlier: still being worked on, or finished while the window was closed.
+		services.call({
+			method: STATE_METHOD,
+			args: {},
+			callback: function (response) {
+				follow(response && response.message, translate("This is the report of the long sheet you started earlier."));
+			},
+		});
 		return dialog;
 	}
 
@@ -377,7 +505,7 @@
 			text +=
 				" " +
 				translate(
-					"An import takes at most {0} lines at a time. To bring lines back in, copy them into smaller sheets, each with the headings."
+					"An import takes at most {0} lines in one sheet. To bring lines back in, copy them into smaller sheets, each with the headings."
 				).replace("{0}", result.max_lines);
 		}
 		return text;
@@ -410,10 +538,7 @@
 					callback: function (response) {
 						var result = response && response.message;
 						if (!result) return;
-						if ((result.rows || []).length) {
-							var lines = [result.headings].concat(result.rows).map(csvLine);
-							services.download(result.filename, lines.join("\r\n") + "\r\n");
-						}
+						if (result.content) services.downloadFile(result.filename, result.content);
 						var field = dialog.fields_dict && dialog.fields_dict.report;
 						if (field && field.$wrapper && typeof field.$wrapper.html === "function") {
 							field.$wrapper.html("<p>" + escapeHtml(exportSummary(result)) + "</p>");
@@ -569,6 +694,9 @@
 
 	return {
 		templateMethod: TEMPLATE_METHOD,
+		templateFileMethod: TEMPLATE_FILE_METHOD,
+		stateMethod: STATE_METHOD,
+		progressHtml: progressHtml,
 		checkMethod: CHECK_METHOD,
 		importMethod: IMPORT_METHOD,
 		menuLabel: MENU_LABEL,
@@ -583,7 +711,6 @@
 		exampleTableHtml: exampleTableHtml,
 		examplesHtml: examplesHtml,
 		openExamples: openExamples,
-		csvLine: csvLine,
 		notesHtml: notesHtml,
 		summaryText: summaryText,
 		counted: counted,

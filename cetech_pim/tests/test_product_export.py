@@ -7,11 +7,13 @@ What is downloaded can be read as it is and brought back in: a check of the down
 sheet finds every product, item and pack already there and adds nothing.
 """
 
+import base64
+
 import frappe
 from frappe.utils import today
 
-from cetech_pim.services import product_import
-from cetech_pim.services.product_export import export_sheet
+from cetech_pim.services import product_import, sheet_files
+from cetech_pim.services.product_export import export_sheet, family_sheet
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	ensure_measured_uom,
@@ -135,9 +137,9 @@ class TestProductExport(PIMTestCase):
 
 	def test_the_sheet_reads_as_the_import_would_be_written(self):
 		self._bring_in()
-		sheet = self._as(self.reviewer, export_sheet, self.family.name)
+		sheet = self._as(self.reviewer, family_sheet, self.family.name)
 		self.assertEqual(sheet["headings"], HEADINGS)
-		self.assertEqual(sheet["filename"], f"pim_products_px_paint_{today()}.csv")
+		self.assertEqual(sheet["filename"], f"pim_products_px_paint_{today()}.xlsx")
 		self.assertEqual(sheet["counts"], {"products": 2, "items": 2, "offers": 2, "lines": 4})
 		bucket = {"ERPNext Item": "PX-4-CREAM", "Volume": "4", "Volume unit": self.litre, "Colour": "Cream"}
 		self.assertEqual(
@@ -188,9 +190,41 @@ class TestProductExport(PIMTestCase):
 			],
 		)
 
-	def test_the_downloaded_sheet_goes_back_in_and_adds_nothing(self):
+	def test_the_download_is_an_excel_file_that_goes_back_in_and_adds_nothing(self):
 		self._bring_in()
+		lines = self._as(self.editor, family_sheet, self.family.name)
 		sheet = self._as(self.editor, export_sheet, self.family.name)
+		self.assertEqual(sheet["filename"], f"pim_products_px_paint_{today()}.xlsx")
+		self.assertEqual(sheet["counts"], lines["counts"])
+		# The page gets the file and the numbers, not the lines a second time.
+		self.assertNotIn("rows", sheet)
+		content = base64.b64decode(sheet["content"])
+		read = [[cell or "" for cell in row] for row in sheet_files.rows_of(content)]
+		self.assertEqual(read, [lines["headings"], *lines["rows"]])
+		# 12.5 and 2026-03-09 are text in the file, so Excel shows them as the PIM holds them.
+		self.assertIn("12.5", read[1])
+		self.assertIn("2026-03-09", read[1])
+
+		file_doc = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": sheet["filename"],
+				"content": content,
+				"is_private": 1,
+				"decode": False,
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("File", file_doc.name, "owner", self.editor.name, update_modified=False)
+		checked = self._as(self.editor, product_import.check_sheet, self.family.name, file_doc.file_url)
+		self.assertTrue(checked["ok"], checked)
+		counts = checked["counts"]
+		self.assertEqual(
+			(counts["products"], counts["new_products"], counts["items"], counts["offers"]), (2, 0, 0, 0)
+		)
+
+	def test_the_downloaded_lines_go_back_in_and_add_nothing(self):
+		self._bring_in()
+		sheet = self._as(self.editor, family_sheet, self.family.name)
 		checked = self._as(
 			self.editor,
 			product_import._run,
@@ -217,15 +251,19 @@ class TestProductExport(PIMTestCase):
 		frappe.db.set_value("PIM SKU", grey, "enabled", 0)
 		primer = frappe.db.get_value("PIM Product Model", {"product_name": "Export Primer"}, "name")
 		frappe.db.set_value("PIM Product Model", primer, "enabled", 0)
-		sheet = self._as(self.reviewer, export_sheet, self.family.name)
+		sheet = self._as(self.reviewer, family_sheet, self.family.name)
 		self.assertEqual(sheet["counts"], {"products": 1, "items": 1, "offers": 1, "lines": 1})
 		self.assertEqual(sheet["rows"][0][HEADINGS.index("Offer name")], "1 bucket")
 
 		empty = make_family("px_empty", "Export empty", [{"attribute": "px_finish"}])
-		nothing = self._as(self.reviewer, export_sheet, empty.name)
+		nothing = self._as(self.reviewer, family_sheet, empty.name)
 		self.assertEqual(nothing["rows"], [])
 		self.assertEqual(nothing["counts"]["products"], 0)
 		self.assertIn("Finish", nothing["headings"])
+		# Nothing to download: no file is made.
+		no_file = self._as(self.reviewer, export_sheet, empty.name)
+		self.assertNotIn("content", no_file)
+		self.assertEqual(no_file["counts"]["products"], 0)
 
 	def test_only_someone_who_may_read_products_gets_the_sheet(self):
 		self._bring_in()
