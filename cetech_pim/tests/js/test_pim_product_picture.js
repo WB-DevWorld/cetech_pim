@@ -85,7 +85,7 @@ test("an editor on a saved product with no main picture gets both buttons", asyn
 	assert.deepEqual(
 		frm.buttons.map((b) => [b.label, b.group]),
 		[
-			["Add another picture", "Pictures"],
+			["Add more pictures", "Pictures"],
 			["Add main picture", "Pictures"],
 		]
 	);
@@ -100,7 +100,7 @@ test("a product that already has a main picture is offered another picture or a 
 	const desk = services({ mainPictures: 1 });
 	api.mount(frm, desk);
 	await tick();
-	assert.deepEqual(frm.buttons.map((b) => b.label), ["Add another picture", "Replace main picture"]);
+	assert.deepEqual(frm.buttons.map((b) => b.label), ["Add more pictures", "Replace main picture"]);
 
 	frm.buttons[1].handler();
 	desk.log.uploads[0].on_success({ name: "new123" });
@@ -108,6 +108,7 @@ test("a product that already has a main picture is offered another picture or a 
 	assert.equal(call.method, "cetech_pim.services.media.replace_main_picture");
 	assert.deepEqual(call.args, { product_model: "drill", file: "new123" });
 	call.callback({ message: { product_media: "PIM-PMED-00002", replaced: ["PIM-PMED-00001"] } });
+	call.always();
 	assert.deepEqual(desk.log.alerts, ["Main picture replaced"]);
 	assert.equal(frm.reloads, 1);
 });
@@ -217,19 +218,49 @@ test("adding a picture uploads to this product, then asks the PIM to place it, t
 	assert.deepEqual(call.args, { product_model: "drill", file: "abc123", media_role: "primary_image" });
 	assert.equal(frm.reloads, 0);
 
+	// The main picture is one file.
+	assert.equal(desk.log.uploads[0].allow_multiple, false);
 	call.callback({ message: { media_asset: "drill_main", product_media: "PIM-PMED-00001" } });
+	assert.equal(frm.reloads, 0);
+	call.always();
 	assert.deepEqual(desk.log.alerts, ["Picture added"]);
 	assert.equal(frm.reloads, 1);
 });
 
-test("another picture uses the alternate role", async () => {
+test("more pictures use the alternate role and can be chosen several at a time", async () => {
 	const frm = form({ name: "drill" });
 	const desk = services({ mainPictures: 1 });
 	api.mount(frm, desk);
 	await tick();
 	frm.buttons[0].handler();
-	desk.log.uploads[0].on_success({ name: "def456" });
-	assert.equal(desk.log.calls[0].args.media_role, "alternate_image");
+	const upload = desk.log.uploads[0];
+	assert.equal(upload.allow_multiple, true);
+	// Three files arrive one after the other; the second is refused by the server.
+	upload.on_success({ name: "one" });
+	upload.on_success({ name: "two" });
+	upload.on_success({ name: "three" });
+	assert.deepEqual(
+		desk.log.calls.map((call) => [call.args.file, call.args.media_role]),
+		[
+			["one", "alternate_image"],
+			["two", "alternate_image"],
+			["three", "alternate_image"],
+		]
+	);
+	desk.log.calls[0].callback({ message: { product_media: "PIM-PMED-00002" } });
+	desk.log.calls[0].always();
+	desk.log.calls[1].always();
+	// Nothing is said, and the page is not reloaded, while one is still on its way.
+	assert.deepEqual(desk.log.alerts, []);
+	assert.equal(frm.reloads, 0);
+	desk.log.calls[2].callback({ message: { product_media: "PIM-PMED-00003" } });
+	desk.log.calls[2].always();
+	assert.deepEqual(desk.log.alerts, ["2 pictures added"]);
+	assert.equal(frm.reloads, 1);
+
+	// The main picture is replaced by one file.
+	frm.buttons[1].handler();
+	assert.equal(desk.log.uploads[1].allow_multiple, false);
 });
 
 test("unsaved changes are saved first: nothing is uploaded", () => {
@@ -248,6 +279,7 @@ test("a refused placement or an empty upload answer does not claim success", () 
 	assert.equal(desk.log.calls.length, 0);
 	desk.log.uploads[0].on_success({ name: "abc123" });
 	desk.log.calls[0].callback({});
+	desk.log.calls[0].always();
 	assert.deepEqual(desk.log.alerts, []);
 	assert.equal(frm.reloads, 0);
 });

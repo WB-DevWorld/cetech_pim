@@ -59,7 +59,7 @@ async function add(page, label, tag) {
 	await add(s.page, "Add main picture", "main");
 	await w.go(s.page, `/desk/pim-product-model/${MODEL}`);
 	await s.page.waitForTimeout(1200);
-	await add(s.page, "Add another picture", "another");
+	await add(s.page, "Add more pictures", "another");
 	await w.go(s.page, `/desk/pim-product-model/${MODEL}`);
 	await s.page.waitForTimeout(1200);
 	const menu = await pictureMenu(s.page);

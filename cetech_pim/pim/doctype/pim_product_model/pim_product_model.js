@@ -31,7 +31,7 @@
 	var MAIN = "primary_image";
 	var OTHER = "alternate_image";
 	var MAIN_LABEL = "Add main picture";
-	var OTHER_LABEL = "Add another picture";
+	var OTHER_LABEL = "Add more pictures";
 	var REPLACE_LABEL = "Replace main picture";
 	var REPLACE_METHOD = "cetech_pim.services.media.replace_main_picture";
 	var REMOVE_METHOD = "cetech_pim.services.media.remove_product_picture";
@@ -499,23 +499,35 @@
 	}
 
 	function addPicture(frm, services, role) {
-		uploadPicture(frm, services, ADD_METHOD, { media_role: role }, "Picture added");
+		// The main picture is one file. Other pictures can be chosen several at a time.
+		uploadPicture(frm, services, ADD_METHOD, { media_role: role }, "Picture added", role === OTHER);
 	}
 
 	function replaceMainPicture(frm, services) {
-		uploadPicture(frm, services, REPLACE_METHOD, {}, "Main picture replaced");
+		uploadPicture(frm, services, REPLACE_METHOD, {}, "Main picture replaced", false);
 	}
 
-	function uploadPicture(frm, services, method, extra, done) {
+	function uploadPicture(frm, services, method, extra, done, several) {
 		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
 			services.message(translate("Save the product first, then add the picture."));
 			return;
 		}
 		var product = frm.doc.name;
+		// Each file is placed as it arrives. The page says how many were added, and reloads,
+		// once none is still on its way.
+		var waiting = 0;
+		var added = 0;
+		function settled() {
+			waiting -= 1;
+			if (waiting > 0 || !added) return;
+			services.alert(added === 1 ? translate(done) : added + " " + translate("pictures added"));
+			added = 0;
+			if (typeof frm.reload_doc === "function") frm.reload_doc();
+		}
 		services.upload({
 			doctype: frm.doctype,
 			docname: product,
-			allow_multiple: false,
+			allow_multiple: !!several,
 			restrictions: { allowed_file_types: ["image/*"] },
 			on_success: function (file) {
 				if (!file || !file.name) return;
@@ -523,15 +535,16 @@
 				Object.keys(extra || {}).forEach(function (key) {
 					args[key] = extra[key];
 				});
+				waiting += 1;
 				services.call({
 					method: method,
 					args: args,
 					freeze: true,
 					callback: function (response) {
-						if (!response || !response.message) return;
-						services.alert(translate(done));
-						if (typeof frm.reload_doc === "function") frm.reload_doc();
+						if (response && response.message) added += 1;
 					},
+					// Runs after the answer, also when the picture was refused.
+					always: settled,
 				});
 			},
 		});

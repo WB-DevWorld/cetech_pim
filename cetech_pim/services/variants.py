@@ -250,20 +250,25 @@ def _reject_repeated_combination(doc):
 	other = frappe.db.get_value(
 		"PIM SKU",
 		{"variant_key": doc.variant_key, "name": ["!=", doc.name or ""]},
-		["name", "item_code"],
+		["name", "sku_code", "item_code"],
 		as_dict=True,
 	)
 	if not other:
 		return
 	frappe.throw(
-		repeated_combination_message(other.name, other.item_code, doc.variant_label), frappe.ValidationError
+		repeated_combination_message(other.sku_code or other.name, other.item_code, doc.variant_label),
+		frappe.ValidationError,
 	)
 
 
-def repeated_combination_message(other_name, other_item, label):
+def repeated_combination_message(other_code, other_item, label):
+	"""The other item is named as staff see it: by its PIM code, and its ERPNext Item where that differs."""
+	other = _("Item {0}").format(other_code)
+	if other_item and other_item != other_code:
+		other = _("Item {0} (ERPNext Item {1})").format(other_code, other_item)
 	return _(
-		"{0} ({1}) of this product already has {2}. Two items of one product cannot have the same variant values. Change a value here, or ask a PIM Manager to add what tells the two apart, such as the maker's model number, as another variant dimension."
-	).format(other_name, other_item or _("no item code"), label or _("these values"))
+		"{0} of this product already has {1}. Two items of one product cannot have the same variant values. Change a value here, or ask a PIM Manager to add what tells the two apart, such as the maker's model number, as another variant dimension."
+	).format(other, label or _("these values"))
 
 
 def _canonical(row, data_type):

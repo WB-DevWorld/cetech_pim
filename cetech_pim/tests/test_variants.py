@@ -125,8 +125,9 @@ class TestVariants(PIMTestCase):
 		with self.assertRaises(frappe.ValidationError) as caught:
 			self._paint_sku("VAR-DUP-2", 4.0, self.cream)
 		message = str(caught.exception)
-		self.assertIn(first.name, message)
-		self.assertIn("VAR-DUP-1", message)
+		# The other item is named by its PIM code and its ERPNext Item, not by a record number.
+		self.assertTrue(message.startswith(f"Item {first.sku_code} (ERPNext Item VAR-DUP-1) of this product"))
+		self.assertNotIn(first.name, message)
 		self.assertIn("4 L / Cream", message)
 		self.assertIn("cannot have the same variant values", message)
 		self.assertIn("another variant dimension", message)
