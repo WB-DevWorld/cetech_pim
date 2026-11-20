@@ -32,11 +32,14 @@
 	var OTHER = "alternate_image";
 	var MAIN_LABEL = "Add main picture";
 	var OTHER_LABEL = "Add more pictures";
+	var KIND_LABEL = "Add pictures of another kind";
 	var REPLACE_LABEL = "Replace main picture";
 	var REPLACE_METHOD = "cetech_pim.services.media.replace_main_picture";
 	var REMOVE_METHOD = "cetech_pim.services.media.remove_product_picture";
 	var PICTURES_METHOD = "cetech_pim.services.media.product_pictures";
-	var DOCUMENTS_GROUP = "Documents";
+	var DOCUMENTS_GROUP = "Documents and videos";
+	var VIDEO_LABEL = "Add a video";
+	var ADD_VIDEO_METHOD = "cetech_pim.services.media.add_product_video";
 	var DOCUMENT_LABEL = "Add a document";
 	var DOCUMENTS_METHOD = "cetech_pim.services.media.product_documents";
 	var ADD_DOCUMENT_METHOD = "cetech_pim.services.media.add_product_document";
@@ -500,7 +503,43 @@
 
 	function addPicture(frm, services, role) {
 		// The main picture is one file. Other pictures can be chosen several at a time.
-		uploadPicture(frm, services, ADD_METHOD, { media_role: role }, "Picture added", role === OTHER);
+		uploadPicture(frm, services, ADD_METHOD, { media_role: role }, "Picture added", role !== MAIN);
+	}
+
+	// The packaging, the product in use, a drawing with measurements: ask which, then take the files.
+	function addPictureOfKind(frm, services, kinds) {
+		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
+			services.message(translate("Save the product first, then add the picture."));
+			return;
+		}
+		var dialog = services.dialog({
+			title: translate(KIND_LABEL),
+			fields: [
+				{
+					fieldtype: "Select",
+					fieldname: "media_role",
+					label: translate("What the pictures show"),
+					reqd: 1,
+					// An empty first line, so that no kind is taken without being chosen.
+					options: [{ label: "", value: "" }].concat(
+						(kinds || []).map(function (kind) {
+							return { label: kind.name, value: kind.media_role };
+						})
+					),
+					description: translate(
+						"Choose the kind, then choose the files. Several files can be chosen at once; all of them get this kind."
+					),
+				},
+			],
+			primary_action_label: translate("Choose the files"),
+			primary_action: function (values) {
+				var role = values && values.media_role;
+				if (!role) return;
+				dialog.hide();
+				addPicture(frm, services, role);
+			},
+		});
+		dialog.show();
 	}
 
 	function replaceMainPicture(frm, services) {
@@ -566,7 +605,8 @@
 	function picturesHtml(pictures, canChange) {
 		var html = '<div class="pim-pictures" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">';
 		(pictures || []).forEach(function (picture) {
-			var caption = picture.is_main ? translate("Main picture") : translate("Picture");
+			// A picture of another kind says what it shows: its kind is a name the PIM holds.
+			var caption = picture.is_main ? translate("Main picture") : picture.kind || translate("Picture");
 			html +=
 				'<div class="pim-picture" style="text-align:center">' +
 				'<a href="' +
@@ -626,8 +666,18 @@
 			args: { product_model: product },
 			callback: function (response) {
 				var info = response && response.message;
-				if (!info || !info.pictures || !info.pictures.length) return;
-				if (!frm.doc || frm.doc.name !== product) return;
+				if (!info || !frm.doc || frm.doc.name !== product) return;
+				var kinds = info.kinds || [];
+				if (canShow(frm, services) && kinds.length) {
+					frm.add_custom_button(
+						translate(KIND_LABEL),
+						function () {
+							addPictureOfKind(frm, services, kinds);
+						},
+						translate(GROUP)
+					);
+				}
+				if (!info.pictures || !info.pictures.length) return;
 				var body = services.section(
 					frm,
 					picturesHtml(info.pictures, !!info.can_change),
@@ -648,7 +698,7 @@
 		});
 	}
 
-	// ---- Documents: a manual, a datasheet, a certificate ----------------------------------
+	// ---- Documents: a manual, a datasheet, a certificate. And videos, by their address -----
 
 	function documentsHtml(documents, canChange) {
 		var html = '<ul class="pim-documents list-unstyled" style="margin:0">';
@@ -665,6 +715,8 @@
 				html +=
 					' <a href="#" class="small text-muted pim-document-remove" data-placement="' +
 					escapeHtml(document.product_media) +
+					'" data-video="' +
+					(document.is_video ? "1" : "0") +
 					'">' +
 					escapeHtml(translate("Remove")) +
 					"</a>";
@@ -674,19 +726,62 @@
 		return html + "</ul>";
 	}
 
-	function removeDocument(frm, services, placement) {
-		services.confirm(translate("Remove this document from this product? The file itself is kept."), function () {
+	function removeDocument(frm, services, placement, isVideo) {
+		var question = isVideo
+			? translate("Remove this video from this product? The video itself stays where it is.")
+			: translate("Remove this document from this product? The file itself is kept.");
+		services.confirm(question, function () {
 			services.call({
 				method: REMOVE_DOCUMENT_METHOD,
 				args: { product_media: placement },
 				freeze: true,
 				callback: function (response) {
 					if (!response || !response.message) return;
-					services.alert(translate("Document removed"));
+					services.alert(isVideo ? translate("Video removed") : translate("Document removed"));
 					if (typeof frm.reload_doc === "function") frm.reload_doc();
 				},
 			});
 		});
+	}
+
+	// A video is not uploaded. Its web address is given, and the PIM keeps the address.
+	function addVideo(frm, services) {
+		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
+			services.message(translate("Save the product first, then add the video."));
+			return;
+		}
+		var product = frm.doc.name;
+		var dialog = services.dialog({
+			title: translate(VIDEO_LABEL),
+			fields: [
+				{
+					fieldtype: "Data",
+					fieldname: "web_address",
+					label: translate("Web address of the video"),
+					reqd: 1,
+					description: translate(
+						"Open the video in your browser and copy its address from the address bar. It starts with https://. The PIM keeps the address; the video stays where it is."
+					),
+				},
+			],
+			primary_action_label: translate("Add to this product"),
+			primary_action: function (values) {
+				var address = values && values.web_address;
+				if (!address) return;
+				services.call({
+					method: ADD_VIDEO_METHOD,
+					args: { product_model: product, web_address: address },
+					freeze: true,
+					callback: function (response) {
+						if (!response || !response.message) return;
+						dialog.hide();
+						services.alert(translate("Video added"));
+						if (typeof frm.reload_doc === "function") frm.reload_doc();
+					},
+				});
+			},
+		});
+		dialog.show();
 	}
 
 	// Ask what kind of document it is, then take the PDF and place it.
@@ -798,7 +893,7 @@
 		dialog.show();
 	}
 
-	// The Documents menu for whoever may add one, and the product's documents on the page.
+	// The Documents and videos menu for whoever may add one, and what the product has, on the page.
 	function mountDocuments(frm, services) {
 		if (!frm || !frm.doc || (typeof frm.is_new === "function" && frm.is_new())) return;
 		var product = frm.doc.name;
@@ -825,6 +920,15 @@
 						translate(DOCUMENTS_GROUP)
 					);
 				}
+				if (canShow(frm, services) && answer.can_add_video) {
+					frm.add_custom_button(
+						translate(VIDEO_LABEL),
+						function () {
+							addVideo(frm, services);
+						},
+						translate(DOCUMENTS_GROUP)
+					);
+				}
 				var documents = answer.documents || [];
 				if (!documents.length) return;
 				var body = services.section(
@@ -837,7 +941,9 @@
 					if (event && typeof event.preventDefault === "function") event.preventDefault();
 					var link = event && event.currentTarget;
 					var placement = link && link.getAttribute && link.getAttribute("data-placement");
-					if (placement) removeDocument(frm, services, placement);
+					if (placement) {
+						removeDocument(frm, services, placement, link.getAttribute("data-video") === "1");
+					}
 				});
 			},
 		});
@@ -876,6 +982,11 @@
 		otherRole: OTHER,
 		mainLabel: MAIN_LABEL,
 		otherLabel: OTHER_LABEL,
+		kindLabel: KIND_LABEL,
+		addPictureOfKind: addPictureOfKind,
+		videoLabel: VIDEO_LABEL,
+		addVideoMethod: ADD_VIDEO_METHOD,
+		addVideo: addVideo,
 		replaceLabel: REPLACE_LABEL,
 		replaceMethod: REPLACE_METHOD,
 		removeMethod: REMOVE_METHOD,

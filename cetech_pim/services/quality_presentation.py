@@ -184,12 +184,19 @@ def _media_destination(key, context):
 		filters["media_role"] = role
 	if _allowed(context, "creatable", "PIM Product Media"):
 		if _allowed(context, "creatable", "PIM Media Asset"):
-			# The product page adds a picture or a document in one step for someone who may
-			# create both records. Everyone else, and every other kind, keeps the Product Media form.
+			# The product page adds a picture, a document or a video in one step for someone
+			# who may create both records. Everyone else, and a kind that takes both a picture
+			# and a document, keeps the Product Media form.
 			if role == "primary_image":
 				return _here("Use Pictures, Add main picture, at the top of this product")
 			if role and role in (context.get("document_roles") or ()):
-				return _here("Use Documents, Add a document, at the top of this product")
+				return _here("Use Documents and videos, Add a document, at the top of this product")
+			if role and role in (context.get("video_roles") or ()):
+				return _here("Use Documents and videos, Add a video, at the top of this product")
+			if role == "alternate_image":
+				return _here("Use Pictures, Add more pictures, at the top of this product")
+			if role and role in (context.get("picture_roles") or ()):
+				return _here("Use Pictures, Add pictures of another kind, at the top of this product")
 		return _new("PIM Product Media", defaults, "Add Product Media")
 	if _allowed(context, "readable", "PIM Product Media"):
 		return _list("PIM Product Media", filters, "Open Product Media")

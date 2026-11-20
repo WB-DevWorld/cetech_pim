@@ -197,12 +197,14 @@ class TestProductImport(PIMTestCase):
 				"products_in_order": 1,
 				"products_with_problems": 0,
 				"new_products": 1,
+				"changed_products": 0,
 				"items": 3,
 				"offers": 3,
 			},
 		)
-		# The product's record code is given by the PIM, not made from the name.
-		self.assertRegex(result["products"][0]["product_code"], r"^PIM-PM-\d{5}$")
+		# A check gives the product's record code back, so its report does not show one.
+		self.assertEqual(result["products"][0]["product_code"], "")
+		self.assertEqual([line.get("store_sku") for line in result["products"][0]["lines"]], ["", "", ""])
 		self.assertEqual(result["products"][0]["product_name"], "Import Matt Paint")
 		self.assertEqual([line["line"] for line in result["products"][0]["lines"]], [2, 3, 4])
 		self.assertEqual(frappe.db.count("PIM Product Model"), products)

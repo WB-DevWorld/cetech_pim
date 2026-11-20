@@ -197,8 +197,11 @@ class TestItemsMadeInBulk(PIMTestCase):
 		checked = self._sheet(self.manager, self._paint_sheet(), save=False)
 		self.assertTrue(checked["ok"], checked)
 		self.assertEqual((checked["counts"]["items"], checked["counts"]["offers"]), (2, 3))
-		# A check makes the Items and then takes them back with everything else.
+		# A check makes the Items and then takes them back with everything else. Their codes
+		# are given back too, so the report of a check shows none.
 		self.assertEqual(frappe.db.count("Item"), items_before)
+		made = [line for line in checked["products"][0]["lines"] if line.get("item_made")]
+		self.assertEqual([line["item"] for line in made], ["", ""])
 		self.assertFalse(frappe.db.exists("PIM Product Model", {"product_name": "Sheetmade Paint"}))
 
 		saved = self._sheet(self.manager, self._paint_sheet(), save=True)

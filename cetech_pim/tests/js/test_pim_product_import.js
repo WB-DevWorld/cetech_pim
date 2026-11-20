@@ -56,7 +56,7 @@ function services(options = {}) {
 		},
 		download: (filename, text) => log.downloads.push({ filename, text }),
 		dialog(dialogOptions) {
-			const state = { family: "", sheet: "" };
+			const state = { family: "", sheet: "", change: 0 };
 			const secondary = { hidden: true, label: "", action: null };
 			const dialog = {
 				options: dialogOptions,
@@ -65,7 +65,8 @@ function services(options = {}) {
 				shown: false,
 				fields_dict: { how: { $wrapper: html() }, report: { $wrapper: html() }, body: { $wrapper: html() } },
 				get_value: (name) => (name === "product_family" ? state.family : state.sheet),
-				get_values: () => (state.family ? { product_family: state.family, sheet: state.sheet } : null),
+				get_values: () =>
+					state.family ? { product_family: state.family, sheet: state.sheet, change: state.change } : null,
 				set_secondary_action(action) {
 					secondary.action = action;
 				},
@@ -297,6 +298,129 @@ test("saying no keeps the examples", () => {
 	desk.log.calls[0].callback({ message: { loaded: true, products: ["example_work_gloves"] } });
 	dialog.fields_dict.body.$wrapper.handlers[".pim-examples-remove"]();
 	assert.equal(desk.log.calls.length, 1);
+});
+
+test("with the tick, the check and its import ask for changes and the report lists each one", () => {
+	const desk = services();
+	const list = listview();
+	const dialog = api.open(list, desk);
+	const tick = dialog.options.fields.find((field) => field.fieldname === "change");
+	assert.equal(tick.fieldtype, "Check");
+	assert.equal(tick.label, "Also change products that are already in the PIM");
+	assert.match(tick.description, /An empty cell changes nothing\./);
+	dialog.state.family = "paint";
+	dialog.state.sheet = "/private/files/paint.xlsx";
+	dialog.state.change = 1;
+	dialog.options.primary_action();
+	const check = desk.log.calls[0];
+	assert.deepEqual(check.args, { product_family: "paint", file_url: "/private/files/paint.xlsx", change: 1 });
+	check.callback({
+		message: {
+			saved: false,
+			change: true,
+			ok: true,
+			problems: [],
+			counts: { products: 2, products_in_order: 2, new_products: 0, changed_products: 1, items: 0, offers: 0 },
+			products: [
+				{
+					product_name: "Matt Paint",
+					ok: true,
+					existing: true,
+					message: "Already in the PIM. The import would change:",
+					changes: [
+						{ label: "Brand", before: "Azar", after: "Leyland <b>" },
+						{ label: "Coats", before: "", after: "3" },
+					],
+					lines: [],
+				},
+				{
+					product_name: "Silk Paint",
+					ok: true,
+					existing: true,
+					message: "Already in the PIM. The sheet changes none of its details.",
+					changes: [],
+					lines: [],
+				},
+			],
+		},
+	});
+	const report = dialog.fields_dict.report.$wrapper.content;
+	assert.match(report, /Ready to import: 2 of 2 products \(0 new, 1 to change, 0 items, 0 offers\)\./);
+	assert.match(report, /<li>Brand: Leyland &lt;b&gt; <span class='text-muted'>\(was Azar\)<\/span><\/li>/);
+	assert.match(report, /<li>Coats: 3 <span class='text-muted'>\(was empty\)<\/span><\/li>/);
+	assert.equal((report.match(/pim-import-changes/g) || []).length, 1);
+	// The import is asked for with the tick the check had, whatever the box says by then.
+	dialog.state.change = 0;
+	dialog.secondary.action();
+	const run = desk.log.calls[1];
+	assert.equal(run.method, "cetech_pim.services.product_import.import_sheet");
+	assert.deepEqual(run.args, { product_family: "paint", file_url: "/private/files/paint.xlsx", change: 1 });
+	run.callback({
+		message: {
+			saved: true,
+			change: true,
+			ok: true,
+			problems: [],
+			counts: { products: 2, products_in_order: 2, new_products: 0, changed_products: 1, items: 0, offers: 0 },
+			products: [],
+		},
+	});
+	assert.match(dialog.fields_dict.report.$wrapper.content, /Saved: 2 of 2 products \(0 new, 1 changed, 0 items, 0 offers\)\./);
+});
+
+test("a product refused as a whole says why once, not once for each of its lines", () => {
+	const refused = {
+		saved: false,
+		problems: [],
+		counts: { products: 1, products_in_order: 0, products_with_problems: 1, new_products: 0, items: 0, offers: 0 },
+		products: [
+			{
+				product_name: "Matt Paint",
+				ok: false,
+				message: "Reopen this record to Enrichment before changing reviewed information.",
+				lines: [
+					{ line: 2, ok: false, message: "" },
+					{ line: 3, ok: false, message: "" },
+				],
+			},
+		],
+	};
+	const html = api.reportHtml(refused);
+	assert.match(html, /Left out/);
+	assert.match(html, /Reopen this record to Enrichment/);
+	assert.doesNotMatch(html, /Line 2/);
+	assert.doesNotMatch(html, /not saved/);
+	// Without a reason for the product, its lines are still named.
+	refused.products[0].message = "";
+	assert.match(api.reportHtml(refused), /Line 2: not saved/);
+});
+
+test("a long sheet checked with the tick is imported with it", () => {
+	const desk = services({ longSheets: true });
+	const dialog = api.open(listview(), desk);
+	// On opening: the report of a long check made earlier, with the tick.
+	desk.log.calls[0].callback({
+		message: {
+			job: "j9",
+			state: "done",
+			saved: false,
+			change: true,
+			product_family: "paint",
+			file_url: "/private/files/long.xlsx",
+			result: {
+				saved: false,
+				change: true,
+				ok: true,
+				problems: [],
+				counts: { products: 1, products_in_order: 1, new_products: 0, changed_products: 1, items: 0, offers: 0 },
+				products: [],
+			},
+		},
+	});
+	dialog.secondary.action();
+	const run = desk.log.calls[1];
+	assert.equal(run.method, "cetech_pim.services.product_import.import_sheet");
+	assert.deepEqual(run.args, { product_family: "paint", file_url: "/private/files/long.xlsx", change: 1 });
 });
 
 test("a check needs the sheet, reports, and only then offers the import", () => {
