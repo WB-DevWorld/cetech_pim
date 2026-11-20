@@ -177,6 +177,13 @@
 				(counts.new_products || 0) +
 				" " +
 				translate("new") +
+				// Only where the sheet was asked to change products the PIM already has.
+				(result.change
+					? ", " +
+						(counts.changed_products || 0) +
+						" " +
+						(saved ? translate("changed") : translate("to change"))
+					: "") +
 				", " +
 				counted(counts.items, "item", "items") +
 				", " +
@@ -229,6 +236,25 @@
 		);
 	}
 
+	// What the sheet changes on one product the PIM already has: the new value, and what it was.
+	function changesHtml(changes) {
+		if (!changes || !changes.length) return "";
+		var html = "<ul class='small pim-import-changes' style='padding-left:18px;margin-bottom:0'>";
+		changes.forEach(function (change) {
+			html +=
+				"<li>" +
+				escapeHtml(change.label) +
+				": " +
+				escapeHtml(change.after) +
+				" <span class='text-muted'>(" +
+				escapeHtml(
+					change.before ? translate("was") + " " + change.before : translate("was empty")
+				) +
+				")</span></li>";
+		});
+		return html + "</ul>";
+	}
+
 	function reportHtml(result) {
 		if (!result) return "";
 		var html = "";
@@ -255,6 +281,7 @@
 			if (product.message) {
 				html += "<div class='small text-muted'>" + escapeHtml(product.message) + "</div>";
 			}
+			html += changesHtml(product.changes);
 			var listed = (product.lines || []).filter(function (line) {
 				return !line.ok || line.message;
 			});
@@ -354,6 +381,17 @@
 						clearReport();
 					},
 				},
+				{
+					fieldname: "change",
+					fieldtype: "Check",
+					label: translate("Also change products that are already in the PIM"),
+					description: translate(
+						"Without this tick a product the PIM already has is left as it is, and the sheet only adds items to it. With it, Brand, Manufacturer model, Category, Title, Short description and the specifications are taken from the sheet wherever their cell is filled. An empty cell changes nothing. Check the sheet first: the check lists every change."
+					),
+					onchange: function () {
+						clearReport();
+					},
+				},
 				{ fieldname: "report", fieldtype: "HTML" },
 			],
 			primary_action_label: translate("Check the sheet"),
@@ -440,11 +478,14 @@
 					services.message(translate("Upload the filled sheet first."));
 					return;
 				}
-				sheet = { product_family: values.product_family, file_url: values.sheet };
+				sheet = { product_family: values.product_family, file_url: values.sheet, change: !!values.change };
 			}
+			var args = { product_family: sheet.product_family, file_url: sheet.file_url };
+			// The import of a checked sheet is asked for with the same choice as its check.
+			if (sheet.change) args.change = 1;
 			services.call({
 				method: method,
-				args: { product_family: sheet.product_family, file_url: sheet.file_url },
+				args: args,
 				freeze: true,
 				freeze_message: method === IMPORT_METHOD ? translate("Importing") : translate("Checking"),
 				callback: function (response) {
@@ -505,7 +546,11 @@
 				return;
 			}
 			if (state.result) {
-				show(state.result, { product_family: state.product_family, file_url: state.file_url }, note);
+				show(
+					state.result,
+					{ product_family: state.product_family, file_url: state.file_url, change: !!state.change },
+					note
+				);
 				// On opening, the cursor stands in the family box and its list would cover the report.
 				if (note && typeof services.unfocus === "function") services.unfocus();
 			}
@@ -739,6 +784,7 @@
 		templateFileMethod: TEMPLATE_FILE_METHOD,
 		stateMethod: STATE_METHOD,
 		progressHtml: progressHtml,
+		changesHtml: changesHtml,
 		checkMethod: CHECK_METHOD,
 		importMethod: IMPORT_METHOD,
 		menuLabel: MENU_LABEL,

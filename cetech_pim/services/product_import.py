@@ -96,6 +96,9 @@ def import_template(product_family):
 			"A product that is already in the PIM is found by its name. Its own details are left as they are, and the items of the sheet are added to it."
 		),
 		_(
+			"To change such a product from the sheet, tick Also change products that are already in the PIM. Brand, Manufacturer model, Category, Title, Short description and the specifications are then taken from the sheet wherever their cell is filled. An empty cell changes nothing. A product's name and its items are not changed."
+		),
+		_(
 			"ERPNext Item is the Item's code. Leave it empty and the PIM makes the Item for that line. Two lines of one product that differ in nothing but how the item is sold are one item."
 		)
 		if may_make_items()
@@ -292,27 +295,31 @@ def _options(attribute):
 
 
 @frappe.whitelist()
-def check_sheet(product_family, file_url):
-	"""What an import of this sheet would do. Saves nothing."""
-	return _start(product_family, file_url, save=False)
+def check_sheet(product_family, file_url, change=0):
+	"""What an import of this sheet would do. Saves nothing.
+
+	With `change`, a product the PIM already has is also changed to what the sheet says
+	(`services/product_changes.py`); without it, such a product is left as it is.
+	"""
+	return _start(product_family, file_url, save=False, change=cint(change))
 
 
 @frappe.whitelist()
-def import_sheet(product_family, file_url):
+def import_sheet(product_family, file_url, change=0):
 	"""Save every product of the sheet whose lines are all in order. The others are left out whole."""
-	return _start(product_family, file_url, save=True)
+	return _start(product_family, file_url, save=True, change=cint(change))
 
 
-def _start(product_family, file_url, save):
+def _start(product_family, file_url, save, change=False):
 	"""Do a short sheet at once. Hand a long one to the background worker and say where it stands."""
 	rows = _sheet_rows(file_url)
 	lines, problems = _read_lines(rows, sheet_layout(product_family))
 	if problems or len(lines) <= LINES_AT_ONCE:
-		return _run(product_family, rows, save=save)
-	return long_sheets.start(product_family, file_url, save, len(lines))
+		return _run(product_family, rows, save=save, change=change)
+	return long_sheets.start(product_family, file_url, save, len(lines), change=change)
 
 
-def run_long_sheet(sheet_job, product_family, file_url, save):
+def run_long_sheet(sheet_job, product_family, file_url, save, change=False):
 	"""The background worker's part: the same check or import, one product settled after the other."""
 	try:
 		# Started: from here on the page is told how far the sheet is.
@@ -322,6 +329,7 @@ def run_long_sheet(sheet_job, product_family, file_url, save):
 			_sheet_rows(file_url),
 			save=save,
 			each=lambda done, total: long_sheets.progress(sheet_job, done, total),
+			change=change,
 		)
 	except Exception:
 		if not frappe.flags.in_test:
@@ -361,13 +369,14 @@ def _sheet_rows(file_url):
 	return read_csv_content(content)
 
 
-def _run(product_family, rows, save, each=None):
+def _run(product_family, rows, save, each=None, change=False):
 	"""Check or import the lines. `each` is given for a long sheet: it is told after every product."""
 	_require_import_rights()
 	layout = sheet_layout(product_family)
 	lines, problems = _read_lines(rows, layout)
 	result = {
 		"saved": bool(save),
+		"change": bool(change),
 		"product_family": layout["family"],
 		"problems": problems,
 		"products": [],
@@ -377,7 +386,7 @@ def _run(product_family, rows, save, each=None):
 		return _counted(result)
 	products = _grouped(lines)
 	# Where each ERPNext Item of this sheet was first used: an Item belongs to one product.
-	layout = dict(layout, items_in_sheet={})
+	layout = dict(layout, items_in_sheet={}, save=bool(save), change=bool(change))
 	apart = each is not None
 	if not apart:
 		frappe.db.savepoint("pim_import_all")
@@ -391,8 +400,26 @@ def _run(product_family, rows, save, each=None):
 	if not save and not apart:
 		# A check does the real work and then takes all of it back, PIM codes included.
 		frappe.db.rollback(save_point="pim_import_all")
+	if not save:
+		_without_codes_of_a_check(result)
 	frappe.clear_messages()
 	return _counted(result)
+
+
+def _without_codes_of_a_check(result):
+	"""A check gives its PIM codes back, so its report does not show them.
+
+	The code a new product, a made Item or a new pack got during the check is free again
+	afterwards, and the import gives the next one, which need not be the same.
+	"""
+	for product in result["products"]:
+		if not product["existing"]:
+			product["product_code"] = ""
+		for line in product["lines"]:
+			if line.get("item_made"):
+				line["item"] = ""
+			if line.get("new_offer"):
+				line["store_sku"] = ""
 
 
 APART = "pim_import_apart"
@@ -426,6 +453,7 @@ def _counted(result):
 			"products_in_order": len(good),
 			"products_with_problems": len(products) - len(good),
 			"new_products": sum(1 for product in good if not product["existing"]),
+			"changed_products": sum(1 for product in good if product.get("changes")),
 			"items": sum(product["new_items"] for product in good),
 			"offers": sum(product["new_offers"] for product in good),
 		}
@@ -537,6 +565,7 @@ def _one_product(layout, group, number):
 		"ok": True,
 		"existing": False,
 		"message": "",
+		"changes": [],
 		"new_items": 0,
 		"new_offers": 0,
 		"lines": [],
@@ -566,6 +595,7 @@ def _one_product(layout, group, number):
 		# One bad line leaves the whole product out, so a product is never half there.
 		frappe.db.rollback(save_point=point)
 		report["new_items"] = report["new_offers"] = 0
+		report["changes"] = []
 		report["message"] = _("Left out. Correct the lines marked below, then check the sheet again.")
 		for line in report["lines"]:
 			if line["ok"]:
@@ -622,7 +652,20 @@ def _product(layout, group, report):
 		report["existing"] = True
 		report["product_code"] = existing.name
 		report["product_name"] = existing.product_name
-		report["message"] = _("Already in the PIM. Its own details are left as they are; items are added.")
+		if not layout.get("change"):
+			report["message"] = _(
+				"Already in the PIM. Its own details are left as they are; items are added."
+			)
+			return existing
+		from cetech_pim.services.product_changes import change_product
+
+		report["changes"] = change_product(layout, existing, group)
+		if not report["changes"]:
+			report["message"] = _("Already in the PIM. The sheet changes none of its details.")
+		elif layout.get("save"):
+			report["message"] = _("Already in the PIM. Changed from the sheet:")
+		else:
+			report["message"] = _("Already in the PIM. The import would change:")
 		return existing
 	if not name:
 		frappe.throw(

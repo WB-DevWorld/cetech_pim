@@ -34,7 +34,7 @@ WAITING, RUNNING, DONE, FAILED, NONE = "waiting", "running", "done", "failed", "
 KEY = "pim_long_sheet"
 
 
-def start(product_family, file_url, save, lines):
+def start(product_family, file_url, save, lines, change=False):
 	"""Hand a sheet to the background worker and say where it stands."""
 	user = frappe.session.user
 	current = _read(frappe.cache.get_value(_last_key(user)))
@@ -52,6 +52,9 @@ def start(product_family, file_url, save, lines):
 			"user": user,
 			"state": WAITING,
 			"saved": bool(save),
+			# Whether products the PIM already has are changed too; the import of a checked
+			# sheet is started with the same choice.
+			"change": bool(change),
 			"product_family": product_family,
 			"file_url": file_url,
 			"lines": lines,
@@ -71,6 +74,7 @@ def start(product_family, file_url, save, lines):
 		product_family=product_family,
 		file_url=file_url,
 		save=bool(save),
+		change=bool(change),
 	)
 	return _public(_read(job))
 
