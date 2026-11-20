@@ -72,7 +72,7 @@ class TestProductImport(PIMTestCase):
 		)
 		colour = make_attribute("pi_colour", "Colour", group.name, "Select")
 		finish = make_attribute("pi_finish", "Finish", group.name, "Text")
-		# A link to another record is the one kind of value the sheet still leaves to the form.
+		# A link to another record. Until 0.18 the sheet left it to the form; it has a column now.
 		batch = make_attribute("pi_brand_ref", "Brand Ref", group.name, "Link", link_doctype="Brand")
 		make_option(colour.name, "cream", "Cream")
 		make_option(colour.name, "grey", "Grey")
@@ -153,14 +153,16 @@ class TestProductImport(PIMTestCase):
 
 	# ---------------------------------------------------------------- the sheet
 
-	def test_the_sheet_for_a_family_has_its_columns_in_order_and_says_what_it_leaves_out(self):
+	def test_the_sheet_for_a_family_has_its_columns_in_order_and_leaves_nothing_out(self):
 		frappe.set_user(self.editor.name)
 		self.addCleanup(frappe.set_user, "Administrator")
 		template = import_template(self.family.name)
-		self.assertEqual(template["headings"], SHEET)
+		headings = list(SHEET)
+		headings.insert(headings.index("Finish") + 1, "Brand Ref")
+		self.assertEqual(template["headings"], headings)
 		self.assertNotIn("Product code", " ".join(template["notes"]))
 		self.assertIn("found by its name", " ".join(template["notes"]))
-		self.assertEqual(template["left_out"], ["Brand Ref"])
+		self.assertEqual(template["left_out"], [])
 		self.assertEqual(template["filename"], "pim_products_pi_paint.csv")
 		notes = " ".join(template["notes"])
 		self.assertIn("Colour is one of: Cream, Grey.", notes)
@@ -313,6 +315,37 @@ class TestProductImport(PIMTestCase):
 		self.assertTrue(frappe.db.exists("PIM Product Model", {"product_name": "Import Gloss Paint"}))
 		# The left-out product used up no PIM code.
 		self.assertEqual(_counter(), before)
+
+	def test_one_item_under_two_products_of_one_sheet_is_refused_in_the_sheet_s_own_words(self):
+		rows = [
+			HEADINGS,
+			self._line(
+				name="Import Matt Paint",
+				model="none",
+				item="PI-4-CREAM",
+				volume="4",
+				unit=self.litre,
+				colour="Cream",
+			),
+			self._line(
+				name="Import Gloss Paint",
+				model="none",
+				item="PI-4-CREAM",
+				volume="4",
+				unit=self.litre,
+				colour="Cream",
+			),
+		]
+		checked = self._run(rows, save=False)
+		first, second = checked["products"]
+		self.assertTrue(first["ok"])
+		self.assertFalse(second["ok"])
+		# The line and the product are named as the sheet has them, not by a code a check gives back.
+		self.assertEqual(
+			second["lines"][0]["message"],
+			"ERPNext Item PI-4-CREAM is on line 2 of this sheet too, under the product Import Matt Paint. "
+			"An Item belongs to one product: correct one of the two lines.",
+		)
 
 	def test_the_rules_of_the_forms_apply_to_every_line(self):
 		rows = self._paint()
@@ -471,13 +504,16 @@ class TestProductImport(PIMTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		template = import_template(self.family.name)
 		first, second = template["example_rows"]
-		self.assertEqual(len(first), len(SHEET))
-		self.assertEqual(len(second), len(SHEET))
-		by_heading = dict(zip(SHEET, first, strict=True))
+		headings = template["headings"]
+		self.assertEqual(len(first), len(headings))
+		self.assertEqual(len(second), len(headings))
+		by_heading = dict(zip(headings, first, strict=True))
+		# A link is left empty in the made-up lines: a made-up name would be refused.
+		self.assertEqual(by_heading["Brand Ref"], "")
 		self.assertEqual(by_heading["ERPNext Item"], "ITEM-CODE-1")
 		self.assertEqual(by_heading["Colour"], "Cream")
 		self.assertEqual(by_heading["Volume unit"], self.litre)
-		self.assertEqual(dict(zip(SHEET, second, strict=True))["Pack unit"], "Box")
+		self.assertEqual(dict(zip(headings, second, strict=True))["Pack unit"], "Box")
 		self.assertEqual(template["example_filename"], "pim_products_pi_paint_example.csv")
 		# Showing the example saves nothing.
 		self.assertFalse(frappe.db.exists("PIM Product Model", "example_product"))

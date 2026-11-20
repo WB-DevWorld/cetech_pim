@@ -5,6 +5,9 @@
 // is "Import" offered, and it saves the products whose lines are all in order.
 // The server does all the work (cetech_pim.services.product_import); this file only shows it.
 //
+// "Download products as a sheet" hands a family's products out with the same headings, for
+// anyone who may read products (cetech_pim.services.product_export). Nothing is saved by it.
+//
 // The same list has "Example products" for a PIM Manager: load two ready-made products to show
 // or try the PIM, and remove them again (cetech_pim.services.examples).
 
@@ -19,6 +22,8 @@
 	var CHECK_METHOD = "cetech_pim.services.product_import.check_sheet";
 	var IMPORT_METHOD = "cetech_pim.services.product_import.import_sheet";
 	var MENU_LABEL = "Import products from a sheet";
+	var EXPORT_METHOD = "cetech_pim.services.product_export.export_sheet";
+	var EXPORT_LABEL = "Download products as a sheet";
 	var EXAMPLES_LABEL = "Example products";
 	var STATUS_METHOD = "cetech_pim.services.examples.example_status";
 	var LOAD_METHOD = "cetech_pim.services.examples.load_examples";
@@ -342,6 +347,75 @@
 		return dialog;
 	}
 
+	// ---- Download products as a sheet ----------------------------------------------------
+
+	function exportSummary(result) {
+		var counts = (result && result.counts) || {};
+		if (!counts.products) {
+			return translate("This family has no products yet, so there is nothing to download.");
+		}
+		var text =
+			counted(counts.products, "product", "products") +
+			", " +
+			counted(counts.items, "item", "items") +
+			", " +
+			counted(counts.lines, "line", "lines") +
+			" " +
+			translate("downloaded") +
+			".";
+		if (result.max_lines && counts.lines > result.max_lines) {
+			text +=
+				" " +
+				translate(
+					"An import takes at most {0} lines at a time. To bring lines back in, copy them into smaller sheets, each with the headings."
+				).replace("{0}", result.max_lines);
+		}
+		return text;
+	}
+
+	function openExport(listview, services) {
+		var dialog = services.dialog({
+			title: translate(EXPORT_LABEL),
+			fields: [
+				{
+					fieldname: "product_family",
+					fieldtype: "Link",
+					options: "PIM Product Family",
+					label: translate("Product Family"),
+					reqd: 1,
+					description: translate(
+						"One sheet holds the products of one family, one line for each way an item is sold. It has the headings of the import sheet, so lines can be added to it and brought back in."
+					),
+				},
+				{ fieldname: "report", fieldtype: "HTML" },
+			],
+			primary_action_label: translate("Download"),
+			primary_action: function (values) {
+				if (!values || !values.product_family) return;
+				services.call({
+					method: EXPORT_METHOD,
+					args: { product_family: values.product_family },
+					freeze: true,
+					freeze_message: translate("Reading the products"),
+					callback: function (response) {
+						var result = response && response.message;
+						if (!result) return;
+						if ((result.rows || []).length) {
+							var lines = [result.headings].concat(result.rows).map(csvLine);
+							services.download(result.filename, lines.join("\r\n") + "\r\n");
+						}
+						var field = dialog.fields_dict && dialog.fields_dict.report;
+						if (field && field.$wrapper && typeof field.$wrapper.html === "function") {
+							field.$wrapper.html("<p>" + escapeHtml(exportSummary(result)) + "</p>");
+						}
+					},
+				});
+			},
+		});
+		dialog.show();
+		return dialog;
+	}
+
 	// ---- Example products (PIM Manager) ----------------------------------------------------
 
 	function examplesHtml(status) {
@@ -468,6 +542,11 @@
 			});
 			mounted = true;
 		}
+		// Whoever sees the list may read products, and so may download them.
+		listview.page.add_menu_item(translate(EXPORT_LABEL), function () {
+			openExport(listview, services);
+		});
+		mounted = true;
 		// Whoever may create a family is a PIM Manager; the server checks the role again.
 		if (services.canCreate("PIM Product Family")) {
 			listview.page.add_menu_item(translate(EXAMPLES_LABEL), function () {
@@ -484,6 +563,10 @@
 		importMethod: IMPORT_METHOD,
 		menuLabel: MENU_LABEL,
 		examplesLabel: EXAMPLES_LABEL,
+		exportMethod: EXPORT_METHOD,
+		exportLabel: EXPORT_LABEL,
+		exportSummary: exportSummary,
+		openExport: openExport,
 		statusMethod: STATUS_METHOD,
 		loadMethod: LOAD_METHOD,
 		removeMethod: REMOVE_METHOD,

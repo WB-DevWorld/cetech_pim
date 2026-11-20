@@ -107,16 +107,74 @@ const CHECKED = {
 	],
 };
 
-test("the menu entry is offered to someone who may create products, items and offers", () => {
+const DOWNLOAD = "Download products as a sheet";
+
+test("the import is offered to someone who may create products, items and offers; the download to everyone", () => {
 	const list = listview();
 	assert.equal(api.mount(list, services()), true);
-	assert.deepEqual(list.menu.map((entry) => entry.label), ["Import products from a sheet"]);
+	assert.deepEqual(list.menu.map((entry) => entry.label), ["Import products from a sheet", DOWNLOAD]);
 
+	// Whoever sees the list may read products: a Reviewer downloads, and does not import.
 	const reviewer = listview();
-	assert.equal(api.mount(reviewer, services({ creatable: [] })), false);
-	assert.equal(reviewer.menu.length, 0);
+	assert.equal(api.mount(reviewer, services({ creatable: [] })), true);
+	assert.deepEqual(reviewer.menu.map((entry) => entry.label), [DOWNLOAD]);
 	const halfway = listview();
-	assert.equal(api.mount(halfway, services({ creatable: ["PIM Product Model", "PIM SKU"] })), false);
+	api.mount(halfway, services({ creatable: ["PIM Product Model", "PIM SKU"] }));
+	assert.deepEqual(halfway.menu.map((entry) => entry.label), [DOWNLOAD]);
+	// A page without a menu gets nothing and is not an error.
+	assert.equal(api.mount({}, services()), false);
+});
+
+test("the download asks for a family, saves its products as a sheet and says how many", () => {
+	const desk = services();
+	const list = listview();
+	api.mount(list, desk);
+	list.menu[1].handler();
+	const dialog = desk.log.dialogs[0];
+	assert.equal(dialog.shown, true);
+	assert.equal(dialog.options.title, DOWNLOAD);
+	// Nothing is asked of the server before a family is chosen.
+	dialog.options.primary_action({});
+	assert.equal(desk.log.calls.length, 0);
+	dialog.options.primary_action({ product_family: "paint" });
+	const call = desk.log.calls[0];
+	assert.equal(call.method, "cetech_pim.services.product_export.export_sheet");
+	assert.deepEqual(call.args, { product_family: "paint" });
+	call.callback({
+		message: {
+			filename: "pim_products_paint_2026-11-20.csv",
+			headings: ["Product name", "Colour", "Offer name"],
+			rows: [
+				['Matt "Silk" Paint', "Cream", "1 bucket"],
+				["Matt \"Silk\" Paint", "Grey, dark", ""],
+			],
+			counts: { products: 1, items: 2, offers: 1, lines: 2 },
+			max_lines: 150,
+		},
+	});
+	assert.deepEqual(desk.log.downloads, [
+		{
+			filename: "pim_products_paint_2026-11-20.csv",
+			text: 'Product name,Colour,Offer name\r\n"Matt ""Silk"" Paint",Cream,1 bucket\r\n"Matt ""Silk"" Paint","Grey, dark",\r\n',
+		},
+	]);
+	assert.equal(dialog.fields_dict.report.$wrapper.content, "<p>1 product, 2 items, 2 lines downloaded.</p>");
+});
+
+test("an empty family downloads nothing, and a long sheet says how much an import takes", () => {
+	const desk = services();
+	const dialog = api.openExport(listview(), desk);
+	dialog.options.primary_action({ product_family: "empty" });
+	desk.log.calls[0].callback({
+		message: { filename: "x.csv", headings: ["Product name"], rows: [], counts: { products: 0, lines: 0 }, max_lines: 150 },
+	});
+	assert.equal(desk.log.downloads.length, 0);
+	assert.match(dialog.fields_dict.report.$wrapper.content, /This family has no products yet, so there is nothing to download\./);
+	assert.equal(
+		api.exportSummary({ counts: { products: 90, items: 200, lines: 240 }, max_lines: 150 }),
+		"90 products, 200 items, 240 lines downloaded. An import takes at most 150 lines at a time. " +
+			"To bring lines back in, copy them into smaller sheets, each with the headings."
+	);
 });
 
 test("choosing a family shows how to fill the sheet and downloads its headings", () => {
@@ -166,10 +224,10 @@ const NOT_LOADED = {
 test("a Manager also gets Example products; an Editor does not", () => {
 	const manager = listview();
 	api.mount(manager, services({ creatable: MANAGER }));
-	assert.deepEqual(manager.menu.map((entry) => entry.label), ["Import products from a sheet", "Example products"]);
+	assert.deepEqual(manager.menu.map((entry) => entry.label), ["Import products from a sheet", DOWNLOAD, "Example products"]);
 	const editor = listview();
 	api.mount(editor, services());
-	assert.deepEqual(editor.menu.map((entry) => entry.label), ["Import products from a sheet"]);
+	assert.deepEqual(editor.menu.map((entry) => entry.label), ["Import products from a sheet", DOWNLOAD]);
 });
 
 test("while the example Items are missing, the dialog offers their file and no load", () => {
