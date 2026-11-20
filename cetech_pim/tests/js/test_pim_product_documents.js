@@ -1,4 +1,5 @@
-// Documents on a product in one step, and lines without an ERPNext Item in "Add several items".
+// Documents and videos on a product in one step, pictures of another kind, and lines without
+// an ERPNext Item in "Add several items".
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -93,8 +94,8 @@ test("the page asks for the product's documents and offers Add a document to who
 	assert.deepEqual(
 		frm.buttons.map((b) => [b.label, b.group]),
 		[
-			["Add a document", "Documents"],
-			["Use a document already in the PIM", "Documents"],
+			["Add a document", "Documents and videos"],
+			["Use a document already in the PIM", "Documents and videos"],
 		]
 	);
 	// No document yet: no empty list on the page.
@@ -108,7 +109,7 @@ test("someone who may only read gets the list and neither the menu nor Remove", 
 	desk.log.calls[0].callback({ message: { documents: [MANUAL], kinds: KINDS, can_change: false } });
 	assert.equal(frm.buttons.length, 0);
 	const section = desk.log.sections[0];
-	assert.equal(section.label, "Documents");
+	assert.equal(section.label, "Documents and videos");
 	assert.match(section.html, /Manual: <a href="\/private\/files\/drill-manual\.pdf"/);
 	// The file's name is shown as text, never run as markup.
 	assert.match(section.html, /drill &lt;manual&gt;\.pdf/);
@@ -240,6 +241,195 @@ test("Remove asks first, then takes the document off and reloads; saying no remo
 	const refusing = services({ confirm: false });
 	api.removeDocument(form({ name: "drill" }), refusing, "PIM-PMEDIA-00007");
 	assert.equal(refusing.log.calls.length, 0);
+});
+
+// ---- Videos ---------------------------------------------------------------------------
+
+const VIDEO = {
+	product_media: "PIM-PMEDIA-00011",
+	media_role: "video",
+	kind: "Video",
+	label: "https://videos.example.com/watch?v=1&t=2",
+	url: "https://videos.example.com/watch?v=1&t=2",
+	is_video: true,
+};
+
+test("Add a video is offered where a video can be added, and asks for its web address", () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mountDocuments(frm, desk);
+	desk.log.calls[0].callback({
+		message: { documents: [], kinds: KINDS, can_add_video: true, can_change: true },
+	});
+	assert.deepEqual(
+		frm.buttons.map((b) => [b.label, b.group]),
+		[
+			["Add a document", "Documents and videos"],
+			["Use a document already in the PIM", "Documents and videos"],
+			["Add a video", "Documents and videos"],
+		]
+	);
+	frm.buttons[2].handler();
+	const dialog = desk.log.dialogs[0];
+	assert.equal(dialog.shown, true);
+	assert.equal(dialog.definition.title, "Add a video");
+	assert.equal(dialog.definition.fields[0].fieldtype, "Data");
+	assert.equal(dialog.definition.fields[0].label, "Web address of the video");
+	// Nothing is sent without an address, and nothing is uploaded at all.
+	dialog.definition.primary_action({});
+	assert.equal(desk.log.calls.length, 1);
+	dialog.definition.primary_action({ web_address: "https://videos.example.com/watch?v=1" });
+	const call = desk.log.calls[1];
+	assert.equal(call.method, "cetech_pim.services.media.add_product_video");
+	assert.deepEqual(call.args, { product_model: "drill", web_address: "https://videos.example.com/watch?v=1" });
+	assert.equal(desk.log.uploads.length, 0);
+	// A refused address leaves the dialog open, so it can be corrected.
+	call.callback({});
+	assert.notEqual(dialog.hidden, true);
+	assert.equal(desk.log.alerts.length, 0);
+	call.callback({ message: { product_media: "PIM-PMEDIA-00011" } });
+	assert.equal(dialog.hidden, true);
+	assert.deepEqual(desk.log.alerts, ["Video added"]);
+	assert.equal(frm.reloads, 1);
+
+	const dirty = services();
+	api.addVideo(form({ name: "drill" }, { dirty: true }), dirty);
+	assert.equal(dirty.log.dialogs.length, 0);
+	assert.deepEqual(dirty.log.messages, ["Save the product first, then add the video."]);
+});
+
+test("no Add a video where none can be added, or for someone who may only read", () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mountDocuments(frm, desk);
+	desk.log.calls[0].callback({
+		message: { documents: [], kinds: KINDS, can_add_video: false, can_change: true },
+	});
+	assert.equal(frm.buttons.length, 2);
+
+	const reader = form({ name: "drill" });
+	const readOnly = services({ creatable: [] });
+	api.mountDocuments(reader, readOnly);
+	readOnly.log.calls[0].callback({
+		message: { documents: [VIDEO], kinds: KINDS, can_add_video: true, can_change: false },
+	});
+	assert.equal(reader.buttons.length, 0);
+	// The video is listed by its address, as a link, with the address shown as text.
+	const html = readOnly.log.sections[0].html;
+	assert.match(html, /Video: <a href="https:\/\/videos\.example\.com\/watch\?v=1&amp;t=2"/);
+	assert.doesNotMatch(html, /pim-document-remove/);
+});
+
+test("removing a video asks in its own words and says Video removed", () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mountDocuments(frm, desk);
+	desk.log.calls[0].callback({
+		message: { documents: [MANUAL, VIDEO], kinds: KINDS, can_add_video: true, can_change: true },
+	});
+	const section = desk.log.sections[0];
+	assert.match(section.html, /data-placement="PIM-PMEDIA-00007" data-video="0"/);
+	assert.match(section.html, /data-placement="PIM-PMEDIA-00011" data-video="1"/);
+	section.handlers[0].handler({
+		preventDefault() {},
+		currentTarget: { getAttribute: (name) => (name === "data-video" ? "1" : "PIM-PMEDIA-00011") },
+	});
+	assert.deepEqual(desk.log.confirms, [
+		"Remove this video from this product? The video itself stays where it is.",
+	]);
+	const call = desk.log.calls[1];
+	assert.equal(call.method, "cetech_pim.services.media.remove_product_document");
+	assert.deepEqual(call.args, { product_media: "PIM-PMEDIA-00011" });
+	call.callback({ message: { product_media: "PIM-PMEDIA-00011", is_video: true } });
+	assert.deepEqual(desk.log.alerts, ["Video removed"]);
+	assert.equal(frm.reloads, 1);
+});
+
+// ---- Pictures of another kind ---------------------------------------------------------
+
+const PICTURE_KINDS = [
+	{ media_role: "packaging_image", name: "Packaging Image" },
+	{ media_role: "dimension_diagram", name: "Dimension Diagram" },
+];
+
+test("pictures of another kind: the kind is asked first, then several files go on as that kind", () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mountPictures(frm, desk);
+	// A product without a picture still gets the entry.
+	desk.log.calls[0].callback({ message: { pictures: [], kinds: PICTURE_KINDS, can_change: true } });
+	assert.deepEqual(
+		frm.buttons.map((b) => [b.label, b.group]),
+		[["Add pictures of another kind", "Pictures"]]
+	);
+	assert.equal(desk.log.sections.length, 0);
+	frm.buttons[0].handler();
+	const dialog = desk.log.dialogs[0];
+	assert.equal(dialog.definition.title, "Add pictures of another kind");
+	assert.deepEqual(dialog.definition.fields[0].options, [
+		{ label: "", value: "" },
+		{ label: "Packaging Image", value: "packaging_image" },
+		{ label: "Dimension Diagram", value: "dimension_diagram" },
+	]);
+	// Nothing is uploaded before the kind is chosen.
+	dialog.definition.primary_action({});
+	assert.equal(desk.log.uploads.length, 0);
+	dialog.definition.primary_action({ media_role: "packaging_image" });
+	assert.equal(dialog.hidden, true);
+	const upload = desk.log.uploads[0];
+	assert.deepEqual([upload.docname, upload.allow_multiple], ["drill", true]);
+	upload.on_success({ name: "box-front" });
+	upload.on_success({ name: "box-back" });
+	const first = desk.log.calls[1];
+	assert.equal(first.method, "cetech_pim.services.media.add_product_picture");
+	assert.deepEqual(first.args, { product_model: "drill", file: "box-front", media_role: "packaging_image" });
+	first.callback({ message: { product_media: "PIM-PMEDIA-00021" } });
+	first.always();
+	const second = desk.log.calls[2];
+	assert.equal(second.args.file, "box-back");
+	second.callback({ message: { product_media: "PIM-PMEDIA-00022" } });
+	second.always();
+	assert.deepEqual(desk.log.alerts, ["2 pictures added"]);
+	assert.equal(frm.reloads, 1);
+});
+
+test("no entry for another kind where there is none, or for someone who may only read", () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mountPictures(frm, desk);
+	desk.log.calls[0].callback({ message: { pictures: [], kinds: [], can_change: true } });
+	assert.equal(frm.buttons.length, 0);
+
+	const reader = form({ name: "drill" });
+	const readOnly = services({ creatable: [] });
+	api.mountPictures(reader, readOnly);
+	readOnly.log.calls[0].callback({ message: { pictures: [], kinds: PICTURE_KINDS, can_change: false } });
+	assert.equal(reader.buttons.length, 0);
+
+	const dirty = services();
+	api.addPictureOfKind(form({ name: "drill" }, { dirty: true }), dirty, PICTURE_KINDS);
+	assert.equal(dirty.log.dialogs.length, 0);
+	assert.deepEqual(dirty.log.messages, ["Save the product first, then add the picture."]);
+});
+
+test("a picture of another kind says under it what it shows", () => {
+	const html = api.picturesHtml(
+		[
+			{ product_media: "A", is_main: true, kind: "", label: "Drill", url: "/private/files/a.png" },
+			{ product_media: "B", is_main: false, kind: "", label: "Drill side", url: "/private/files/b.png" },
+			{
+				product_media: "C",
+				is_main: false,
+				kind: "Packaging <Image>",
+				label: "Drill box",
+				url: "/private/files/c.png",
+			},
+		],
+		false
+	);
+	assert.match(html, />Main picture</);
+	assert.match(html, />Picture</);
+	assert.match(html, />Packaging &lt;Image&gt;</);
 });
 
 // ---- Lines without an ERPNext Item ----------------------------------------------------

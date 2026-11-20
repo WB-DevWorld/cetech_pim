@@ -13,6 +13,7 @@ import frappe
 from cetech_pim.services.media import (
 	add_product_document,
 	add_product_picture,
+	add_product_video,
 	product_documents,
 	remove_product_document,
 	remove_product_picture,
@@ -264,6 +265,72 @@ class TestProductDocument(PIMTestCase):
 				self.assertIn("may not add documents to products", str(caught.exception))
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.count("PIM Product Media", {"product_model": self.other.name}), 0)
+
+	def test_a_video_goes_on_a_product_by_its_web_address(self):
+		"""Nothing is uploaded: the address is kept, and the video is listed after the documents."""
+		address = "https://videos.example.com/watch?v=drill-in-use"
+		self._as(self.editor)
+		add_product_document(self.model.name, self._upload().name, "manual")
+		added = add_product_video(self.model.name, f"  {address} ")
+		self.assertEqual(added["media_asset"], "doc_drill_video")
+		self.assertEqual(added["media_role"], "video")
+		asset = frappe.get_doc("PIM Media Asset", added["media_asset"])
+		self.assertEqual(
+			(asset.asset_kind, asset.source_type, asset.external_url, asset.asset_name),
+			("Video", "External URL", address, "Document Drill (Video)"),
+		)
+		told = product_documents(self.model.name)
+		self.assertTrue(told["can_add_video"])
+		self.assertEqual(
+			[(each["kind"], each["label"], each["url"], each["is_video"]) for each in told["documents"]],
+			[
+				("Manual", "drill-manual.pdf", told["documents"][0]["url"], False),
+				("Video", address, address, True),
+			],
+		)
+		# The same video twice on one product is refused.
+		with self.assertRaises(frappe.ValidationError) as caught:
+			add_product_video(self.model.name, address)
+		self.assertIn("already on this product", str(caught.exception))
+		# On another product it is the same record, not a second one.
+		assets = frappe.db.count("PIM Media Asset")
+		elsewhere = add_product_video(self.other.name, address)
+		self.assertEqual(elsewhere["media_asset"], added["media_asset"])
+		self.assertEqual(frappe.db.count("PIM Media Asset"), assets)
+		# Removed like a document; the page is told it was a video. Added again, the same
+		# placement is switched on again.
+		removed = remove_product_document(added["product_media"])
+		self.assertTrue(removed["is_video"])
+		self.assertEqual(frappe.db.get_value("PIM Product Media", added["product_media"], "enabled"), 0)
+		self.assertEqual(len(product_documents(self.model.name)["documents"]), 1)
+		again = add_product_video(self.model.name, address)
+		self.assertEqual(again["product_media"], added["product_media"])
+		with self.assertRaises(frappe.ValidationError):
+			remove_product_picture(again["product_media"])
+
+	def test_a_video_needs_a_full_web_address_and_a_login_that_may_add_one(self):
+		self._as(self.editor)
+		before = frappe.db.count("PIM Media Asset")
+		for wrong in ("", "videos.example.com/watch", "ftp://videos.example.com/a.mp4", "drill video"):
+			with self.subTest(address=wrong):
+				with self.assertRaises(frappe.ValidationError) as caught:
+					add_product_video(self.model.name, wrong)
+				self.assertIn("starting with https://", str(caught.exception))
+		with self.assertRaises(frappe.ValidationError):
+			add_product_video("no-such-product", "https://videos.example.com/a")
+		for user in (self.reviewer, self.viewer):
+			frappe.set_user(user.name)
+			with self.assertRaises(frappe.PermissionError):
+				add_product_video(self.model.name, "https://videos.example.com/a")
+		self.assertEqual(frappe.db.count("PIM Media Asset"), before)
+		# With the kind switched off nothing is offered and nothing is taken.
+		frappe.set_user("Administrator")
+		frappe.db.set_value("PIM Media Role", "video", "enabled", 0)
+		frappe.set_user(self.manager.name)
+		self.assertFalse(product_documents(self.model.name)["can_add_video"])
+		with self.assertRaises(frappe.ValidationError) as caught:
+			add_product_video(self.model.name, "https://videos.example.com/a")
+		self.assertIn("no media role takes a video", str(caught.exception))
 
 	def test_removing_a_document_switches_its_placement_off_and_keeps_the_records(self):
 		self._as(self.editor)

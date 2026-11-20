@@ -9,7 +9,12 @@ The product page uploads a file as an attachment of the product, then calls
 
 import frappe
 
-from cetech_pim.services.media import add_product_picture, has_main_picture
+from cetech_pim.services.media import (
+	add_product_picture,
+	has_main_picture,
+	product_pictures,
+	remove_product_picture,
+)
 from cetech_pim.services.quality_presentation import destination_for
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import make_attribute, make_family, make_group, make_model, make_user
@@ -155,6 +160,49 @@ class TestProductPicture(PIMTestCase):
 			"PIM Product Media", filters={"product_model": self.model.name}, pluck="media_role"
 		)
 		self.assertEqual(roles, ["alternate_image", "alternate_image"])
+
+	def test_a_picture_of_another_kind_says_what_it_shows(self):
+		"""The packaging, the product in use, a drawing: each in one step, as its own kind."""
+		self._as(self.editor)
+		add_product_picture(self.model.name, self._upload("front.png").name)
+		drawing = add_product_picture(self.model.name, self._upload("sizes.png").name, "dimension_diagram")
+		box = add_product_picture(self.model.name, self._upload("box.png").name, "packaging_image")
+		add_product_picture(self.model.name, self._upload("side.png").name, "alternate_image")
+		self.assertEqual(box["media_asset"], "pic_drill_packaging_image")
+		self.assertEqual(drawing["media_asset"], "pic_drill_dimension_diagram")
+		self.assertEqual(frappe.db.get_value("PIM Media Asset", box["media_asset"], "asset_kind"), "Image")
+		told = product_pictures(self.model.name)
+		# Main picture first, then in the order of the kinds, whatever order they were added in.
+		self.assertEqual(
+			[(picture["media_role"], picture["kind"]) for picture in told["pictures"]],
+			[
+				("primary_image", ""),
+				("alternate_image", ""),
+				("packaging_image", "Packaging Image"),
+				("dimension_diagram", "Dimension Diagram"),
+			],
+		)
+		offered = [kind["media_role"] for kind in told["kinds"]]
+		for role in ("packaging_image", "in_use_image", "dimension_diagram", "technical_image", "swatch"):
+			self.assertIn(role, offered)
+		# The main picture and just another picture have buttons of their own; a flyer and a
+		# datasheet are documents.
+		for role in ("primary_image", "alternate_image", "flyer", "datasheet", "video"):
+			self.assertNotIn(role, offered)
+		# It is removed like any picture.
+		remove_product_picture(box["product_media"])
+		self.assertEqual(frappe.db.get_value("PIM Product Media", box["product_media"], "enabled"), 0)
+		self.assertEqual(len(product_pictures(self.model.name)["pictures"]), 3)
+		# A kind a PIM Manager has switched off is not offered and not taken.
+		frappe.set_user("Administrator")
+		frappe.db.set_value("PIM Media Role", "swatch", "enabled", 0)
+		frappe.set_user(self.editor.name)
+		self.assertNotIn(
+			"swatch", [kind["media_role"] for kind in product_pictures(self.model.name)["kinds"]]
+		)
+		with self.assertRaises(frappe.ValidationError) as caught:
+			add_product_picture(self.model.name, self._upload("colour.png").name, "swatch")
+		self.assertIn("Choose what kind of picture this is", str(caught.exception))
 
 	def test_only_a_picture_attached_to_this_product_is_accepted(self):
 		loose = self._upload("loose.png", attached=False)
