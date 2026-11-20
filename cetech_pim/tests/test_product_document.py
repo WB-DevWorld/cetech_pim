@@ -48,6 +48,7 @@ class TestProductDocument(PIMTestCase):
 		self.other = make_model(
 			"doc_saw", "Document Saw", family.name, [{"attribute": note.name, "value_text": "y"}]
 		)
+		self.family, self.note = family, note
 		self.editor = make_user("doc.editor@example.com", "PIM Editor")
 		self.reviewer = make_user("doc.reviewer@example.com", "PIM Reviewer")
 		self.viewer = make_user("doc.viewer@example.com", "PIM Viewer")
@@ -75,6 +76,23 @@ class TestProductDocument(PIMTestCase):
 	def _as(self, user):
 		frappe.set_user(user.name)
 		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_a_product_with_a_code_from_the_pim_takes_a_document(self):
+		product = frappe.get_doc(
+			{
+				"doctype": "PIM Product Model",
+				"product_name": "Document Grinder",
+				"product_family": self.family.name,
+				"lifecycle_status": "Active",
+				"enabled": 1,
+				"attribute_values": [{"attribute": self.note.name, "value_text": "z"}],
+			}
+		).insert()
+		self.assertTrue(product.name.startswith("PIM-PM-"), product.name)
+		manual = self._upload("grinder-manual.pdf", product=product, owner=self.editor.name)
+		self._as(self.editor)
+		result = add_product_document(product.name, manual.name, "manual")
+		self.assertEqual(result["media_asset"], product.name.lower().replace("-", "_") + "_manual")
 
 	def test_editor_adds_a_manual_in_one_call(self):
 		manual = self._upload(owner=self.editor.name)

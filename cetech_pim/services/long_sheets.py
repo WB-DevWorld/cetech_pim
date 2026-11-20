@@ -21,11 +21,14 @@ import frappe
 from frappe import _
 
 RUN_METHOD = "cetech_pim.services.product_import.run_long_sheet"
-# How long one long sheet may take, and how long its report is kept afterwards.
-JOB_SECONDS = 25 * 60
+# How long one long sheet may take, and how long its report is kept afterwards. On the laptop
+# 300 lines took 38 seconds; 2000 lines have room to be several times slower than that.
+JOB_SECONDS = 45 * 60
 KEEP_SECONDS = 6 * 60 * 60
-# No word from the worker for this long means it is not working on the sheet any more.
-SILENT_SECONDS = JOB_SECONDS + 5 * 60
+# No word for this long means nobody is working on the sheet any more. A sheet that waits may
+# wait for another person's long sheet to finish. One that is being worked on sends word after
+# every product.
+SILENT_SECONDS = {"waiting": JOB_SECONDS + 5 * 60, "running": 10 * 60}
 WAITING, RUNNING, DONE, FAILED, NONE = "waiting", "running", "done", "failed", "none"
 # hooks.py keeps keys that start with this through a clearing of the cache.
 KEY = "pim_long_sheet"
@@ -118,7 +121,8 @@ def _read(job):
 	state = frappe.cache.get_value(_key(job)) if job else None
 	if not state:
 		return None
-	if state["state"] in (WAITING, RUNNING) and time.time() - state.get("updated", 0) > SILENT_SECONDS:
+	silent = SILENT_SECONDS.get(state["state"])
+	if silent and time.time() - state.get("updated", 0) > silent:
 		state.update(state=FAILED, message=_stopped(state))
 		_write(state)
 	return state

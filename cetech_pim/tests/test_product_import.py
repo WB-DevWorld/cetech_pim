@@ -697,7 +697,10 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(long_sheet_state()["state"], "waiting")
 
 		# No word from the worker for longer than a sheet may take: it is not coming any more.
-		later = time.time() + long_sheets.SILENT_SECONDS + 1
+		# A sheet that waits may wait for another person's long sheet: nine minutes is nothing.
+		with patch.object(long_sheets.time, "time", return_value=time.time() + 9 * 60):
+			self.assertEqual(long_sheet_state()["state"], "waiting")
+		later = time.time() + long_sheets.SILENT_SECONDS["waiting"] + 1
 		with patch.object(long_sheets.time, "time", return_value=later):
 			stopped = long_sheet_state()
 		self.assertEqual(stopped["state"], "failed")

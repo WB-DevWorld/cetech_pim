@@ -27,6 +27,7 @@ class TestProductPicture(PIMTestCase):
 		self.other = make_model(
 			"pic_saw", "Picture Saw", family.name, [{"attribute": note.name, "value_text": "y"}]
 		)
+		self.family, self.note = family, note
 		self.editor = make_user("pic.editor@example.com", "PIM Editor")
 		self.reviewer = make_user("pic.reviewer@example.com", "PIM Reviewer")
 		self.viewer = make_user("pic.viewer@example.com", "PIM Viewer")
@@ -54,6 +55,48 @@ class TestProductPicture(PIMTestCase):
 	def _as(self, user):
 		frappe.set_user(user.name)
 		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_a_product_with_a_code_from_the_pim_takes_pictures(self):
+		"""Found on screen on 20 Nov 2026: the picture's own code was built from the product's
+		code as it stands, and a code the PIM gives (PIM-PM-00002) has letters it may not have."""
+		product = frappe.get_doc(
+			{
+				"doctype": "PIM Product Model",
+				"product_name": "Picture Grinder",
+				"product_family": self.family.name,
+				"lifecycle_status": "Active",
+				"enabled": 1,
+				"attribute_values": [{"attribute": self.note.name, "value_text": "z"}],
+			}
+		).insert()
+		self.assertTrue(product.name.startswith("PIM-PM-"), product.name)
+		main = self._upload("grinder.png", product=product, owner=self.editor.name)
+		side = self._upload("grinder-side.png", product=product, owner=self.editor.name)
+		top = self._upload("grinder-top.png", product=product, owner=self.editor.name)
+		self._as(self.editor)
+		stem = product.name.lower().replace("-", "_")
+		self.assertEqual(add_product_picture(product.name, main.name)["media_asset"], f"{stem}_main")
+		self.assertEqual(
+			add_product_picture(product.name, side.name, "alternate_image")["media_asset"], f"{stem}_picture"
+		)
+		self.assertEqual(
+			add_product_picture(product.name, top.name, "alternate_image")["media_asset"], f"{stem}_picture_2"
+		)
+
+	def test_the_product_is_held_while_a_picture_is_placed(self):
+		"""Two placements on one product at the same moment must wait their turn, not collide."""
+		from unittest.mock import patch
+
+		picture = self._upload(owner=self.editor.name)
+		self._as(self.editor)
+		with patch.object(frappe.db, "get_value", wraps=frappe.db.get_value) as read:
+			add_product_picture(self.model.name, picture.name)
+		held = [
+			call
+			for call in read.call_args_list
+			if call.kwargs.get("for_update") and call.args[:2] == ("PIM Product Model", self.model.name)
+		]
+		self.assertEqual(len(held), 1)
 
 	def test_editor_adds_the_main_picture_in_one_call(self):
 		picture = self._upload(owner=self.editor.name)

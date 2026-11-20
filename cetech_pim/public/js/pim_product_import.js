@@ -23,6 +23,8 @@
 	var STATE_METHOD = "cetech_pim.services.long_sheets.long_sheet_state";
 	// How often the page asks how far a long sheet is.
 	var FOLLOW_EVERY = 2000;
+	// A report of more products than this lists only the ones there is something to say about.
+	var LIST_ALL_UP_TO = 20;
 	var EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 	var CHECK_METHOD = "cetech_pim.services.product_import.check_sheet";
 	var IMPORT_METHOD = "cetech_pim.services.product_import.import_sheet";
@@ -92,6 +94,11 @@
 				scope.setTimeout(function () {
 					scope.URL.revokeObjectURL(address);
 				}, 1000);
+			},
+			// Take the cursor out of the field it stands in, so that its list of choices closes.
+			unfocus: function () {
+				var active = scope.document.activeElement;
+				if (active && typeof active.blur === "function") active.blur();
 			},
 			later: function (work, wait) {
 				return scope.setTimeout(work, wait);
@@ -196,6 +203,32 @@
 		return parts.join(" ");
 	}
 
+	// A product the report has something to say about: left out, or with a remark on it or on a line.
+	function hasRemark(product) {
+		return (
+			!product.ok ||
+			!!product.message ||
+			(product.lines || []).some(function (line) {
+				return !line.ok || line.message;
+			})
+		);
+	}
+
+	function quietText(count, saved) {
+		if (count === 1) {
+			return saved
+				? translate("1 product was saved without a remark and is not listed.")
+				: translate("1 product is ready without a remark and is not listed.");
+		}
+		return (
+			count +
+			" " +
+			(saved
+				? translate("products were saved without a remark and are not listed.")
+				: translate("products are ready without a remark and are not listed."))
+		);
+	}
+
 	function reportHtml(result) {
 		if (!result) return "";
 		var html = "";
@@ -204,7 +237,14 @@
 		});
 		var summary = summaryText(result);
 		if (summary) html += "<p><b>" + escapeHtml(summary) + "</b></p>";
-		(result.products || []).forEach(function (product) {
+		var products = result.products || [];
+		var brief = products.length > LIST_ALL_UP_TO;
+		var listedProducts = products.filter(function (product) {
+			return !brief || hasRemark(product);
+		});
+		var quiet = products.length - listedProducts.length;
+		if (quiet) html += "<p class='small text-muted'>" + escapeHtml(quietText(quiet, !!result.saved)) + "</p>";
+		listedProducts.forEach(function (product) {
 			var title = escapeHtml(product.product_name || product.product_code);
 			var state = product.ok
 				? "<span class='indicator-pill green'>" +
@@ -466,6 +506,8 @@
 			}
 			if (state.result) {
 				show(state.result, { product_family: state.product_family, file_url: state.file_url }, note);
+				// On opening, the cursor stands in the family box and its list would cover the report.
+				if (note && typeof services.unfocus === "function") services.unfocus();
 			}
 		}
 

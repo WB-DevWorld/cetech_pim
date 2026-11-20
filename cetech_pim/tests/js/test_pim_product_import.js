@@ -47,6 +47,7 @@ function services(options = {}) {
 		},
 		downloadFile: (filename, content) => log.files.push({ filename, content }),
 		later: (work, wait) => log.waits.push({ work, wait }),
+		unfocus: () => (log.unfocused = (log.unfocused || 0) + 1),
 		message: (message) => log.messages.push(message),
 		alert: (message) => (log.alerts = (log.alerts || []).concat([message])),
 		confirm(message, yes) {
@@ -424,6 +425,8 @@ test("opening the import shows a long sheet started earlier", () => {
 	const report = dialog.fields_dict.report.$wrapper;
 	assert.match(report.content, /This is the report of the long sheet you started earlier\./);
 	assert.match(report.content, /Ready to import: 1 of 2 products/);
+	// The family box is left, so that its list of choices does not cover the report.
+	assert.equal(desk.log.unfocused, 1);
 	dialog.secondary.action();
 	assert.deepEqual(desk.log.calls[1].args, { product_family: "paint", file_url: "/private/files/long.xlsx" });
 
@@ -440,6 +443,28 @@ test("opening the import shows a long sheet started earlier", () => {
 	none.log.calls[0].callback({ message: { state: "none" } });
 	assert.equal(plain.fields_dict.report.$wrapper.content, "");
 	assert.equal(none.log.waits.length, 0);
+});
+
+test("a long report lists only the products there is something to say about", () => {
+	const quiet = (n) => ({ product_name: "Quiet " + n, ok: true, message: "", lines: [{ line: n, ok: true, message: "" }] });
+	const products = [];
+	for (let n = 1; n <= 30; n++) products.push(quiet(n));
+	products.push({ product_name: "Wrong", ok: false, message: "Left out.", lines: [{ line: 40, ok: false, message: "Colour: Purple is not one of the choices." }] });
+	products.push({ product_name: "Remarked", ok: true, message: "", lines: [{ line: 41, ok: true, message: "This pack is already offered (CT-000002)." }] });
+	const counts = { products: 32, products_in_order: 31, products_with_problems: 1, new_products: 31, items: 31, offers: 31 };
+	const checked = api.reportHtml({ saved: false, counts, products });
+	assert.match(checked, /30 products are ready without a remark and are not listed\./);
+	assert.doesNotMatch(checked, /Quiet 1</);
+	assert.match(checked, /Wrong/);
+	assert.match(checked, /Remarked/);
+	assert.match(api.reportHtml({ saved: true, counts, products }), /30 products were saved without a remark and are not listed\./);
+	// A short report lists every product, as before.
+	const short = api.reportHtml({ saved: false, counts, products: products.slice(0, 20) });
+	assert.match(short, /Quiet 20/);
+	assert.doesNotMatch(short, /not listed/);
+	const single = [quiet(1)].concat(new Array(20).fill(products[30]));
+	assert.match(api.reportHtml({ saved: false, counts, products: single }), /1 product is ready without a remark and is not listed\./);
+	assert.match(api.reportHtml({ saved: true, counts, products: single }), /1 product was saved without a remark and is not listed\./);
 });
 
 test("numbers read with the right form of the word", () => {

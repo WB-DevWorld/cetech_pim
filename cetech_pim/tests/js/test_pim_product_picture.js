@@ -235,26 +235,27 @@ test("more pictures use the alternate role and can be chosen several at a time",
 	frm.buttons[0].handler();
 	const upload = desk.log.uploads[0];
 	assert.equal(upload.allow_multiple, true);
-	// Three files arrive one after the other; the second is refused by the server.
+	// Three files arrive one after the other. They are placed one at a time: two placements
+	// on one product at the same moment get in each other's way on the server.
 	upload.on_success({ name: "one" });
 	upload.on_success({ name: "two" });
 	upload.on_success({ name: "three" });
 	assert.deepEqual(
 		desk.log.calls.map((call) => [call.args.file, call.args.media_role]),
-		[
-			["one", "alternate_image"],
-			["two", "alternate_image"],
-			["three", "alternate_image"],
-		]
+		[["one", "alternate_image"]]
 	);
 	desk.log.calls[0].callback({ message: { product_media: "PIM-PMED-00002" } });
 	desk.log.calls[0].always();
+	assert.equal(desk.log.calls[1].args.file, "two");
+	// The second is refused by the server; the third still gets its turn.
 	desk.log.calls[1].always();
+	assert.equal(desk.log.calls[2].args.file, "three");
 	// Nothing is said, and the page is not reloaded, while one is still on its way.
 	assert.deepEqual(desk.log.alerts, []);
 	assert.equal(frm.reloads, 0);
 	desk.log.calls[2].callback({ message: { product_media: "PIM-PMED-00003" } });
 	desk.log.calls[2].always();
+	assert.equal(desk.log.calls.length, 3);
 	assert.deepEqual(desk.log.alerts, ["2 pictures added"]);
 	assert.equal(frm.reloads, 1);
 
