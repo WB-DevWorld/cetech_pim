@@ -11,9 +11,12 @@ and the product's specifications. An empty cell changes nothing, so a sheet can 
 a value. The product's name is how it is found and is not changed, and neither are its items.
 
 Everything is saved through the product's own record and its own text record, under the
-signed-in person's rights. So every rule of the form holds here too: a product that has been
-reviewed or approved is refused until it is reopened, and a change to an approved product's
-text makes its approval out of date, exactly as on the form.
+signed-in person's rights. So every rule the server holds the form to holds here too: a
+product that has been reviewed or approved is refused until it is reopened, and a change to
+a product's text counts as a change to the product. One difference from the screen, seen on
+20 Nov 2026: the form shows a draft product to a PIM Manager as read-only (Frappe's own lock
+for the stage), while the server's rule lets a PIM Editor or a PIM Manager change it, so a
+Manager's sheet does change a draft product.
 """
 
 import frappe

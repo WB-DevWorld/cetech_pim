@@ -1199,7 +1199,9 @@ def add_product_video(product_model, web_address):
 	kinds = video_kinds()
 	if not kinds:
 		frappe.throw(
-			_("A video cannot be added: no media role takes a video. Ask a PIM Manager."),
+			_(
+				"A video cannot be added, because the kind Video is switched off. A PIM Manager switches it on under Media Role in the menu."
+			),
 			frappe.ValidationError,
 		)
 	role = kinds[0]

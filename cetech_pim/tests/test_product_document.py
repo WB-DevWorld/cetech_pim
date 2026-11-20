@@ -330,7 +330,7 @@ class TestProductDocument(PIMTestCase):
 		self.assertFalse(product_documents(self.model.name)["can_add_video"])
 		with self.assertRaises(frappe.ValidationError) as caught:
 			add_product_video(self.model.name, "https://videos.example.com/a")
-		self.assertIn("no media role takes a video", str(caught.exception))
+		self.assertIn("the kind Video is switched off", str(caught.exception))
 
 	def test_removing_a_document_switches_its_placement_off_and_keeps_the_records(self):
 		self._as(self.editor)
