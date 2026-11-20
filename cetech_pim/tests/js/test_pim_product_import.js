@@ -133,6 +133,7 @@ test("the download asks for a family, saves its products as a sheet and says how
 	const dialog = desk.log.dialogs[0];
 	assert.equal(dialog.shown, true);
 	assert.equal(dialog.options.title, DOWNLOAD);
+	assert.match(dialog.options.fields[0].description, /that are switched off are left out\./);
 	// Nothing is asked of the server before a family is chosen.
 	dialog.options.primary_action({});
 	assert.equal(desk.log.calls.length, 0);
@@ -210,6 +211,15 @@ test("choosing a family shows how to fill the sheet and downloads its headings",
 			text: 'Product name,"Size, in ""mm""",Colour\r\nExample <product>,1,Cream\r\n,,\r\n',
 		},
 	]);
+});
+
+test("the made-up Item code is explained only where the example has one", () => {
+	const withCode = api.exampleTableHtml({ headings: ["Product name", "ERPNext Item"], example_rows: [["Example", "ITEM-CODE-1"]] });
+	assert.match(withCode, /ITEM-CODE-1 stands for a real Item code\./);
+	// Where the PIM makes Items the example leaves the Item empty.
+	const without = api.exampleTableHtml({ headings: ["Product name", "ERPNext Item"], example_rows: [["Example", ""]] });
+	assert.match(without, /A filled sheet looks like this\.</);
+	assert.doesNotMatch(without, /ITEM-CODE-1/);
 });
 
 const MANAGER = ["PIM Product Model", "PIM SKU", "PIM Sellable Offer", "PIM Product Family"];

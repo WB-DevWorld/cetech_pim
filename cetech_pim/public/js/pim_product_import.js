@@ -88,9 +88,19 @@
 	function exampleTableHtml(template) {
 		var rows = template.example_rows || [];
 		if (!rows.length) return "";
+		// Where the PIM makes Items the made-up lines leave the Item empty, so there is no code to explain.
+		var hasCode = rows.some(function (row) {
+			return (row || []).indexOf("ITEM-CODE-1") !== -1;
+		});
 		var html =
 			"<p class='small text-muted' style='margin-bottom:4px'>" +
-			escapeHtml(translate("A filled sheet looks like this. ITEM-CODE-1 stands for a real Item code.")) +
+			escapeHtml(
+				translate(
+					hasCode
+						? "A filled sheet looks like this. ITEM-CODE-1 stands for a real Item code."
+						: "A filled sheet looks like this."
+				)
+			) +
 			"</p><div style='overflow-x:auto'><table class='table table-bordered small' style='white-space:nowrap'><thead><tr>";
 		(template.headings || []).forEach(function (heading) {
 			html += "<th>" + escapeHtml(heading) + "</th>";
@@ -384,7 +394,7 @@
 					label: translate("Product Family"),
 					reqd: 1,
 					description: translate(
-						"One sheet holds the products of one family, one line for each way an item is sold. It has the headings of the import sheet, so lines can be added to it and brought back in."
+						"One sheet holds the products of one family, one line for each way an item is sold. It has the headings of the import sheet, so lines can be added to it and brought back in. Products, items and offers that are switched off are left out."
 					),
 				},
 				{ fieldname: "report", fieldtype: "HTML" },

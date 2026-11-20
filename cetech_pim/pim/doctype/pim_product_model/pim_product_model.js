@@ -745,6 +745,8 @@
 					options: "PIM Media Asset",
 					label: translate("Document"),
 					reqd: 1,
+					// Pick only: a new document is added with Add a document, not made here.
+					only_select: 1,
 					description: translate(
 						"A document that was added to another product. It is not uploaded again: both products show the same file."
 					),

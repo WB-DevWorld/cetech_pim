@@ -180,6 +180,8 @@ test("a document already in the PIM is picked, not uploaded, and placed on this 
 	assert.deepEqual(kind.options[0], { label: "", value: "" });
 	// Only documents that are switched on are offered.
 	assert.equal(picker.options, "PIM Media Asset");
+	// The picker offers no "Create a new": a new document comes in through Add a document.
+	assert.equal(picker.only_select, 1);
 	assert.deepEqual(picker.get_query(), { filters: { asset_kind: "Document", enabled: 1 } });
 	// Nothing is sent until both are chosen.
 	dialog.definition.primary_action({ media_role: "manual" });
