@@ -136,7 +136,7 @@ def _public(state):
 def _stopped(state):
 	if state["state"] == WAITING:
 		return _(
-			"The server did not start on this sheet. Nothing was saved. Try again; if it happens again, tell the person who looks after the PIM."
+			"The PIM did not start on this sheet. Nothing was saved. Try again; if it happens again, tell the person who looks after the PIM."
 		)
 	if state.get("saved"):
 		return _(

@@ -249,11 +249,11 @@
 		var text;
 		if (state.state === "waiting") {
 			text = translate(
-				"This sheet has {0} lines, so the server works on it in the background. It has not started yet."
+				"This sheet has {0} lines, so the PIM works on it in the background. It has not started yet."
 			).replace("{0}", state.lines || 0);
 		} else if (!state.total) {
 			text = translate(
-				"This sheet has {0} lines, so the server works on it in the background. It is reading the sheet."
+				"This sheet has {0} lines, so the PIM works on it in the background. It is reading the sheet."
 			).replace("{0}", state.lines || 0);
 		} else {
 			text =
@@ -522,7 +522,7 @@
 					label: translate("Product Family"),
 					reqd: 1,
 					description: translate(
-						"One sheet holds the products of one family, one line for each way an item is sold. It has the headings of the import sheet, so lines can be added to it and brought back in. Products, items and offers that are switched off are left out."
+						"One sheet holds the products of one family, one line for each way an item is sold. It has the headings of the import sheet, so lines can be added to it and brought back in. Products, items and offers that are switched off are left out. The sheet is an Excel file."
 					),
 				},
 				{ fieldname: "report", fieldtype: "HTML" },

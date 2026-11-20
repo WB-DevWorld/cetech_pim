@@ -348,7 +348,7 @@ test("a long sheet is followed in the background until its report is there", () 
 	// The server answers with where the sheet stands, not with a report.
 	desk.log.calls[0].callback({ message: Object.assign({ state: "waiting" }, LONG) });
 	const report = dialog.fields_dict.report.$wrapper;
-	assert.match(report.content, /This sheet has 400 lines, so the server works on it in the background\. It has not started yet\./);
+	assert.match(report.content, /This sheet has 400 lines, so the PIM works on it in the background\. It has not started yet\./);
 	assert.match(report.content, /You can close this window\./);
 	assert.equal(dialog.secondary.hidden, true);
 	assert.equal(desk.log.waits.length, 1);
