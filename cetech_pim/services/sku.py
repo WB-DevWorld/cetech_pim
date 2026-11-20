@@ -161,9 +161,14 @@ def _reject_duplicate_active_mapping(doc):
 		"name",
 	)
 	if existing and existing != doc.name:
+		code, product = frappe.db.get_value("PIM SKU", existing, ["sku_code", "product_model"])
 		frappe.throw(
 			_(
-				"ERPNext Item {0} is already linked to active PIM SKU {1}. Use that item, or choose another ERPNext Item."
-			).format(doc.erp_item, existing),
+				"ERPNext Item {0} is already item {1} of the product {2}. Use that item, or choose another ERPNext Item."
+			).format(
+				doc.erp_item,
+				code or existing,
+				frappe.db.get_value("PIM Product Model", product, "product_name") or product,
+			),
 			frappe.ValidationError,
 		)

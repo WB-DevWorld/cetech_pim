@@ -41,6 +41,8 @@
 	var DOCUMENTS_METHOD = "cetech_pim.services.media.product_documents";
 	var ADD_DOCUMENT_METHOD = "cetech_pim.services.media.add_product_document";
 	var REMOVE_DOCUMENT_METHOD = "cetech_pim.services.media.remove_product_document";
+	var USE_DOCUMENT_LABEL = "Use a document already in the PIM";
+	var USE_DOCUMENT_METHOD = "cetech_pim.services.media.use_product_document";
 	var TABLE_METHOD = "cetech_pim.services.bulk_items.read_item_table";
 	var ITEMS_METHOD = "cetech_pim.services.bulk_items.create_items";
 	var LISTINGS_METHOD = "cetech_pim.services.bulk_items.create_listings";
@@ -226,6 +228,20 @@
 		});
 	}
 
+	// A refused line without an Item is named by its place in the table as it now stands:
+	// the lines that were saved have left it, so the place it was sent from says nothing.
+	function relabelled(outcome, kept) {
+		var position = 0;
+		var rows = ((outcome && outcome.rows) || []).map(function (row) {
+			if (!row || row.ok) return row;
+			var line = (kept || [])[position];
+			position += 1;
+			if (!line || line.erp_item) return row;
+			return Object.assign({}, row, { label: translate("Line") + " " + position });
+		});
+		return Object.assign({}, outcome, { rows: rows });
+	}
+
 	function resultHtml(outcome, noun) {
 		var rows = (outcome && outcome.rows) || [];
 		var parts = [];
@@ -369,7 +385,9 @@
 								var grid = dialog.fields_dict && dialog.fields_dict.items && dialog.fields_dict.items.grid;
 								if (grid && typeof grid.refresh === "function") grid.refresh();
 								var result = dialog.fields_dict && dialog.fields_dict.result;
-								if (result && result.$wrapper) result.$wrapper.html(resultHtml(outcome, "items"));
+								if (result && result.$wrapper) {
+									result.$wrapper.html(resultHtml(relabelled(outcome, kept), "items"));
+								}
 								if (outcome.created && typeof frm.reload_doc === "function") frm.reload_doc();
 							},
 						});
@@ -700,6 +718,60 @@
 		dialog.show();
 	}
 
+	// One manual often belongs to several products: pick it, and it is placed here as well.
+	function useDocument(frm, services, kinds) {
+		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
+			services.message(translate("Save the product first, then add the document."));
+			return;
+		}
+		var product = frm.doc.name;
+		var dialog = services.dialog({
+			title: translate(USE_DOCUMENT_LABEL),
+			fields: [
+				{
+					fieldtype: "Select",
+					fieldname: "media_role",
+					label: translate("Kind of document"),
+					reqd: 1,
+					options: [{ label: "", value: "" }].concat(
+						(kinds || []).map(function (kind) {
+							return { label: kind.name, value: kind.media_role };
+						})
+					),
+				},
+				{
+					fieldtype: "Link",
+					fieldname: "media_asset",
+					options: "PIM Media Asset",
+					label: translate("Document"),
+					reqd: 1,
+					description: translate(
+						"A document that was added to another product. It is not uploaded again: both products show the same file."
+					),
+					get_query: function () {
+						return { filters: { asset_kind: "Document", enabled: 1 } };
+					},
+				},
+			],
+			primary_action_label: translate("Add to this product"),
+			primary_action: function (values) {
+				if (!values || !values.media_role || !values.media_asset) return;
+				services.call({
+					method: USE_DOCUMENT_METHOD,
+					args: { product_model: product, media_asset: values.media_asset, media_role: values.media_role },
+					freeze: true,
+					callback: function (response) {
+						if (!response || !response.message) return;
+						dialog.hide();
+						services.alert(translate("Document added"));
+						if (typeof frm.reload_doc === "function") frm.reload_doc();
+					},
+				});
+			},
+		});
+		dialog.show();
+	}
+
 	// The Documents menu for whoever may add one, and the product's documents on the page.
 	function mountDocuments(frm, services) {
 		if (!frm || !frm.doc || (typeof frm.is_new === "function" && frm.is_new())) return;
@@ -716,6 +788,13 @@
 						translate(DOCUMENT_LABEL),
 						function () {
 							addDocument(frm, services, kinds);
+						},
+						translate(DOCUMENTS_GROUP)
+					);
+					frm.add_custom_button(
+						translate(USE_DOCUMENT_LABEL),
+						function () {
+							useDocument(frm, services, kinds);
 						},
 						translate(DOCUMENTS_GROUP)
 					);
@@ -784,6 +863,10 @@
 		documentsMethod: DOCUMENTS_METHOD,
 		addDocumentMethod: ADD_DOCUMENT_METHOD,
 		removeDocumentMethod: REMOVE_DOCUMENT_METHOD,
+		useDocumentLabel: USE_DOCUMENT_LABEL,
+		useDocumentMethod: USE_DOCUMENT_METHOD,
+		useDocument: useDocument,
+		relabelled: relabelled,
 		documentsHtml: documentsHtml,
 		addDocument: addDocument,
 		removeDocument: removeDocument,

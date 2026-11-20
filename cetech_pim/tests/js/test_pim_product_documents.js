@@ -92,7 +92,10 @@ test("the page asks for the product's documents and offers Add a document to who
 	desk.log.calls[0].callback({ message: { documents: [], kinds: KINDS, can_change: true } });
 	assert.deepEqual(
 		frm.buttons.map((b) => [b.label, b.group]),
-		[["Add a document", "Documents"]]
+		[
+			["Add a document", "Documents"],
+			["Use a document already in the PIM", "Documents"],
+		]
 	);
 	// No document yet: no empty list on the page.
 	assert.equal(desk.log.sections.length, 0);
@@ -162,6 +165,44 @@ test("adding a document asks its kind, takes a PDF for this product, places it a
 	call.callback({ message: { product_media: "PIM-PMEDIA-00008" } });
 	assert.deepEqual(desk.log.alerts, ["Document added"]);
 	assert.equal(frm.reloads, 1);
+});
+
+test("a document already in the PIM is picked, not uploaded, and placed on this product", () => {
+	const frm = form({ name: "saw" });
+	const desk = services();
+	api.mountDocuments(frm, desk);
+	desk.log.calls[0].callback({ message: { documents: [], kinds: KINDS, can_change: true } });
+	frm.buttons[1].handler();
+	const dialog = desk.log.dialogs[0];
+	assert.equal(dialog.shown, true);
+	assert.equal(dialog.definition.title, "Use a document already in the PIM");
+	const [kind, picker] = dialog.definition.fields;
+	assert.deepEqual(kind.options[0], { label: "", value: "" });
+	// Only documents that are switched on are offered.
+	assert.equal(picker.options, "PIM Media Asset");
+	assert.deepEqual(picker.get_query(), { filters: { asset_kind: "Document", enabled: 1 } });
+	// Nothing is sent until both are chosen.
+	dialog.definition.primary_action({ media_role: "manual" });
+	dialog.definition.primary_action({ media_asset: "drill_manual" });
+	assert.equal(desk.log.calls.length, 1);
+	dialog.definition.primary_action({ media_role: "manual", media_asset: "drill_manual" });
+	const call = desk.log.calls[1];
+	assert.equal(call.method, "cetech_pim.services.media.use_product_document");
+	assert.deepEqual(call.args, { product_model: "saw", media_asset: "drill_manual", media_role: "manual" });
+	assert.equal(desk.log.uploads.length, 0);
+	// A refusal leaves the dialog open, so the person can choose again.
+	call.callback({});
+	assert.notEqual(dialog.hidden, true);
+	assert.equal(desk.log.alerts.length, 0);
+	call.callback({ message: { product_media: "PIM-PMEDIA-00009" } });
+	assert.equal(dialog.hidden, true);
+	assert.deepEqual(desk.log.alerts, ["Document added"]);
+	assert.equal(frm.reloads, 1);
+
+	const dirty = services();
+	api.useDocument(form({ name: "saw" }, { dirty: true }), dirty, KINDS);
+	assert.equal(dirty.log.dialogs.length, 0);
+	assert.deepEqual(dirty.log.messages, ["Save the product first, then add the document."]);
 });
 
 test("unsaved changes are saved first: no dialog and no upload", () => {
@@ -246,6 +287,29 @@ test("a refused line without an Item stays in the table by its place among the l
 		{ row: 3, ok: false, message: "Another item of this product already has Cream." },
 	];
 	assert.deepEqual(api.failedSource(rows, results, DIMENSIONS, true), [{ v_colour: "cream" }]);
+});
+
+test("a refused line without an Item is named by its place in the table as it now stands", () => {
+	const outcome = {
+		created: 2,
+		failed: 2,
+		rows: [
+			{ row: 1, ok: true, label: "CT-000016" },
+			{ row: 2, ok: false, label: "P-4-GREY", message: "ERPNext Item P-4-GREY does not exist." },
+			{ row: 3, ok: true, label: "CT-000017" },
+			{ row: 4, ok: false, label: "Line 4", message: "Another item of this product already has Cream." },
+		],
+	};
+	// The two saved lines have left the table: the fourth line sent is now its second.
+	const kept = [{ erp_item: "P-4-GREY" }, { v_colour: "cream" }];
+	const shown = api.relabelled(outcome, kept);
+	assert.deepEqual(
+		shown.rows.map((row) => row.label),
+		["CT-000016", "P-4-GREY", "CT-000017", "Line 2"]
+	);
+	assert.match(api.resultHtml(shown, "items"), /<strong>Line 2:<\/strong> Another item of this product already has Cream\./);
+	// What the server sent is left as it was.
+	assert.equal(outcome.rows[3].label, "Line 4");
 });
 
 test("the dialog says so in words, with the stock unit, only where it applies", () => {
