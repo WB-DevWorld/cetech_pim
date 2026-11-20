@@ -243,7 +243,8 @@ class TestSheetChanges(PIMTestCase):
 		self.assertEqual(frappe.db.get_value("PIM Product Model", self.product.name, "modified"), modified)
 
 	def test_an_empty_cell_changes_nothing_so_a_sheet_never_clears_a_value(self):
-		rows = [HEADINGS, self._line(name="Sheet Matt Paint", finish="Gloss")]
+		# The brand written in other capitals is the same brand, not a change.
+		rows = [HEADINGS, self._line(name="Sheet Matt Paint", brand="sc azar", finish="Gloss")]
 		result = self._run(rows, save=True)
 		self.assertTrue(result["ok"], result)
 		self.assertEqual(

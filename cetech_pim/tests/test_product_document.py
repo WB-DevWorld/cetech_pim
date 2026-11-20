@@ -204,13 +204,23 @@ class TestProductDocument(PIMTestCase):
 				self.assertIn(role, context["document_roles"])
 				found = destination_for({"fieldname": "media", "finding_key": f"media:{role}"}, context)
 				self.assertEqual(found["kind"], "here")
-				self.assertEqual(found["label"], "Use Documents, Add a document, at the top of this product")
-		# A kind that is not a document only keeps the full form.
-		for role in ("video", "in_use_image"):
+				self.assertEqual(
+					found["label"], "Use Documents and videos, Add a document, at the top of this product"
+				)
+		# A video and a picture of another kind have their one step too, and are sent to it.
+		for role, label in (
+			("video", "Use Documents and videos, Add a video, at the top of this product"),
+			("alternate_image", "Use Pictures, Add more pictures, at the top of this product"),
+			("in_use_image", "Use Pictures, Add pictures of another kind, at the top of this product"),
+		):
 			with self.subTest(role=role):
 				self.assertNotIn(role, context["document_roles"])
 				found = destination_for({"fieldname": "media", "finding_key": f"media:{role}"}, context)
-				self.assertEqual(found["kind"], "new")
+				self.assertEqual((found["kind"], found["label"]), ("here", label))
+		# A kind that takes a picture or a document keeps the full form.
+		self.assertNotIn("flyer", context["document_roles"] | context["picture_roles"])
+		found = destination_for({"fieldname": "media", "finding_key": "media:flyer"}, context)
+		self.assertEqual(found["kind"], "new")
 		# Someone who cannot create the asset cannot use the one-step route and is not sent to it.
 		placer = dict(context, creatable={"PIM Product Media"})
 		found = destination_for({"fieldname": "media", "finding_key": "media:manual"}, placer)

@@ -80,6 +80,8 @@ def _context(product_model, rows):
 		"media_assets": _known("PIM Media Asset", refs["media_assets"], readable),
 		"media_roles": _known("PIM Media Role", refs["media_roles"], readable),
 		"document_roles": _document_roles(),
+		"picture_roles": _picture_roles(),
+		"video_roles": _video_roles(),
 		"categories": _known("PIM Category", refs["categories"], readable),
 		"applications": _known("PIM Application", refs["applications"], readable),
 		"readable": readable,
@@ -90,8 +92,8 @@ def _context(product_model, rows):
 def _document_roles():
 	"""The kinds of media that are a document and nothing else: a manual, a datasheet, a certificate.
 
-	The product page adds one of these in one step (Documents > Add a document), so a finding
-	that one is missing points there.
+	The product page adds one of these in one step (Documents and videos > Add a document), so a
+	finding that one is missing points there.
 	"""
 	return set(
 		frappe.get_all(
@@ -100,6 +102,20 @@ def _document_roles():
 			pluck="name",
 		)
 	)
+
+
+def _picture_roles():
+	"""The kinds of media that are a picture and nothing else, which the Pictures menu adds in one step."""
+	from cetech_pim.services.media import picture_kinds
+
+	return {kind.name for kind in picture_kinds()}
+
+
+def _video_roles():
+	"""The kinds of media that take a video, which Documents and videos > Add a video adds in one step."""
+	from cetech_pim.services.media import video_kinds
+
+	return {kind.name for kind in video_kinds()}
 
 
 def _content(product_model, refs, readable):

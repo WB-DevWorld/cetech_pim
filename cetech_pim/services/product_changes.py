@@ -39,6 +39,9 @@ def change_product(layout, existing, group):
 	changes = []
 
 	brand = cstr(first.get("brand")).strip()
+	if brand:
+		# Written in other capitals it is still the same brand, by the name its record has.
+		brand = frappe.db.get_value("Brand", brand, "name") or brand
 	if brand and brand != cstr(doc.brand):
 		changes.append(_change(_("Brand"), doc.brand, brand))
 		doc.brand = brand
