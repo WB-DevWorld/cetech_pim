@@ -8,14 +8,22 @@ that differ by volume and colour. A check saves nothing; an import saves
 each product whose lines are all in order and leaves the others out whole.
 """
 
-import frappe
+import base64
+import time
+from io import BytesIO
+from unittest.mock import patch
 
-from cetech_pim.services import product_import
+import frappe
+from openpyxl import load_workbook
+
+from cetech_pim.services import long_sheets, product_import, sheet_files
+from cetech_pim.services.long_sheets import long_sheet_state
 from cetech_pim.services.product_import import (
 	MAX_LINES,
 	check_sheet,
 	import_sheet,
 	import_template,
+	template_file,
 )
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
@@ -163,7 +171,10 @@ class TestProductImport(PIMTestCase):
 		self.assertNotIn("Product code", " ".join(template["notes"]))
 		self.assertIn("found by its name", " ".join(template["notes"]))
 		self.assertEqual(template["left_out"], [])
-		self.assertEqual(template["filename"], "pim_products_pi_paint.csv")
+		self.assertIn("at most 2000 lines", " ".join(template["notes"]))
+		self.assertIn(
+			"more than 150 lines is checked and imported in the background", " ".join(template["notes"])
+		)
 		notes = " ".join(template["notes"])
 		self.assertIn("Colour is one of: Cream, Grey.", notes)
 		self.assertIn(f"Volume unit is one of: {self.litre}.", notes)
@@ -514,6 +525,197 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(by_heading["Colour"], "Cream")
 		self.assertEqual(by_heading["Volume unit"], self.litre)
 		self.assertEqual(dict(zip(headings, second, strict=True))["Pack unit"], "Box")
-		self.assertEqual(template["example_filename"], "pim_products_pi_paint_example.csv")
 		# Showing the example saves nothing.
 		self.assertFalse(frappe.db.exists("PIM Product Model", "example_product"))
+
+	# ---------------------------------------------------------------- the sheet as an Excel file
+
+	def _upload_file(self, name, content, owner):
+		file_doc = frappe.get_doc(
+			{"doctype": "File", "file_name": name, "content": content, "is_private": 1, "decode": False}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("File", file_doc.name, "owner", owner, update_modified=False)
+		return file_doc.file_url
+
+	def test_the_sheet_for_a_family_is_an_excel_file_whose_cells_are_text(self):
+		frappe.set_user(self.editor.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		template = import_template(self.family.name)
+		empty = template_file(self.family.name)
+		self.assertEqual(empty["filename"], "pim_products_pi_paint.xlsx")
+		book = load_workbook(BytesIO(base64.b64decode(empty["content"])))
+		self.assertEqual(book.sheetnames, ["Products", "How to fill it"])
+		products = book["Products"]
+		self.assertEqual([cell.value for cell in products[1]], template["headings"])
+		self.assertEqual(products.max_row, 1)
+		# The whole column is text, so what staff type under a heading stays as typed.
+		self.assertEqual(
+			{products.column_dimensions[cell.column_letter].number_format for cell in products[1]}, {"@"}
+		)
+		# The notes of the dialog travel with the file.
+		self.assertEqual([row[0].value for row in book["How to fill it"].iter_rows()], template["notes"])
+
+		example = template_file(self.family.name, example=1)
+		self.assertEqual(example["filename"], "pim_products_pi_paint_example.xlsx")
+		lines = sheet_files.rows_of(base64.b64decode(example["content"]))
+		self.assertEqual(lines[0], template["headings"])
+		self.assertEqual([[cell or "" for cell in line] for line in lines[1:]], template["example_rows"])
+
+		frappe.set_user(self.reviewer.name)
+		with self.assertRaises(frappe.PermissionError):
+			template_file(self.family.name)
+
+	def test_an_excel_sheet_from_the_pim_keeps_what_was_written_and_is_read_from_its_products_sheet(self):
+		rows = self._paint()
+		# Excel would run the first as a formula, and turn the second into a date, in a cell
+		# that is not text.
+		rows[1][HEADINGS.index("Title")] = "=4+4 litres of matt"
+		rows[1][HEADINGS.index("Finish")] = "10-12"
+		content = sheet_files.workbook(rows[0], rows[1:], notes=["How to fill it."])
+		book = load_workbook(BytesIO(content))
+		title = book["Products"].cell(row=2, column=HEADINGS.index("Title") + 1)
+		self.assertEqual(
+			(title.value, title.data_type, title.number_format), ("=4+4 litres of matt", "s", "@")
+		)
+		# Saved with the notes in front: the lines are still read from the Products sheet.
+		book.active = 1
+		saved = BytesIO()
+		book.save(saved)
+		url = self._upload_file("paint.xlsx", saved.getvalue(), self.editor.name)
+		frappe.set_user(self.editor.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.assertTrue(check_sheet(self.family.name, url)["ok"])
+		self.assertTrue(import_sheet(self.family.name, url)["ok"])
+		product = frappe.db.get_value("PIM Product Model", PRODUCT, "name")
+		self.assertEqual(
+			frappe.db.get_value("PIM Localized Content", {"product_model": product}, "title"),
+			"=4+4 litres of matt",
+		)
+		self.assertEqual(
+			frappe.db.get_value(
+				"PIM Product Attribute Value", {"parent": product, "attribute": "pi_finish"}, "value_text"
+			),
+			"10-12",
+		)
+
+	# ---------------------------------------------------------------- a long sheet
+
+	def _long(self):
+		"""The paint sheet with a second product, uploaded by the Editor, and every sheet of
+		more than two lines counted as long."""
+		rows = [*self._paint(), self._line(name="Import Primer", model="PR-9", finish="Gloss")]
+		text = "\n".join(",".join(str(cell) for cell in row) for row in rows)
+		url = self._upload("long.csv", text, self.editor.name)
+		limit = patch.object(product_import, "LINES_AT_ONCE", 2)
+		limit.start()
+		self.addCleanup(limit.stop)
+		self.addCleanup(frappe.cache.delete_value, long_sheets._last_key(self.editor.name))
+		frappe.cache.delete_value(long_sheets._last_key(self.editor.name))
+		frappe.set_user(self.editor.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		return url
+
+	def test_a_long_sheet_is_handed_to_the_background_and_reports_when_it_is_done(self):
+		url = self._long()
+		before = _counter()
+		steps = []
+		real = long_sheets.progress
+
+		def told(job, done, total):
+			steps.append((done, total))
+			real(job, done, total)
+
+		with patch.object(long_sheets, "progress", told):
+			checked = check_sheet(self.family.name, url)
+		# A test has no background worker, so the work is done by the time the call answers.
+		self.assertEqual(checked["state"], "done")
+		self.assertEqual((checked["lines"], checked["saved"], checked["file_url"]), (4, False, url))
+		self.assertEqual(steps, [(0, 0), (1, 2), (2, 2)])
+		self.assertTrue(checked["result"]["ok"], checked)
+		self.assertEqual(checked["result"]["counts"]["products_in_order"], 2)
+		self.assertNotIn("user", checked)
+		# A check of a long sheet saves nothing either, and hands its PIM codes back.
+		self.assertFalse(frappe.db.exists("PIM Product Model", PRODUCT))
+		self.assertFalse(frappe.db.exists("PIM Product Model", {"product_name": "Import Primer"}))
+		self.assertEqual(_counter(), before)
+
+		# Its report is shown once to the person who comes back to the import, and never to another.
+		self.assertEqual(long_sheet_state()["state"], "done")
+		self.assertEqual(long_sheet_state(), {"state": "none"})
+		self.assertEqual(long_sheet_state(job=checked["job"])["result"]["counts"]["products"], 2)
+		frappe.set_user(self.reviewer.name)
+		self.assertEqual(long_sheet_state(job=checked["job"]), {"state": "none"})
+		self.assertEqual(long_sheet_state(), {"state": "none"})
+
+		frappe.set_user(self.editor.name)
+		saved = import_sheet(self.family.name, url)
+		self.assertEqual((saved["state"], saved["saved"]), ("done", True))
+		self.assertTrue(saved["result"]["ok"], saved)
+		self.assertTrue(frappe.db.exists("PIM Product Model", PRODUCT))
+		self.assertTrue(frappe.db.exists("PIM Product Model", {"product_name": "Import Primer"}))
+		self.assertEqual(
+			frappe.db.count("PIM SKU", {"product_model": ["like", "%"], "erp_item": "PI-4-CREAM"}), 1
+		)
+
+	def test_a_long_sheet_with_a_wrong_product_saves_the_others(self):
+		rows = self._paint()
+		rows[2][HEADINGS.index("Colour")] = "Purple"
+		rows.append(self._line(name="Import Primer", model="PR-9", finish="Gloss"))
+		text = "\n".join(",".join(str(cell) for cell in row) for row in rows)
+		self._long()
+		url = self._upload("long_wrong.csv", text, self.editor.name)
+		saved = import_sheet(self.family.name, url)
+		self.assertEqual(saved["state"], "done")
+		self.assertFalse(saved["result"]["ok"])
+		self.assertEqual(saved["result"]["counts"]["products_with_problems"], 1)
+		self.assertFalse(frappe.db.exists("PIM Product Model", PRODUCT))
+		self.assertTrue(frappe.db.exists("PIM Product Model", {"product_name": "Import Primer"}))
+
+	def test_a_sheet_with_wrong_headings_is_answered_at_once_however_long_it_is(self):
+		url = self._long()
+		frappe.set_user("Administrator")
+		text = "Product name,Price\n" + "\n".join(f"P {n},1" for n in range(5))
+		wrong = self._upload("long_wrong_headings.csv", text, self.editor.name)
+		frappe.set_user(self.editor.name)
+		answer = check_sheet(self.family.name, wrong)
+		self.assertNotIn("job", answer)
+		self.assertIn("Price", answer["problems"][0])
+		self.assertEqual(long_sheet_state(), {"state": "none"})
+		# A short sheet is done at once, as before.
+		with patch.object(product_import, "LINES_AT_ONCE", 150):
+			self.assertNotIn("job", check_sheet(self.family.name, url))
+
+	def test_one_long_sheet_at_a_time_and_one_that_went_silent_is_given_up(self):
+		url = self._long()
+		user = self.editor.name
+		long_sheets._write({"job": "held", "user": user, "state": "waiting", "saved": True, "lines": 9})
+		frappe.cache.set_value(long_sheets._last_key(user), "held")
+		self.addCleanup(frappe.cache.delete_value, long_sheets._key("held"))
+		with self.assertRaises(frappe.ValidationError) as caught:
+			check_sheet(self.family.name, url)
+		self.assertIn("still being worked on", str(caught.exception))
+		self.assertEqual(long_sheet_state()["state"], "waiting")
+
+		# No word from the worker for longer than a sheet may take: it is not coming any more.
+		# A sheet that waits may wait for another person's long sheet: nine minutes is nothing.
+		with patch.object(long_sheets.time, "time", return_value=time.time() + 9 * 60):
+			self.assertEqual(long_sheet_state()["state"], "waiting")
+		later = time.time() + long_sheets.SILENT_SECONDS["waiting"] + 1
+		with patch.object(long_sheets.time, "time", return_value=later):
+			stopped = long_sheet_state()
+		self.assertEqual(stopped["state"], "failed")
+		self.assertIn("did not start on this sheet", stopped["message"])
+		self.assertEqual(check_sheet(self.family.name, url)["state"], "done")
+
+	def test_a_long_sheet_that_breaks_says_that_it_stopped(self):
+		url = self._long()
+		with patch.object(product_import, "_one_product", side_effect=RuntimeError("broken")):
+			checked = check_sheet(self.family.name, url)
+		self.assertEqual(checked["state"], "failed")
+		self.assertEqual(
+			checked["message"], "The check stopped before the end. Nothing was saved. Check the sheet again."
+		)
+		with patch.object(product_import, "_one_product", side_effect=RuntimeError("broken")):
+			saved = import_sheet(self.family.name, url)
+		self.assertIn("The import stopped before the end.", saved["message"])
+		self.assertIn("is not added twice", saved["message"])

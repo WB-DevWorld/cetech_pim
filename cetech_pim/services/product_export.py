@@ -19,6 +19,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, today
 
+from cetech_pim.services import sheet_files
 from cetech_pim.services.attributes import format_number
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.product_import import CHOICE_SEPARATOR, MAX_LINES, sheet_layout
@@ -42,7 +43,21 @@ VALUE_FIELDS = [
 
 @frappe.whitelist()
 def export_sheet(product_family):
-	"""The products of one family as headings and lines, ready to be saved as a sheet."""
+	"""The products of one family as an Excel file, with how much is in it.
+
+	Every cell of the file is text, so Excel shows each value as the PIM holds it. A family
+	without products gives no file.
+	"""
+	sheet = family_sheet(product_family)
+	rows = sheet.pop("rows")
+	headings = sheet.pop("headings")
+	if rows:
+		sheet.update(sheet_files.as_download(sheet["filename"], sheet_files.workbook(headings, rows)))
+	return sheet
+
+
+def family_sheet(product_family):
+	"""The products of one family as headings and lines."""
 	if not frappe.has_permission("PIM Product Model", "read"):
 		frappe.throw(
 			_("Your login may not read products. Ask a PIM Manager if it should."), frappe.PermissionError
@@ -110,7 +125,7 @@ def export_sheet(product_family):
 	return {
 		"product_family": layout["family"],
 		"family_name": layout["family_name"],
-		"filename": f"pim_products_{frappe.scrub(layout['family'])}_{today()}.csv",
+		"filename": f"pim_products_{frappe.scrub(layout['family'])}_{today()}.xlsx",
 		"headings": [column["label"] for column in columns],
 		"rows": rows,
 		"counts": {

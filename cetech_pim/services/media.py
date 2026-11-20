@@ -9,11 +9,12 @@ Frappe File stays the binary store. This module reads File metadata and
 does not save the File.
 """
 
+import re
 from urllib.parse import urlparse
 
 import frappe
 from frappe import _
-from frappe.utils import validate_url
+from frappe.utils import cstr, validate_url
 
 from cetech_pim.services.attributes import CODE_PATTERN
 
@@ -772,6 +773,7 @@ def _checked_upload(product_model, file, file_types, may_not, not_uploaded, othe
 	for doctype in ("PIM Media Asset", "PIM Product Media"):
 		if not frappe.has_permission(doctype, "create"):
 			frappe.throw(may_not, frappe.PermissionError)
+	_hold_product(product_model)
 
 	row = frappe.db.get_value(
 		"File",
@@ -795,6 +797,17 @@ def _checked_upload(product_model, file, file_types, may_not, not_uploaded, othe
 	if file_type not in file_types:
 		frappe.throw(wrong_type, frappe.ValidationError)
 	return row
+
+
+def _hold_product(product_model):
+	"""Keep the product to this request until it is done.
+
+	Placing a picture or a document writes the placement and then the product. Two such
+	requests for one product at the same moment each waited for what the other held, and the
+	database stopped one of them ("Deadlock Occurred", seen on 20 Nov 2026 with three pictures
+	sent together). Taking the product first makes the second one wait its turn.
+	"""
+	frappe.db.get_value("PIM Product Model", product_model, "name", for_update=True)
 
 
 def _place_picture(product_model, row, media_role):
@@ -950,13 +963,24 @@ def _next_picture_code(product_model, media_role):
 
 
 def _next_asset_code(product_model, suffix):
-	base = f"{product_model[:110]}_{suffix}"
+	base = f"{_code_stem(product_model)[:110]}_{suffix}"
 	code = base
 	number = 1
 	while frappe.db.exists("PIM Media Asset", code):
 		number += 1
 		code = f"{base}_{number}"
 	return code
+
+
+def _code_stem(product_model):
+	"""The product's code in the letters an asset code may have.
+
+	A code the PIM gives a product (PIM-PM-00002) has capitals and hyphens. An asset code is
+	small letters, digits and underscores and starts with a letter: pim_pm_00002. Until this
+	was done, a picture or a document was refused on every product with a code from the PIM.
+	"""
+	stem = re.sub(r"[^a-z0-9_]+", "_", cstr(product_model).lower()).strip("_")
+	return stem if stem[:1].isalpha() else f"p_{stem}"
 
 
 # ---------------------------------------------------------------- documents in one step
@@ -1063,6 +1087,7 @@ def use_product_document(product_model, media_asset, media_role):
 	may_not = _("Your login may not add documents to products. Ask a PIM Manager if it should.")
 	if not frappe.has_permission("PIM Product Media", "create"):
 		frappe.throw(may_not, frappe.PermissionError)
+	_hold_product(product_model)
 	asset = None
 	if media_asset:
 		asset = frappe.db.get_value(

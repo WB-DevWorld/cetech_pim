@@ -250,3 +250,7 @@ override_whitelisted_methods = {
 # ignore_translatable_strings_from = []
 
 after_migrate = ["cetech_pim.install.after_migrate"]
+
+# Where a long sheet stands (services/long_sheets.py) is kept in the cache, and stays there
+# when the cache is cleared: a migrate must not lose the report of an import that is running.
+persistent_cache_keys = ["pim_long_sheet"]

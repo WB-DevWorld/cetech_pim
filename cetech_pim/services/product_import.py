@@ -14,6 +14,10 @@ reports is what an import would do. An import saves each product whose
 lines are all in order and leaves out, whole, each product with a problem.
 Nothing is half-saved.
 
+A sheet of more than 150 lines is checked and imported by the server's
+background worker, one product after the other, each saved for good or left
+out whole as it goes; the page shows how far it is (`services/long_sheets.py`).
+
 Every record is created the ordinary way, as a draft, under the signed-in
 person's own permissions. Products still go through review and approval.
 Nothing here reads a price. Nothing here writes an ERPNext Item either: where
@@ -27,6 +31,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, strip_html
 
+from cetech_pim.services import long_sheets, sheet_files
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.bulk_items import TABLE_TYPES
 from cetech_pim.services.items import may_make_items
@@ -34,9 +39,11 @@ from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.offers import find_enabled_offer_for_pack
 from cetech_pim.services.sku_codes import PACK_UNITS
 
-# One request does the whole sheet, twice (check, then import), and each line is several
+# One request does a whole sheet, twice (check, then import), and each line is several
 # documents with their checks. 150 lines stay well inside the web server's time limit.
-MAX_LINES = 150
+# A longer sheet is handed to the background worker (services/long_sheets.py).
+LINES_AT_ONCE = 150
+MAX_LINES = 2000
 SHEET_TYPES = ("csv", "xlsx")
 # What a cell of the sheet can hold: every kind of value the form takes.
 SHEET_VALUE_TYPES = (*TABLE_TYPES, "Long Text", "Date", "Multi Select", "URL", "Link")
@@ -98,7 +105,9 @@ def import_template(product_family):
 		),
 		_("Pack unit is one of: {0}.").format(", ".join(PACK_UNITS)),
 		_("Manufacturer model: write none when the maker gives the product no model number."),
-		_("A sheet holds at most {0} lines. Check it first; nothing is saved by a check.").format(MAX_LINES),
+		_(
+			"A sheet holds at most {0} lines. Check it first; nothing is saved by a check. A sheet of more than {1} lines is checked and imported in the background, and the page shows how far it is."
+		).format(MAX_LINES, LINES_AT_ONCE),
 	]
 	for column in layout["columns"]:
 		if column.get("data_type") == "Multi Select":
@@ -124,13 +133,27 @@ def import_template(product_family):
 	return {
 		"product_family": layout["family"],
 		"family_name": layout["family_name"],
-		"filename": f"pim_products_{frappe.scrub(layout['family'])}.csv",
 		"headings": [column["label"] for column in layout["columns"]],
-		"example_filename": f"pim_products_{frappe.scrub(layout['family'])}_example.csv",
 		"example_rows": _example_rows(layout),
 		"notes": notes,
 		"left_out": layout["left_out"],
 	}
+
+
+@frappe.whitelist()
+def template_file(product_family, example=0):
+	"""The sheet for one family as an Excel file: empty, or with its made-up lines.
+
+	Every cell is text, so Excel keeps what is typed as it is typed. The notes on how to
+	fill the sheet are on a second sheet of the file.
+	"""
+	template = import_template(product_family)
+	family = frappe.scrub(template["product_family"])
+	filename = f"pim_products_{family}_example.xlsx" if cint(example) else f"pim_products_{family}.xlsx"
+	rows = template["example_rows"] if cint(example) else []
+	return sheet_files.as_download(
+		filename, sheet_files.workbook(template["headings"], rows, notes=template["notes"])
+	)
 
 
 def _example_rows(layout):
@@ -271,13 +294,42 @@ def _options(attribute):
 @frappe.whitelist()
 def check_sheet(product_family, file_url):
 	"""What an import of this sheet would do. Saves nothing."""
-	return _run(product_family, _sheet_rows(file_url), save=False)
+	return _start(product_family, file_url, save=False)
 
 
 @frappe.whitelist()
 def import_sheet(product_family, file_url):
 	"""Save every product of the sheet whose lines are all in order. The others are left out whole."""
-	return _run(product_family, _sheet_rows(file_url), save=True)
+	return _start(product_family, file_url, save=True)
+
+
+def _start(product_family, file_url, save):
+	"""Do a short sheet at once. Hand a long one to the background worker and say where it stands."""
+	rows = _sheet_rows(file_url)
+	lines, problems = _read_lines(rows, sheet_layout(product_family))
+	if problems or len(lines) <= LINES_AT_ONCE:
+		return _run(product_family, rows, save=save)
+	return long_sheets.start(product_family, file_url, save, len(lines))
+
+
+def run_long_sheet(sheet_job, product_family, file_url, save):
+	"""The background worker's part: the same check or import, one product settled after the other."""
+	try:
+		# Started: from here on the page is told how far the sheet is.
+		long_sheets.progress(sheet_job, 0, 0)
+		result = _run(
+			product_family,
+			_sheet_rows(file_url),
+			save=save,
+			each=lambda done, total: long_sheets.progress(sheet_job, done, total),
+		)
+	except Exception:
+		if not frappe.flags.in_test:
+			frappe.db.rollback()
+		frappe.log_error(title="PIM: a long sheet stopped before the end")
+		long_sheets.fail(sheet_job)
+		return
+	long_sheets.finish(sheet_job, result)
 
 
 def _require_import_rights():
@@ -303,17 +355,14 @@ def _sheet_rows(file_url):
 		frappe.throw(_("The sheet must be a CSV or an Excel (.xlsx) file."), frappe.ValidationError)
 	content = file_doc.get_content()
 	if kind == "xlsx":
-		from frappe.utils.xlsxutils import read_xlsx_file_from_attached_file
-
-		if isinstance(content, str):
-			content = content.encode()
-		return read_xlsx_file_from_attached_file(fcontent=content)
+		return sheet_files.rows_of(content)
 	from frappe.utils.csvutils import read_csv_content
 
 	return read_csv_content(content)
 
 
-def _run(product_family, rows, save):
+def _run(product_family, rows, save, each=None):
+	"""Check or import the lines. `each` is given for a long sheet: it is told after every product."""
 	_require_import_rights()
 	layout = sheet_layout(product_family)
 	lines, problems = _read_lines(rows, layout)
@@ -329,14 +378,43 @@ def _run(product_family, rows, save):
 	products = _grouped(lines)
 	# Where each ERPNext Item of this sheet was first used: an Item belongs to one product.
 	layout = dict(layout, items_in_sheet={})
-	frappe.db.savepoint("pim_import_all")
+	apart = each is not None
+	if not apart:
+		frappe.db.savepoint("pim_import_all")
 	for number, group in enumerate(products, start=1):
+		if apart:
+			frappe.db.savepoint(APART)
 		result["products"].append(_one_product(layout, group, number))
-	if not save:
+		if apart:
+			_settle(save)
+			each(number, len(products))
+	if not save and not apart:
 		# A check does the real work and then takes all of it back, PIM codes included.
 		frappe.db.rollback(save_point="pim_import_all")
 	frappe.clear_messages()
 	return _counted(result)
+
+
+APART = "pim_import_apart"
+
+
+def _settle(save):
+	"""In a long sheet each product is settled on its own: saved for good, or taken back.
+
+	One transaction over the whole of a long sheet would hold the counter of the PIM codes
+	for minutes, and nobody else could save a new item meanwhile. The products of a sheet do
+	not depend on each other: each is found by its own name, and an ERPNext Item used twice
+	in the sheet is caught from the sheet itself.
+	"""
+	if frappe.flags.in_test:
+		# A test runs inside one transaction that is undone at its end.
+		if not save:
+			frappe.db.rollback(save_point=APART)
+		return
+	if save:
+		frappe.db.commit()
+	else:
+		frappe.db.rollback()
 
 
 def _counted(result):
