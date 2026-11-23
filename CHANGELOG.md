@@ -1,17 +1,23 @@
 # Changelog
 
-## Unreleased (0.18.0)
+## Unreleased (0.19.0)
 
-An Item the PIM makes goes in the ERPNext item group of its product's family. Asked for on 19 November 2026 ("can't the item be placed in the correct group by default?"); the site's item groups are already one for each family. Not released.
+An Item the PIM makes goes in the ERPNext item group of its product's family. Asked for on 19 November 2026 ("can't the item be placed in the correct group by default?"); the site's item groups are already one for each family. Not released; it was written for 0.18.0, which was released on 23 November without it.
 
-Upgrading from 0.17.0: `bench migrate` and nothing else. One patch fills the new box on each family once; nothing is prepared again.
+Upgrading from 0.18.0: `bench migrate` and nothing else. One patch fills the new box on each family once (it keeps the name `v0_18.family_item_groups` it was written under); nothing is prepared again.
 
 - **Each family has an ERPNext item group.** New box **ERPNext Item Group** on the product family. When the PIM makes the ERPNext Item for a new item, the Item goes in the group of the item's product's family. A group asked for by the caller comes first (the store app's `item_group`); PIM Settings' group is used only for a family that has none, and is now called **Item Group When the Family Has None** and is no longer required. If no group is found, saving is refused with what to do, and nothing is made.
 - **Filled in on the upgrade.** Patch `v0_18.family_item_groups` gives each family with an empty box the item group of exactly its name, where that group has no groups under it. On the practice site that is all twelve families (Emulsion Paint, Screws, Safety Footwear and the rest). A family that already has a group, or whose name matches no such group, is left alone. A Manager can change any of them.
 - **Only groups an Item can go in.** Both boxes offer only item groups with no groups under them, and a group with groups under it is refused with what to choose instead. ERPNext puts no Item in such a group.
 - The SKU form says which group the new Item will go in, for the product chosen, or that the product's family has no group yet.
 
-Five finishes to entering products, none of which changes what a product, a listing or a plan is. These five need no patch and no contract change, and nothing is prepared again; the one patch of this version is the family item group's, above. Nothing here publishes or sends. An ERPNext Item is still written in one place only, `services/items.py`, and `tests/test_safety_boundary.py` is unchanged.
+## 0.18.0 — 2026-11-23
+
+Released on Frank's word of 23 November 2026 ("Yes, release it"), so that staff can test the pilot. Since 0.13 a picture could not be added in one step to a product made on the form or from a sheet (see "Fixed" below, found on 20 November), and a product without a main picture cannot be sent for review. This release holds everything merged into `main` since 0.17.0, in the four rounds below.
+
+Upgrading from 0.17.0: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again. A sheet of more than 150 lines needs the background worker for the `long` queue, which the suite image runs.
+
+Five finishes to entering products, none of which changes what a product, a listing or a plan is. No patch, no contract change, nothing prepared again: `bench migrate` and nothing else. Nothing here publishes or sends. An ERPNext Item is still written in one place only, `services/items.py`, and `tests/test_safety_boundary.py` is unchanged.
 
 - **Several items at once without picking an ERPNext Item.** 0.16.0 let a PIM Manager save one new SKU without an Item and have the PIM make it, and left out the two ways of entering many. In **Items > Add several items**, where PIM Settings has **The PIM Makes ERPNext Items** ticked, a PIM Manager can now leave ERPNext Item empty on a line and fill only what the item differs by; the PIM makes the Item for that line, with the stock unit from PIM Settings, which the dialog names. A line that is refused takes its Item and its PIM code back with it. For a PIM Editor, and with the box unticked, the table is as before: a line needs its Item.
 - **A sheet of products without Item codes.** The same in **Import products from a sheet**: for a PIM Manager on such a site the ERPNext Item cell can stay empty. Two lines of one product that differ in nothing but how the item is sold (1 piece, Box of 10) are one item, so a sheet needs no code to tie them together; an item the product already has with those values is used as it is, so importing a sheet twice adds nothing. A check makes the Items and takes them back with everything else. A line that does not say which of several items it means is refused with what to fill in. The notes and the made-up lines the dialog hands out say what applies to the person who downloads them.

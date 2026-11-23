@@ -273,7 +273,7 @@ if frappe.db.has_column("PIM SKU", "item_made_by_pim"):
 		made,
 	)
 
-# 0.18: each family carries the item group its new Items go in.
+# 0.19: each family carries the item group its new Items go in.
 if frappe.db.has_column("PIM Product Family", "erp_item_group"):
 	heading_groups = frappe.db.sql(
 		"""
