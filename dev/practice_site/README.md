@@ -20,6 +20,7 @@ The site runs on 49.12.212.170 as the Dokploy compose `cetecherpnext-erpfrontend
 | `live_readonly_checks.py` | What each of the three logins may and may not do. Reads only | No |
 | `pilot_users_site.py` | Creates the three pilot logins, one role each, no welcome email. Passwords come from the environment | Yes |
 | `named_users_site.py` | Do not run it again on the site: since 18 Nov 2026 the three logins it made carry their owners' real addresses, and it would make new ones on the test domain. Created the three named pilot logins (Amanda, Juan, Jeremy), one role each, no welcome email and no password. With `link` it prints the address of the site's own set-password page for one of them, good once; the person types the password there | Yes |
+| `second_team_logins.sh` | The second team of testers of 23 Nov 2026: Wisdom, Richmond and Enoch (PIM Editor each) and the two shared logins All4One (PIM Reviewer) and Joint (PIM Manager). `status` reads only; `create` backs up the database and makes the five, no welcome email and no password; `links` prints the site's own set-password address for each, good once. Switch the two shared logins off after the test | `create` and `links`: yes |
 | `land_on_pim.py` | Saves named catalogue logins once, so that the rule from 0.11 gives them the PIM as their starting page. Prints, for each, that roles, stored password and enabled are unchanged | Yes |
 
 ## The order that was followed
