@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 — 2026-11-23
+
+Released on Frank's word of 23 November 2026 ("Yes, release it"), so that staff can test the pilot. Since 0.13 a picture could not be added in one step to a product made on the form or from a sheet (see "Fixed" below, found on 20 November), and a product without a main picture cannot be sent for review. This release holds everything merged into `main` since 0.17.0, in the four rounds below.
+
+Upgrading from 0.17.0: `bench migrate` and nothing else. No patch, no contract change, nothing prepared again. A sheet of more than 150 lines needs the background worker for the `long` queue, which the suite image runs.
 
 Five finishes to entering products, none of which changes what a product, a listing or a plan is. No patch, no contract change, nothing prepared again: `bench migrate` and nothing else. Nothing here publishes or sends. An ERPNext Item is still written in one place only, `services/items.py`, and `tests/test_safety_boundary.py` is unchanged.
 
