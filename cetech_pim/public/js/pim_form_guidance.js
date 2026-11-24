@@ -208,6 +208,40 @@
 		return '<p class="pim-guidance-warning">' + escapeHtml(line) + "</p>";
 	}
 
+	// What still stops a saved product, and its warnings, as counted at its last save. The lines
+	// themselves are under Catalogue Health, lower on the page; team 1's pilot (23 Nov 2026) found
+	// neither from the top of the product, where the panel offered Submit for Review regardless.
+	function healthNote(frm) {
+		var doc = frm && frm.doc;
+		if (!doc || doc.doctype !== "PIM Product Model" || isNew(frm) || isDirty(frm)) return "";
+		if (doc.editorial_state === "Approved") return "";
+		var blocking = Math.max(0, parseInt(doc.blocking_quality_issue_count, 10) || 0);
+		var open = Math.max(0, parseInt(doc.open_quality_issue_count, 10) || 0);
+		var warnings = Math.max(0, open - blocking);
+		var lines = [];
+		if (doc.base_publication_readiness === "Not Ready") {
+			lines.push(
+				blocking === 1
+					? translate("Not ready for review yet: 1 thing is still needed. It is listed under Catalogue Health, lower on this page, with where to enter it.")
+					: blocking > 1
+						? translate("Not ready for review yet:") + " " + blocking + " " + translate("things are still needed. They are listed under Catalogue Health, lower on this page, with where to enter each.")
+						: translate("Not ready for review yet. What is still needed is listed under Catalogue Health, lower on this page.")
+			);
+		}
+		if (warnings) {
+			lines.push(
+				warnings === 1
+					? translate("1 warning is listed under Catalogue Health, lower on this page. It does not stop the product.")
+					: warnings + " " + translate("warnings are listed under Catalogue Health, lower on this page. They do not stop the product.")
+			);
+		}
+		return lines
+			.map(function (line) {
+				return '<p class="pim-guidance-warning">' + escapeHtml(line) + "</p>";
+			})
+			.join("");
+	}
+
 	function renderReview(review, frm) {
 		if (review && review.needs_family) return renderLines(["Choose a product family to begin. If none is offered, ask a PIM Manager to create it first."]);
 		if (!review || review.pending) return renderLines(["Loading the next review step…"]);
@@ -243,7 +277,7 @@
 		} else {
 			next = "Use the Actions menu for the review steps available to this account.";
 		}
-		var html = renderLines([next]) + workflowLock(frm);
+		var html = renderLines([next]) + healthNote(frm) + workflowLock(frm);
 		if (!isDirty(frm) && !isNew(frm) && review.approval_current === false && review.state === "Approved") {
 			html += renderLines(["The stored approval is no longer current. Review the changes before preparing a catalogue snapshot."]);
 		}
@@ -633,6 +667,7 @@
 		unitQuery: UNIT_QUERY,
 		escapeHtml: escapeHtml,
 		renderReview: renderReview,
+		healthNote: healthNote,
 		paintProduct: paintProduct,
 		paintListing: paintListing,
 		writePanel: writePanel,

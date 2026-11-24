@@ -39,7 +39,10 @@ def validate_offer(doc):
 	_validate_optional_positive(doc.minimum_quantity, "Minimum Quantity")
 	_validate_optional_positive(doc.multiple_of, "Multiple Of")
 	if not (doc.display_label or "").strip():
-		frappe.throw(_("Display Label is required."), frappe.ValidationError)
+		frappe.throw(
+			_("Offer Name is required. Give the offer a name, for example 1 piece or Box of 200."),
+			frappe.ValidationError,
+		)
 	_apply_uom_mapping(doc, item)
 	_reject_duplicate_active_mapping(doc)
 	_apply_store_sku(doc, sku)

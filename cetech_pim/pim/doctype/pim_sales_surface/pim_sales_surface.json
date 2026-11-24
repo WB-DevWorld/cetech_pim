@@ -8,6 +8,7 @@
   "surface_code",
   "surface_name",
   "external_instance",
+  "store_name",
   "surface_kind",
   "enabled",
   "transactional",
@@ -43,6 +44,14 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "store_name",
+   "fieldtype": "Data",
+   "label": "Store",
+   "read_only": 1,
+   "fetch_from": "external_instance.instance_name",
+   "description": "The name of the store this sales surface belongs to, copied from the store. It is shown beside the sales surface wherever one is chosen, so that Retail and Retail (staging) are told apart."
   },
   {
    "fieldname": "surface_kind",
@@ -92,7 +101,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-18 18:00:00.000000",
+ "modified": "2026-11-24 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sales Surface",
@@ -161,5 +170,5 @@
  "naming_rule": "By fieldname",
  "title_field": "surface_name",
  "show_title_field_in_link": 1,
- "search_fields": "surface_name,external_instance"
+ "search_fields": "surface_name,store_name"
 }

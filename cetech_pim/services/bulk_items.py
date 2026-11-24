@@ -116,7 +116,76 @@ def create_items(product_model, rows, offer_label=None):
 	results = []
 	for index, row in enumerate(rows, start=1):
 		results.append(_one_item(product, row, dimensions, offer_label, index))
+	summary = _summary(results)
+	# Items saved without an offer cannot be listed. Team 1's overall (23 Nov 2026) was saved so,
+	# with the offer box left empty, and nothing said it; the page now says it and what to do.
+	summary["without_offer"] = sum(1 for row in results if row["ok"] and not row.get("offer"))
+	return summary
+
+
+@frappe.whitelist()
+def create_offers(product_model, offer_label):
+	"""Give each enabled item of the product that has no offer for one unit such an offer, called ``offer_label``.
+
+	For items that were saved without one: Add several items gives an offer only to the items it
+	creates, and refuses an ERPNext Item that is already an item of the product. Each offer is made
+	the ordinary way, under the person's own rights, with every rule the offer form applies.
+	"""
+	product = _readable_product(product_model)
+	if not frappe.has_permission("PIM Sellable Offer", "create"):
+		frappe.throw(
+			_("Your login may not add offers. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+	offer_label = (offer_label or "").strip()
+	if not offer_label:
+		frappe.throw(_("Give the offer a name, for example 1 piece or 1 bucket."), frappe.ValidationError)
+	skus = frappe.get_all(
+		"PIM SKU",
+		filters={"product_model": product.name, "enabled": 1},
+		fields=["name", "sku_code", "variant_label"],
+		order_by="creation asc",
+	)
+	if not skus:
+		frappe.throw(
+			_("This product has no items yet. Add them with Items > Add several items."),
+			frappe.ValidationError,
+		)
+	results = []
+	for index, sku in enumerate(skus, start=1):
+		label = " ".join(part for part in (sku.sku_code, sku.variant_label) if part)
+		if _has_one_unit_offer(sku.name):
+			results.append({"row": index, "ok": True, "skipped": True, "label": label})
+			continue
+		point = f"pim_bulk_offer_{index}"
+		frappe.db.savepoint(point)
+		try:
+			offer = frappe.get_doc(
+				{
+					"doctype": "PIM Sellable Offer",
+					"display_label": offer_label,
+					"sku": sku.name,
+					"quantity": 1,
+					"enabled": 1,
+				}
+			).insert()
+			results.append(
+				{"row": index, "ok": True, "label": label, "offer": offer.name, "store_sku": offer.store_sku}
+			)
+		except ROW_ERRORS as exc:
+			frappe.db.rollback(save_point=point)
+			frappe.clear_messages()
+			results.append({"row": index, "ok": False, "label": label, "message": _plain(exc)})
 	return _summary(results)
+
+
+def _has_one_unit_offer(sku):
+	"""An enabled offer of one unit of the item, whatever it is called: the item itself (D21)."""
+	for offer in frappe.get_all(
+		"PIM Sellable Offer", filters={"sku": sku, "enabled": 1}, fields=["quantity", "pack_unit"]
+	):
+		if flt(offer.quantity) == 1:
+			return True
+	return False
 
 
 @frappe.whitelist()
@@ -167,7 +236,14 @@ def create_listings(product_model, sales_surface=None, locale=None, audiences=No
 	)
 	if not offers:
 		frappe.throw(
-			_("This product has no enabled offer yet. Add its items and offers first."),
+			_(
+				"This product has no enabled offer yet, so there is nothing to list. Give its items an offer "
+				"first, with Items > Add an offer to each item, then add the listings."
+			)
+			if skus
+			else _(
+				"This product has no items yet. Add them with Items > Add several items, then the listings."
+			),
 			frappe.ValidationError,
 		)
 	results = []

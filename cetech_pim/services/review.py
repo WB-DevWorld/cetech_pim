@@ -445,6 +445,11 @@ def _apply_transition(doc, previous, kind):
 		doc.approved_revision = doc.editorial_revision
 
 
+def may_delete_approved():
+	"""A System Manager is not held back by decision D27."""
+	return frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
+
+
 def refuse_deleting_approved(doc):
 	"""Decision D27: a product or listing that has ever been approved is retired, not deleted.
 
@@ -458,7 +463,7 @@ def refuse_deleting_approved(doc):
 
 	if doc.flags.get(REMOVAL_FLAG):
 		return
-	if frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles():
+	if may_delete_approved():
 		return
 	if doc.doctype == "PIM Listing":
 		message = _(
@@ -529,19 +534,49 @@ def _require_another_person(doc, kind, step):
 	frappe.throw(message.format(record), frappe.ValidationError)
 
 
+READINESS_REASONS_SHOWN = 8
+
+
+def _not_ready_reasons(doc, kind):
+	"""What still stops a record, in the words the panel at its top uses (team 1's pilot, A2 step 8)."""
+	try:
+		if kind == "product":
+			from cetech_pim.services.readiness import evaluate_base_readiness
+
+			return list(evaluate_base_readiness(doc).reasons)
+		from cetech_pim.services.listings import listing_readiness
+
+		return list(listing_readiness(doc).reasons)
+	except Exception:
+		# The refusal must still be given if the reasons cannot be worked out.
+		frappe.clear_last_message()
+		return []
+
+
 def _require_ready(doc, kind):
 	if kind == "product":
-		if doc.base_publication_readiness != "Ready":
-			frappe.throw(
-				_("This product is not base-catalogue ready, so it cannot move forward in review."),
-				frappe.ValidationError,
-			)
-		return
-	if doc.listing_readiness != "Ready":
-		frappe.throw(
-			_("This listing is not ready, so it cannot move forward in review."),
-			frappe.ValidationError,
-		)
+		if doc.base_publication_readiness == "Ready":
+			return
+		message = _("This product is not ready, so it cannot move forward in review.")
+	else:
+		if doc.listing_readiness == "Ready":
+			return
+		message = _("This listing is not ready, so it cannot move forward in review.")
+	where = (
+		_("The list under Catalogue Health, lower on the product page, says where to enter each one.")
+		if kind == "product"
+		else _("Listing checks and preparation details, in the panel at the top of the listing, says more.")
+	)
+	reasons = _not_ready_reasons(doc, kind)
+	if reasons:
+		shown = reasons[:READINESS_REASONS_SHOWN]
+		message += " " + _("Still needed:") + "<ul>"
+		message += "".join(f"<li>{frappe.utils.escape_html(reason)}</li>" for reason in shown) + "</ul>"
+		if len(reasons) > len(shown):
+			message += _("and {0} more.").format(len(reasons) - len(shown)) + " "
+	else:
+		message += " "
+	frappe.throw(message + where, frappe.ValidationError)
 
 
 def _require_current_product_approval(doc):
