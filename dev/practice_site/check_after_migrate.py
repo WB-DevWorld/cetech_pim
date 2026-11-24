@@ -196,6 +196,39 @@ if hasattr(pim_permissions, "CLOSED_STOCK_ROUTES"):
 		except Exception:
 			missing_routes.append(route)
 	check("ERPNext still has each of those routes", not missing_routes, missing_routes or "")
+# From 0.18.1: Frappe's two Delete All routes go through the PIM first, and every sales surface
+# shows the name of its store.
+try:
+	from cetech_pim.services import deleting as pim_deleting
+except ImportError:
+	pim_deleting = None
+if pim_deleting:
+	delete_routes = [
+		"frappe.desk.form.linked_with.get_linked_docs_to_delete",
+		"frappe.desk.form.linked_with.delete_all_linked_docs",
+	]
+	unguarded = [
+		route
+		for route in delete_routes
+		if not frappe.override_whitelisted_method(route).startswith("cetech_pim.services.deleting.")
+	]
+	check("Delete All asks the PIM first about approved records", not unguarded, unguarded or "")
+	missing_delete_routes = []
+	for route in delete_routes:
+		try:
+			frappe.get_attr(route)
+		except Exception:
+			missing_delete_routes.append(route)
+	check("Frappe still has both Delete All routes", not missing_delete_routes, missing_delete_routes or "")
+if frappe.db.has_column("PIM Sales Surface", "store_name"):
+	no_store_name = frappe.db.sql_list(
+		"""
+		select surface.name from `tabPIM Sales Surface` surface
+		join `tabPIM External Instance` store on store.name = surface.external_instance
+		where coalesce(surface.store_name, '') != coalesce(store.instance_name, '')
+		"""
+	)
+	check("every sales surface shows its store's name", not no_store_name, no_store_name or "")
 expected = {
 	"frappe": "16.60.2", "erpnext": "16.60.0", "hrms": "16.60.0", "payments": "0.0.1", "lms": "16.2.0",
 	"telephony": "0.0.1", "helpdesk": "16.1.0", "crm": "16.0.4", "insights": "3.50.1", "lending": "16.8.1",
