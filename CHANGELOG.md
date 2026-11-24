@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased (for 0.18.2)
+## 0.18.2 — 2026-11-24
 
-Found on the practice site on 24 November 2026, looked into on Frank's word ("Yes, look into them") and put right on his "Yes, build the fix". The account: `../Claude outputs/release_0.18.1_and_store_app_0.10.0_2026-11-24/06_not_a_valid_workflow_action.md`.
+Found on the practice site on 24 November 2026, looked into on Frank's word ("Yes, look into them") and put right on his "Yes, build the fix", and released on his "Yes, release 0.18.2". The account: `../Claude outputs/release_0.18.1_and_store_app_0.10.0_2026-11-24/06_not_a_valid_workflow_action.md`.
 
 Upgrading from 0.18.1: `bench migrate` as usual. No patch, no record changed, nothing prepared again.
 
