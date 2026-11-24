@@ -38,10 +38,10 @@
   {
    "fieldname": "display_label",
    "fieldtype": "Data",
-   "label": "Display Label",
+   "label": "Offer Name",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "Customer-facing package name, such as Roll of 5. This is not a price or a discount.",
+   "description": "What the customer sees for this way of selling the item, for example 1 piece or Box of 200. This is not a price or a discount.",
    "in_global_search": 1
   },
   {
@@ -184,7 +184,7 @@
    "link_fieldname": "sellable_offer"
   }
  ],
- "modified": "2026-11-13 19:30:00.000000",
+ "modified": "2026-11-24 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sellable Offer",

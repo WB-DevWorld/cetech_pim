@@ -30,7 +30,10 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 app_include_css = "/assets/cetech_pim/css/pim_form_guidance.css"
-app_include_js = "/assets/cetech_pim/js/pim_form_guidance.js"
+app_include_js = [
+	"/assets/cetech_pim/js/pim_form_guidance.js",
+	"/assets/cetech_pim/js/pim_value_row.js",
+]
 
 # include js, css files in header of web template
 # web_include_css = "/assets/cetech_pim/css/cetech_pim.css"
@@ -195,6 +198,11 @@ override_whitelisted_methods = {
 	"erpnext.stock.utils.get_incoming_rate": "cetech_pim.permissions.get_incoming_rate",
 	"erpnext.stock.doctype.stock_entry.stock_entry.get_warehouse_details": "cetech_pim.permissions.get_warehouse_details",
 	"erpnext.stock.get_item_details.get_bin_details": "cetech_pim.permissions.get_bin_details",
+	# Decision D27 before Frappe 16.60's "Delete All" (services/deleting.py).
+	"frappe.desk.form.linked_with.get_linked_docs_to_delete": (
+		"cetech_pim.services.deleting.get_linked_docs_to_delete"
+	),
+	"frappe.desk.form.linked_with.delete_all_linked_docs": "cetech_pim.services.deleting.delete_all_linked_docs",
 }
 #
 # each overriding function accepts a `data` argument;

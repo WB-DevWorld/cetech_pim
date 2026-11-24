@@ -346,7 +346,9 @@ class TestBulkItems(PIMTestCase):
 		surface = self._surface("bi_surface_two")
 		with self.assertRaises(frappe.ValidationError) as caught:
 			self._as(self.editor, create_listings, self.model.name, surface.name)
-		self.assertIn("no enabled offer yet", str(caught.exception))
+		# 0.18.1: a product with no items yet is told so, and what to use.
+		self.assertIn("no items yet", str(caught.exception))
+		self.assertIn("Add several items", str(caught.exception))
 		with self.assertRaises(frappe.ValidationError):
 			self._as(self.editor, create_listings, self.model.name, "")
 		with self.assertRaises(frappe.PermissionError):

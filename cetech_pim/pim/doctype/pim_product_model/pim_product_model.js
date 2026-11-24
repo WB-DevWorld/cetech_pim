@@ -54,6 +54,8 @@
 	var ITEMS_GROUP = "Items";
 	var ITEMS_LABEL = "Add several items";
 	var LISTINGS_LABEL = "Add listings for all offers";
+	var OFFERS_METHOD = "cetech_pim.services.bulk_items.create_offers";
+	var OFFERS_LABEL = "Add an offer to each item";
 
 	function translate(text) {
 		return typeof root.__ === "function" ? root.__(text) : text;
@@ -374,9 +376,13 @@
 								if (!outcome) return;
 								if (!outcome.failed) {
 									dialog.hide();
-									services.alert(
-										outcome.created + " " + translate(outcome.created === 1 ? "item added" : "items added")
-									);
+									if (outcome.without_offer) {
+										services.message(withoutOfferText(outcome.created, outcome.without_offer));
+									} else {
+										services.alert(
+											outcome.created + " " + translate(outcome.created === 1 ? "item added" : "items added")
+										);
+									}
 									if (typeof frm.reload_doc === "function") frm.reload_doc();
 									return;
 								}
@@ -399,6 +405,99 @@
 				dialog.show();
 			},
 		});
+	}
+
+	// Items saved with the offer box left empty cannot be listed until they have an offer.
+	function withoutOfferText(created, withoutOffer) {
+		var text = created + " " + translate(created === 1 ? "item added" : "items added") + ". ";
+		if (withoutOffer === created) {
+			text += translate(
+				created === 1
+					? "It has no offer yet, so it cannot be listed."
+					: "They have no offer yet, so they cannot be listed."
+			);
+		} else {
+			text +=
+				withoutOffer +
+				" " +
+				translate(
+					withoutOffer === 1
+						? "of them has no offer yet, so it cannot be listed."
+						: "of them have no offer yet, so they cannot be listed."
+				);
+		}
+		return (
+			text +
+			" " +
+			translate(
+				withoutOffer === 1
+					? "Give it one with Items > Add an offer to each item."
+					: "Give them one with Items > Add an offer to each item."
+			)
+		);
+	}
+
+	function openOffers(frm, services) {
+		if (typeof frm.is_dirty === "function" && frm.is_dirty()) {
+			services.message(translate("Save the product first, then add the offers."));
+			return;
+		}
+		var product = frm.doc.name;
+		var dialog = services.dialog({
+			title: translate(OFFERS_LABEL),
+			fields: [
+				{
+					fieldtype: "HTML",
+					fieldname: "intro",
+					options:
+						'<p class="text-muted">' +
+						escapeHtml(translate("Every item of this product that has no offer for one unit gets one, with the name you give here. Items that already have one are left as they are.")) +
+						"</p>",
+				},
+				{
+					fieldtype: "Data",
+					fieldname: "offer_label",
+					label: translate("Offer name"),
+					reqd: 1,
+					description: translate("For example 1 piece or 1 bucket. Customers see this name."),
+				},
+				{ fieldtype: "HTML", fieldname: "result" },
+			],
+			primary_action_label: translate("Add offers"),
+			primary_action: function (values) {
+				var label = ((values && values.offer_label) || "").trim();
+				if (!label) {
+					services.message(translate("Give the offer a name, for example 1 piece or 1 bucket."));
+					return;
+				}
+				services.call({
+					method: OFFERS_METHOD,
+					args: { product_model: product, offer_label: label },
+					freeze: true,
+					callback: function (answer) {
+						var outcome = answer && answer.message;
+						if (!outcome) return;
+						if (outcome.failed) {
+							var result = dialog.fields_dict && dialog.fields_dict.result;
+							if (result && result.$wrapper) result.$wrapper.html(resultHtml(outcome, "offers"));
+						} else {
+							dialog.hide();
+							var text = outcome.created + " " + translate(outcome.created === 1 ? "offer added" : "offers added");
+							if (outcome.skipped) {
+								text +=
+									", " +
+									outcome.skipped +
+									" " +
+									translate(outcome.skipped === 1 ? "item already had one" : "items already had one");
+							}
+							services.alert(text);
+						}
+						if (outcome.created && typeof frm.reload_doc === "function") frm.reload_doc();
+					},
+				});
+			},
+		});
+		dialog.show();
 	}
 
 	function openListings(frm, services) {
@@ -480,6 +579,15 @@
 				translate(ITEMS_LABEL),
 				function () {
 					openItems(frm, services);
+				},
+				translate(ITEMS_GROUP)
+			);
+		}
+		if (services.canCreate("PIM Sellable Offer")) {
+			frm.add_custom_button(
+				translate(OFFERS_LABEL),
+				function () {
+					openOffers(frm, services);
 				},
 				translate(ITEMS_GROUP)
 			);
@@ -1022,6 +1130,10 @@
 		introHtml: introHtml,
 		openItems: openItems,
 		openListings: openListings,
+		offersLabel: OFFERS_LABEL,
+		offersMethod: OFFERS_METHOD,
+		openOffers: openOffers,
+		withoutOfferText: withoutOfferText,
 		mountItems: mountItems,
 		desk: desk,
 		canShow: canShow,

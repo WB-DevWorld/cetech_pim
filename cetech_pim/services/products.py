@@ -30,6 +30,37 @@ def assign_product_code(doc):
 			return
 
 
+def _refuse_a_second_product_of_the_same_name(doc):
+	"""One product of a name in a family (team 1's pilot, 23 Nov 2026).
+
+	Staff know a product by its name, and the sheet import finds a product by it. A second
+	"High Visibility Safety Overall" in Protective Workwear was accepted, its items were then
+	refused as belonging to "High Visibility Safety Overall", and the two could not be told apart.
+	Asked only when a product is made or its name or family changes, so two that were made before
+	this rule can each still be saved while one of them is cleared away.
+	"""
+	name = (doc.product_name or "").strip()
+	if not name or not doc.product_family:
+		return
+	if not (doc.is_new() or doc.has_value_changed("product_name") or doc.has_value_changed("product_family")):
+		return
+	# The database compares names without regard to capitals.
+	other = frappe.db.get_value(
+		"PIM Product Model",
+		{"product_name": name, "product_family": doc.product_family, "name": ["!=", doc.name or ""]},
+		"name",
+	)
+	if other:
+		family_name = frappe.db.get_value("PIM Product Family", doc.product_family, "family_name")
+		frappe.throw(
+			_(
+				"There is already a product called {0} in the family {1} ({2}). Open that one and work "
+				"on it, or give this product another name."
+			).format(frappe.bold(name), family_name or doc.product_family, other),
+			frappe.ValidationError,
+		)
+
+
 def validate_product_model(doc):
 	code = doc.product_model_code or ""
 	if not (CODE_PATTERN.match(code) or ISSUED_PRODUCT_CODE.match(code)):
@@ -56,6 +87,7 @@ def validate_product_model(doc):
 			frappe.ValidationError,
 		)
 
+	_refuse_a_second_product_of_the_same_name(doc)
 	family = frappe.get_doc("PIM Product Family", doc.product_family)
 	_validate_family_is_assignable(doc, family)
 	from cetech_pim.services.taxonomy import validate_classification
