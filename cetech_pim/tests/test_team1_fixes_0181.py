@@ -275,7 +275,7 @@ class TestNotReadySaysWhatIsMissing(TeamOneCase):
 		self.assertIn("is not ready", text)
 		self.assertIn("Still needed:", text)
 		self.assertIn("is missing", text)
-		self.assertIn("The panel at the top of the record", text)
+		self.assertIn("under Catalogue Health", text)
 
 
 class TestSalesSurfaceShowsItsStore(TeamOneCase):

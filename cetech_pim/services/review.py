@@ -562,6 +562,11 @@ def _require_ready(doc, kind):
 		if doc.listing_readiness == "Ready":
 			return
 		message = _("This listing is not ready, so it cannot move forward in review.")
+	where = (
+		_("The list under Catalogue Health, lower on the product page, says where to enter each one.")
+		if kind == "product"
+		else _("Listing checks and preparation details, in the panel at the top of the listing, says more.")
+	)
 	reasons = _not_ready_reasons(doc, kind)
 	if reasons:
 		shown = reasons[:READINESS_REASONS_SHOWN]
@@ -569,10 +574,9 @@ def _require_ready(doc, kind):
 		message += "".join(f"<li>{frappe.utils.escape_html(reason)}</li>" for reason in shown) + "</ul>"
 		if len(reasons) > len(shown):
 			message += _("and {0} more.").format(len(reasons) - len(shown)) + " "
-		message += _("The panel at the top of the record says where to enter each one.")
 	else:
-		message += " " + _("The panel at the top of the record lists what is still needed.")
-	frappe.throw(message, frappe.ValidationError)
+		message += " "
+	frappe.throw(message + where, frappe.ValidationError)
 
 
 def _require_current_product_approval(doc):

@@ -137,3 +137,39 @@ test("the offers window asks for a name and sends it", () => {
 	assert.equal(dialog.hidden, true);
 	assert.deepEqual(desk.log.alerts, ["3 offers added, 1 item already had one"]);
 });
+
+const guidance = require("../../public/js/pim_form_guidance.js");
+
+function productForm(doc, flags = {}) {
+	return {
+		doc: Object.assign({ doctype: "PIM Product Model", name: "PIM-PM-00003", editorial_state: "Enrichment" }, doc),
+		is_new: () => false,
+		is_dirty: () => !!flags.dirty,
+	};
+}
+
+test("the product's top panel says when it is not ready and where the list is", () => {
+	const one = guidance.healthNote(
+		productForm({ base_publication_readiness: "Not Ready", blocking_quality_issue_count: 1, open_quality_issue_count: 3 })
+	);
+	assert.match(one, /Not ready for review yet: 1 thing is still needed\./);
+	assert.match(one, /under Catalogue Health, lower on this page/);
+	assert.match(one, /2 warnings are listed under Catalogue Health/);
+	const many = guidance.healthNote(
+		productForm({ base_publication_readiness: "Not Ready", blocking_quality_issue_count: 4, open_quality_issue_count: 4 })
+	);
+	assert.match(many, /Not ready for review yet: 4 things are still needed\./);
+	assert.doesNotMatch(many, /warnings? (is|are) listed/);
+	const warningOnly = guidance.healthNote(
+		productForm({ base_publication_readiness: "Ready", blocking_quality_issue_count: 0, open_quality_issue_count: 1 })
+	);
+	assert.match(warningOnly, /1 warning is listed under Catalogue Health, lower on this page\. It does not stop the product\./);
+	assert.doesNotMatch(warningOnly, /Not ready/);
+});
+
+test("the panel says nothing of the kind for unsaved changes, an approved product or a listing", () => {
+	const notReady = { base_publication_readiness: "Not Ready", blocking_quality_issue_count: 1, open_quality_issue_count: 1 };
+	assert.equal(guidance.healthNote(productForm(notReady, { dirty: true })), "");
+	assert.equal(guidance.healthNote(productForm(Object.assign({}, notReady, { editorial_state: "Approved" }))), "");
+	assert.equal(guidance.healthNote(productForm(Object.assign({}, notReady, { doctype: "PIM Listing" }))), "");
+});
