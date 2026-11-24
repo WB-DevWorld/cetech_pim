@@ -2,14 +2,22 @@
 
 ## Unreleased (0.19.0)
 
-An Item the PIM makes goes in the ERPNext item group of its product's family. Asked for on 19 November 2026 ("can't the item be placed in the correct group by default?"); the site's item groups are already one for each family. Not released; it was written for 0.18.0, which was released on 23 November without it, as was 0.18.1 on 24 November.
+An Item the PIM makes goes in the ERPNext item group of its product's family. Asked for on 19 November 2026 ("can't the item be placed in the correct group by default?"); the site's item groups are already one for each family. Not released; it was written for 0.18.0, which was released on 23 November without it, as were 0.18.1 and 0.18.2 on 24 November.
 
-Upgrading from 0.18.1: `bench migrate` and nothing else. One patch fills the new box on each family once (it keeps the name `v0_18.family_item_groups` it was written under); nothing is prepared again.
+Upgrading from 0.18.2: `bench migrate` and nothing else. One patch fills the new box on each family once (it keeps the name `v0_18.family_item_groups` it was written under); nothing is prepared again.
 
 - **Each family has an ERPNext item group.** New box **ERPNext Item Group** on the product family. When the PIM makes the ERPNext Item for a new item, the Item goes in the group of the item's product's family. A group asked for by the caller comes first (the store app's `item_group`); PIM Settings' group is used only for a family that has none, and is now called **Item Group When the Family Has None** and is no longer required. If no group is found, saving is refused with what to do, and nothing is made.
 - **Filled in on the upgrade.** Patch `v0_18.family_item_groups` gives each family with an empty box the item group of exactly its name, where that group has no groups under it. On the practice site that is all twelve families (Emulsion Paint, Screws, Safety Footwear and the rest). A family that already has a group, or whose name matches no such group, is left alone. A Manager can change any of them.
 - **Only groups an Item can go in.** Both boxes offer only item groups with no groups under them, and a group with groups under it is refused with what to choose instead. ERPNext puts no Item in such a group.
 - The SKU form says which group the new Item will go in, for the product chosen, or that the product's family has no group yet.
+
+## 0.18.2 — 2026-11-24
+
+Found on the practice site on 24 November 2026, looked into on Frank's word ("Yes, look into them") and put right on his "Yes, build the fix", and released on his "Yes, release 0.18.2". The account: `../Claude outputs/release_0.18.1_and_store_app_0.10.0_2026-11-24/06_not_a_valid_workflow_action.md`.
+
+Upgrading from 0.18.1: `bench migrate` as usual. No patch, no record changed, nothing prepared again.
+
+- **A step chosen from a list is not offered twice.** After Begin Enrichment, Submit for Review or another step chosen from the Actions menu of the product or listing list, Frappe did not load the list again: the rows still showed the old stage, stayed ticked, and the menu still offered the step just taken. Staff pressed it a second time, which Frappe refused and wrote to the Error Log as "Not a valid Workflow Action" (nine times on 24 November; nothing was lost). The PIM's lists now untick the rows and load the list again when such a step has ended, whether it worked or not (`pim_form_guidance.js`, `reloadAfterSteps`). Only Frappe's call for a step on a PIM record type is watched; other lists and other calls are left as they are.
 
 ## 0.18.1 — 2026-11-24
 
