@@ -636,8 +636,54 @@
 		});
 	}
 
+	// A step chosen from a list's Actions menu goes to the server through
+	// frappe.model.workflow.bulk_workflow_approval. Frappe stops the list from loading again
+	// while that runs and does not load it afterwards (list_view.js,
+	// get_workflow_action_menu_items: disable_list_update is set and cleared, nothing else).
+	// The rows then still show the old stage, stay ticked, and the menu still offers the step
+	// that was just taken. Seen on pim.cetechbpa.com on 24 Nov 2026: staff pressed Begin
+	// Enrichment and Submit for Review a second time, and each second press was refused and
+	// written to the Error Log as "Not a valid Workflow Action".
+	//
+	// This watches that one call, for the PIM's record types only. When it has ended, whether
+	// it worked or not, the rows are unticked and the list is loaded again, so the stage shown
+	// is the one the server holds. Up to 19 rows are done during the call; more are done in
+	// the background and the list follows as Frappe reports each row.
+	var STEP_METHOD = "frappe.model.workflow.bulk_workflow_approval";
+
+	function isPimDoctype(doctype) {
+		return typeof doctype === "string" && doctype.indexOf("PIM ") === 0;
+	}
+
+	function reloadList(doctype) {
+		var list = root.cur_list;
+		if (!list || list.doctype !== doctype) return;
+		if (typeof list.clear_checked_items === "function") list.clear_checked_items();
+		if (typeof list.refresh === "function") list.refresh();
+	}
+
+	function reloadAfterSteps(frappe) {
+		if (!frappe || typeof frappe.xcall !== "function" || frappe.xcall._pimReloadsAfterSteps) return;
+		var xcall = frappe.xcall;
+		var watched = function (method, args) {
+			var result = xcall.apply(this, arguments);
+			var doctype = args && args.doctype;
+			if (method !== STEP_METHOD || !isPimDoctype(doctype) || !result || typeof result.then !== "function") {
+				return result;
+			}
+			var after = function () {
+				reloadList(doctype);
+			};
+			result.then(after, after);
+			return result;
+		};
+		watched._pimReloadsAfterSteps = true;
+		frappe.xcall = watched;
+	}
+
 	function guardStepMenu(listview) {
 		if (!listview) return;
+		reloadAfterSteps(root.frappe);
 		hideSteps(listview);
 		if (listview.$result && typeof listview.$result.on === "function") {
 			listview.$result.on("change", "input.list-row-checkbox, input.list-check-all", function () {
@@ -664,6 +710,8 @@
 		hideSteps: hideSteps,
 		anyStepShown: anyStepShown,
 		guardStepMenu: guardStepMenu,
+		reloadAfterSteps: reloadAfterSteps,
+		stepMethod: STEP_METHOD,
 		unitQuery: UNIT_QUERY,
 		escapeHtml: escapeHtml,
 		renderReview: renderReview,

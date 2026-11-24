@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (for 0.18.2)
+
+Found on the practice site on 24 November 2026, looked into on Frank's word ("Yes, look into them") and put right on his "Yes, build the fix". The account: `../Claude outputs/release_0.18.1_and_store_app_0.10.0_2026-11-24/06_not_a_valid_workflow_action.md`.
+
+Upgrading from 0.18.1: `bench migrate` as usual. No patch, no record changed, nothing prepared again.
+
+- **A step chosen from a list is not offered twice.** After Begin Enrichment, Submit for Review or another step chosen from the Actions menu of the product or listing list, Frappe did not load the list again: the rows still showed the old stage, stayed ticked, and the menu still offered the step just taken. Staff pressed it a second time, which Frappe refused and wrote to the Error Log as "Not a valid Workflow Action" (nine times on 24 November; nothing was lost). The PIM's lists now untick the rows and load the list again when such a step has ended, whether it worked or not (`pim_form_guidance.js`, `reloadAfterSteps`). Only Frappe's call for a step on a PIM record type is watched; other lists and other calls are left as they are.
+
 ## 0.18.1 — 2026-11-24
 
 What team 1's pilot of 23 and 24 November 2026 found, put right on Frank's word ("Yes, build 0.18.1") and released on his "Yes, release 0.18.1". The account of every finding and its cause: `../Claude outputs/pilot_team1_results_2026-11-24/00_READ_ME_FIRST.md`.
