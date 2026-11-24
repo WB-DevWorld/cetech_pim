@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased (for 0.18.1)
+## 0.18.1 — 2026-11-24
 
-What team 1's pilot of 23 and 24 November 2026 found, put right on Frank's word ("Yes, build 0.18.1"). The account of every finding and its cause: `../Claude outputs/pilot_team1_results_2026-11-24/00_READ_ME_FIRST.md`.
+What team 1's pilot of 23 and 24 November 2026 found, put right on Frank's word ("Yes, build 0.18.1") and released on his "Yes, release 0.18.1". The account of every finding and its cause: `../Claude outputs/pilot_team1_results_2026-11-24/00_READ_ME_FIRST.md`.
 
 Upgrading from 0.18.0: `bench migrate`. One small patch fills the new Store box of each sales surface (`v0_18.backfill_surface_store_name`). No contract change, nothing prepared again. Nothing here publishes or sends, and an ERPNext Item is still written in one place only, `services/items.py`; `tests/test_safety_boundary.py` is unchanged.
 
