@@ -51,12 +51,12 @@ def _refuse_for_linked_records(docs):
 		if row.doctype == "PIM Listing":
 			message = _(
 				"This cannot be deleted, because the listing {0} is built on it, has been approved and "
-				"would be deleted with it. Take this out of use instead: untick Enabled."
+				"would be deleted with it. To take this out of use, untick Enabled on it instead."
 			)
 		else:
 			message = _(
 				"This cannot be deleted, because the product {0} is built on it, has been approved and "
-				"would be deleted with it. Take this out of use instead of deleting it."
+				"would be deleted with it. To take this out of use, untick Enabled on it instead."
 			)
 		frappe.throw(message.format(frappe.bold(label)), frappe.ValidationError)
 
