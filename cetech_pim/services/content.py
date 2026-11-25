@@ -45,6 +45,44 @@ def validate_localized_content(doc):
 	_validate_benefits(doc)
 
 
+# The two stages in which someone is reading a product to pass it on.
+IN_REVIEW_STATES = ("Ready for Review", "Reviewed")
+
+
+def refuse_text_change_during_review(doc, deleting=False):
+	"""A product's text is not changed while the product waits for review or for approval.
+
+	The product's own fields lock once it is sent for review; its text is a record of its
+	own and did not. An Editor could change a title while the Reviewer was reading the
+	product, or after it was marked reviewed, and the approval then covered words nobody
+	had reviewed (the same gap as for pictures, seen in team 2's pilot on 24 Nov 2026).
+	After approval nothing changes here: a change to the text still goes through and makes
+	the approval out of date, as it always has, and the product is reviewed again.
+	"""
+	from cetech_pim.services.examples import REMOVAL_FLAG
+	from cetech_pim.services.review import content_is_material
+
+	if doc.flags.get(REMOVAL_FLAG):
+		return
+	if not deleting and not content_is_material(doc):
+		return
+	products = {doc.product_model}
+	previous = None if deleting else doc.get_doc_before_save()
+	if previous and previous.product_model:
+		products.add(previous.product_model)
+	for product in products:
+		if not product:
+			continue
+		state = frappe.db.get_value("PIM Product Model", product, "editorial_state") or "Draft"
+		if state in IN_REVIEW_STATES:
+			frappe.throw(
+				_(
+					"This product is at the stage {0}, so its text cannot be changed now: someone is reading it for review or approval. It is sent back with Actions > Request Changes on the product, and its text can be changed again once it is in Enrichment."
+				).format(_(state)),
+				frappe.ValidationError,
+			)
+
+
 def normalize_slug(value):
 	"""Return an ASCII web slug, or blank when the field was left empty.
 
@@ -89,7 +127,9 @@ def _reject_duplicate_locale(doc):
 	)
 	if existing and existing != doc.name:
 		frappe.throw(
-			_("Product {0} already has content for locale {1}.").format(doc.product_model, doc.locale),
+			_(
+				"This product already has text in the language {0}. Open that text and change it there; a product has one text for each language."
+			).format(doc.locale),
 			frappe.ValidationError,
 		)
 
@@ -104,7 +144,9 @@ def _reject_duplicate_slug(doc):
 	)
 	if existing and existing != doc.name:
 		frappe.throw(
-			_("Slug {0} is already used for locale {1}.").format(doc.slug, doc.locale),
+			_("Slug {0} is already used in the language {1}. Give this text another slug.").format(
+				doc.slug, doc.locale
+			),
 			frappe.ValidationError,
 		)
 

@@ -74,9 +74,9 @@ def _walk(listing_name, require_content):
 	if content is None:
 		if require_content:
 			frappe.throw(
-				_("Listing locale {0} has no localized content. en-GH is not used as a substitute.").format(
-					listing.locale
-				),
+				_(
+					"This listing is in the language {0}, and its product has no text in that language. Add that text on the product; text in another language is not used in its place."
+				).format(listing.locale),
 				frappe.ValidationError,
 			)
 		return None

@@ -379,7 +379,7 @@ def _reject_duplicate_mapping(doc):
 	)
 	if internal and internal != doc.name:
 		frappe.throw(
-			_("This record already has an external id for that instance, type, and locale."),
+			_("This record already has an external id for that instance, type, and language."),
 			frappe.ValidationError,
 		)
 	remote = frappe.db.get_value(

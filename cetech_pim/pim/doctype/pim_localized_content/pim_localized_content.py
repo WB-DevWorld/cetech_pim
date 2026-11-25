@@ -5,13 +5,14 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from cetech_pim.services.content import validate_localized_content
+from cetech_pim.services.content import refuse_text_change_during_review, validate_localized_content
 from cetech_pim.services.health import refresh_product
 
 
 class PIMLocalizedContent(Document):
 	def validate(self):
 		validate_localized_content(self)
+		refuse_text_change_during_review(self)
 
 	def save(self, *args, **kwargs):
 		try:
@@ -19,7 +20,9 @@ class PIMLocalizedContent(Document):
 		except frappe.DuplicateEntryError as exc:
 			if "slug_key" in str(exc):
 				frappe.throw(
-					_("Slug {0} is already used for locale {1}.").format(self.slug, self.locale),
+					_("Slug {0} is already used in the language {1}. Give this text another slug.").format(
+						self.slug, self.locale
+					),
 					frappe.ValidationError,
 				)
 			raise
@@ -33,6 +36,7 @@ class PIMLocalizedContent(Document):
 			bump_products(products)
 
 	def on_trash(self):
+		refuse_text_change_during_review(self, deleting=True)
 		products = self._affected_products()
 		self._refresh_products(products)
 		from cetech_pim.services.review import bump_products

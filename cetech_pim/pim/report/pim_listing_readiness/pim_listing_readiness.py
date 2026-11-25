@@ -43,7 +43,7 @@ def execute(filters=None):
 		},
 		{"label": _("Environment"), "fieldname": "environment", "fieldtype": "Data", "width": 120},
 		{
-			"label": _("Locale"),
+			"label": _("Language"),
 			"fieldname": "locale",
 			"fieldtype": "Link",
 			"options": "Language",

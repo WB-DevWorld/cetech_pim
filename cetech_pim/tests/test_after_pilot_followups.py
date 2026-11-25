@@ -311,7 +311,10 @@ class TestSealedCopiesForSeveralListings(PIMTestCase):
 			self.assertEqual(self._events(built["listing"].name)[-1], "Snapshot Prepared")
 		refused = by_listing[draft.name]
 		self.assertFalse(refused["ok"])
-		self.assertIn("approval is missing or stale", refused["message"])
+		self.assertIn(
+			"This listing is not approved, or it was changed after it was approved", refused["message"]
+		)
+		self.assertIn("Send it for review and have it approved first", refused["message"])
 		self.assertEqual(refused["title"], frappe.db.get_value("PIM Listing", draft.name, "listing_title"))
 		self.assertFalse(frappe.db.exists("PIM Publication Snapshot", {"listing": draft.name}))
 		self.assertEqual(self._events(draft.name), ["Validation Failed"])
@@ -351,3 +354,76 @@ class TestSealedCopiesForSeveralListings(PIMTestCase):
 		result = prepare_listing_snapshots(["PIM-LIST-no-such", listing])
 		self.assertEqual((result["counts"]["prepared"], result["counts"]["left_out"]), (1, 1))
 		self.assertEqual(result["rows"][0]["title"], "PIM-LIST-no-such")
+
+
+class TestTextIsNotChangedDuringReview(PilotFollowupCase):
+	"""A product's text keeps still while someone reads the product to pass it on."""
+
+	def _text(self, model):
+		return frappe.get_doc("PIM Localized Content", {"product_model": model.name, "locale": "en-GH"})
+
+	def _change(self, model, user, **values):
+		frappe.set_user(user.name)
+		try:
+			text = self._text(model)
+			text.update(values)
+			text.save()
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_text_is_refused_while_the_product_waits_for_review_or_approval(self):
+		from cetech_pim.tests.factories import ensure_language, make_localized_content
+
+		model = self._submit(self._product("pf_text"))
+		before = self._text(model).short_description
+		for state_now, mover in (("Ready for Review", None), ("Reviewed", self.reviewer)):
+			if mover:
+				model = self._act(model, "Mark Reviewed", mover)
+			self.assertEqual(model.editorial_state, state_now)
+			with self.subTest(state=state_now):
+				for person in (self.editor, self.manager):
+					with self.assertRaises(frappe.ValidationError) as caught:
+						self._change(model, person, short_description="Changed while it is being read.")
+					self.assertIn(f"This product is at the stage {state_now}", str(caught.exception))
+					self.assertIn("Actions > Request Changes", str(caught.exception))
+				# A second language cannot be slipped in either, and the text is not deleted.
+				ensure_language("fr-FR", "French (France)")
+				frappe.set_user(self.editor.name)
+				try:
+					with self.assertRaises(frappe.ValidationError):
+						make_localized_content(
+							model.name, locale="fr-FR", title="Pompe", short_description="Courte"
+						)
+				finally:
+					frappe.set_user("Administrator")
+				frappe.set_user(self.manager.name)
+				try:
+					with self.assertRaises(frappe.ValidationError):
+						frappe.delete_doc("PIM Localized Content", self._text(model).name)
+				finally:
+					frappe.set_user("Administrator")
+				# A save that changes none of the words is not a change.
+				self._change(model, self.editor)
+				self.assertEqual(self._text(model).short_description, before)
+
+		# Sent back, the text can be changed again.
+		self._as(self.manager, note_change_reason, model.doctype, model.name, "Say what the pump is for.")
+		back = self._act(model, "Request Changes", self.manager)
+		self.assertEqual(back.editorial_state, "Enrichment")
+		self._change(back, self.editor, short_description="For irrigation and for filling tanks.")
+		self.assertEqual(self._text(back).short_description, "For irrigation and for filling tanks.")
+
+	def test_after_approval_a_change_to_the_text_still_goes_through_and_makes_the_approval_out_of_date(self):
+		"""Unchanged: this is how an approved product has always been caught when its words change."""
+		model = self._submit(self._product("pf_text_ok"))
+		approved = self._act(self._act(model, "Mark Reviewed", self.reviewer), "Approve", self.manager)
+		self.assertEqual(approved.approval_current, 1)
+		self._change(approved, self.editor, short_description="New words after approval.")
+		approved.reload()
+		self.assertEqual(approved.editorial_state, "Approved")
+		self.assertEqual(approved.approval_current, 0)
+
+	def test_text_of_a_draft_product_is_changed_as_before(self):
+		model = self._product("pf_text_draft")
+		self._change(model, self.editor, short_description="Draft words.")
+		self.assertEqual(self._text(model).short_description, "Draft words.")

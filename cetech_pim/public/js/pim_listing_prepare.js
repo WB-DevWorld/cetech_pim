@@ -57,10 +57,12 @@
 		var prepared = counts.prepared || 0;
 		var already = counts.already_prepared || 0;
 		var out = counts.left_out || 0;
-		if (prepared === 1) lines.push(translate("1 sealed copy was prepared."));
-		else if (prepared) lines.push(prepared + " " + translate("sealed copies were prepared."));
-		if (already === 1) lines.push(translate("1 listing already had its sealed copy, which is still current."));
-		else if (already) lines.push(already + " " + translate("listings already had their sealed copy, which is still current."));
+		// The words of the button and the menu, "catalogue snapshot"; the staff guide says once
+		// that it is the sealed copy of what was approved.
+		if (prepared === 1) lines.push(translate("1 catalogue snapshot was prepared."));
+		else if (prepared) lines.push(prepared + " " + translate("catalogue snapshots were prepared."));
+		if (already === 1) lines.push(translate("1 listing already had its catalogue snapshot, which is still current."));
+		else if (already) lines.push(already + " " + translate("listings already had their catalogue snapshot, which is still current."));
 		if (out === 1) lines.push(translate("1 listing was left out:"));
 		else if (out) lines.push(out + " " + translate("listings were left out:"));
 		if (!lines.length) lines.push(translate("Nothing was prepared."));

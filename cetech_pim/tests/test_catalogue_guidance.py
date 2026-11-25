@@ -207,7 +207,7 @@ class TestCatalogueGuidance(unittest.TestCase):
 			)
 		)
 		self.assertIn("own approval is current", text)
-		self.assertIn("product approval is missing or stale", text)
+		self.assertIn("the product is not approved, or it was changed after it was approved", text)
 		self.assertIn("Combined preparation is not allowed", text)
 		self.assertNotIn("Published", text)
 

@@ -22,7 +22,9 @@ class PIMListing(Document):
 			text = str(exc)
 			if "listing_key" in text or "pim_listing_identity" in text:
 				frappe.throw(
-					_("This offer already has a listing for that surface and locale."),
+					_(
+						"This offer already has a listing on that sales surface in that language. Open that listing and use it."
+					),
 					frappe.ValidationError,
 				)
 			raise

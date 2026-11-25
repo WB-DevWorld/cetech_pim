@@ -250,7 +250,7 @@ test("the ticked listings are sent once, and the answer says what was prepared a
 	});
 	const shown = desk.log.messages[0];
 	assert.equal(shown.title, "Prepare catalogue snapshots");
-	assert.match(shown.message, /1 sealed copy was prepared\. 1 listing already had its sealed copy, which is still current\. 1 listing was left out:/);
+	assert.match(shown.message, /1 catalogue snapshot was prepared\. 1 listing already had its catalogue snapshot, which is still current\. 1 listing was left out:/);
 	assert.match(shown.message, /<li>Rotary hammer &lt;b&gt;32 Nm&lt;\/b&gt;: Listing approval is missing or stale\.<\/li>/);
 	assert.doesNotMatch(shown.message, /22 Nm/);
 	assert.equal(view.cleared, 1);
@@ -259,8 +259,8 @@ test("the ticked listings are sent once, and the answer says what was prepared a
 
 test("the sentences agree with their numbers, and nothing ticked or too many ticked is said plainly", () => {
 	assert.deepEqual(prepareApi.summaryLines({ prepared: 3, already_prepared: 2, left_out: 2 }), [
-		"3 sealed copies were prepared.",
-		"2 listings already had their sealed copy, which is still current.",
+		"3 catalogue snapshots were prepared.",
+		"2 listings already had their catalogue snapshot, which is still current.",
 		"2 listings were left out:",
 	]);
 	assert.deepEqual(prepareApi.summaryLines({ prepared: 0, already_prepared: 0, left_out: 0 }), ["Nothing was prepared."]);

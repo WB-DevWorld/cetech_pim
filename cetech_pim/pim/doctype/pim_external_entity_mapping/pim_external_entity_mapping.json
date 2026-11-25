@@ -66,7 +66,7 @@
   {
    "fieldname": "locale",
    "fieldtype": "Link",
-   "label": "Locale",
+   "label": "Language",
    "options": "Language",
    "description": "Blank for a remote object that is not localized."
   },
@@ -102,7 +102,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-11-25 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM External Entity Mapping",

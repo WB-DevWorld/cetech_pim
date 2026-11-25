@@ -354,7 +354,9 @@ def _reject_duplicate_listing(doc):
 	existing = frappe.db.get_value("PIM Listing", {"listing_key": doc.listing_key}, "name")
 	if existing and existing != doc.name:
 		frappe.throw(
-			_("This offer already has a listing for that surface and locale."),
+			_(
+				"This offer already has a listing on that sales surface in that language. Open that listing and use it."
+			),
 			frappe.ValidationError,
 		)
 

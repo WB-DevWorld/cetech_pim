@@ -178,7 +178,9 @@ def listing_status_lines(facts):
 	elif facts.get("product_approval_current"):
 		lines.append("The product approval is current.")
 	else:
-		lines.append("The product approval is missing or stale.")
+		lines.append(
+			"The product is not approved, or it was changed after it was approved. Have the product reviewed and approved first."
+		)
 	if facts.get("product_unreadable"):
 		return lines
 	if facts.get("eligible"):

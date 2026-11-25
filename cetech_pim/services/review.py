@@ -341,13 +341,21 @@ def evaluate_publication_eligibility(listing_name):
 	if not product_ready:
 		reasons.append(_("The product is not ready yet. Open it and clear its blocking findings."))
 	if not product_current:
-		reasons.append(_("Product approval is missing or stale."))
+		reasons.append(
+			_(
+				"The product is not approved, or it was changed after it was approved. Have the product reviewed and approved first."
+			)
+		)
 	if not readiness.ready:
 		reasons.extend(readiness.reasons)
 	if listing.editorial_state != "Approved" or int(listing.approved_revision or 0) != int(
 		listing.editorial_revision or 0
 	):
-		reasons.append(_("Listing approval is missing or stale."))
+		reasons.append(
+			_(
+				"This listing is not approved, or it was changed after it was approved. Send it for review and have it approved first."
+			)
+		)
 	return PublicationEligibility(
 		eligible=not reasons,
 		reasons=tuple(reasons),
