@@ -176,6 +176,7 @@ def _text_changes(doc, first):
 	locale = primary_locale()
 	name = frappe.db.get_value("PIM Localized Content", {"product_model": doc.name, "locale": locale}, "name")
 	if not name:
+		_require_open_for_text(doc)
 		frappe.get_doc(
 			{
 				"doctype": "PIM Localized Content",
@@ -198,6 +199,7 @@ def _text_changes(doc, first):
 		changes.append(_change(_("Short description"), _text(text.short_description), short))
 		text.short_description = short
 	if changes:
+		_require_open_for_text(doc)
 		if not frappe.has_permission("PIM Localized Content", "write", doc=text):
 			frappe.throw(
 				_(
@@ -207,6 +209,25 @@ def _text_changes(doc, first):
 			)
 		text.save()
 	return changes
+
+
+def _require_open_for_text(doc):
+	"""A sheet changes a product's text only while the product is being worked on.
+
+	The product's own details are refused by its record once it is reviewed or approved. Its
+	text is a record of its own with no such lock, so a sheet that changed only a title went
+	through and left an approved product with an approval that was out of date (found on 23 Nov
+	2026 while the staff testing kit was written). The sheet's own promise is that such a
+	product is left out until it is reopened, so the same refusal is given here.
+	"""
+	from cetech_pim.services.review import EDITABLE_STATES
+
+	state = frappe.db.get_value("PIM Product Model", doc.name, "editorial_state") or "Draft"
+	if state not in EDITABLE_STATES:
+		frappe.throw(
+			_("Reopen this record to Enrichment before changing reviewed information."),
+			frappe.ValidationError,
+		)
 
 
 def _text(value):

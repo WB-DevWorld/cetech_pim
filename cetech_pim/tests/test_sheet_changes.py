@@ -351,6 +351,44 @@ class TestSheetChanges(PIMTestCase):
 		quiet = self._run([HEADINGS, self._line(name="Sheet Matt Paint", finish="Matt")], save=True)
 		self.assertTrue(quiet["ok"], quiet)
 
+	def test_a_reviewed_or_approved_product_keeps_its_text_too(self):
+		"""Found on 23 Nov 2026: the text is a record of its own with no lock of its own, so a
+		sheet that changed only the title of an approved product went through."""
+		bare = make_model("sc_notext", "Sheet Notext Paint", self.family.name, [], lifecycle_status="Draft")
+		for state in ("Ready for Review", "Reviewed", "Approved"):
+			with self.subTest(state=state):
+				frappe.db.set_value("PIM Product Model", self.product.name, "editorial_state", state)
+				frappe.db.set_value("PIM Product Model", bare.name, "editorial_state", state)
+				rows = [
+					HEADINGS,
+					self._line(name="Sheet Matt Paint", title="A new title", short="New words."),
+					self._line(name="Sheet Notext Paint", title="A first title"),
+				]
+				for save in (False, True):
+					result = self._run(rows, save=save)
+					self.assertFalse(result["ok"])
+					for report in result["products"]:
+						self.assertFalse(report["ok"])
+						self.assertIn("Reopen this record to Enrichment", report["message"])
+						self.assertEqual(report["changes"], [])
+					self.assertEqual(result["counts"]["changed_products"], 0)
+				text = frappe.get_doc("PIM Localized Content", {"product_model": self.product.name})
+				self.assertEqual(
+					(text.title, text.short_description), ("Matt paint for walls", "Covers well.")
+				)
+				self.assertFalse(frappe.db.exists("PIM Localized Content", {"product_model": bare.name}))
+				# The same text as the PIM holds is no change, and no refusal.
+				same = [HEADINGS, self._line(name="Sheet Matt Paint", title="Matt paint for walls")]
+				self.assertTrue(self._run(same, save=True)["ok"])
+		# Reopened, the same sheet goes through.
+		frappe.db.set_value("PIM Product Model", self.product.name, "editorial_state", "Enrichment")
+		result = self._run([HEADINGS, self._line(name="Sheet Matt Paint", title="A new title")], save=True)
+		self.assertTrue(result["ok"], result)
+		self.assertEqual(
+			frappe.db.get_value("PIM Localized Content", {"product_model": self.product.name}, "title"),
+			"A new title",
+		)
+
 	def test_the_tick_reaches_the_work_from_the_page_and_a_reviewer_still_cannot_import(self):
 		rows = [HEADINGS, self._line(name="Sheet Matt Paint", finish="Gloss")]
 		text = "\n".join(",".join(str(cell) for cell in row) for row in rows)
