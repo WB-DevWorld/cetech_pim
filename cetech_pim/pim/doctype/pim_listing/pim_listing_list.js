@@ -4,6 +4,8 @@ frappe.listview_settings["PIM Listing"] = {
 		if (window.pimFormGuidance) window.pimFormGuidance.watchSelection(listview);
 		// Keeps a step out of the Actions menu until the server has said the person may take it.
 		if (window.pimFormGuidance) window.pimFormGuidance.guardStepMenu(listview);
+		// A PIM Manager prepares the sealed copies of the ticked listings in one step.
+		if (window.pimListingPrepare) window.pimListingPrepare.mount(listview);
 	},
 	add_fields: ["editorial_state", "approval_current", "product_approval_current", "listing_readiness"],
 	get_indicator(doc) {

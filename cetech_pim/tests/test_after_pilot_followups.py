@@ -260,3 +260,94 @@ class TestProductNamesItsWaitingListings(PilotFollowupCase):
 		told = read_review_guidance(record_kind="product", is_new=1)
 		self.assertIsNone(told["listings_waiting"])
 		self.assertIsNone(told["change_request"])
+
+
+class TestSealedCopiesForSeveralListings(PIMTestCase):
+	"""One step from the Listing list prepares the sealed copy of every ticked listing."""
+
+	def _helper(self):
+		from cetech_pim.tests.test_publication import TestPublicationContract
+
+		return TestPublicationContract.__new__(TestPublicationContract)
+
+	def _events(self, listing):
+		return frappe.db.get_all(
+			"PIM Sync Log",
+			filters={"listing": listing},
+			pluck="event_type",
+			order_by="creation asc, name asc",
+		)
+
+	def test_each_listing_is_prepared_on_its_own_and_one_that_cannot_be_is_left_out_with_its_reason(self):
+		from cetech_pim.publication.snapshots import prepare_listing_snapshots
+		from cetech_pim.tests.factories import make_listing
+
+		helper = self._helper()
+		first = helper._approved("pfseal_a")
+		second = helper._approved("pfseal_b")
+		waiting = helper._catalogue("pfseal_c")
+		draft = make_listing(
+			waiting["offer"].name, waiting["surface"].name, locale="fr-FR", audiences=["dealer", "retail"]
+		)
+		manager = first["people"][2]
+		ticked = [first["listing"].name, draft.name, second["listing"].name, first["listing"].name]
+
+		frappe.set_user(manager.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		result = prepare_listing_snapshots(frappe.as_json(ticked))
+		self.assertEqual(
+			result["counts"], {"listings": 3, "prepared": 2, "already_prepared": 0, "left_out": 1}
+		)
+		by_listing = {row["listing"]: row for row in result["rows"]}
+		self.assertEqual([row["listing"] for row in result["rows"]], ticked[:3])
+		for built in (first, second):
+			row = by_listing[built["listing"].name]
+			self.assertTrue(row["ok"])
+			self.assertFalse(row["reused"])
+			self.assertEqual(
+				frappe.db.get_value("PIM Publication Snapshot", row["snapshot"], "listing"),
+				built["listing"].name,
+			)
+			self.assertEqual(self._events(built["listing"].name)[-1], "Snapshot Prepared")
+		refused = by_listing[draft.name]
+		self.assertFalse(refused["ok"])
+		self.assertIn("approval is missing or stale", refused["message"])
+		self.assertEqual(refused["title"], frappe.db.get_value("PIM Listing", draft.name, "listing_title"))
+		self.assertFalse(frappe.db.exists("PIM Publication Snapshot", {"listing": draft.name}))
+		self.assertEqual(self._events(draft.name), ["Validation Failed"])
+
+		# The same step again makes nothing new: both are still current.
+		again = prepare_listing_snapshots([first["listing"].name, second["listing"].name])
+		self.assertEqual(
+			again["counts"], {"listings": 2, "prepared": 0, "already_prepared": 2, "left_out": 0}
+		)
+		self.assertTrue(all(row["reused"] for row in again["rows"]))
+		self.assertEqual(frappe.db.count("PIM Publication Snapshot", {"listing": first["listing"].name}), 1)
+
+	def test_only_a_manager_prepares_and_the_step_needs_listings_and_not_too_many(self):
+		from cetech_pim.publication.snapshots import LISTINGS_AT_ONCE, prepare_listing_snapshots
+
+		helper = self._helper()
+		built = helper._approved("pfseal_d")
+		editor, reviewer, manager = built["people"]
+		listing = built["listing"].name
+		for person in (editor, reviewer):
+			frappe.set_user(person.name)
+			with self.assertRaises(frappe.PermissionError):
+				prepare_listing_snapshots([listing])
+		frappe.set_user(manager.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.assertFalse(frappe.db.exists("PIM Publication Snapshot", {"listing": listing}))
+		for nothing in ([], "[]", None, "not a list"):
+			with self.subTest(sent=nothing):
+				with self.assertRaises(Exception):
+					prepare_listing_snapshots(nothing)
+		with self.assertRaises(frappe.ValidationError) as caught:
+			prepare_listing_snapshots([f"PIM-LIST-{number:05d}" for number in range(LISTINGS_AT_ONCE + 1)])
+		self.assertIn("Prepare at most 100 listings in one step. 101 are ticked.", str(caught.exception))
+		with self.assertRaises(frappe.ValidationError):
+			prepare_listing_snapshots([listing, " "])
+		# A listing that is not there is left out, and the real one is still prepared.
+		result = prepare_listing_snapshots(["PIM-LIST-no-such", listing])
+		self.assertEqual((result["counts"]["prepared"], result["counts"]["left_out"]), (1, 1))
+		self.assertEqual(result["rows"][0]["title"], "PIM-LIST-no-such")

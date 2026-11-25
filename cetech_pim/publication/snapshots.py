@@ -22,6 +22,8 @@ from cetech_pim.publication.sync_log import append_sync_log
 from cetech_pim.services.review import evaluate_publication_eligibility
 
 CREATE_ROLES = frozenset({"PIM Manager", "System Manager"})
+# How many listings one step from the Listing list prepares.
+LISTINGS_AT_ONCE = 100
 
 
 def prepare_publication_snapshot(listing):
@@ -66,6 +68,66 @@ def prepare_listing_snapshot(listing):
 		frappe.throw(_("Listing is required."), frappe.ValidationError)
 	snapshot = prepare_publication_snapshot(listing)
 	return {"name": snapshot.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def prepare_listing_snapshots(listings):
+	"""Prepare or reuse the sealed catalogue snapshot for several saved Listings in one step.
+
+	Each listing is done on its own, exactly as `prepare_listing_snapshot` does one: the same
+	checks, the same log lines. One that cannot be prepared is left out with its reason and
+	does not stop the others. A store plan needs the sealed copy of every listing in it, and
+	both pilot teams lost time preparing them one page at a time (the hammer's plan, 25 Nov
+	2026: one of three prepared). This does not approve a plan and it does not send anything.
+	"""
+	names = frappe.parse_json(listings) if isinstance(listings, str) else listings
+	if not isinstance(names, list | tuple) or not names:
+		frappe.throw(_("Tick the listings to prepare first."), frappe.ValidationError)
+	cleaned = []
+	for name in names:
+		if not isinstance(name, str) or not name or name.strip() != name:
+			frappe.throw(_("Listing is required."), frappe.ValidationError)
+		if name not in cleaned:
+			cleaned.append(name)
+	if len(cleaned) > LISTINGS_AT_ONCE:
+		frappe.throw(
+			_("Prepare at most {0} listings in one step. {1} are ticked.").format(
+				LISTINGS_AT_ONCE, len(cleaned)
+			),
+			frappe.ValidationError,
+		)
+	require_snapshot_create()
+	rows = []
+	for name in cleaned:
+		row = {"listing": name, "title": _listing_title(name), "ok": False, "reused": False, "message": ""}
+		had = set(frappe.get_all("PIM Publication Snapshot", filters={"listing": name}, pluck="name"))
+		try:
+			snapshot = prepare_publication_snapshot(name)
+		except (frappe.ValidationError, frappe.PermissionError) as exc:
+			frappe.clear_messages()
+			row["message"] = " ".join(frappe.utils.strip_html(str(exc)).split())
+		else:
+			row.update(ok=True, snapshot=snapshot.name, reused=snapshot.name in had)
+		rows.append(row)
+	done = [row for row in rows if row["ok"]]
+	return {
+		"rows": rows,
+		"counts": {
+			"listings": len(rows),
+			"prepared": sum(1 for row in done if not row["reused"]),
+			"already_prepared": sum(1 for row in done if row["reused"]),
+			"left_out": len(rows) - len(done),
+		},
+	}
+
+
+def _listing_title(name):
+	"""A listing by the words its own list shows, for someone who may read it."""
+	if not frappe.db.exists("PIM Listing", name) or not frappe.has_permission(
+		"PIM Listing", "read", doc=name
+	):
+		return name
+	return frappe.db.get_value("PIM Listing", name, "listing_title") or name
 
 
 def seal_snapshot(doc):
