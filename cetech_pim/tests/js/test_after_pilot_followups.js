@@ -112,7 +112,7 @@ test("sent back without a reason, the record still says by whom and what to do",
 test("a product counts its listings waiting for review and for approval, with numbers that agree", () => {
 	const one = api.listingsNote({ listings_waiting: { review: 1, approval: 0 } });
 	assert.match(one, /1 listing of this product is waiting for review\. A listing is reviewed and approved on its own, apart from its product\./);
-	assert.match(one, /<a href="#" data-pim-open-listings="Ready for Review">Open it<\/a>/);
+	assert.match(one, /<a href="#" style="text-decoration:underline" data-pim-open-listings="Ready for Review">Open it<\/a>/);
 	assert.doesNotMatch(one, /approval\./);
 
 	const both = api.listingsNote({ listings_waiting: { review: 3, approval: 2 } });

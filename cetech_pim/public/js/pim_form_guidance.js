@@ -278,7 +278,8 @@
 			var text = count === 1 ? translate(stage[2]) : count + " " + translate(stage[3]);
 			html += '<p class="pim-guidance-warning">' + escapeHtml(text + " " +
 				translate("A listing is reviewed and approved on its own, apart from its product.")) +
-				' <a href="#" data-pim-open-listings="' + escapeHtml(stage[1]) + '">' +
+				// Underlined: in this panel a link is otherwise drawn like the words around it.
+				' <a href="#" style="text-decoration:underline" data-pim-open-listings="' + escapeHtml(stage[1]) + '">' +
 				escapeHtml(count === 1 ? translate("Open it") : translate("Open them")) + "</a></p>";
 		});
 		return html;
