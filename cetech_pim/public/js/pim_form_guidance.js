@@ -15,6 +15,9 @@
 			product_family: function (frm) {
 				api.scheduleProduct(frm);
 			},
+			before_workflow_action: function (frm) {
+				return api.askChangeReason(frm);
+			},
 		});
 		var childEvents = {
 			attribute_values_add: function (frm) {
@@ -34,12 +37,17 @@
 			refresh: function (frm) {
 				api.attachListing(frm);
 			},
+			before_workflow_action: function (frm) {
+				return api.askChangeReason(frm);
+			},
 		});
 	}
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var SPEC_METHOD = "cetech_pim.services.form_guidance.read_specification_guidance";
 	var REVIEW_METHOD = "cetech_pim.services.form_guidance.read_review_guidance";
 	var LISTING_METHOD = "cetech_pim.services.form_guidance.read_listing_status";
+	var REASON_METHOD = "cetech_pim.services.review.note_change_reason";
+	var REQUEST_CHANGES = "Request Changes";
 	var ATTRIBUTE_QUERY = "cetech_pim.services.form_guidance.family_attribute_query";
 	var UNIT_QUERY = "cetech_pim.services.attributes.unit_query";
 	var DEBOUNCE_MS = 200;
@@ -242,6 +250,102 @@
 			.join("");
 	}
 
+	// Who sent this record back, and what they wrote when the form asked what has to change.
+	function changeRequestNote(review) {
+		var request = review && review.change_request;
+		if (!request || !request.by) return "";
+		var lead = translate("Sent back for changes by") + " " + request.by + (request.on ? ", " + request.on : "");
+		var reason = typeof request.reason === "string" ? request.reason.trim() : "";
+		if (!reason) {
+			return '<p class="pim-guidance-warning">' + escapeHtml(lead + ". " + translate("No reason was written. Ask that person what has to change.")) + "</p>";
+		}
+		return '<p class="pim-guidance-warning">' + escapeHtml(lead + ". " + translate("What has to change:")) +
+			"<br>" + escapeHtml(reason).replace(/\n/g, "<br>") + "</p>";
+	}
+
+	// A listing is reviewed and approved on its own. Team 2's pilot (24 and 25 Nov 2026) twice
+	// reviewed a product and left its listing waiting, and nothing on the product said so.
+	function listingsNote(review) {
+		var waiting = review && review.listings_waiting;
+		if (!waiting) return "";
+		var html = "";
+		[
+			["review", "Ready for Review", "1 listing of this product is waiting for review.", "listings of this product are waiting for review."],
+			["approval", "Reviewed", "1 listing of this product is waiting for approval.", "listings of this product are waiting for approval."],
+		].forEach(function (stage) {
+			var count = Math.max(0, parseInt(waiting[stage[0]], 10) || 0);
+			if (!count) return;
+			var text = count === 1 ? translate(stage[2]) : count + " " + translate(stage[3]);
+			html += '<p class="pim-guidance-warning">' + escapeHtml(text + " " +
+				translate("A listing is reviewed and approved on its own, apart from its product.")) +
+				' <a href="#" data-pim-open-listings="' + escapeHtml(stage[1]) + '">' +
+				escapeHtml(count === 1 ? translate("Open it") : translate("Open them")) + "</a></p>";
+		});
+		return html;
+	}
+
+	// The panel is plain HTML in a field, so its links are caught once on the form.
+	function bindListingLinks(frm, services) {
+		var jq = root.jQuery || root.$;
+		if (!frm || !frm.wrapper || typeof jq !== "function") return false;
+		jq(frm.wrapper).off("click.pimListings").on("click.pimListings", "a[data-pim-open-listings]", function (event) {
+			if (event && typeof event.preventDefault === "function") event.preventDefault();
+			openListings(frm, this.getAttribute("data-pim-open-listings"), services);
+		});
+		return true;
+	}
+
+	function openListings(frm, stage, services) {
+		var product = frm && frm.doc && frm.doc.name;
+		if (!product || !stage) return;
+		services = services || {
+			route: function (options) {
+				root.frappe.route_options = options;
+				root.frappe.set_route("List", "PIM Listing");
+			},
+		};
+		services.route({ product_model: product, editorial_state: stage, enabled: 1 });
+	}
+
+	// Request Changes: ask what has to change before the record goes back. Frappe freezes the page
+	// before it asks the form (`workflow.js`, `handle_workflow_action`), so the page is released
+	// first. The words are kept on the server for the step that follows, which writes them on the
+	// record. Closing the question without an answer leaves the record where it is.
+	function askChangeReason(frm, services) {
+		if (!frm || frm.selected_workflow_action !== REQUEST_CHANGES || !frm.doc || !frm.doc.name) {
+			return Promise.resolve();
+		}
+		services = services || {
+			unfreeze: function () { root.frappe.dom.unfreeze(); },
+			prompt: function (field, done, title, button) { return root.frappe.prompt([field], done, title, button); },
+			call: function (options) { return root.frappe.call(options); },
+		};
+		return new Promise(function (resolve) {
+			services.unfreeze();
+			services.prompt(
+				{
+					fieldname: "reason",
+					fieldtype: "Small Text",
+					label: translate("What has to change"),
+					reqd: 1,
+					description: translate("Say what is wrong and what you expect. The person who gets this record back reads it at the top of the record."),
+				},
+				function (values) {
+					services.call({
+						method: REASON_METHOD,
+						args: { doctype: frm.doc.doctype, name: frm.doc.name, reason: (values && values.reason) || "" },
+						callback: function (response) {
+							// Only once the server has kept the words does the record go back.
+							if (response && response.message && response.message.kept) resolve();
+						},
+					});
+				},
+				translate(REQUEST_CHANGES),
+				translate("Send back")
+			);
+		});
+	}
+
 	function renderReview(review, frm) {
 		if (review && review.needs_family) return renderLines(["Choose a product family to begin. If none is offered, ask a PIM Manager to create it first."]);
 		if (!review || review.pending) return renderLines(["Loading the next review step…"]);
@@ -277,7 +381,7 @@
 		} else {
 			next = "Use the Actions menu for the review steps available to this account.";
 		}
-		var html = renderLines([next]) + healthNote(frm) + workflowLock(frm);
+		var html = renderLines([next]) + changeRequestNote(review) + listingsNote(review) + healthNote(frm) + workflowLock(frm);
 		if (!isDirty(frm) && !isNew(frm) && review.approval_current === false && review.state === "Approved") {
 			html += renderLines(["The stored approval is no longer current. Review the changes before preparing a catalogue snapshot."]);
 		}
@@ -294,6 +398,7 @@
 		if (!hasSpec) html += disclosure("legacy-specifications", "Specification guidance", spec);
 		html = '<div class="pim-working-guidance" role="status" aria-live="polite">' + html + "</div>";
 		if (!writePanel(frm, WORKING_FIELD, html)) frm.set_intro(html, "white");
+		bindListingLinks(frm);
 	}
 
 	// The listing's own approval is current and only the product behind it needs approval again.
@@ -718,6 +823,12 @@
 		healthNote: healthNote,
 		paintProduct: paintProduct,
 		paintListing: paintListing,
+		changeRequestNote: changeRequestNote,
+		listingsNote: listingsNote,
+		bindListingLinks: bindListingLinks,
+		openListings: openListings,
+		askChangeReason: askChangeReason,
+		reasonMethod: REASON_METHOD,
 		writePanel: writePanel,
 		workingField: WORKING_FIELD,
 		specificationField: SPEC_FIELD,

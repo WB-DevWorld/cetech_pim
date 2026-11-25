@@ -25,8 +25,17 @@ PRODUCT_AUDIT = (
 	"approved_revision",
 	"approved_by",
 	"approved_on",
+	"changes_requested_by",
+	"changes_requested_on",
+	"changes_requested_reason",
 )
 LISTING_AUDIT = PRODUCT_AUDIT
+REVIEWED_RECORDS = ("PIM Product Model", "PIM Listing")
+# What a person wrote when asked what has to change is kept for these seconds, for the
+# Request Changes step that follows it.
+CHANGE_REASON_KEY = "pim_change_reason"
+CHANGE_REASON_SECONDS = 10 * 60
+CHANGE_REASON_LENGTH = 1000
 PRODUCT_FIELDS = (
 	"product_model_code",
 	"product_name",
@@ -421,6 +430,15 @@ def _apply_transition(doc, previous, kind):
 		_require_ready(doc, kind)
 		doc.submitted_by = frappe.session.user
 		doc.submitted_on = frappe.utils.now()
+		# A new round: what was asked for last time has been dealt with.
+		doc.changes_requested_by = None
+		doc.changes_requested_on = None
+		doc.changes_requested_reason = None
+	elif new == "Enrichment" and old in ("Ready for Review", "Reviewed"):
+		# Request Changes. Who sent it back, when, and what they wrote when the form asked.
+		doc.changes_requested_by = frappe.session.user
+		doc.changes_requested_on = frappe.utils.now()
+		doc.changes_requested_reason = _take_change_reason(doc.doctype, doc.name)
 	elif new == "Reviewed":
 		_require_ready(doc, kind)
 		_require_another_person(doc, kind, "review")
@@ -443,6 +461,46 @@ def _apply_transition(doc, previous, kind):
 		doc.approved_by = frappe.session.user
 		doc.approved_on = frappe.utils.now()
 		doc.approved_revision = doc.editorial_revision
+
+
+@frappe.whitelist()
+def note_change_reason(doctype, name, reason):
+	"""Keep what has to change, for the Request Changes step the person takes next.
+
+	The form asks before it sends the record back, and the step itself reloads the record,
+	so the words cannot travel with it. They are kept for that person and that record for a
+	few minutes and written on the record when it goes back to Enrichment (`_apply_transition`).
+	Nothing is written here, and a step that is refused leaves no trace.
+	"""
+	if doctype not in REVIEWED_RECORDS or not name or not frappe.db.exists(doctype, name):
+		frappe.throw(_("This record does not exist any more. Reload the page."), frappe.ValidationError)
+	if not frappe.has_permission(doctype, "read", doc=name):
+		frappe.throw(
+			_("Your login may not open this record. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+	reason = frappe.utils.cstr(reason).replace("\r\n", "\n").strip()
+	if not reason:
+		frappe.throw(
+			_("Write what has to change, so that the person who gets this record back knows what to do."),
+			frappe.ValidationError,
+		)
+	frappe.cache.set_value(
+		_change_reason_key(doctype, name),
+		reason[:CHANGE_REASON_LENGTH],
+		expires_in_sec=CHANGE_REASON_SECONDS,
+	)
+	return {"kept": True}
+
+
+def _change_reason_key(doctype, name):
+	return f"{CHANGE_REASON_KEY}:{frappe.session.user}:{doctype}:{name}"
+
+
+def _take_change_reason(doctype, name):
+	key = _change_reason_key(doctype, name)
+	reason = frappe.cache.get_value(key)
+	frappe.cache.delete_value(key)
+	return reason or None
 
 
 def may_delete_approved():

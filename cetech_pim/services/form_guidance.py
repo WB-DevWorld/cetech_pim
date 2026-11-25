@@ -159,6 +159,45 @@ def _own_submission(document):
 	return submitted_by_current_user(document)
 
 
+def _change_request(document, state):
+	"""Who sent this record back with Request Changes, when, and what they wrote.
+
+	Shown while the record is being worked on again. It is cleared when the record is sent
+	for review the next time.
+	"""
+	if state != "Enrichment" or not document.get("changes_requested_by"):
+		return None
+	return {
+		"by": frappe.utils.get_fullname(document.changes_requested_by) or document.changes_requested_by,
+		"on": frappe.utils.format_datetime(document.changes_requested_on)
+		if document.changes_requested_on
+		else "",
+		"reason": document.get("changes_requested_reason") or "",
+	}
+
+
+def _listings_waiting(product_model):
+	"""How many listings of a product wait for review and for approval.
+
+	A listing is reviewed and approved on its own. Team 2's pilot (24 and 25 Nov 2026) twice
+	reviewed a product and left its listing waiting, and nothing on the product said so.
+	Counted only for someone who may read listings, and only among those they may read.
+	"""
+	if not frappe.has_permission("PIM Listing", "read"):
+		return None
+	waiting = {}
+	for key, state in (("review", "Ready for Review"), ("approval", "Reviewed")):
+		waiting[key] = len(
+			frappe.get_list(
+				"PIM Listing",
+				filters={"product_model": product_model, "editorial_state": state, "enabled": 1},
+				pluck="name",
+				limit_page_length=0,
+			)
+		)
+	return waiting
+
+
 @frappe.whitelist()
 def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=None):
 	"""Next review sentence for the signed-in roles. This does not change workflow.
@@ -172,6 +211,8 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 	state = editorial_state or "Draft"
 	approval_current = None
 	own_submission = False
+	change_request = None
+	listings_waiting = None
 	if name and not unsaved:
 		if not frappe.has_permission(doctype, "read", doc=name):
 			frappe.throw(_("You cannot read this record."), frappe.PermissionError)
@@ -181,12 +222,17 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 			own_submission = bool(_own_submission(document))
 		if state == "Approved" and document.meta.has_field("approval_current"):
 			approval_current = bool(document.approval_current)
+		change_request = _change_request(document, state)
+		if kind == "product":
+			listings_waiting = _listings_waiting(document.name)
 	roles = frappe.get_roles()
 	return {
 		"state": state,
 		"actions": actions_for(state, roles, own_submission),
 		"approval_current": approval_current,
 		"own_submission": own_submission,
+		"change_request": change_request,
+		"listings_waiting": listings_waiting,
 		"lines": review_lines(
 			state,
 			roles,

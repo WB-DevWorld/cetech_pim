@@ -27,6 +27,9 @@
   "approved_revision",
   "approved_by",
   "approved_on",
+  "changes_requested_by",
+  "changes_requested_on",
+  "changes_requested_reason",
   "classification_section",
   "primary_category",
   "additional_categories",
@@ -226,6 +229,29 @@
    "no_copy": 1
   },
   {
+   "fieldname": "changes_requested_by",
+   "fieldtype": "Link",
+   "label": "Changes Asked For By",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "changes_requested_on",
+   "fieldtype": "Datetime",
+   "label": "Changes Asked For On",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "description": "Written by the person who sent this record back with Request Changes. It is cleared when the record is sent for review again.",
+   "fieldname": "changes_requested_reason",
+   "fieldtype": "Small Text",
+   "label": "What Has To Change",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "classification_section",
    "fieldtype": "Section Break",
    "label": "Classification",
@@ -362,7 +388,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-11-14 12:00:00.000000",
+ "modified": "2026-11-25 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",
