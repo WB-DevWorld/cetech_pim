@@ -17,6 +17,7 @@ from frappe import _
 from frappe.utils import cstr, validate_url
 
 from cetech_pim.services.attributes import CODE_PATTERN
+from cetech_pim.services.review import EDITABLE_STATES
 
 ASSET_KINDS = ("Image", "Document", "Video")
 SOURCE_FRAPPE_FILE = "Frappe File"
@@ -824,8 +825,35 @@ def _hold_product(product_model):
 	requests for one product at the same moment each waited for what the other held, and the
 	database stopped one of them ("Deadlock Occurred", seen on 20 Nov 2026 with three pictures
 	sent together). Taking the product first makes the second one wait its turn.
+
+	It also refuses a product that is not open for work, as its fields are (0.18.3).
 	"""
-	frappe.db.get_value("PIM Product Model", product_model, "name", for_update=True)
+	state = frappe.db.get_value("PIM Product Model", product_model, "editorial_state", for_update=True)
+	_require_open_product(state)
+
+
+def product_is_open(product_model):
+	"""True while a product's pictures, documents and videos may be changed: in Draft or Enrichment."""
+	state = frappe.db.get_value("PIM Product Model", product_model, "editorial_state")
+	return (state or "Draft") in EDITABLE_STATES
+
+
+def _require_open_product(state):
+	"""Refuse a change to a product's pictures, documents or videos outside Draft and Enrichment.
+
+	The product's own fields lock once it is sent for review. Its pictures, documents and videos
+	lock with them, so a Reviewer and an approver see what they approve (seen in the pilot on
+	24 Nov 2026: the menus were still offered while the product waited for review).
+	"""
+	state = state or "Draft"
+	if state in EDITABLE_STATES:
+		return
+	frappe.throw(
+		_(
+			"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval it is sent back with Actions > Request Changes, and once approved a PIM Manager reopens it with Actions > Reopen."
+		).format(_(state)),
+		frappe.ValidationError,
+	)
 
 
 def _place_picture(product_model, row, media_role):
@@ -905,6 +933,7 @@ def _disable_placement(doc):
 			_("Your login may not change the pictures of this product. Ask a PIM Manager if it should."),
 			frappe.PermissionError,
 		)
+	_hold_product(doc.product_model)
 	doc.enabled = 0
 	doc.save()
 
@@ -977,6 +1006,7 @@ def product_pictures(product_model):
 			frappe.has_permission("PIM Product Media", "write")
 			and frappe.has_permission("PIM Product Media", "create")
 			and frappe.has_permission("PIM Media Asset", "create")
+			and product_is_open(product_model)
 		),
 	}
 
@@ -1278,6 +1308,7 @@ def remove_product_document(product_media):
 				),
 				frappe.PermissionError,
 			)
+		_hold_product(doc.product_model)
 		doc.enabled = 0
 		doc.save()
 	return {
@@ -1356,5 +1387,5 @@ def product_documents(product_model):
 		"documents": documents,
 		"kinds": [{"media_role": kind.name, "name": kind.role_name} for kind in kinds],
 		"can_add_video": bool(video_kinds()),
-		"can_change": _may_change_documents(),
+		"can_change": _may_change_documents() and product_is_open(product_model),
 	}

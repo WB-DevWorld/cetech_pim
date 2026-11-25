@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (for 0.18.3)
+
+Found in team 2's pilot on 24 November 2026 (Wisdom, W1 step 20) and built on Frank's "Yes, build 0.18.3". The account: `../Claude outputs/pilot_team2_results_2026-11-25/00_READ_ME_FIRST.md`.
+
+Upgrading from 0.18.2: `bench migrate` as usual. No patch, no record changed, nothing prepared again.
+
+- **A product's pictures, documents and videos lock with its fields.** Once a product was sent for review its fields could not be changed, but the Pictures and the Documents and videos menus were still offered to the Editor and the server took the change, so a Reviewer or an approver could pass pictures nobody had looked at. Adding, replacing or removing a picture, document or video is now refused outside Draft and Enrichment, with what to do ("This product is at the stage Ready for Review, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval it is sent back with Actions > Request Changes, and once approved a PIM Manager reopens it with Actions > Reopen."), and the product page offers neither menu nor **Remove** then. The pictures and documents are still shown. Checked in one place, where the product is held for the change (`services/media.py`, `_hold_product`), so every one-step route is covered. A change made on a Product Media form, the older route, is not stopped by this, as before; after approval such a change still makes the approval out of date.
+
 ## 0.18.2 — 2026-11-24
 
 Found on the practice site on 24 November 2026, looked into on Frank's word ("Yes, look into them") and put right on his "Yes, build the fix", and released on his "Yes, release 0.18.2". The account: `../Claude outputs/release_0.18.1_and_store_app_0.10.0_2026-11-24/06_not_a_valid_workflow_action.md`.
