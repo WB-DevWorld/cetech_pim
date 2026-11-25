@@ -180,6 +180,10 @@ class TestCatalogueGuidance(unittest.TestCase):
 				"approved_revision",
 				"approved_by",
 				"approved_on",
+				# Who sent the record back with Request Changes, when and why (25 Nov 2026).
+				"changes_requested_by",
+				"changes_requested_on",
+				"changes_requested_reason",
 			],
 		)
 		fields = {row["fieldname"]: row for row in payload["fields"]}

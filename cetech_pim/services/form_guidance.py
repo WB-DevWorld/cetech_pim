@@ -224,7 +224,7 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 			approval_current = bool(document.approval_current)
 		change_request = _change_request(document, state)
 		if kind == "product":
-			listings_waiting = _listings_waiting(document.name)
+			listings_waiting = _listings_waiting(name)
 	roles = frappe.get_roles()
 	return {
 		"state": state,

@@ -49,6 +49,10 @@ def endpoint(roles, state="Draft", approval_current=False, readable=True, own_su
 		# Whether the signed-in person sent the record for review is decided on the server
 		# from the stored record and the setting. Here it is given.
 		"_own_submission": lambda document: own_submission,
+		# Who sent a record back and why, and a product's listings that wait, are read from
+		# stored records; their own tests are in test_after_pilot_followups.
+		"_change_request": lambda document, state: None,
+		"_listings_waiting": lambda name: None,
 	}
 	exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
 	return namespace["read_review_guidance"], calls

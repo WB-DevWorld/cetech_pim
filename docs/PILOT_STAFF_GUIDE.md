@@ -51,14 +51,14 @@ The same menu has **Download products as a sheet**, for everyone who may read pr
 
 ## Reviewer: check and pass it on
 
-Home shows how many products and listings are ready for review. Click a number to open the list. Open each record and read it as a customer would. Then use **Actions > Mark Reviewed**, or **Actions > Request Changes** to send it back to the Editor with the reason.
+Home shows how many products and listings are ready for review. Click a number to open the list. Open each record and read it as a customer would. Then use **Actions > Mark Reviewed**, or **Actions > Request Changes** to send it back to the Editor. Request Changes asks what has to change: write what is wrong and what you expect, then **Send back**. The Editor reads it at the top of the record. A listing is reviewed on its own, apart from its product: when you have marked a product reviewed, its page tells you if listings of it are still waiting for review, with a link to them.
 
 ## Manager: approve and look at the plan
 
 Once, before the first listing can be made: in the menu on the left, under Channels, fill in three short forms in this order. **External System** (the kind of store, such as WooCommerce), then **External Instance** (the store itself), then **Sales Surface** (the place where offers are sold, with at least one audience). On External System, choose the kind of store under System Code; the list holds the kinds the store app works with. The other two ask only for a name: the PIM gives each its code. Saving them connects to nothing.
 
 1. Home shows what is waiting for approval. Approve the product first, then its listings: **Actions > Approve**.
-2. On each approved listing, in the menu (three dots, top right): **Local preparation > Prepare catalogue snapshot**. The page that opens is the sealed copy of what was approved; go back to do the next listing.
+2. Prepare the sealed copy of each approved listing. Several at once: in the **Listing** list, tick the approved listings and choose **Actions > Prepare catalogue snapshots**. The answer says how many sealed copies were prepared and names any listing that was left out, with the reason. One at a time: on the listing, in the menu (three dots, top right), **Local preparation > Prepare catalogue snapshot**; the page that opens is the sealed copy of what was approved. A store plan needs the sealed copy of every listing in it.
 3. On the apps screen, open **CETECH Commerce Bridge**. This is the store app; plans for a store are made there, not in the PIM. It opens on an overview. In the menu, **Store plans > Store Profiles**, then **Add PIM WooCommerce Publication Profile**. Choose the External Instance (the store), the Sales Surface and the product. The Language box starts at the catalogue's language. In the Topology box choose Simple for one listing, Variable for several. Then **Add row** once for each listing; only this product's listings are offered. Save. The profile is then called after its product and its sales surface.
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero. On the plan a unit is written out in full, such as 4 Litre, because customers choose from it. Inside the PIM, titles keep the short form, 4 L.
 

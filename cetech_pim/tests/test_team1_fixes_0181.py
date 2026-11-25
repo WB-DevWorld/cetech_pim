@@ -84,9 +84,12 @@ class TestDeleteAllIsRefusedForApprovedRecords(TeamOneCase):
 	"""Through Frappe's own route handling, as the Delete button of a form calls it."""
 
 	def setUp(self):
-		super().setUp()
+		# Asked before anything is written: a test that is skipped in its set-up gets no
+		# tear-down, and what it had written by then stopped the next test from starting
+		# (seen on Frappe 16.52 on 25 Nov 2026: one skipped, five errors).
 		if not hasattr(frappe.get_module("frappe.desk.form.linked_with"), "get_linked_docs_to_delete"):
 			self.skipTest("This Frappe asks for linked records only from 16.60 on.")
+		super().setUp()
 
 	def _call(self, user, route, **form):
 		frappe.set_user(user.name if user else "Administrator")
