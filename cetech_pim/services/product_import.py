@@ -709,8 +709,11 @@ def _category(value):
 	value = cstr(value).strip()
 	if not value:
 		return None
-	if frappe.db.exists("PIM Category", value):
-		return value
+	# By its own code, as the record has it: the database finds PAINT for paint, and the code
+	# as typed would then read as a change of category on every sheet (seen on 25 Nov 2026).
+	held = frappe.db.get_value("PIM Category", value, "name")
+	if held:
+		return held
 	matches = frappe.get_all("PIM Category", filters={"category_name": value}, pluck="name", limit=2)
 	if len(matches) == 1:
 		return matches[0]

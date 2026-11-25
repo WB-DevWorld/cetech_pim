@@ -79,6 +79,8 @@ class TestSheetChanges(PIMTestCase):
 		)
 		self.attributes = frappe._dict(finish=finish, weight=weight, grade=grade, uses=uses, coats=coats)
 		make_category("sc_walls", "Sheet Wall Paints")
+		# A category whose code and name differ in nothing but capitals.
+		make_category("sc_primer", "SC Primer")
 		make_category("sc_roofs", "Sheet Roof Paints")
 		for brand in ("SC Azar", "SC Leyland"):
 			if not frappe.db.exists("Brand", brand):
@@ -276,6 +278,21 @@ class TestSheetChanges(PIMTestCase):
 		self.assertEqual(
 			[(c["label"], c["before"], c["after"]) for c in result["products"][0]["changes"]],
 			[("Coats", "2", "4")],
+		)
+
+	def test_a_category_written_in_other_capitals_is_not_a_change(self):
+		"""Seen on screen on 25 Nov 2026: "Category: Paint (was Paint)" on an untouched product,
+		where the category's code is paint and its name is Paint."""
+		frappe.db.set_value("PIM Product Model", self.product.name, "primary_category", "sc_primer")
+		for written in ("SC Primer", "sc primer", "SC_PRIMER", "sc_primer"):
+			with self.subTest(written=written):
+				result = self._run(
+					[HEADINGS, self._line(name="Sheet Matt Paint", category=written)], save=True
+				)
+				self.assertTrue(result["ok"], result)
+				self.assertEqual(result["products"][0]["changes"], [])
+		self.assertEqual(
+			frappe.db.get_value("PIM Product Model", self.product.name, "primary_category"), "sc_primer"
 		)
 
 	def test_a_product_without_a_model_number_and_a_product_without_text(self):
