@@ -514,13 +514,18 @@ def _literal(value):
 	return frappe.db.escape(str(value))
 
 
-def _replace(table, rows, columns_of):
+def _replace(table, rows, columns_of, strict=True):
+	"""Write rows into a table. The PIM's own tables must match exactly (strict). Frappe's and ERPNext's
+	shared tables (Item, File, Comment and the like) may have columns another app added on one site and not
+	on the other; there only the columns both have are written, and the others are named."""
 	if not rows:
 		return 0
 	cols = [c for c in rows[0] if c in columns_of]
 	missing = [c for c in rows[0] if c not in columns_of]
-	if missing:
+	if missing and strict:
 		raise SystemExit(f"FAILED: {table} lacks columns {missing}; are both apps at the export's versions?")
+	if missing:
+		say("  note:", table, "on this site has no column", ", ".join(missing), "- left out")
 	sql = f"replace into `{table}` ({', '.join('`' + c + '`' for c in cols)}) values "
 	for i in range(0, len(rows), 300):
 		chunk = rows[i : i + 300]
@@ -558,13 +563,15 @@ def layer_import(folder, force=False):
 		frappe.get_all("Item", filters={"name": ["in", [r["name"] for r in item_rows] or [""]]}, pluck="name")
 	)
 	new_items = [r for r in item_rows if r["name"] not in present]
-	_replace("tabItem", new_items, _columns("Item"))
+	_replace("tabItem", new_items, _columns("Item"), strict=False)
 	new_names = {r["name"] for r in new_items}
 	for child in manifest.get("item_children", {}):
 		rows = [r for r in _load(os.path.join(folder, "items", f"{child}.jsonl")) if r["parent"] in new_names]
-		_replace(f"tab{child}", rows, _columns(child))
+		_replace(f"tab{child}", rows, _columns(child), strict=False)
 	for dt in manifest["hangs_on"]:
-		_replace(f"tab{dt}", _load(os.path.join(folder, "hangs_on", f"{dt}.jsonl")), _columns(dt))
+		_replace(
+			f"tab{dt}", _load(os.path.join(folder, "hangs_on", f"{dt}.jsonl")), _columns(dt), strict=False
+		)
 	# Roles: only for logins that exist here; nothing else about a login changes.
 	missing_logins, given = set(), 0
 	for r in _load(os.path.join(folder, "roles.jsonl")):
