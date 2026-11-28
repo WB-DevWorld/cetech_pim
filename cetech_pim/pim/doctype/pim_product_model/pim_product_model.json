@@ -14,6 +14,9 @@
   "no_manufacturer_model",
   "lifecycle_status",
   "enabled",
+  "imported_state",
+  "imported_from",
+  "imported_on",
   "editorial_section",
   "editorial_state",
   "approval_current",
@@ -122,6 +125,33 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Local availability. This switch does not update external shops."
+  },
+  {
+   "fieldname": "imported_state",
+   "fieldtype": "Select",
+   "label": "Imported",
+   "options": "\nImported, not yet refined\nRefined after import",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1,
+   "description": "Set when the product was taken in from a store. Imported, not yet refined: nobody has worked on it yet, so its name, text and values are as the store wrote them. It becomes Refined after import when the product is first sent for review."
+  },
+  {
+   "fieldname": "imported_from",
+   "fieldtype": "Link",
+   "label": "Imported From",
+   "options": "PIM External Instance",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.imported_state"
+  },
+  {
+   "fieldname": "imported_on",
+   "fieldtype": "Datetime",
+   "label": "Imported On",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.imported_state"
   },
   {
    "fieldname": "editorial_section",
@@ -388,7 +418,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-11-25 18:00:00.000000",
+ "modified": "2026-11-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

@@ -37,6 +37,10 @@ Use the menu on the left, under Daily.
 
 The panel at the top of the product tells you what is still missing. You can only submit when it says the product is ready.
 
+## Editor: products taken in from the shop
+
+Products brought in from the shop by a Manager (the store app's **Take in as imported**) are drafts with the shop's own name, text, pictures and choices. They say **Imported: Imported, not yet refined** on the product, and the product list can be filtered on **Imported**. Work on them as on any draft: check the name, the family and category, the brand, the specifications and the items, and correct the text. What the shop wrote that the PIM could not read (a value without a unit, a brand or a category it does not know) is listed for the Manager in the store app's **Intake Exceptions**, with the reason. When you send the product for review the mark becomes **Refined after import**. Each item is linked to the ERPNext Item that already had the shop's code for it; where there was none, the PIM made the Item.
+
 ## Editor: many products from one sheet
 
 In the Product Model list, the menu (three dots, top right) has **Import products from a sheet**.

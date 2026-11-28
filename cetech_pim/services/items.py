@@ -11,7 +11,9 @@ What this module writes, and nothing more:
 
 - one ERPNext Item for one PIM SKU, with the SKU's PIM code (``CT-000123``) as its Item code;
 - its name, item group, stock unit, whether it is a stock item, and its brand when the product
-  has one.
+  has one;
+- for the undo of an import, the removal of an Item it made, once no SKU links it and nothing in
+  ERPNext uses it: no price, no Bin, no variant, no other record (`remove_item_made_by_pim`).
 
 What it never writes: an Item Price, a valuation or standard rate, opening stock, a Bin, a Stock
 Ledger Entry, or any accounting record. Every cost field of the Item is left at ERPNext's empty
@@ -300,3 +302,60 @@ def create_sku_with_item(
 		sku.flags.new_item_group = item_group
 	sku.insert()
 	return {"sku": sku.name, "sku_code": sku.sku_code, "erp_item": sku.erp_item}
+
+
+# What ERPNext removes with an Item, without asking (`Item.on_trash`): its Bins and its Item
+# Prices. An Item that has any of these, or variants, is never removed here.
+REMOVAL_STOPS = ("Item Price", "Bin")
+
+
+def remove_item_made_by_pim(item_code):
+	"""Remove an ERPNext Item the PIM made, for an undo of what made it. Returns its code.
+
+	Only an Item marked as made by the PIM on a SKU that no longer exists, so an Item someone made
+	in ERPNext is never removed. Refused, with nothing removed, while a PIM SKU still links it,
+	while it has an Item Price, a Bin or a variant (ERPNext would delete the price and the Bin
+	with it), or while anything else in ERPNext links to it (ERPNext's own check).
+	"""
+	if not item_code or not frappe.db.exists("Item", item_code):
+		return None
+	check_item_can_go(item_code)
+	if frappe.db.exists("PIM SKU", {"erp_item": item_code}):
+		frappe.throw(
+			_("ERPNext Item {0} is still the item of a product in the PIM, so it was not removed.").format(
+				item_code
+			),
+			frappe.ValidationError,
+		)
+	frappe.delete_doc("Item", item_code, ignore_permissions=True)
+	return item_code
+
+
+def check_item_can_go(item_code):
+	"""Raise, saying why, when `remove_item_made_by_pim` would refuse this Item. Reads only."""
+	user = frappe.session.user
+	if user != "Administrator" and not ITEM_MAKER_ROLES.intersection(frappe.get_roles(user)):
+		frappe.throw(
+			_("Only a PIM Manager can have the PIM remove an ERPNext Item it made."), frappe.PermissionError
+		)
+	# The PIM made it only if its code is a PIM code: a code an ERPNext user chose is never one.
+	from cetech_pim.services.sku_codes import is_plain_code
+
+	if not is_plain_code(item_code):
+		frappe.throw(
+			_("ERPNext Item {0} was not made by the PIM, so the PIM does not remove it.").format(item_code),
+			frappe.ValidationError,
+		)
+	words = {"Item Price": _("a price"), "Bin": _("a stock record")}
+	in_use = [
+		words[doctype] for doctype in REMOVAL_STOPS if frappe.db.exists(doctype, {"item_code": item_code})
+	]
+	if frappe.db.exists("Item", {"variant_of": item_code}):
+		in_use.append(_("variants"))
+	if in_use:
+		frappe.throw(
+			_(
+				"ERPNext Item {0} is in use in ERPNext (it has {1}), so it was not removed. Whoever looks after ERPNext Items decides what happens to it."
+			).format(item_code, _(" and ").join(in_use)),
+			frappe.LinkExistsError,
+		)
