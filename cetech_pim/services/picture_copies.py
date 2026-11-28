@@ -1,0 +1,298 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Cleaned copies of a product's pictures, offered beside the originals.
+
+A copy is made on the site with Pillow, with no outside call: the picture is turned upright, a
+plain border around the product is trimmed, the rest is set on a white square with a margin, and
+the square is resized (PIM AI Settings, Size of Cleaned Pictures, 1200 pixels unless changed,
+at least 800). The background itself is not removed: where the photo was taken on a table or a
+shelf, that stays, and the screen says so. Nothing is added: no logo, no text (the review of
+8 Nov 2026: no retailer logo on a main picture). Every copy is marked Background Removed: no and
+Made by AI: no.
+
+A copy is used only when a person accepts it. Then it becomes a picture of its own (a Media
+Asset), placed where the original was, and the original's placement is switched off: the
+original picture and its file are kept. Refusing a copy changes nothing on the product.
+"""
+
+import io
+
+import frappe
+from frappe import _
+from frappe.utils import cstr, now_datetime
+
+from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
+from cetech_pim.services.ai.settings import load_settings, may_decide
+from cetech_pim.services.review import EDITABLE_STATES
+
+COPY = "PIM Picture Copy"
+MARGIN = 0.06  # of the square, on each side
+TRIM_TOLERANCE = 18  # how far from the border's colour a pixel may be and still be border
+WHITE_ENOUGH = 235
+QUALITY = 90
+
+
+def clean_picture(content, size):
+	"""The cleaned copy of one picture, as JPEG bytes, and what was found on the way."""
+	from PIL import Image, ImageChops, ImageOps
+
+	image = Image.open(io.BytesIO(content))
+	image.seek(0)
+	image = ImageOps.exif_transpose(image)
+	original = image.size
+	if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
+		image = image.convert("RGBA")
+		white = Image.new("RGBA", image.size, (255, 255, 255, 255))
+		image = Image.alpha_composite(white, image)
+	image = image.convert("RGB")
+	border = _border_colour(image)
+	difference = ImageChops.difference(image, Image.new("RGB", image.size, border)).convert("L")
+	box = difference.point(lambda value: 255 if value > TRIM_TOLERANCE else 0).getbbox()
+	trimmed = bool(box) and box != (0, 0, image.width, image.height)
+	if box:
+		image = image.crop(box)
+	side = max(image.size)
+	square = round(side / (1 - 2 * MARGIN))
+	canvas = Image.new("RGB", (square, square), (255, 255, 255))
+	canvas.paste(image, ((square - image.width) // 2, (square - image.height) // 2))
+	canvas = canvas.resize((size, size), Image.LANCZOS)
+	buffer = io.BytesIO()
+	canvas.save(buffer, format="JPEG", quality=QUALITY, optimize=True)
+	return buffer.getvalue(), {
+		"original": original,
+		"trimmed": trimmed,
+		"white_background": min(border) >= WHITE_ENOUGH,
+		"enlarged": max(original) < size,
+	}
+
+
+def _border_colour(image):
+	"""The colour of the picture's edge: the middle value of its four corners, channel by channel."""
+	width, height = image.size
+	corners = [image.getpixel((0, 0)), image.getpixel((width - 1, 0)), image.getpixel((0, height - 1))]
+	corners.append(image.getpixel((width - 1, height - 1)))
+	return tuple(sorted(corner[channel] for corner in corners)[1] for channel in range(3))
+
+
+def _notes(found, size):
+	width, height = found["original"]
+	lines = []
+	lines.append(
+		_(
+			"The background was not removed. The picture was trimmed, set on a white square and resized to {0} by {0} pixels."
+		).format(size)
+		if found["trimmed"]
+		else _(
+			"The background was not removed. The picture was set on a white square and resized to {0} by {0} pixels."
+		).format(size)
+	)
+	if not found["white_background"]:
+		lines.append(
+			_(
+				"The photo's own background is not white and was kept; only the space added around it is white."
+			)
+		)
+	if found["enlarged"]:
+		lines.append(
+			_(
+				"The original is {0} by {1} pixels, smaller than the copy, so the copy is enlarged and may look soft."
+			).format(width, height)
+		)
+	return " ".join(lines)
+
+
+# ---------------------------------------------------------------- the product page
+
+
+def _require_product(product, write=False):
+	if not product or not frappe.db.exists("PIM Product Model", product):
+		frappe.throw(_("This product does not exist any more. Reload the page."), frappe.ValidationError)
+	if not frappe.has_permission("PIM Product Model", "read", doc=product):
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+	if write and not may_decide():
+		frappe.throw(
+			_("Your login may not change this product's pictures. A PIM Editor or a PIM Manager does."),
+			frappe.PermissionError,
+		)
+
+
+def _pictures(product):
+	placements = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": product, "enabled": 1},
+		fields=["name", "media_asset", "media_role", "sort_order"],
+		order_by="sort_order asc, creation asc",
+	)
+	result = []
+	for placement in placements:
+		asset = frappe.db.get_value(
+			"PIM Media Asset",
+			placement.media_asset,
+			["name", "asset_name", "asset_kind", "source_type", "file", "file_url", "enabled"],
+			as_dict=True,
+		)
+		if not asset or asset.asset_kind != "Image" or not int(asset.enabled or 0):
+			continue
+		if asset.source_type != "Frappe File" or not asset.file:
+			continue
+		result.append((placement, asset))
+	return result
+
+
+@frappe.whitelist()
+def make_picture_copies(product):
+	"""Make a cleaned copy of each picture on the product that has none waiting."""
+	_require_product(product, write=True)
+	size = load_settings().picture_size
+	made = already = unreadable = 0
+	for placement, asset in _pictures(product):
+		if frappe.db.exists(COPY, {"product_media": placement.name, "status": "Offered"}):
+			already += 1
+			continue
+		if frappe.db.exists(COPY, {"new_asset": asset.name, "status": "Accepted"}):
+			already += 1  # this picture is itself an accepted copy
+			continue
+		try:
+			content = frappe.get_doc("File", asset.file).get_content()
+			if isinstance(content, str):
+				content = content.encode("latin-1")
+			data, found = clean_picture(content, size)
+		except Exception:
+			unreadable += 1
+			continue
+		stem = cstr(frappe.db.get_value("File", asset.file, "file_name") or asset.name).rsplit(".", 1)[0]
+		file_doc = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": f"{stem}-cleaned-{size}.jpg",
+				"content": data,
+				"is_private": 1,
+				"attached_to_doctype": "PIM Product Model",
+				"attached_to_name": product,
+				"decode": False,
+			}
+		)
+		file_doc.insert(ignore_permissions=True)
+		copy = frappe.get_doc(
+			{
+				"doctype": COPY,
+				"product_model": product,
+				"status": "Offered",
+				"product_media": placement.name,
+				"original_asset": asset.name,
+				"media_role": placement.media_role,
+				"copy_file": file_doc.name,
+				"copy_url": file_doc.file_url,
+				"copy_size": size,
+				"original_width": found["original"][0],
+				"original_height": found["original"][1],
+				"background_removed": 0,
+				"made_by_ai": 0,
+				"notes": _notes(found, size),
+			}
+		)
+		copy.flags[WRITER_FLAG] = True
+		copy.insert(ignore_permissions=True)
+		made += 1
+	return {"made": made, "already": already, "unreadable": unreadable}
+
+
+@frappe.whitelist()
+def picture_copies(product):
+	"""The copies waiting beside their originals, for the window on the product page."""
+	_require_product(product)
+	rows = frappe.get_all(
+		COPY,
+		filters={"product_model": product, "status": "Offered"},
+		fields=["name", "product_media", "original_asset", "media_role", "copy_url", "copy_size", "notes"],
+		order_by="creation asc",
+	)
+	for row in rows:
+		row.original_url = frappe.db.get_value("PIM Media Asset", row.original_asset, "file_url") or ""
+		row.original_name = frappe.db.get_value("PIM Media Asset", row.original_asset, "asset_name") or ""
+		row.kind = frappe.db.get_value("PIM Media Role", row.media_role, "role_name") or row.media_role
+	state = frappe.db.get_value("PIM Product Model", product, "editorial_state") or "Draft"
+	return {"copies": rows, "may_decide": may_decide(), "lock": _lock(state)}
+
+
+def _lock(state):
+	"""The same rule as the media lock of 0.18.3: pictures change only in Draft or Enrichment."""
+	state = state or "Draft"
+	if state in EDITABLE_STATES:
+		return ""
+	return _(
+		"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval it is sent back with Actions > Request Changes, and once approved a PIM Manager reopens it with Actions > Reopen."
+	).format(_(state))
+
+
+@frappe.whitelist()
+def decide_picture_copy(copy, decision):
+	"""Accept or refuse one cleaned copy."""
+	if not copy or not frappe.db.exists(COPY, copy):
+		frappe.throw(_("This copy is no longer there. Reload the page."), frappe.ValidationError)
+	frappe.db.get_value(COPY, copy, "name", for_update=True)
+	doc = frappe.get_doc(COPY, copy)
+	_require_product(doc.product_model, write=True)
+	if doc.status != "Offered":
+		frappe.throw(_("This copy was already decided. Reload the page."), frappe.ValidationError)
+	decision = cstr(decision).strip().lower()
+	if decision not in ("accept", "refuse"):
+		frappe.throw(_("Choose Accept or Refuse."), frappe.ValidationError)
+	if decision == "accept":
+		state = frappe.db.get_value("PIM Product Model", doc.product_model, "editorial_state") or "Draft"
+		lock = _lock(state)
+		if lock:
+			frappe.throw(lock, frappe.ValidationError)
+		doc.new_asset = _use_copy(doc)
+		doc.status = "Accepted"
+	else:
+		doc.status = "Refused"
+	doc.decided_by = frappe.session.user
+	doc.decided_on = now_datetime()
+	doc.flags[WRITER_FLAG] = True
+	doc.save(ignore_permissions=True)
+	return {"copy": doc.name, "status": doc.status, "media_asset": doc.new_asset}
+
+
+def _use_copy(doc):
+	"""Place the copy where the original was. The original's placement is switched off; its picture stays."""
+	from cetech_pim.services.media import SOURCE_FRAPPE_FILE, _next_asset_code
+
+	placement = frappe.get_doc("PIM Product Media", doc.product_media)
+	if not int(placement.enabled or 0):
+		frappe.throw(
+			_("The original picture is no longer on the product, so its copy cannot take its place."),
+			frappe.ValidationError,
+		)
+	original_name = (
+		frappe.db.get_value("PIM Media Asset", doc.original_asset, "asset_name") or doc.original_asset
+	)
+	asset = frappe.get_doc(
+		{
+			"doctype": "PIM Media Asset",
+			"asset_code": _next_asset_code(doc.product_model, "cleaned"),
+			"asset_name": _("{0} (cleaned)").format(original_name)[:140],
+			"asset_kind": "Image",
+			"source_type": SOURCE_FRAPPE_FILE,
+			"file": doc.copy_file,
+			"enabled": 1,
+			"description": doc.notes,
+		}
+	).insert()
+	sort_order = placement.sort_order
+	placement.enabled = 0
+	placement.save()
+	frappe.get_doc(
+		{
+			"doctype": "PIM Product Media",
+			"product_model": doc.product_model,
+			"media_asset": asset.name,
+			"media_role": placement.media_role,
+			"sort_order": sort_order,
+			"enabled": 1,
+		}
+	).insert()
+	return asset.name
