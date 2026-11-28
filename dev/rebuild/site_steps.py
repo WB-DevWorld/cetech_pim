@@ -32,7 +32,7 @@ import json
 import os
 import shutil
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 import frappe
 
@@ -198,7 +198,7 @@ def _offsite_backup_doctypes():
 def mute(path=None):
 	from frappe.installer import update_site_config
 
-	was = {"made_at": datetime.utcnow().isoformat(timespec="seconds"), "site": frappe.local.site}
+	was = {"made_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"), "site": frappe.local.site}
 	update_site_config("pause_scheduler", 1)
 	update_site_config("mute_emails", 1)
 	say("site config: pause_scheduler 1, mute_emails 1")
@@ -394,7 +394,7 @@ def layer_export(folder):
 	os.makedirs(os.path.join(folder, "tables"), exist_ok=True)
 	manifest = {
 		"site": frappe.local.site,
-		"made_at": datetime.utcnow().isoformat(timespec="seconds"),
+		"made_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"),
 		"versions": _versions(),
 		"tables": {},
 		"hangs_on": {},

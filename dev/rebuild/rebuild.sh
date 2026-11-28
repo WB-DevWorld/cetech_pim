@@ -21,6 +21,8 @@
 #   APP_PIM, APP_BRIDGE  folders mounted over the two CETECH apps in the copy (laptop rehearsals)
 #   KEYFILE   for fetch: a file only root can read, four lines: keyID, secret, bucket, endpoint.
 #             The caller writes it for this one command and removes it afterwards.
+#   CHECKS    a folder holding check_after_migrate.py and check_send_list.py of the versions in the image
+#             (default: the copies inside the image's apps, when the image carries them)
 #   KEEP=1, PORT  keep the copy after a rehearsal and serve it on 127.0.0.1:PORT (for a look by tunnel)
 #
 # Rules kept here: production's server is never contacted (the source is its backup in storage);
@@ -85,6 +87,7 @@ rehearse)
 	[ -n "${APP_PIM:-}" ] && MOUNTS+=(-v "$(win "$APP_PIM")":$BENCH/apps/cetech_pim:ro)
 	[ -n "${APP_BRIDGE:-}" ] && MOUNTS+=(-v "$(win "$APP_BRIDGE")":$BENCH/apps/cetech_commerce_bridge:ro)
 	[ -n "$LAYER" ] && MOUNTS+=(-v "$(win "$LAYER")":/layer:ro)
+	[ -n "${CHECKS:-}" ] && MOUNTS+=(-v "$(win "$CHECKS")":/checks:ro)
 	PUBLISH=()
 	[ "${KEEP:-0}" = "1" ] && PUBLISH=(-p "127.0.0.1:${PORT:-8299}:8000")
 	docker run -d --name $P-bench --network $P-net "${MOUNTS[@]}" "${PUBLISH[@]}" \
@@ -147,10 +150,10 @@ step compare /tmp/c1_restored.json /tmp/c2_stripped.json
 step compare /tmp/c2_stripped.json /tmp/c3_final.json
 if [ -n "$LAYER" ]; then say "8a. a PIM layer loaded, as a catch-up would"; step layer-import "$LAYER"; fi
 say "9. checks"
-CHECK=apps/cetech_pim/dev/practice_site/check_after_migrate.py
-[ -f "$CHECK" ] && (cd sites && ../env/bin/python ../$CHECK copy.local 2>&1 | quiet | tail -25)
-SEND=apps/cetech_commerce_bridge/dev/practice_site/check_send_list.py
-[ -f "$SEND" ] && (cd sites && ../env/bin/python ../$SEND copy.local try 2>&1 | quiet | tail -8)
+CHECK=/checks/check_after_migrate.py; [ -f "$CHECK" ] || CHECK=$PWD/apps/cetech_pim/dev/practice_site/check_after_migrate.py
+SEND=/checks/check_send_list.py; [ -f "$SEND" ] || SEND=$PWD/apps/cetech_commerce_bridge/dev/practice_site/check_send_list.py
+if [ -f "$CHECK" ]; then (cd sites && ../env/bin/python "$CHECK" copy.local 2>&1 | quiet | tail -25); else echo "FAILED: no check_after_migrate.py (give CHECKS=<folder>)"; fi
+if [ -f "$SEND" ]; then (cd sites && ../env/bin/python "$SEND" copy.local try 2>&1 | quiet | tail -8); else echo "note: no check_send_list.py"; fi
 say "10. is it quiet? (mail sent and errors since the restore at $RESTORED_AT)"
 step quiet "$RESTORED_AT"
 mkdir -p /tmp/out && cp /tmp/c*.json /tmp/muted.json /tmp/out/ 2>/dev/null
