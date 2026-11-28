@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased (0.19.0)
+## 0.19.0 — 2026-11-28
 
-The first four are merged into `main` (25 November); the five after them are on branch `feat/pending-items`.
+Released on Frank's standing go-ahead of 28 November 2026 (merging into `main` once GitHub's check is green, and version tags). Everything since 0.18.2 in one release: nine pieces from the pilot teams' results (merged into `main` on 25 November), the lock on pictures, documents and videos during review (pull request 34, built as 0.18.3) and the family's item group for Items the PIM makes (pull request 26).
+
+Upgrading from 0.18.2: `bench migrate`. It adds three fields to the product and to the listing, a field to the product family, changes five labels, and runs one patch (`v0_18.family_item_groups`), which fills each family's item group once. No contract change, nothing prepared again. Nothing here publishes or sends; an ERPNext Item is still written only in `services/items.py`.
+
+The first four below were built on branch `feat/after-pilot-followups`, the five after them on `feat/pending-items`.
 
 Four things from the two pilot teams' results (23 to 25 November 2026) and from writing their testing kits, built on branch `feat/after-pilot-followups`. None was a fault that stopped anyone; each cost a team time or left a record half done. Not released. The media lock of `fix/0.18.3-media-lock` is a separate branch and is not in here; both branches write at the top of this file, and whichever is merged second joins the two parts by hand.
 
