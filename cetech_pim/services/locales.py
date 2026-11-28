@@ -6,6 +6,12 @@
 A locale is a Frappe Language, not a sales channel. en-GH is the V1 primary
 and the only required locale until PIM Settings lists more. Optional
 translations may exist without affecting completeness.
+
+French (`fr`) is the PIM's second language (Frank, 28 Nov 2026: "French beside Ghana
+English"). It is offered, not required: product text in French is written, reviewed and
+approved as English is, a listing can be in French, and names of specifications, choices,
+units and offers can have a French name (`services/name_translations.py`). English stays the
+only language every product must have.
 """
 
 import frappe
@@ -13,6 +19,46 @@ from frappe import _
 
 PRIMARY_LOCALE = "en-GH"
 PRIMARY_LOCALE_NAME = "English (Ghana)"
+FRENCH = "fr"
+FRENCH_NAME = "Français"
+# Languages of the PIM besides the required ones: offered for text, listings and names.
+OFFERED_LOCALES = (FRENCH,)
+FRENCH_DONE_KEY = "cetech_pim_french_enabled"
+
+
+def ensure_french_language():
+	"""Make French a language the PIM can use: Frappe's Language `fr`, there and switched on.
+
+	Frappe ships `fr` switched on; a site where it is missing gets it. Where it was switched off,
+	it is switched on once and that is remembered, so a System Manager who switches it off later
+	on purpose is not overruled at the next migrate. Returns True when it changed anything.
+	"""
+	if not frappe.db.exists("DocType", "Language"):
+		return False
+	if not frappe.db.exists("Language", FRENCH):
+		frappe.get_doc(
+			{"doctype": "Language", "language_code": FRENCH, "language_name": FRENCH_NAME, "enabled": 1}
+		).insert(ignore_permissions=True)
+		frappe.db.set_default(FRENCH_DONE_KEY, "1")
+		return True
+	if frappe.db.get_default(FRENCH_DONE_KEY):
+		return False
+	frappe.db.set_default(FRENCH_DONE_KEY, "1")
+	if int(frappe.db.get_value("Language", FRENCH, "enabled") or 0):
+		return False
+	language = frappe.get_doc("Language", FRENCH)
+	language.enabled = 1
+	language.save(ignore_permissions=True)
+	return True
+
+
+def pim_locales():
+	"""The PIM's languages: the required ones first, then the offered ones (French)."""
+	ordered = []
+	for locale in (*required_locales(), *OFFERED_LOCALES):
+		if locale and locale not in ordered:
+			ordered.append(locale)
+	return tuple(ordered)
 
 
 def ensure_primary_language():

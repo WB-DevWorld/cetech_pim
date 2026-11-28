@@ -162,9 +162,11 @@ def ensure_pim_setup():
 
 		ensure_media_roles()
 		ensure_pim_settings()
-		from cetech_pim.services.locales import ensure_locale_defaults
+		from cetech_pim.services.locales import ensure_french_language, ensure_locale_defaults
 
 		ensure_locale_defaults()
+		# French beside Ghana English: offered, never required.
+		ensure_french_language()
 		from cetech_pim.services.review import ensure_review_settings
 
 		ensure_review_settings()

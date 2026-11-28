@@ -89,9 +89,9 @@ Every product is given a category from Google's own list of product categories (
 
 ## A second language
 
-Product text can be held in more than one language. This is ready to use; nothing new has to be switched on.
+Product text can be held in more than one language. French (`fr`, Français) is the PIM's second language, beside Ghana English; it is ready to use and nothing has to be switched on. English stays the only language every product must have.
 
-- **Editor:** on the product, under Content, add a second **Localized Content** and choose the language. Title, descriptions and benefits are written again in that language.
+- **Editor:** on the product, under Content, add a second **Localized Content** and choose the language (type `fr` or Français). Title, descriptions and benefits are written again in that language. French text is reviewed and approved with the product, exactly as English is: it keeps still while the product is with the Reviewer or waiting for approval, and a change after approval makes the approval out of date.
 - **Editor:** a listing is in one language. **Items > Add listings for all offers** asks for the language; a listing in French takes the French text. English text is never used in its place: a French listing without French text says what is missing.
 - **Manager:** to make a language compulsory for every product, add it in **PIM Settings > Required Locales**. Every product without text in it then shows as incomplete.
 - Not translated yet: the names of specifications and their choices (Colour: Cream), units and offer names. They read the same in every language.
