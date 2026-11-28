@@ -94,7 +94,9 @@ Product text can be held in more than one language. French (`fr`, Français) is 
 - **Editor:** on the product, under Content, add a second **Localized Content** and choose the language (type `fr` or Français). Title, descriptions and benefits are written again in that language. French text is reviewed and approved with the product, exactly as English is: it keeps still while the product is with the Reviewer or waiting for approval, and a change after approval makes the approval out of date.
 - **Editor:** a listing is in one language. **Items > Add listings for all offers** asks for the language; a listing in French takes the French text. English text is never used in its place: a French listing without French text says what is missing.
 - **Manager:** to make a language compulsory for every product, add it in **PIM Settings > Required Locales**. Every product without text in it then shows as incomplete.
-- Not translated yet: the names of specifications and their choices (Colour: Cream), units and offer names. They read the same in every language.
+- **Names in another language.** The names of specifications and their choices (Colour: Cream), of units and of offers can be written in French too. On the specification, the choice, the unit or the offer, press **Names in other languages**, then add one: choose the language (fr for French) and write the name as a customer should read it (Tension for Voltage, Rouge for Red). The list is also under **Setup > Name in Another Language**. A listing in French uses them; where none is written it uses the English name, and its catalogue snapshot says which names were left in English.
+- **Who writes them:** a Manager for specifications, choices and units, as for their English names; an Editor or a Manager for an offer. A new French name of an offer makes the approval of that offer's French listings out of date, as a new English name does for all its listings; the other names reach the next catalogue snapshot without a new approval.
+- Not translated: the pack words of an offer (Box, Carton and so on).
 
 ## When something stops you
 

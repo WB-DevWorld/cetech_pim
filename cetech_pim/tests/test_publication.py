@@ -94,6 +94,8 @@ class TestPublicationContract(PIMTestCase):
 				"media",
 				"logistics",
 				"erp_reference",
+				# Contract 1.4: the language of the names, and those that fell back to English.
+				"names",
 			},
 		)
 		self.assertEqual(payload["target"]["external_instance_code"], built["instance"].instance_code)

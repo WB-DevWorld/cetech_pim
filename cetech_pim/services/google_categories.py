@@ -277,9 +277,9 @@ def google_category_name(category_id, *, current=True):
 	text = str(category_id if category_id is not None else "").strip()
 	if not text.isdigit():
 		frappe.throw(
-			_("{0} is not a Google category number. Google's numbers are whole numbers, such as 632.").format(
-				text or _("An empty value")
-			),
+			_(
+				"{0} is not a Google category number. Give Google's number of the category, a whole number such as 632."
+			).format(text or _("An empty value")),
 			frappe.ValidationError,
 		)
 	name = str(int(text))
@@ -306,9 +306,9 @@ def normalise_source(source):
 	if key in _SOURCES:
 		return _SOURCES[key]
 	frappe.throw(
-		_("A Google category is proposed by the category map or by an AI proposal, not by {0}.").format(
-			source or _("an empty value")
-		),
+		_(
+			"A Google category is proposed by the category map or by an AI proposal, not by {0}. Give one of those two as the source."
+		).format(source or _("an empty value")),
 		frappe.ValidationError,
 	)
 
