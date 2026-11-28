@@ -197,6 +197,6 @@ test("a failed findings response is not shown as an empty list", () => {
 
 test("the script is registered on the product form", () => {
 	const hooks = fs.readFileSync(path.resolve(__dirname, "..", "..", "hooks.py"), "utf8");
-	assert.match(hooks, /"PIM Product Model": "public\/js\/pim_product_quality\.js"/);
+	assert.match(hooks, /"PIM Product Model": \[?"public\/js\/pim_product_quality\.js"/);
 	assert.equal(typeof registered["PIM Product Model"].refresh, "function");
 });

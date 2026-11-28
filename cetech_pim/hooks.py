@@ -52,11 +52,11 @@ app_include_js = [
 # include js in doctype views
 doctype_js = {
 	"PIM Listing": "public/js/pim_listing_snapshot.js",
-	"PIM Product Model": "public/js/pim_product_quality.js",
+	"PIM Product Model": ["public/js/pim_product_quality.js", "public/js/pim_ai_writeup.js"],
 }
 doctype_list_js = {
 	"PIM Listing": "public/js/pim_listing_prepare.js",
-	"PIM Product Model": "public/js/pim_product_import.js",
+	"PIM Product Model": ["public/js/pim_product_import.js", "public/js/pim_ai_writeup_list.js"],
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
 }
