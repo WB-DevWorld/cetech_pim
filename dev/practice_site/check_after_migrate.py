@@ -283,6 +283,48 @@ if frappe.db.has_column("PIM Listing", "store_sku"):
 		frappe.db.has_column("PIM Product Model", "no_manufacturer_model"),
 	)
 
+# 0.16: the PIM may make the ERPNext Item for a new item (D14). Only when switched on.
+if frappe.db.has_column("PIM SKU", "item_made_by_pim"):
+
+	def stored(field):
+		row = frappe.db.sql(
+			"select `value` from `tabSingles` where `doctype` = 'PIM Settings' and `field` = %s", (field,)
+		)
+		return row[0][0] if row else None
+
+	switched_on = str(stored("make_erp_items") or "0") == "1"
+	check(
+		"New Items Are Stock Items is stored (ticked unless someone unticked it)",
+		stored("new_items_are_stock_items") is not None,
+		stored("new_items_are_stock_items"),
+	)
+	print(f"note: The PIM Makes ERPNext Items is {'ON' if switched_on else 'off'}")
+	made = frappe.db.count("PIM SKU", {"item_made_by_pim": 1})
+	check(
+		"no Item was made by the PIM while the switch is off",
+		switched_on or made == 0,
+		made,
+	)
+
+# 0.19: each family carries the item group its new Items go in.
+if frappe.db.has_column("PIM Product Family", "erp_item_group"):
+	heading_groups = frappe.db.sql(
+		"""
+		select family.name from `tabPIM Product Family` family
+		join `tabItem Group` grp on grp.name = family.erp_item_group
+		where grp.is_group = 1
+		"""
+	)
+	check(
+		"no family points at an item group with groups under it",
+		not heading_groups,
+		[row[0] for row in heading_groups][:5] or "",
+	)
+	without = frappe.db.count("PIM Product Family", {"erp_item_group": ["in", ["", None]]})
+	print(
+		f"note: families with an item group: {frappe.db.count('PIM Product Family') - without}; without one: {without}"
+	)
+
 if frappe.db.table_exists("PIM Google Category"):
 	google_count = frappe.db.count(
 		"PIM Google Category", {"in_current_list": 1, "taxonomy_version": "2021-09-21"}

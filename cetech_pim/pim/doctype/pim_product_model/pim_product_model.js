@@ -603,9 +603,18 @@
 		}
 	}
 
+	// Pictures, documents and videos change only while the product is open for work, as its
+	// fields do: in Draft or Enrichment. The server refuses the rest (0.18.3).
+	var OPEN_STATES = ["", "Draft", "Enrichment"];
+
+	function isOpen(frm) {
+		return OPEN_STATES.indexOf((frm && frm.doc && frm.doc.editorial_state) || "") !== -1;
+	}
+
 	function canShow(frm, services) {
 		if (!frm || !frm.doc || !frm.doc.name) return false;
 		if (typeof frm.is_new === "function" && frm.is_new()) return false;
+		if (!isOpen(frm)) return false;
 		return services.canCreate("PIM Product Media") && services.canCreate("PIM Media Asset");
 	}
 
@@ -1137,6 +1146,7 @@
 		mountItems: mountItems,
 		desk: desk,
 		canShow: canShow,
+		isOpen: isOpen,
 		addPicture: addPicture,
 		mount: mount,
 	};

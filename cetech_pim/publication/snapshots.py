@@ -82,7 +82,7 @@ def prepare_listing_snapshots(listings):
 	"""
 	names = frappe.parse_json(listings) if isinstance(listings, str) else listings
 	if not isinstance(names, list | tuple) or not names:
-		frappe.throw(_("Tick the listings to prepare first."), frappe.ValidationError)
+		frappe.throw(_("First tick the listings you want to prepare."), frappe.ValidationError)
 	cleaned = []
 	for name in names:
 		if not isinstance(name, str) or not name or name.strip() != name:

@@ -6,7 +6,7 @@ The catalogue foundation stores attribute definitions, product families, product
 
 ## Status
 
-`main` is version 0.18.2, released on 24 November 2026 (tag `v0.18.2`). `CLAUDE.md` says which version the practice site `pim.cetechbpa.com` runs and holds the rules, the decisions and a dated progress log. `docs/DELIVERY.md` describes how a change gets from a branch to the practice site and what to read if the work has paused. Sections below that say `pilot/0.9` describe what came in with 0.9.0.
+`main` is version 0.19.0, released on 28 November 2026 (tag `v0.19.0`). `CLAUDE.md` says which version the practice site `pim.cetechbpa.com` runs and holds the rules, the decisions and a dated progress log. `docs/DELIVERY.md` describes how a change gets from a branch to the practice site and what to read if the work has paused. Sections below that say `pilot/0.9` describe what came in with 0.9.0.
 
 ## Architecture boundary
 

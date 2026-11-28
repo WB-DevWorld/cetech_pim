@@ -13,6 +13,9 @@ class PIMSettings(Document):
 	def validate(self):
 		validate_settings(self)
 		validate_required_media_roles(self)
+		from cetech_pim.services.items import validate_leaf_item_group
+
+		validate_leaf_item_group(self.get("new_item_group"), frappe._("Item Group When the Family Has None"))
 
 	def on_update(self):
 		# A new listing or text starts in the main language named here.
