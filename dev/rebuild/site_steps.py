@@ -372,6 +372,9 @@ def _versions():
 
 
 def _rows(sql, values=None):
+	# frappe.db.sql treats an explicit None as one value, so pass values only when there are some.
+	if values is None:
+		return frappe.db.sql(sql, as_dict=True)
 	return frappe.db.sql(sql, values, as_dict=True)
 
 
