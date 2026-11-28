@@ -83,7 +83,9 @@ def send(permit, request):
 	permit.used = True
 	key = read_key()
 	if not key:
-		return Answer(ERROR, message=_("No key is entered in PIM AI Settings."))
+		return Answer(
+			ERROR, message=_("No key is entered in PIM AI Settings. A PIM Manager enters it there.")
+		)
 	if settings.provider == ANTHROPIC:
 		url, headers, body = ANTHROPIC_URL, anthropic_headers(key), anthropic_body(settings.model, request)
 		reader = read_anthropic
@@ -98,10 +100,12 @@ def send(permit, request):
 			response = _post(url, headers, body, TIMEOUT)
 		except requests.exceptions.Timeout:
 			response = None
-			reason = _("The provider did not answer in time.")
+			reason = _("The provider did not answer in time. Start again later.")
 		except requests.exceptions.RequestException:
 			response = None
-			reason = _("The provider could not be reached.")
+			reason = _(
+				"The provider could not be reached. Start again later; if it goes on, ask whoever looks after the site whether it can reach the internet."
+			)
 		if response is not None and response.status_code not in RETRY_STATUSES:
 			break
 		if response is not None and _is_spending_cap(response):
@@ -214,7 +218,9 @@ def read_anthropic(response):
 		return answer
 	if stop == "max_tokens":
 		answer.status = INCOMPLETE
-		answer.message = _("The answer was cut off at the longest answer allowed in PIM AI Settings.")
+		answer.message = _(
+			"The answer was cut off at the longest answer allowed in PIM AI Settings. Untick some evidence, or a PIM Manager raises Longest Answer there, and start again."
+		)
 		return answer
 	text = next(
 		(block.get("text") for block in body.get("content") or [] if block.get("type") == "text"), None
@@ -239,15 +245,19 @@ def read_openai(response):
 		reason = (body.get("incomplete_details") or {}).get("reason") or ""
 		answer.status = INCOMPLETE
 		answer.message = (
-			_("The answer was cut off at the longest answer allowed in PIM AI Settings.")
+			_(
+				"The answer was cut off at the longest answer allowed in PIM AI Settings. Untick some evidence, or a PIM Manager raises Longest Answer there, and start again."
+			)
 			if reason == "max_output_tokens"
-			else _("The provider stopped before the answer was complete.")
+			else _("The provider stopped before the answer was complete. Start again.")
 		)
 		return answer
 	if status and status != "completed":
 		error = body.get("error") or {}
 		answer.status = ERROR
-		answer.message = _("The provider could not finish the answer.") + _said(error.get("message"))
+		answer.message = _("The provider could not finish the answer. Start again later.") + _said(
+			error.get("message")
+		)
 		return answer
 	text = None
 	for item in body.get("output") or []:
@@ -270,7 +280,9 @@ def _parsed(answer, text):
 		data = None
 	if not isinstance(data, dict):
 		answer.status = BAD_ANSWER
-		answer.message = _("The provider's answer could not be read as a proposal.")
+		answer.message = _(
+			"The provider's answer could not be read as a proposal, so nothing was kept. Start again."
+		)
 		return answer
 	answer.data = data
 	return answer
@@ -293,11 +305,15 @@ def _error_text(response, body):
 	if status == 401:
 		lead = _("The provider did not accept the key. A PIM Manager enters a new one in PIM AI Settings.")
 	elif status == 402 or _is_spending_cap(response):
-		lead = _("The provider refused because of the account's billing or its own spending cap.")
+		lead = _(
+			"The provider refused because of the account's billing or its own spending cap. Whoever holds the provider's account checks it; then start again."
+		)
 	elif status == 403:
-		lead = _("The key may not use this model.")
+		lead = _("The key may not use this model. A PIM Manager chooses another model in PIM AI Settings.")
 	elif status == 404:
-		lead = _("The provider does not know the model named in PIM AI Settings.")
+		lead = _(
+			"The provider does not know the model named in PIM AI Settings. A PIM Manager corrects it there."
+		)
 	elif status == 413:
 		lead = _("The evidence was too large for the provider. Untick some of it and start again.")
 	elif status == 429:
@@ -305,16 +321,18 @@ def _error_text(response, body):
 	elif status in (500, 502, 503, 504, 529):
 		lead = _("The provider is busy or not working. Start again later.")
 	elif status == 400:
-		lead = _("The provider refused the request as written.")
+		lead = _(
+			"The provider refused the request as written. A PIM Manager checks the model in PIM AI Settings; then start again."
+		)
 	else:
-		lead = _("The provider answered with an error ({0}).").format(status)
+		lead = _("The provider answered with an error and did not say why. Start again later.")
 	return lead + _said(detail)
 
 
 def _declined(reason):
-	return _("The provider declined to write this proposal.") + (
-		" " + _("Its reason: {0}").format(reason) if reason else ""
-	)
+	return _(
+		"The provider declined to write this proposal. Check that the ticked evidence is about the product only, and start again."
+	) + (" " + _("Its reason: {0}").format(reason) if reason else "")
 
 
 def _said(detail):

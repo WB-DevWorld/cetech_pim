@@ -32,12 +32,14 @@ class TestCleaning(PIMTestCase):
 		for corner in ((0, 0), (1199, 0), (0, 1199), (1199, 1199)):
 			self.assertTrue(all(channel >= 245 for channel in image.convert("RGB").getpixel(corner)), corner)
 		# The red box now fills the square, less the margin.
-		red, green, blue = image.convert("RGB").getpixel((600, 600))
+		red, green, _blue = image.convert("RGB").getpixel((600, 600))
 		self.assertGreater(red, 150)
 		self.assertLess(green, 90)
 
 	def test_a_small_or_dark_picture_is_said_to_be_so(self):
-		_data, found = picture_copies.clean_picture(_png_bytes(size=(400, 300), background=(90, 90, 90)), 1200)
+		_data, found = picture_copies.clean_picture(
+			_png_bytes(size=(400, 300), background=(90, 90, 90)), 1200
+		)
 		self.assertTrue(found["enlarged"])
 		self.assertFalse(found["white_background"])
 		notes = picture_copies._notes(found, 1200)

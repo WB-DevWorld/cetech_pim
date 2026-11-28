@@ -130,7 +130,12 @@ def start_run(products):
 			"PIM Product Model", "read", doc=name
 		):
 			left_out.append(
-				{"product": name, "reason": _("This product is not there, or your login may not open it.")}
+				{
+					"product": name,
+					"reason": _(
+						"This product is not there, or your login may not open it. Untick it, or ask a PIM Manager."
+					),
+				}
 			)
 			continue
 		if not evidence_service.chosen_evidence(name):
@@ -215,7 +220,9 @@ def run_write_ups(run):
 			row.message = reached.reason
 			_release(doc)
 		except (SwitchedOff, caller.NoPermit):
-			stop_reason = _("Write-ups were switched off during the run, so it stopped here.")
+			stop_reason = _(
+				"Write-ups were switched off during the run, so it stopped here. Once a PIM Manager switches them on again, start the rest again."
+			)
 			doc.status = "Failed"
 			row.status = "Not started"
 			row.message = stop_reason
@@ -223,7 +230,7 @@ def run_write_ups(run):
 		except Exception:
 			row.status = "Failed"
 			row.message = _(
-				"Something went wrong while this proposal was made; it was written to the Error Log."
+				"Something went wrong while this proposal was made. Start again; if it happens again, a System Manager reads the Error Log."
 			)
 			frappe.log_error(title="PIM write-up failed", reference_doctype=RUN, reference_name=doc.name)
 			_release(doc)
@@ -252,7 +259,9 @@ def _write_one(doc, row, settings):
 	notes = [_("{0} was left out: {1}").format(name, _(why)) for name, why in request.left_out]
 	if not request.sent:
 		row.status = "Left out"
-		row.message = " ".join(notes) or _("No evidence could be sent.")
+		row.message = " ".join(notes) or _(
+			"None of the ticked evidence could be sent. Tick a picture, a PDF or a text, and start again."
+		)
 		return
 	if request.estimated_input_tokens > MAX_INPUT_TOKENS:
 		row.status = "Left out"

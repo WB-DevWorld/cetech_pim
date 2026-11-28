@@ -156,7 +156,9 @@ def validate_settings(doc):
 		("run_limit", _("Limit per Run")),
 	):
 		if flt(doc.get(field)) < 0:
-			frappe.throw(_("{0} cannot be below zero.").format(label), frappe.ValidationError)
+			frappe.throw(
+				_("{0} cannot be below zero. Enter zero or more.").format(label), frappe.ValidationError
+			)
 	if int(doc.max_output_tokens or 0) < 1000:
 		frappe.throw(
 			_("Longest Answer must be at least 1000 tokens, or a product's write-up is cut off."),
@@ -268,7 +270,7 @@ def hold_for_call(run_name, input_tokens, settings=None):
 	if run_cost + ceiling > settings.run_limit + 1e-9:
 		raise LimitReached(
 			_(
-				"Stopped before the limit per run was passed: this run has cost US${0}, and the next product could cost up to US${1}, while the limit per run is US${2}."
+				"Stopped before the limit per run was passed: this run has cost US${0}, and the next product could cost up to US${1}, while the limit per run is US${2}. Start the products that were not started in a new run, or a PIM Manager raises the limit per run in PIM AI Settings."
 			).format(_money(run_cost), _money(ceiling), _money(settings.run_limit))
 		)
 	month = spent_this_month()

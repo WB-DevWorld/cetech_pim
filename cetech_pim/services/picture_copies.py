@@ -264,7 +264,9 @@ def _use_copy(doc):
 	placement = frappe.get_doc("PIM Product Media", doc.product_media)
 	if not int(placement.enabled or 0):
 		frappe.throw(
-			_("The original picture is no longer on the product, so its copy cannot take its place."),
+			_(
+				"The original picture is no longer on the product, so its copy cannot take its place. Refuse the copy, and make a new one from the pictures on the product now."
+			),
 			frappe.ValidationError,
 		)
 	original_name = (

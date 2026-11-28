@@ -307,7 +307,7 @@ def _write(doc, item, value, unit):
 		return _write_specification(product, item, value, unit)
 	if item.target == GOOGLE:
 		return _write_google(product, doc, value)
-	frappe.throw(_("This value has no place on the product."), frappe.ValidationError)
+	frappe.throw(_("This value has no place on the product. Refuse it."), frappe.ValidationError)
 
 
 def _write_text(product, item, value):
@@ -340,7 +340,9 @@ def _write_specification(product, item, value, unit):
 		as_dict=True,
 	)
 	if not attribute:
-		frappe.throw(_("This specification is no longer in the PIM."), frappe.ValidationError)
+		frappe.throw(
+			_("This specification is no longer in the PIM. Refuse the value."), frappe.ValidationError
+		)
 	offered = prompts.proposable_attributes(product).get(attribute.attribute_code or attribute.name)
 	if not offered:
 		frappe.throw(
@@ -387,10 +389,22 @@ def _set_line(line, data_type, checked, offered):
 def _write_google(product, doc, category_id):
 	if not prompts.google_category_doctype():
 		frappe.throw(
-			_("The PIM does not hold Google's categories, so this value cannot be put on the product."),
+			_(
+				"The PIM does not hold Google's categories yet, so this value cannot be put on the product. Refuse it for now."
+			),
 			frappe.ValidationError,
 		)
 	from cetech_pim.services import google_categories
 
-	google_categories.propose(product, category_id, _("AI proposal {0}").format(doc.name))
+	# Lane 5a's interface: the source is "AI proposal"; a person still confirms it on the product,
+	# and a category a person confirmed is kept.
+	answer = google_categories.propose(product, category_id, "AI proposal")
+	if isinstance(answer, dict) and answer.get("state") == "Confirmed" and not answer.get("changed"):
+		if cstr(answer.get("google_category")) != cstr(category_id):
+			frappe.throw(
+				_(
+					"A person has already confirmed this product's Google category, so the proposal is not taken. Refuse it, or change the category on the product itself."
+				),
+				frappe.ValidationError,
+			)
 	return product
