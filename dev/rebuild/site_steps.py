@@ -419,7 +419,7 @@ def layer_export(folder):
 	# ERPNext Items the PIM's items link to, with their child rows. On import only those the target
 	# lacks are made (the Items the PIM made itself); production's own Items are kept as production has them.
 	items = (
-		sorted(set(frappe.get_all("PIM SKU", filters={"item": ["is", "set"]}, pluck="item")))
+		sorted(set(frappe.get_all("PIM SKU", filters={"erp_item": ["is", "set"]}, pluck="erp_item")))
 		if has_table("PIM SKU")
 		else []
 	)
@@ -609,7 +609,7 @@ def layer_import(folder, force=False):
 	broken = []
 	if has_table("PIM SKU"):
 		for sku, item in frappe.get_all(
-			"PIM SKU", filters={"item": ["is", "set"]}, fields=["name", "item"], as_list=True
+			"PIM SKU", filters={"erp_item": ["is", "set"]}, fields=["name", "erp_item"], as_list=True
 		):
 			if not frappe.db.exists("Item", item):
 				broken.append(f"{sku} -> {item}")
