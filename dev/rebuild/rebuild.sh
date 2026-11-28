@@ -97,6 +97,12 @@ quiet() { tr "\r" "\n" | grep -v "^Updating\|^Importing\|^$\|SyntaxWarning\|anal
 step() { (cd sites && ../env/bin/python /rebuild/site_steps.py copy.local "$@" 2>&1 | quiet); }
 say() { echo "== $(date -u +%H:%M:%S) $*"; }
 ls -1 apps > sites/apps.txt
+# An app folder mounted over the image (laptop rehearsals) is not installed in the image'"'"'s Python;
+# make it importable the way an editable install does.
+SP="$(env/bin/python -c "import sysconfig; print(sysconfig.get_paths()[\"purelib\"])")"
+for app in $(cat sites/apps.txt); do
+	env/bin/python -c "import $app" 2>/dev/null || { echo "/home/frappe/frappe-bench/apps/$app" > "$SP/zz_rebuild_$app.pth"; echo "made importable: $app"; }
+done
 bench set-config -g db_host '"$P"'-db >/dev/null
 bench set-config -gp db_port 3306 >/dev/null
 for r in redis_cache redis_queue redis_socketio; do bench set-config -g $r redis://'"$P"'-redis:6379 >/dev/null; done
