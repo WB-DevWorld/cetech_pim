@@ -503,6 +503,17 @@ def _columns(dt):
 	return {c for c in frappe.db.get_table_columns(dt)}
 
 
+def _literal(value):
+	"""A value read back from the export, written as SQL: numbers as numbers, text escaped."""
+	if value is None:
+		return "NULL"
+	if isinstance(value, bool):
+		return "1" if value else "0"
+	if isinstance(value, int | float):
+		return repr(value)
+	return frappe.db.escape(str(value))
+
+
 def _replace(table, rows, columns_of):
 	if not rows:
 		return 0
@@ -513,12 +524,7 @@ def _replace(table, rows, columns_of):
 	sql = f"replace into `{table}` ({', '.join('`' + c + '`' for c in cols)}) values "
 	for i in range(0, len(rows), 300):
 		chunk = rows[i : i + 300]
-		values = ", ".join(
-			"("
-			+ ", ".join(frappe.db.escape(r.get(c)) if r.get(c) is not None else "NULL" for c in cols)
-			+ ")"
-			for r in chunk
-		)
+		values = ", ".join("(" + ", ".join(_literal(r.get(c)) for c in cols) + ")" for r in chunk)
 		frappe.db.sql(sql + values)
 	return len(rows)
 
