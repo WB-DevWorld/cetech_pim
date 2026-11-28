@@ -2,6 +2,10 @@
 
 ## Unreleased (after 0.18.2: what the pilot teams stumbled on)
 
+**Google categories and French**, on branch `feat/lane5-google-categories-french` (28 November 2026). Not released.
+
+- **Google's product categories are in the PIM.** Google's own list of 5,595 product categories, version 2021-09-21, in English and in French, as Google publishes it in two text files. They were fetched once and are kept in the app (`cetech_pim/data/google_product_taxonomy/`); the PIM calls nothing outside. The new record type PIM Google Category holds each one by Google's number, with its path and its last part in both languages, the category above it and its level. Catalogue staff can look the list up under Setup > Google Category and nobody can change it. The install and every migrate load it, and do nothing when the version and the count already match; a later version of Google's list would add what is new, correct what changed, and keep a category Google took out (with In Google's Current List unticked), so that a product that has it keeps it.
+
 The first four are merged into `main` (25 November); the five after them are on branch `feat/pending-items`.
 
 Four things from the two pilot teams' results (23 to 25 November 2026) and from writing their testing kits, built on branch `feat/after-pilot-followups`. None was a fault that stopped anyone; each cost a team time or left a record half done. Not released. The media lock of `fix/0.18.3-media-lock` is a separate branch and is not in here; both branches write at the top of this file, and whichever is merged second joins the two parts by hand.

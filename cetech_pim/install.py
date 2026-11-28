@@ -147,6 +147,10 @@ def ensure_pim_setup():
 	from cetech_pim.services.sku_codes import ensure_code_counter
 
 	ensure_code_counter()
+	from cetech_pim.services.google_categories import ensure_google_categories
+
+	# Google's product categories, loaded once from the copy in the app; nothing when already there.
+	ensure_google_categories()
 	# Seeding a rule must not enqueue a catalogue rebuild. A release that
 	# changes health semantics adds a patch which calls
 	# enqueue_catalogue_health_refresh. Ordinary migrate does not.

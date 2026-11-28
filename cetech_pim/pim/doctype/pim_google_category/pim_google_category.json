@@ -1,0 +1,169 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "Prompt",
+ "creation": "2026-11-28 00:00:00",
+ "description": "Google's list of product categories, in English and in French, as Google publishes it. Loaded by the PIM from Google's own files; nobody changes it by hand.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "google_id",
+  "path",
+  "name_en",
+  "level",
+  "parent_google_category",
+  "french_section",
+  "path_fr",
+  "name_fr",
+  "list_section",
+  "taxonomy_version",
+  "in_current_list"
+ ],
+ "fields": [
+  {
+   "fieldname": "google_id",
+   "fieldtype": "Int",
+   "label": "Google ID",
+   "description": "Google's own number for this category. It is what a product feed gives Google.",
+   "in_list_view": 1,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "path",
+   "fieldtype": "Data",
+   "length": 500,
+   "label": "Path in English",
+   "description": "The category with every category above it, as Google writes it: Hardware > Tools > Drills.",
+   "in_list_view": 1,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "name_en",
+   "fieldtype": "Data",
+   "length": 200,
+   "label": "Name in English",
+   "read_only": 1
+  },
+  {
+   "fieldname": "level",
+   "fieldtype": "Int",
+   "label": "Level",
+   "description": "1 for a category at the top of Google's list, 2 for one under it, and so on.",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "parent_google_category",
+   "fieldtype": "Link",
+   "label": "Category Above",
+   "options": "PIM Google Category",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "french_section",
+   "fieldtype": "Section Break",
+   "label": "French"
+  },
+  {
+   "fieldname": "path_fr",
+   "fieldtype": "Data",
+   "length": 500,
+   "label": "Path in French",
+   "read_only": 1
+  },
+  {
+   "fieldname": "name_fr",
+   "fieldtype": "Data",
+   "length": 200,
+   "label": "Name in French",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "list_section",
+   "fieldtype": "Section Break",
+   "label": "Google's List"
+  },
+  {
+   "fieldname": "taxonomy_version",
+   "fieldtype": "Data",
+   "label": "Version of Google's List",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "in_current_list",
+   "fieldtype": "Check",
+   "label": "In Google's Current List",
+   "description": "Unticked for a category Google has taken out of its list. A product that has it keeps it; it cannot be chosen again.",
+   "in_standard_filter": 1,
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-28 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Google Category",
+ "naming_rule": "Set by user",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Reviewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "read_only": 1,
+ "search_fields": "path,path_fr",
+ "show_title_field_in_link": 1,
+ "sort_field": "path",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "path",
+ "track_changes": 0
+}
