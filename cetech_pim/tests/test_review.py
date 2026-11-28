@@ -621,7 +621,7 @@ class TestPIMReview(PIMTestCase):
 			execute as quality,
 		)
 
-		columns, rows = health({"product_family": model.product_family})
+		columns, rows, *_summary = health({"product_family": model.product_family})
 		self.assertIn(model.name, [row.name for row in rows])
 		self._assert_no_financial_columns(columns)
 		_columns, stale_rows = queue({"queue": "Approved but Stale", "product_family": model.product_family})

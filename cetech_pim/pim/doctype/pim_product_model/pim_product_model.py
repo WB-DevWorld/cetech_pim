@@ -17,6 +17,10 @@ class PIMProductModel(Document):
 		assign_product_code(self)
 
 	def validate(self):
+		from cetech_pim.services.google_categories import apply_google_category
+
+		# First, so that the review below sees a confirmed Google category as the change it is.
+		apply_google_category(self)
 		validate_product_model(self)
 		apply_product_health(self)
 		from cetech_pim.services.review import apply_product_review

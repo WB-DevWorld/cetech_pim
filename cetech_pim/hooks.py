@@ -52,11 +52,13 @@ app_include_js = [
 # include js in doctype views
 doctype_js = {
 	"PIM Listing": "public/js/pim_listing_snapshot.js",
-	"PIM Product Model": "public/js/pim_product_quality.js",
+	# The button Confirm Google category (public/js/pim_google_category.js).
+	"PIM Product Model": ["public/js/pim_product_quality.js", "public/js/pim_google_category.js"],
 }
 doctype_list_js = {
 	"PIM Listing": "public/js/pim_listing_prepare.js",
-	"PIM Product Model": "public/js/pim_product_import.js",
+	# Actions > Confirm Google categories, and the menu entry that proposes them from the category map.
+	"PIM Product Model": ["public/js/pim_product_import.js", "public/js/pim_google_category.js"],
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
 }

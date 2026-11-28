@@ -6,6 +6,8 @@ frappe.listview_settings["PIM Product Model"] = {
 		if (window.pimFormGuidance) window.pimFormGuidance.guardStepMenu(listview);
 		// Menu: Import products from a sheet (public/js/pim_product_import.js, loaded by a hook).
 		if (window.pimProductImport) window.pimProductImport.mount(listview);
+		// Actions: Confirm Google categories; menu: Propose Google categories from the category map.
+		if (window.pimGoogleCategory) window.pimGoogleCategory.mountList(listview);
 	},
 	add_fields: ["editorial_state", "approval_current", "base_publication_readiness"],
 	get_indicator(doc) {

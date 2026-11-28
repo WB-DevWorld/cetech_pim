@@ -77,6 +77,16 @@ For a PIM Manager, in the Product Model list, menu (three dots): **Example produ
 - The first time, the dialog asks for four example Items in ERPNext and gives the file for them. Whoever looks after ERPNext loads it once.
 - In the import dialog, every family's sheet also comes with two made-up lines that show how a filled sheet looks.
 
+## Google category
+
+Every product is given a category from Google's own list of product categories (5,595 of them, in English and in French), for a Google product feed. It is proposed first and then confirmed by a person. Only a confirmed Google category goes into the catalogue snapshot.
+
+- **Manager:** give each category its Google category once, under **Setup > Category**, box **Google Category**. This is the category map: a product whose primary category has one is given it as a proposal. In the product list, the menu entry **Propose Google categories from the category map** does the same for every product that has none yet.
+- **Editor or Manager:** on the product, under **Google Category**, check the proposal and press **Confirm Google category**. Or choose another one in the box (type a word in English or in French): a category you choose is confirmed in your name. For several products at once, tick them in the product list and choose **Actions > Confirm Google categories**.
+- Confirming is a change of the product, like a change of its brand: do it while the product is in Draft or Enrichment. On a product that is with the Reviewer or approved, it needs Reopen first, and the product is reviewed again.
+- **Catalogue Health** counts the products without a Google category and those whose Google category is proposed but not confirmed; its filter **Google Category** lists them.
+- The Reviewer sees the Google category and does not confirm it.
+
 ## A second language
 
 Product text can be held in more than one language. This is ready to use; nothing new has to be switched on.
