@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The rebuild of the PIM site from production's backup is scripted** (`dev/rebuild/`, no change to the app): fetch the newest backup from storage (database and public files only), rehearse on a throwaway copy with everything that reaches outside switched off first, and carry the PIM's own records across a catch-up. `dev/rebuild/README.md` gives the order and how PIM work survives a catch-up. Rehearsed on the laptop and on the PIM server with the site's own backup on 28 November 2026: all checks passed, nothing sent.
 - **Four messages say who does what, in staff words** (found by the checker on 28 November 2026). A second store id for the same store, kind of record and language is refused with what to do ("Change the store id it already has instead of adding a second one"), not with the form's words "external id" and "instance". The lock on a product's text and the lock on its pictures, documents and videos now say to ask the Reviewer or PIM Manager to send the product back with Actions > Request Changes, since an Editor has no such step. Prepare catalogue snapshots with nothing ticked reads "First tick the approved listings you want to prepare."
 
 ## 0.19.0 — 2026-11-28
