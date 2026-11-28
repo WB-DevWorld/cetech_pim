@@ -850,7 +850,7 @@ def _require_open_product(state):
 		return
 	frappe.throw(
 		_(
-			"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval it is sent back with Actions > Request Changes, and once approved a PIM Manager reopens it with Actions > Reopen."
+			"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval, ask the Reviewer or PIM Manager to send it back with Actions > Request Changes; once it is approved, a PIM Manager reopens it with Actions > Reopen."
 		).format(_(state)),
 		frappe.ValidationError,
 	)

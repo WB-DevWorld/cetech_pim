@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Four messages say who does what, in staff words** (found by the checker on 28 November 2026). A second store id for the same store, kind of record and language is refused with what to do ("Change the store id it already has instead of adding a second one"), not with the form's words "external id" and "instance". The lock on a product's text and the lock on its pictures, documents and videos now say to ask the Reviewer or PIM Manager to send the product back with Actions > Request Changes, since an Editor has no such step. Prepare catalogue snapshots with nothing ticked reads "First tick the approved listings you want to prepare."
+
 ## 0.19.0 — 2026-11-28
 
 Released on Frank's standing go-ahead of 28 November 2026 (merging into `main` once GitHub's check is green, and version tags). Everything since 0.18.2 in one release: nine pieces from the pilot teams' results (merged into `main` on 25 November), the lock on pictures, documents and videos during review (pull request 34, built as 0.18.3) and the family's item group for Items the PIM makes (pull request 26).

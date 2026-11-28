@@ -24,7 +24,9 @@ class PIMExternalEntityMapping(Document):
 				)
 			if "internal_mapping_key" in text:
 				frappe.throw(
-					_("This record already has an external id for that instance, type, and language."),
+					_(
+						"This record already has a store id in this store for that kind of record and language. Change the store id it already has instead of adding a second one."
+					),
 					frappe.ValidationError,
 				)
 			raise
