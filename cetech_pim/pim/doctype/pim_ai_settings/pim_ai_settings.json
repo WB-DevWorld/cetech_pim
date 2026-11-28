@@ -1,0 +1,163 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-28 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "who_may",
+  "enabled",
+  "provider",
+  "model",
+  "api_key",
+  "money_section",
+  "price_in",
+  "price_out",
+  "monthly_limit",
+  "run_limit",
+  "money_column",
+  "spent_this_month",
+  "max_output_tokens",
+  "pictures_section",
+  "picture_size"
+ ],
+ "fields": [
+  {
+   "fieldname": "who_may",
+   "fieldtype": "HTML",
+   "label": "Who may do what",
+   "options": "<p class=\"text-muted\">A System Manager or a PIM Manager changes these settings. A PIM Editor or a PIM Manager starts a write-up and decides on each proposed value. A value marked for a specialist is accepted by a PIM Manager, with a note.</p>"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Switched On",
+   "default": "0",
+   "description": "While this is off, the PIM sends nothing to an AI provider. Fill in the key and the limits before switching it on."
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Select",
+   "label": "Provider",
+   "options": "Anthropic\nOpenAI",
+   "default": "Anthropic",
+   "reqd": 1
+  },
+  {
+   "fieldname": "model",
+   "fieldtype": "Data",
+   "label": "Model",
+   "default": "claude-haiku-5-5",
+   "reqd": 1,
+   "description": "The provider's name for the model. The low-cost ones suggested are claude-haiku-5-5 for Anthropic and gpt-6-luna for OpenAI."
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "Key",
+   "length": 400,
+   "description": "The key the provider gave CETECH. It is kept encrypted and is not shown again."
+  },
+  {
+   "fieldname": "money_section",
+   "fieldtype": "Section Break",
+   "label": "Prices and limits"
+  },
+  {
+   "fieldname": "price_in",
+   "fieldtype": "Float",
+   "label": "Price per Million Tokens Sent (US$)",
+   "default": "0.10",
+   "precision": "4",
+   "description": "From the provider's price page, for the model above. A token is the provider's measure of text and pictures."
+  },
+  {
+   "fieldname": "price_out",
+   "fieldtype": "Float",
+   "label": "Price per Million Tokens Received (US$)",
+   "default": "0.50",
+   "precision": "4"
+  },
+  {
+   "fieldname": "monthly_limit",
+   "fieldtype": "Float",
+   "label": "Spending Limit per Month (US$)",
+   "default": "10",
+   "precision": "2",
+   "description": "A run stops before the cost of this calendar month would pass this amount."
+  },
+  {
+   "fieldname": "run_limit",
+   "fieldtype": "Float",
+   "label": "Limit per Run (US$)",
+   "default": "2",
+   "precision": "2",
+   "description": "A run is one start of Write a proposal, for one product or for several ticked in the product list."
+  },
+  {
+   "fieldname": "money_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "spent_this_month",
+   "fieldtype": "Float",
+   "label": "Spent This Month (US$)",
+   "precision": "4",
+   "read_only": 1,
+   "is_virtual": 1,
+   "description": "What the runs of this calendar month cost, as counted from each provider's answer."
+  },
+  {
+   "fieldname": "max_output_tokens",
+   "fieldtype": "Int",
+   "label": "Longest Answer (tokens)",
+   "default": "8000",
+   "description": "The most the provider may write back for one product. It bounds the cost of each product."
+  },
+  {
+   "fieldname": "pictures_section",
+   "fieldtype": "Section Break",
+   "label": "Cleaned pictures"
+  },
+  {
+   "fieldname": "picture_size",
+   "fieldtype": "Int",
+   "label": "Size of Cleaned Pictures (pixels)",
+   "default": "1200",
+   "description": "A cleaned copy is a white square this many pixels wide, at least 800. Making one sends nothing out."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-28 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM AI Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "description": "How the PIM asks an AI provider for write-ups: the switch, the provider and its key, the prices and the spending limits.",
+ "issingle": 1
+}

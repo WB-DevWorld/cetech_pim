@@ -1,0 +1,197 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-28 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "review_panel",
+  "summary_section",
+  "product_model",
+  "product_name",
+  "status",
+  "started_by",
+  "column_b",
+  "run",
+  "prompt_name",
+  "prompt_version",
+  "provider",
+  "model",
+  "values",
+  "questions"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-AIP-.#####",
+   "default": "PIM-AIP-.#####",
+   "reqd": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "review_panel",
+   "fieldtype": "HTML",
+   "label": "Proposed values"
+  },
+  {
+   "fieldname": "summary_section",
+   "fieldtype": "Section Break",
+   "label": "About this proposal",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "product_model",
+   "fieldtype": "Link",
+   "label": "Product",
+   "options": "PIM Product Model",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "product_name",
+   "fieldtype": "Data",
+   "label": "Product Name",
+   "read_only": 1,
+   "fetch_from": "product_model.product_name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Waiting for decisions\nAll decided",
+   "default": "Waiting for decisions",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "started_by",
+   "fieldtype": "Link",
+   "label": "Started By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "run",
+   "fieldtype": "Link",
+   "label": "Run",
+   "options": "PIM AI Run",
+   "read_only": 1
+  },
+  {
+   "fieldname": "prompt_name",
+   "fieldtype": "Data",
+   "label": "Prompt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "prompt_version",
+   "fieldtype": "Data",
+   "label": "Prompt Version",
+   "read_only": 1
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Data",
+   "label": "Provider",
+   "read_only": 1
+  },
+  {
+   "fieldname": "model",
+   "fieldtype": "Data",
+   "label": "Model",
+   "read_only": 1
+  },
+  {
+   "fieldname": "values",
+   "fieldtype": "Table",
+   "label": "Proposed Values",
+   "options": "PIM AI Proposed Value",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "questions",
+   "fieldtype": "Table",
+   "label": "Questions",
+   "options": "PIM AI Question",
+   "read_only": 1,
+   "hidden": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-28 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM AI Proposal",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "delete": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Editor",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PIM Reviewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "PIM Viewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "What an AI provider proposed for one product, value by value, each naming its evidence. Nothing reaches the product until a person accepts it.",
+ "in_create": 1,
+ "title_field": "product_name",
+ "search_fields": "product_model,status",
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field"
+}

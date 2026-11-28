@@ -1,0 +1,205 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-28 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "product_model",
+  "kind",
+  "use_in_write_ups",
+  "summary",
+  "source",
+  "content_section",
+  "text",
+  "media_asset",
+  "file",
+  "file_url",
+  "record_section",
+  "added_by",
+  "added_on",
+  "content_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-EVI-.#####",
+   "default": "PIM-EVI-.#####",
+   "reqd": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "product_model",
+   "fieldtype": "Link",
+   "label": "Product",
+   "options": "PIM Product Model",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Picture\nDocument\nShop text\nNote",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "use_in_write_ups",
+   "fieldtype": "Check",
+   "label": "Use in Write-ups",
+   "default": "1",
+   "in_list_view": 1,
+   "description": "A ticked row is sent to the AI provider when a proposal is written for this product. Untick it to leave it out."
+  },
+  {
+   "fieldname": "summary",
+   "fieldtype": "Data",
+   "label": "What It Is",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "label": "Where It Came From",
+   "description": "For example: the staging shop's product page, the label on the box, typed by the Editor."
+  },
+  {
+   "fieldname": "content_section",
+   "fieldtype": "Section Break",
+   "label": "Content"
+  },
+  {
+   "fieldname": "text",
+   "fieldtype": "Long Text",
+   "label": "Text",
+   "depends_on": "eval:['Shop text','Note'].includes(doc.kind)"
+  },
+  {
+   "fieldname": "media_asset",
+   "fieldtype": "Link",
+   "label": "Picture or Document",
+   "options": "PIM Media Asset",
+   "read_only": 1,
+   "depends_on": "eval:['Picture','Document'].includes(doc.kind)"
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Link",
+   "label": "File",
+   "options": "File",
+   "read_only": 1,
+   "depends_on": "eval:['Picture','Document'].includes(doc.kind)"
+  },
+  {
+   "fieldname": "file_url",
+   "fieldtype": "Small Text",
+   "label": "File Address",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "record_section",
+   "fieldtype": "Section Break",
+   "label": "Record",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "added_by",
+   "fieldtype": "Link",
+   "label": "Added By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "added_on",
+   "fieldtype": "Datetime",
+   "label": "Added On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "content_key",
+   "fieldtype": "Data",
+   "label": "Content Key",
+   "read_only": 1,
+   "hidden": 1,
+   "search_index": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-28 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Product Evidence",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "PIM Editor",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PIM Reviewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "PIM Viewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "What a write-up may be based on: a picture or a document of the product, the shop's present text, or a note typed by staff. Ticked rows are sent to the AI provider.",
+ "title_field": "summary",
+ "search_fields": "product_model,kind,summary",
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field"
+}

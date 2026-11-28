@@ -1,0 +1,145 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-28 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "target",
+  "label",
+  "locale",
+  "attribute",
+  "proposed_value",
+  "proposed_unit",
+  "evidence",
+  "risk",
+  "decision",
+  "final_value",
+  "final_unit",
+  "decided_by",
+  "decided_on",
+  "note",
+  "written_to"
+ ],
+ "fields": [
+  {
+   "fieldname": "target",
+   "fieldtype": "Data",
+   "label": "Target",
+   "read_only": 1
+  },
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Value",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "locale",
+   "fieldtype": "Data",
+   "label": "Language",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attribute",
+   "fieldtype": "Link",
+   "label": "Specification",
+   "options": "PIM Attribute",
+   "read_only": 1
+  },
+  {
+   "fieldname": "proposed_value",
+   "fieldtype": "Long Text",
+   "label": "Proposed",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "proposed_unit",
+   "fieldtype": "Link",
+   "label": "Proposed Unit",
+   "options": "UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "evidence",
+   "fieldtype": "Small Text",
+   "label": "Evidence",
+   "read_only": 1
+  },
+  {
+   "fieldname": "risk",
+   "fieldtype": "Data",
+   "label": "For a Specialist",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision",
+   "fieldtype": "Select",
+   "label": "Decision",
+   "options": "Waiting\nAccepted\nChanged and accepted\nRefused",
+   "default": "Waiting",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "final_value",
+   "fieldtype": "Long Text",
+   "label": "Put on the Product",
+   "read_only": 1
+  },
+  {
+   "fieldname": "final_unit",
+   "fieldtype": "Link",
+   "label": "Unit Put on the Product",
+   "options": "UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided By",
+   "options": "User",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "written_to",
+   "fieldtype": "Data",
+   "label": "Written To",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-28 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM AI Proposed Value",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "description": "One value an AI provider proposed for a product, the evidence it named, and the person's decision.",
+ "istable": 1,
+ "editable_grid": 1
+}

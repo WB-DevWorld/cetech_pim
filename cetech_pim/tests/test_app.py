@@ -1,6 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
+import re
 from pathlib import Path
 
 import frappe
@@ -8,6 +9,14 @@ import frappe
 import cetech_pim.hooks as hooks
 from cetech_pim.install import CATALOGUE_INDEXES
 from cetech_pim.tests.base import PIMTestCase
+
+# The one module that may make an outside call: to Anthropic or OpenAI, behind its switch and
+# the spending limits (Frank, 28 Nov 2026, lane 4). Every other module still may not.
+AI_CALLER = "services/ai/caller.py"
+OUTSIDE_CALL = (
+	r"(?m)^\s*(import (requests|httpx|urllib\.request|http\.client|socket|aiohttp)"
+	r"|from (requests|httpx|urllib\.request|http\.client|socket|aiohttp))\b"
+)
 
 
 class TestPIMApp(PIMTestCase):
@@ -38,7 +47,8 @@ class TestPIMApp(PIMTestCase):
 			if "tests" in path.parts:
 				continue
 			text = path.read_text(encoding="utf-8").lower()
-			self.assertNotRegex(text, r"(?m)^\s*(import requests|from requests)\b", path.name)
+			if path.relative_to(root).as_posix() != AI_CALLER:
+				self.assertNotRegex(text, r"(?m)^\s*(import requests|from requests)\b", path.name)
 			self.assertNotRegex(text, r"(?m)^\s*(import httpx|from httpx)\b", path.name)
 			self.assertNotRegex(text, r"(?m)^\s*(import urllib\.request|from urllib\.request)\b", path.name)
 			self.assertNotIn("wp-json", text, path.name)
@@ -48,3 +58,26 @@ class TestPIMApp(PIMTestCase):
 			if "woocommerce" in text:
 				self.assertNotIn("wp-json", text, path.name)
 				self.assertNotRegex(text, r"(?m)^\s*(import requests|from requests)\b", path.name)
+
+	def test_exactly_one_module_makes_an_outside_call(self):
+		root = Path(__file__).resolve().parents[1]
+		callers = []
+		hosts = []
+		for path in root.rglob("*.py"):
+			if "tests" in path.parts:
+				continue
+			text = path.read_text(encoding="utf-8")
+			relative = path.relative_to(root).as_posix()
+			if re.search(OUTSIDE_CALL, text):
+				callers.append(relative)
+			if "api.anthropic.com" in text or "api.openai.com" in text:
+				hosts.append(relative)
+		self.assertEqual(callers, [AI_CALLER])
+		self.assertEqual(hosts, [AI_CALLER])
+		caller = (root / AI_CALLER).read_text(encoding="utf-8")
+		# `requests` only, and one call, in one function.
+		self.assertEqual(len(re.findall(r"requests\.post\(", caller)), 1)
+		self.assertNotRegex(caller, r"requests\.(get|put|patch|delete|request|Session)\(")
+		# The switch and the permit are checked before anything is sent.
+		self.assertIn("raise NoPermit()", caller)
+		self.assertIn("raise SwitchedOff()", caller)
