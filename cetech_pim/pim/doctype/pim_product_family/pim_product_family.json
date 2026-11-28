@@ -10,6 +10,7 @@
   "family_name",
   "description",
   "enabled",
+  "erp_item_group",
   "family_attributes",
   "media_requirements"
  ],
@@ -44,6 +45,14 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "erp_item_group",
+   "fieldtype": "Link",
+   "label": "ERPNext Item Group",
+   "options": "Item Group",
+   "link_filters": "[[\"Item Group\",\"is_group\",\"=\",0]]",
+   "description": "The ERPNext item group for this family's products. When the PIM makes the ERPNext Item for a new item of this family, the Item goes in this group. Only a group with no groups under it can be chosen. Left empty, the group in PIM Settings is used."
+  },
+  {
    "fieldname": "family_attributes",
    "fieldtype": "Table",
    "label": "Family Attributes",
@@ -59,7 +68,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-11-19 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Family",

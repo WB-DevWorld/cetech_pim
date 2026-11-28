@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (after 0.18.2: what the pilot teams stumbled on)
+## Unreleased (0.19.0)
 
 The first four are merged into `main` (25 November); the five after them are on branch `feat/pending-items`.
 
@@ -24,6 +24,15 @@ Found in team 2's pilot on 24 November 2026 (Wisdom, W1 step 20) and built on Fr
 Upgrading from 0.18.2: `bench migrate` as usual. No patch, no record changed, nothing prepared again.
 
 - **A product's pictures, documents and videos lock with its fields.** Once a product was sent for review its fields could not be changed, but the Pictures and the Documents and videos menus were still offered to the Editor and the server took the change, so a Reviewer or an approver could pass pictures nobody had looked at. Adding, replacing or removing a picture, document or video is now refused outside Draft and Enrichment, with what to do ("This product is at the stage Ready for Review, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval it is sent back with Actions > Request Changes, and once approved a PIM Manager reopens it with Actions > Reopen."), and the product page offers neither menu nor **Remove** then. The pictures and documents are still shown. Checked in one place, where the product is held for the change (`services/media.py`, `_hold_product`), so every one-step route is covered. A change made on a Product Media form, the older route, is not stopped by this, as before; after approval such a change still makes the approval out of date.
+
+An Item the PIM makes goes in the ERPNext item group of its product's family. Asked for on 19 November 2026 ("can't the item be placed in the correct group by default?"); the site's item groups are already one for each family. Not released; it was written for 0.18.0, which was released on 23 November without it, as were 0.18.1 and 0.18.2 on 24 November.
+
+Upgrading from 0.18.2: `bench migrate` and nothing else. One patch fills the new box on each family once (it keeps the name `v0_18.family_item_groups` it was written under); nothing is prepared again.
+
+- **Each family has an ERPNext item group.** New box **ERPNext Item Group** on the product family. When the PIM makes the ERPNext Item for a new item, the Item goes in the group of the item's product's family. A group asked for by the caller comes first (the store app's `item_group`); PIM Settings' group is used only for a family that has none, and is now called **Item Group When the Family Has None** and is no longer required. If no group is found, saving is refused with what to do, and nothing is made.
+- **Filled in on the upgrade.** Patch `v0_18.family_item_groups` gives each family with an empty box the item group of exactly its name, where that group has no groups under it. On the practice site that is all twelve families (Emulsion Paint, Screws, Safety Footwear and the rest). A family that already has a group, or whose name matches no such group, is left alone. A Manager can change any of them.
+- **Only groups an Item can go in.** Both boxes offer only item groups with no groups under them, and a group with groups under it is refused with what to choose instead. ERPNext puts no Item in such a group.
+- The SKU form says which group the new Item will go in, for the product chosen, or that the product's family has no group yet.
 
 ## 0.18.2 — 2026-11-24
 

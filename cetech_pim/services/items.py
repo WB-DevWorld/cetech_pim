@@ -11,7 +11,8 @@ What this module writes, and nothing more:
 
 - one ERPNext Item for one PIM SKU, with the SKU's PIM code (``CT-000123``) as its Item code;
 - its name, item group, stock unit, whether it is a stock item, and its brand when the product
-  has one.
+  has one. The item group is the one of the product's family (`PIM Product Family.erp_item_group`),
+  or PIM Settings' group for a family that has none (`item_group_for`).
 
 What it never writes: an Item Price, a valuation or standard rate, opening stock, a Bin, a Stock
 Ledger Entry, or any accounting record. Every cost field of the Item is left at ERPNext's empty
@@ -117,8 +118,8 @@ def may_make_items(user=None):
 
 
 @frappe.whitelist()
-def read_item_making():
-	"""What the SKU form needs to say whether the Item box may be left empty."""
+def read_item_making(product_model=None):
+	"""What the SKU form needs to say whether the Item box may be left empty, and where the Item goes."""
 	if not frappe.has_permission("PIM SKU", "read"):
 		frappe.throw(
 			_("Your login may not open PIM SKUs. Ask a PIM Manager if it should."), frappe.PermissionError
@@ -127,9 +128,46 @@ def read_item_making():
 	return {
 		"enabled": current.enabled,
 		"may_make": may_make_items(),
-		"item_group": current.item_group,
+		"item_group": item_group_for(product_model),
 		"stock_uom": current.stock_uom,
 	}
+
+
+def item_group_for(product_model=None, explicit=None):
+	"""The ERPNext item group a new Item goes in: the one asked for, else the family's, else PIM Settings'.
+
+	The site's item groups are by kind of product, as the families are, so the family knows where its
+	products belong. PIM Settings' group is the fallback for a family that has none.
+	"""
+	explicit = (explicit or "").strip()
+	if explicit:
+		return explicit
+	if product_model:
+		family = frappe.db.get_value("PIM Product Model", product_model, "product_family")
+		if family:
+			group = frappe.db.get_value("PIM Product Family", family, "erp_item_group")
+			if group:
+				return group
+	return settings().item_group
+
+
+def validate_leaf_item_group(group, where):
+	"""Refuse an item group that does not exist or that has groups under it: ERPNext puts no Item there."""
+	if not group:
+		return
+	row = frappe.db.get_value("Item Group", group, ["name", "is_group"], as_dict=True)
+	if not row:
+		frappe.throw(
+			_("Item group {0} does not exist. Choose one from the list in {1}.").format(group, where),
+			frappe.ValidationError,
+		)
+	if cint(row.is_group):
+		frappe.throw(
+			_(
+				"Item group {0} has groups under it, and ERPNext puts no Item there. Choose one of the groups under it in {1}."
+			).format(group, where),
+			frappe.ValidationError,
+		)
 
 
 def needs_item(doc):
@@ -155,14 +193,15 @@ def make_item_for_sku(doc):
 			),
 			frappe.PermissionError,
 		)
-	item_group = (doc.flags.get("new_item_group") or current.item_group or "").strip()
-	if not item_group or not frappe.db.exists("Item Group", item_group):
+	item_group = item_group_for(doc.product_model, doc.flags.get("new_item_group"))
+	if not item_group:
 		frappe.throw(
 			_(
-				"No item group is set for new ERPNext Items. A PIM Manager chooses one in PIM Settings, under ERPNext Items."
+				"No item group is set for this product's family, and none in PIM Settings. A PIM Manager sets ERPNext Item Group on the family, or one for every family in PIM Settings, under ERPNext Items."
 			),
 			frappe.ValidationError,
 		)
+	validate_leaf_item_group(item_group, _("the family or PIM Settings"))
 	stock_uom = (doc.get("stock_uom") or current.stock_uom or "").strip()
 	if not stock_uom or not frappe.db.exists("UOM", stock_uom):
 		frappe.throw(
@@ -255,7 +294,7 @@ def create_sku_with_item(
 	  `services.bulk_items.create_items`: the option's name for a Select, ``{"value": number,
 	  "uom": unit}`` for a Measurement, the plain value otherwise. Empty for a product with one item.
 	- ``stock_uom``: the new Item's stock unit; PIM Settings' unit when left out.
-	- ``item_group``: the new Item's item group; PIM Settings' group when left out.
+	- ``item_group``: the new Item's item group; the family's group when left out, else PIM Settings'.
 	- ``variant_label``: only for a family with no variant dimensions; otherwise written from the values.
 	- ``enabled``: 1 by default.
 

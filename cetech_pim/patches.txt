@@ -20,3 +20,4 @@ cetech_pim.patches.v0_9.backfill_offer_store_sku
 cetech_pim.patches.v0_10.backfill_listing_store_sku
 cetech_pim.patches.v0_13.plain_pack_codes
 cetech_pim.patches.v0_18.backfill_surface_store_name
+cetech_pim.patches.v0_18.family_item_groups
