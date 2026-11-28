@@ -66,14 +66,22 @@ def mark_imported(product_model, external_instance):
 	new revision. Needs the right to change the product.
 	"""
 	if not product_model or not frappe.db.exists(MODEL, product_model):
-		frappe.throw(_("Product {0} does not exist.").format(product_model), frappe.ValidationError)
+		frappe.throw(
+			_("Product {0} does not exist any more. Load the list again.").format(product_model),
+			frappe.ValidationError,
+		)
 	if not frappe.has_permission(MODEL, "write", doc=product_model):
 		frappe.throw(
 			_("Your login may not change this product. Ask a PIM Manager if it should."),
 			frappe.PermissionError,
 		)
 	if external_instance and not frappe.db.exists("PIM External Instance", external_instance):
-		frappe.throw(_("Store {0} does not exist.").format(external_instance), frappe.ValidationError)
+		frappe.throw(
+			_("Store {0} does not exist. Choose one of the stores under PIM External Instance.").format(
+				external_instance
+			),
+			frappe.ValidationError,
+		)
 	frappe.db.set_value(
 		MODEL,
 		product_model,
@@ -151,7 +159,10 @@ def take_in_item(product_model, item_codes, variant_values=None, variant_label=N
 	from cetech_pim.services.items import create_sku_with_item
 
 	if not product_model or not frappe.db.exists(MODEL, product_model):
-		frappe.throw(_("Product {0} does not exist.").format(product_model), frappe.ValidationError)
+		frappe.throw(
+			_("Product {0} does not exist any more. Load the list again.").format(product_model),
+			frappe.ValidationError,
+		)
 	codes = []
 	for code in item_codes or ():
 		code = str(code or "").strip()

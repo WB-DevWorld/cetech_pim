@@ -322,9 +322,9 @@ def remove_item_made_by_pim(item_code):
 	check_item_can_go(item_code)
 	if frappe.db.exists("PIM SKU", {"erp_item": item_code}):
 		frappe.throw(
-			_("ERPNext Item {0} is still the item of a product in the PIM, so it was not removed.").format(
-				item_code
-			),
+			_(
+				"ERPNext Item {0} is still the item of a product in the PIM, so it was not removed. Take it off that product first."
+			).format(item_code),
 			frappe.ValidationError,
 		)
 	frappe.delete_doc("Item", item_code, ignore_permissions=True)
@@ -336,14 +336,17 @@ def check_item_can_go(item_code):
 	user = frappe.session.user
 	if user != "Administrator" and not ITEM_MAKER_ROLES.intersection(frappe.get_roles(user)):
 		frappe.throw(
-			_("Only a PIM Manager can have the PIM remove an ERPNext Item it made."), frappe.PermissionError
+			_("Only a PIM Manager can have the PIM remove an ERPNext Item it made. Ask a PIM Manager."),
+			frappe.PermissionError,
 		)
 	# The PIM made it only if its code is a PIM code: a code an ERPNext user chose is never one.
 	from cetech_pim.services.sku_codes import is_plain_code
 
 	if not is_plain_code(item_code):
 		frappe.throw(
-			_("ERPNext Item {0} was not made by the PIM, so the PIM does not remove it.").format(item_code),
+			_(
+				"ERPNext Item {0} was not made by the PIM, so the PIM does not remove it; it stays in ERPNext."
+			).format(item_code),
 			frappe.ValidationError,
 		)
 	words = {"Item Price": _("a price"), "Bin": _("a stock record")}
