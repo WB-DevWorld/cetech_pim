@@ -1,6 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
+import json
 import socket
 import urllib.request
 
@@ -75,7 +76,7 @@ class TestPublicationContract(PIMTestCase):
 		payload = build_publication_contract(built["listing"].name)
 		text = canonical_json(payload)
 		self.assertEqual(payload["contract"]["contract_name"], CONTRACT_NAME)
-		self.assertEqual(payload["contract"]["contract_version"], "1.3")
+		self.assertEqual(payload["contract"]["contract_version"], "1.4")
 		self.assertNotEqual(CONTRACT_VERSION, cetech_pim.__version__)
 		self.assertEqual(
 			set(payload),
@@ -433,7 +434,7 @@ class TestPublicationContract(PIMTestCase):
 		file_private = frappe.db.get_value("File", built["primary_file"], "is_private")
 		mappings = frappe.db.count("PIM External Entity Mapping")
 		result = self._without_network(lambda: dry_run_publication(listing))
-		self.assertEqual(result.contract_version, "1.3")
+		self.assertEqual(result.contract_version, "1.4")
 		self.assertEqual(result.environment, "Staging")
 		self.assertEqual(result.target, built["instance"].name)
 		self.assertEqual(result.remote_identity_state, "Unmapped")
@@ -505,6 +506,105 @@ class TestPublicationContract(PIMTestCase):
 		self._without_network(lambda: dry_run_publication(listing))
 		self.assertEqual(instance.outbound_mode, "Live")
 		self.assertEqual(self._erp(built["item"]), before)
+
+	def test_the_confirmed_google_category_is_in_the_snapshot_and_a_proposal_is_not(self):
+		from cetech_pim.publication.contract import google_product_category
+		from cetech_pim.services.google_categories import ensure_google_categories, propose
+
+		ensure_google_categories()
+		built = self._catalogue("gpc")
+		model = frappe.get_doc("PIM Product Model", built["model"].name)
+		model.google_category = "1167"
+		model.save()
+		built["listing"] = self._approve_pair(built)
+		payload = build_publication_contract(built["listing"].name)
+		self.assertEqual(payload["contract"]["contract_version"], "1.4")
+		expected = {"id": 1167, "path": "Hardware > Tools", "path_fr": "Quincaillerie > Outils"}
+		self.assertEqual(payload["product"]["google_product_category"], expected)
+		self.assertIs(type(payload["product"]["google_product_category"]["id"]), int)
+		snapshot = prepare_publication_snapshot(built["listing"].name)
+		self.assertEqual(snapshot.contract_version, "1.4")
+		self.assertEqual(google_product_category(snapshot.canonical_payload), expected)
+		self.assertIn('"google_product_category":{"id":1167,', snapshot.canonical_payload)
+
+		# Only proposed: the payload says null, and the proposal changes nothing that was sealed.
+		other = self._catalogue("gpp")
+		propose(other["model"].name, "632", "AI proposal")
+		other["listing"] = self._approve_pair(other)
+		payload = build_publication_contract(other["listing"].name)
+		self.assertIn("google_product_category", payload["product"])
+		self.assertIsNone(payload["product"]["google_product_category"])
+		self.assertIsNone(google_product_category(payload))
+		sealed = prepare_publication_snapshot(other["listing"].name)
+		propose(other["model"].name, "1167", "AI proposal")
+		self.assertTrue(snapshot_is_current(sealed.name))
+
+	def test_snapshots_made_under_contracts_1_0_to_1_3_are_still_read(self):
+		from cetech_pim.publication.contract import google_product_category
+		from cetech_pim.publication.snapshots import latest_snapshot
+		from cetech_pim.services.google_categories import ensure_google_categories
+
+		ensure_google_categories()
+		built = self._catalogue("oldc")
+		model = frappe.get_doc("PIM Product Model", built["model"].name)
+		model.google_category = "632"
+		model.save()
+		built["listing"] = self._approve_pair(built)
+		listing = built["listing"].name
+		current = json.loads(canonical_json(build_publication_contract(listing)))
+		old_names = []
+		for index, version in enumerate(("1.0", "1.1", "1.2", "1.3")):
+			payload = _older_payload(current, version)
+			self.assertNotIn("google_product_category", payload["product"])
+			text = canonical_json(payload)
+			name = f"PIM-SNAP-OLD{index}"
+			frappe.db.sql(
+				"""
+				insert into `tabPIM Publication Snapshot`
+					(name, creation, modified, modified_by, owner, docstatus, idx, naming_series,
+					listing, product_model, sellable_offer, sales_surface, external_instance, locale,
+					contract_version, payload_hash, idempotency_key, snapshot_key, canonical_payload,
+					product_editorial_revision, product_approved_revision, listing_editorial_revision,
+					listing_approved_revision, generated_by, generated_on)
+				values (%(name)s, %(on)s, %(on)s, 'Administrator', 'Administrator', 0, 0, 'PIM-SNAP-.#####',
+					%(listing)s, %(product)s, %(offer)s, %(surface)s, %(instance)s, 'fr-FR',
+					%(version)s, %(hash)s, %(hash)s, %(key)s, %(text)s, 1, 1, 1, 1, 'Administrator', %(on)s)
+				""",
+				{
+					"name": name,
+					"on": f"2026-11-0{index + 1} 10:00:00",
+					"listing": listing,
+					"product": built["model"].name,
+					"offer": built["offer"].name,
+					"surface": built["surface"].name,
+					"instance": built["instance"].name,
+					"version": version,
+					"hash": payload_hash(text),
+					"key": f"{listing}|{version}|{payload_hash(text)}|1|1",
+					"text": text,
+				},
+			)
+			old_names.append(name)
+		for name in old_names:
+			old = frappe.get_doc("PIM Publication Snapshot", name)
+			payload = frappe.parse_json(old.canonical_payload)
+			self.assertEqual(payload["contract"]["contract_version"], old.contract_version)
+			self.assertEqual(payload["content"]["title"], "Pompe Silverine")
+			# An older copy is read as having no Google category, and as out of date, not as broken.
+			self.assertIsNone(google_product_category(old.canonical_payload))
+			self.assertIsNone(google_product_category(payload))
+			self.assertFalse(snapshot_is_current(old))
+			# A sealed copy stays as it was made.
+			old.contract_version = "1.4"
+			with self.assertRaises(frappe.ValidationError):
+				old.save()
+		self.assertEqual(latest_snapshot(listing).name, old_names[-1])
+		self.assertTrue(publication_changed(listing))
+		fresh = prepare_publication_snapshot(listing)
+		self.assertEqual(fresh.contract_version, "1.4")
+		self.assertTrue(snapshot_is_current(fresh))
+		self.assertEqual(google_product_category(fresh.canonical_payload)["id"], 632)
+		self.assertEqual(latest_snapshot(listing).name, fresh.name)
 
 	def _approved(self, code):
 		built = self._catalogue(code)
@@ -797,6 +897,33 @@ class TestPublicationContract(PIMTestCase):
 			socket.create_connection = original_socket
 		self.assertEqual(calls["n"], 0)
 		return result
+
+
+def _older_payload(current, version):
+	"""What a payload of the same listing looked like under an older contract, from today's.
+
+	Each raise added keys and 1.3 took one away (`identity.pack_code`); see
+	`cetech_pim/publication/__init__.py`.
+	"""
+	payload = json.loads(json.dumps(current))
+	payload["contract"]["contract_version"] = version
+	payload["product"].pop("google_product_category", None)
+	payload.pop("names", None)
+	for entry in payload["attributes"] + payload["variant"]["values"]:
+		entry.pop("unit_name", None)
+	if version in ("1.0", "1.1", "1.2"):
+		payload["identity"].pop("single_unit", None)
+		payload["identity"]["pack_code"] = None
+	if version in ("1.0", "1.1"):
+		for entry in payload["attributes"]:
+			entry.pop("option_sort_order", None)
+	if version == "1.0":
+		payload.pop("variant", None)
+		payload.pop("identity", None)
+		for entry in payload["attributes"]:
+			entry.pop("unit_symbol", None)
+			entry.pop("option_label", None)
+	return payload
 
 
 def _keys(value):

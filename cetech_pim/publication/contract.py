@@ -159,7 +159,41 @@ def _product(product, family):
 		"manufacturer_model": product.manufacturer_model or None,
 		"family_code": family.family_code,
 		"family_name": family.family_name,
+		"google_product_category": _google_product_category(product),
 	}
+
+
+def _google_product_category(product):
+	"""The product's Google category once a person has confirmed it (contract 1.4), else None.
+
+	Google's number, and the path in English and in French as Google writes them. A proposal
+	is not carried: it is not the catalogue's word until a person has confirmed it.
+	"""
+	from cetech_pim.services.google_categories import confirmed_google_category
+
+	name = confirmed_google_category(product)
+	if not name:
+		return None
+	category = read_authorized("PIM Google Category", name)
+	if not category:
+		return None
+	return {
+		"id": int(category.google_id),
+		"path": category.path,
+		"path_fr": category.path_fr or None,
+	}
+
+
+def google_product_category(payload):
+	"""Read the Google category from a payload of any contract version: the dict, or None.
+
+	Payloads made under contract 1.0 to 1.3 have no such key and are read as having none.
+	"""
+	if isinstance(payload, str):
+		payload = frappe.parse_json(payload)
+	product = (payload or {}).get("product") or {}
+	value = product.get("google_product_category")
+	return value if isinstance(value, dict) and value.get("id") is not None else None
 
 
 def _offer(offer):

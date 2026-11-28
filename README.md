@@ -694,7 +694,27 @@ Provider adapter          future
 Network transport         future
 ```
 
-The contract version is `1.0` up to 0.8.2 and `1.1` on `pilot/0.9` (see Variants). The app version is separate. A breaking change to the payload must change the contract version on purpose.
+The contract version is `1.0` up to 0.8.2 and `1.1` on `pilot/0.9` (see Variants), and `1.4` now (see Contract versions below). The app version is separate. A breaking change to the payload must change the contract version on purpose.
+
+### Contract versions
+
+Each raise added keys and, once, took one away. A snapshot keeps the version it was made under, so a reader can tell what to expect; a snapshot of an older version is out of date (`snapshot_is_current` is false) and that listing is prepared again, but it stays readable. Readers treat a key that is missing as absent.
+
+| Version | App | What changed |
+| --- | --- | --- |
+| 1.0 | up to 0.8.2 | The envelope as below. |
+| 1.1 | 0.9.0 | `variant` (the item's label and typed variant values), `identity` (PIM code, store SKU, pack unit), `unit_symbol` and `option_label` on every attribute entry. |
+| 1.2 | 0.10.0 | `option_sort_order` on every Select option. |
+| 1.3 | 0.13.0 | `identity.pack_code` removed; `identity.single_unit` added. A pack's store SKU is a plain code. |
+| 1.4 | not released (lane 5, 28 Nov 2026) | `product.google_product_category`, and the names in the listing's language (see below). |
+
+`product.google_product_category` is the product's Google category once a person has confirmed it:
+
+```json
+"google_product_category": {"id": 1167, "path": "Hardware > Tools", "path_fr": "Quincaillerie > Outils"}
+```
+
+`id` is Google's number (an integer), `path` and `path_fr` the path as Google writes it in English and in French, from Google's list version 2021-09-21 (PIM Google Category). It is `null` while the product has no Google category or has one that is only proposed: a proposal from the category map or from the AI is not the catalogue's word until a PIM Editor or Manager has confirmed it. A payload made under 1.0 to 1.3 has no such key and is read as having none; `cetech_pim.publication.contract.google_product_category(payload)` reads it from a payload of any version and returns the dict or `None`.
 
 ### Two lanes
 
