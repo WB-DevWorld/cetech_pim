@@ -55,7 +55,8 @@ fetch)
 	IMAGE="${IMAGE:-$(docker inspect "$BACKEND" --format '{{.Config.Image}}')}"
 	mkdir -p "$WORK/prod"
 	say "fetching the newest production backup (database and public files) with $IMAGE"
-	docker run --rm -v "$(win "$KEYFILE")":/key:ro -v "$(win "$WORK/prod")":/out -v "$(win "$HERE")":/rebuild:ro \
+	# As root: the key file is readable by root only, and the output folder is root's.
+	docker run --rm --user 0 -v "$(win "$KEYFILE")":/key:ro -v "$(win "$WORK/prod")":/out -v "$(win "$HERE")":/rebuild:ro \
 		--entrypoint $BENCH/env/bin/python "$IMAGE" -I /rebuild/fetch_backup.py /key /out
 	exit $?
 	;;
