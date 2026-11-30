@@ -26,6 +26,10 @@ class PIMProductModel(Document):
 		from cetech_pim.services.review import apply_product_review
 
 		apply_product_review(self)
+		from cetech_pim.services.imported import apply_imported_mark
+
+		# After the review step, which has already refused a send that is not allowed.
+		apply_imported_mark(self)
 
 	def on_update(self):
 		persist_product_findings(self)

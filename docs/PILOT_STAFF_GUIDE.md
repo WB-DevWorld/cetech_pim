@@ -37,6 +37,10 @@ Use the menu on the left, under Daily.
 
 The panel at the top of the product tells you what is still missing. You can only submit when it says the product is ready.
 
+## Editor: products taken in from the shop
+
+Products brought in from the shop by a Manager (the store app's **Take in as imported**) are drafts with the shop's own name, text, pictures and choices. They say **Imported: Imported, not yet refined** on the product, and the product list can be filtered on **Imported**. Work on them as on any draft: check the name, the family and category, the brand, the specifications and the items, and correct the text. What the shop wrote that the PIM could not read (a value without a unit, a brand or a category it does not know) is listed for the Manager in the store app's **Intake Exceptions**, with the reason. When you send the product for review the mark becomes **Refined after import**. Each item is linked to the ERPNext Item that already had the shop's code for it; where there was none, the PIM made the Item.
+
 ## Editor: many products from one sheet
 
 In the Product Model list, the menu (three dots, top right) has **Import products from a sheet**.
@@ -65,6 +69,8 @@ Once, before the first listing can be made: in the menu on the left, under Chann
 Nothing is sent anywhere by any of these steps.
 
 Where the Item for an item is not in ERPNext yet, a Manager can have the PIM make it, once PIM Settings has **The PIM Makes ERPNext Items** ticked under ERPNext Items. On a new SKU, leave the ERPNext Item empty, choose the stock unit if it is not the usual one, and save. The Item gets the item's PIM code as its code and goes in the ERPNext item group of the product's family (the box ERPNext Item Group on the family). It has no price, cost or stock; those are entered in ERPNext by whoever does that work. An Editor still picks an Item, or asks the Manager.
+
+**The shop's whole catalogue into the PIM** (store app, Manager): on the shop's **Store Connection**, **Bringing in > Take in as imported** makes every product brought in from the shop a draft product in the PIM, marked Imported, not yet refined, a batch at a time in the background. Only lines of **The Map** you have confirmed are used: a product whose category is not mapped to a PIM family yet waits, and is taken in by the next run once you confirm the line. The **Take-In Run** page shows the numbers as they grow; **Intake Exceptions** lists, one line each, what could not be read and why; when you have put one right, tick it and choose **Actions > Dealt with**. Each batch can be undone on its own page until one of its products is sent for review. Running it again makes nothing twice; a product the shop has changed since is listed, not overwritten.
 
 An approved product or listing cannot be deleted, so who sent, reviewed and approved it is kept. To take it out of use, **Actions > Reopen**, then on a product set Lifecycle Status to Discontinued or Archived, or on a listing untick Enabled. What was never approved can still be deleted.
 
