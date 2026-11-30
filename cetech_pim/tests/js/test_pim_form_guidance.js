@@ -396,8 +396,8 @@ test("opening and rendering guidance does not save or change values", () => {
 
 test("hooks keep the quality script and load guidance separately", () => {
 	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
-	// The product form loads this script first; the Google category script comes after it.
-	assert.match(hooks, /"PIM Product Model": \[?"public\/js\/pim_product_quality\.js"/);
+	// The product form loads this script first; the Google category and write-up scripts come after it.
+	assert.match(hooks, /"PIM Product Model": \[?\s*"public\/js\/pim_product_quality\.js"/);
 	// 0.18.1: a second script for every page fills a value line's Value column while it is typed.
 	assert.match(hooks, /app_include_js = \[\s*"\/assets\/cetech_pim\/js\/pim_form_guidance\.js",/);
 	assert.match(hooks, /"\/assets\/cetech_pim\/js\/pim_value_row\.js"/);

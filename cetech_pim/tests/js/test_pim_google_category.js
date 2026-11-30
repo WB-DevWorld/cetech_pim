@@ -215,8 +215,9 @@ test("the sentences agree with their numbers", () => {
 
 test("the product form and list load the script", () => {
 	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
-	assert.match(hooks, /"PIM Product Model": \["public\/js\/pim_product_quality\.js", "public\/js\/pim_google_category\.js"\]/);
-	assert.match(hooks, /"PIM Product Model": \["public\/js\/pim_product_import\.js", "public\/js\/pim_google_category\.js"\]/);
+	// Each list names the PIM's own script first and the Google category script after it (other scripts may follow).
+	assert.match(hooks, /"PIM Product Model": \[\s*"public\/js\/pim_product_quality\.js",\s*"public\/js\/pim_google_category\.js"/);
+	assert.match(hooks, /"PIM Product Model": \[\s*"public\/js\/pim_product_import\.js",\s*"public\/js\/pim_google_category\.js"/);
 	const list = fs.readFileSync(path.join(root, "pim", "doctype", "pim_product_model", "pim_product_model_list.js"), "utf8");
 	assert.match(list, /window\.pimGoogleCategory\.mountList\(listview\)/);
 });

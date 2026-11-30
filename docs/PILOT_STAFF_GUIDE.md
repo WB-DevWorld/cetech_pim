@@ -98,6 +98,19 @@ Product text can be held in more than one language. French (`fr`, Français) is 
 - **Who writes them:** a Manager for specifications, choices and units, as for their English names; an Editor or a Manager for an offer. A new French name of an offer makes the approval of that offer's French listings out of date, as a new English name does for all its listings; the other names reach the next catalogue snapshot without a new approval.
 - Not translated: the pack words of an offer (Box, Carton and so on).
 
+## Write-ups by AI, from evidence
+
+The rule: evidence, then what was read from it, then a proposal, then a person's acceptance, then review and approval as usual. The AI provider is never the authority for a product fact. What the evidence does not say stays empty and is listed as a question.
+
+- **Manager, once:** **PIM AI Settings**: the provider (Anthropic or OpenAI), the model, the key, the two prices from the provider's price page, a spending limit per month and a limit per run, then **Switched On**. It starts switched off, and nothing is sent while it is off. **Spent This Month** shows what the month's runs cost.
+- **Editor:** on the product, **Write-up > Evidence**. **Add the product's pictures and documents** puts each of its pictures and PDFs in the list; **Add a note** takes what the label, the box or the manual says. The shop's present text arrives by itself when a product is taken in from the shop. Untick a row to leave it out. Only ticked rows are sent; never a price, a cost, stock or a customer.
+- **Editor:** **Write-up > Write a proposal**. It runs in the background; within a minute or two it is listed under **Write-up > Proposals**. From the product list, tick several products and choose **Actions > Write proposals** (at most 100 at once). A run stops by itself before a limit would be passed and says so in its log (**PIM AI Run**).
+- **Editor:** open the proposal. Each value shows what is proposed, what the product holds now, and the evidence it came from. **Accept** puts it on the product as ordinary draft content; **Change** puts your version on; **Refuse** puts nothing on. Questions at the bottom are what the evidence did not say: find the answer and enter it by hand.
+- **Manager:** a value marked **For a specialist** (an electrical rating, chemicals, safety, a certificate or approval) is accepted only by a Manager, with a note saying where it was read. An Editor may refuse it.
+- Text cannot be accepted while the product waits for review or approval, and specifications only in Draft or Enrichment. The proposal says so and what to do.
+- **Write-up > Cleaned copies of the pictures:** **Make cleaned copies** sets each picture on a white square of 1200 pixels (the size is in PIM AI Settings). The background itself is not removed, and the window says so. **Accept the copy** puts it in the original's place; the original is kept. Making copies sends nothing out.
+- The prompt follows the reviews of 7 and 8 November: no fixed word counts, no blog post, no logo on a picture, Ghana English spelling, units in full where they matter for buying. Frank can change these.
+
 ## When something stops you
 
 | What you see | What it means and what to do |

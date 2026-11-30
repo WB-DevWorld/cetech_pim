@@ -52,8 +52,12 @@ app_include_js = [
 # include js in doctype views
 doctype_js = {
 	"PIM Listing": "public/js/pim_listing_snapshot.js",
-	# The button Confirm Google category (public/js/pim_google_category.js).
-	"PIM Product Model": ["public/js/pim_product_quality.js", "public/js/pim_google_category.js"],
+	# The button Confirm Google category (public/js/pim_google_category.js) and the Write-up menu (public/js/pim_ai_writeup.js).
+	"PIM Product Model": [
+		"public/js/pim_product_quality.js",
+		"public/js/pim_google_category.js",
+		"public/js/pim_ai_writeup.js",
+	],
 	# The button Names in other languages (public/js/pim_name_translations.js).
 	"PIM Attribute": "public/js/pim_name_translations.js",
 	"PIM Attribute Option": "public/js/pim_name_translations.js",
@@ -62,8 +66,12 @@ doctype_js = {
 }
 doctype_list_js = {
 	"PIM Listing": "public/js/pim_listing_prepare.js",
-	# Actions > Confirm Google categories, and the menu entry that proposes them from the category map.
-	"PIM Product Model": ["public/js/pim_product_import.js", "public/js/pim_google_category.js"],
+	# Actions > Confirm Google categories and its menu entry; Actions > Write proposals.
+	"PIM Product Model": [
+		"public/js/pim_product_import.js",
+		"public/js/pim_google_category.js",
+		"public/js/pim_ai_writeup_list.js",
+	],
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
 }

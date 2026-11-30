@@ -179,6 +179,9 @@ def ensure_pim_setup():
 		from cetech_pim.services.workflows import ensure_review_workflows
 
 		ensure_review_workflows()
+		from cetech_pim.services.ai.settings import ensure_ai_settings
+
+		ensure_ai_settings()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False
 	from cetech_pim.services.site_settings import switch_mcp_off_once

@@ -1,0 +1,634 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Write-up runs: one product from its page, or many from the product list, in the background.
+
+A run is one start. It is logged as a PIM AI Run: the prompt and its version, the provider and
+model, who started it and when, and for each product the tokens, the cost and what came of it.
+Before each product the spending limits are checked and the most the call can cost is held on
+the run (`settings.hold_for_call`); a run stops cleanly, and says so, before a limit would be
+passed. What a provider answers is checked here and kept as a PIM AI Proposal. Nothing is
+written to the product: that happens only when a person accepts a value (`decisions.py`).
+
+Checks on the answer:
+- a value names the evidence it came from, by the labels the request gave; a value that names
+  none, or only labels that were not sent, is not proposed and becomes a question;
+- a text goes to a text field asked for; a specification only to one of the family's own, with a
+  value that fits it (a number, a unit it allows, one of its choices); a Google category only one
+  from the short list the request offered;
+- the PIM marks values for a specialist itself as well (`risk.py`).
+"""
+
+import re
+
+import frappe
+from frappe import _
+from frappe.utils import cint, cstr, flt, getdate, now_datetime
+
+from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
+from cetech_pim.services import evidence as evidence_service
+from cetech_pim.services.ai import caller, prompts, risk
+from cetech_pim.services.ai.settings import (
+	MAX_INPUT_TOKENS,
+	LimitReached,
+	SwitchedOff,
+	cost_of,
+	hold_for_call,
+	load_settings,
+	release_hold,
+	require_may_start_runs,
+)
+from cetech_pim.services.locales import primary_locale
+
+RUN = "PIM AI Run"
+PROPOSAL = "PIM AI Proposal"
+RUN_JOB = "cetech_pim.services.ai.proposals.run_write_ups"
+JOB_SECONDS = 4 * 60 * 60
+MOST_PRODUCTS = 100
+MOST_QUESTIONS = 40
+GOOGLE = "google_category"
+SPEC = "spec"
+
+FIELD_LABELS = {
+	"title": "Title (English)",
+	"short_description": "Short description (English)",
+	"long_description": "Long description (English)",
+	"seo_title": "Search title (English)",
+	"meta_description": "Search description (English)",
+	"title_fr": "Title (French)",
+	"short_description_fr": "Short description (French)",
+	"long_description_fr": "Long description (French)",
+	GOOGLE: "Google category",
+}
+# Where an accepted text goes on PIM Localized Content.
+CONTENT_FIELDS = {
+	"title": "title",
+	"short_description": "short_description",
+	"long_description": "long_description",
+	"seo_title": "seo_title",
+	"meta_description": "meta_description",
+	"title_fr": "title",
+	"short_description_fr": "short_description",
+	"long_description_fr": "long_description",
+}
+
+
+def field_label(target):
+	return _(FIELD_LABELS.get(target, target))
+
+
+def locale_for(target):
+	if target.endswith("_fr"):
+		return prompts.FRENCH
+	if target in CONTENT_FIELDS:
+		return primary_locale()
+	return ""
+
+
+# ---------------------------------------------------------------- starting a run
+
+
+@frappe.whitelist()
+def start_write_up(product):
+	"""Write a proposal for one product, from its page."""
+	return start_run([product])
+
+
+@frappe.whitelist()
+def start_write_ups(products):
+	"""Write proposals for the products ticked in the product list."""
+	names = frappe.parse_json(products) if isinstance(products, str) else products
+	return start_run(list(names or []))
+
+
+def start_run(products):
+	require_may_start_runs()
+	settings = load_settings()
+	if not settings.enabled:
+		frappe.throw(
+			_(
+				"Write-ups by AI are switched off. A PIM Manager switches them on in PIM AI Settings, once the key and the limits are filled in."
+			),
+			frappe.ValidationError,
+		)
+	names = []
+	for name in products:
+		if name and name not in names:
+			names.append(cstr(name))
+	if not names:
+		frappe.throw(_("Tick the products to write proposals for."), frappe.ValidationError)
+	if len(names) > MOST_PRODUCTS:
+		frappe.throw(
+			_("At most {0} products can be written in one run; {1} were ticked.").format(
+				MOST_PRODUCTS, len(names)
+			),
+			frappe.ValidationError,
+		)
+	rows, left_out = [], []
+	for name in names:
+		if not frappe.db.exists("PIM Product Model", name) or not frappe.has_permission(
+			"PIM Product Model", "read", doc=name
+		):
+			left_out.append(
+				{
+					"product": name,
+					"reason": _(
+						"This product is not there, or your login may not open it. Untick it, or ask a PIM Manager."
+					),
+				}
+			)
+			continue
+		if not evidence_service.chosen_evidence(name):
+			left_out.append(
+				{
+					"product": name,
+					"reason": _(
+						"No evidence is ticked for write-ups. Add it under Write-up > Evidence on the product."
+					),
+				}
+			)
+			continue
+		rows.append({"product_model": name, "status": "Waiting"})
+	if not rows:
+		if len(names) == 1:
+			frappe.throw(left_out[0]["reason"], frappe.ValidationError)
+		frappe.throw(
+			_(
+				"None of the ticked products has evidence ticked for write-ups. Add evidence under Write-up > Evidence on each product first."
+			),
+			frappe.ValidationError,
+		)
+	for item in left_out:
+		if frappe.db.exists("PIM Product Model", item["product"]):
+			rows.append({"product_model": item["product"], "status": "Left out", "message": item["reason"]})
+	write_up = prompts.prompt(prompts.WRITE_UP)
+	run = frappe.get_doc(
+		{
+			"doctype": RUN,
+			"status": "Waiting",
+			"started_by": frappe.session.user,
+			"started_on": now_datetime(),
+			"prompt_name": write_up.name,
+			"prompt_version": write_up.version,
+			"provider": settings.provider,
+			"model": settings.model,
+			"product_count": len(rows),
+			"products": rows,
+		}
+	)
+	run.flags[WRITER_FLAG] = True
+	run.insert(ignore_permissions=True)
+	_commit()
+	frappe.enqueue(
+		RUN_JOB,
+		queue="long",
+		timeout=JOB_SECONDS,
+		# A test has no worker: it does the work on the spot.
+		now=bool(frappe.flags.in_test),
+		enqueue_after_commit=not frappe.flags.in_test,
+		run=run.name,
+	)
+	waiting = sum(1 for row in rows if row["status"] == "Waiting")
+	return {"run": run.name, "products": waiting, "left_out": left_out}
+
+
+# ---------------------------------------------------------------- the background job
+
+
+def run_write_ups(run):
+	"""Do one run, product by product, within the limits. Called by the background worker."""
+	doc = frappe.get_doc(RUN, run)
+	if doc.status not in ("Waiting", "Running"):
+		return
+	settings = load_settings()
+	doc.status = "Running"
+	_save(doc)
+	stop_reason = None
+	for row in doc.products:
+		if row.status != "Waiting":
+			continue
+		if stop_reason:
+			row.status = "Not started"
+			row.message = stop_reason
+			continue
+		try:
+			_write_one(doc, row, settings)
+		except LimitReached as reached:
+			stop_reason = reached.reason
+			doc.status = "Stopped at the limit"
+			row.status = "Not started"
+			row.message = reached.reason
+			_release(doc)
+		except (SwitchedOff, caller.NoPermit):
+			stop_reason = _(
+				"Write-ups were switched off during the run, so it stopped here. Once a PIM Manager switches them on again, start the rest again."
+			)
+			doc.status = "Failed"
+			row.status = "Not started"
+			row.message = stop_reason
+			_release(doc)
+		except Exception:
+			row.status = "Failed"
+			row.message = _(
+				"Something went wrong while this proposal was made. Start again; if it happens again, a System Manager reads the Error Log."
+			)
+			frappe.log_error(title="PIM write-up failed", reference_doctype=RUN, reference_name=doc.name)
+			_release(doc)
+		_save(doc)
+	if doc.status == "Running":
+		doc.status = "Finished"
+	doc.finished_on = now_datetime()
+	doc.message = _summary(doc, stop_reason)
+	_save(doc)
+	frappe.publish_realtime(
+		"pim_write_up_finished",
+		{
+			"run": doc.name,
+			"status": doc.status,
+			"message": doc.message,
+			"products": [r.product_model for r in doc.products],
+		},
+		user=doc.started_by,
+		after_commit=True,
+	)
+
+
+def _write_one(doc, row, settings):
+	request = prompts.build_request(row.product_model, settings)
+	row.evidence = ",".join(request.sent)
+	notes = [_("{0} was left out: {1}").format(name, _(why)) for name, why in request.left_out]
+	if request.amounts_removed:
+		notes.append(
+			_("1 money amount was taken out of the evidence before it was sent.")
+			if request.amounts_removed == 1
+			else _("{0} money amounts were taken out of the evidence before they were sent.").format(
+				request.amounts_removed
+			)
+		)
+	if not request.sent:
+		row.status = "Left out"
+		row.message = " ".join(notes) or _(
+			"None of the ticked evidence could be sent. Tick a picture, a PDF or a text, and start again."
+		)
+		return
+	if request.estimated_input_tokens > MAX_INPUT_TOKENS:
+		row.status = "Left out"
+		row.message = _(
+			"The ticked evidence is too much for one proposal (about {0} tokens; at most {1}). Untick some of it under Write-up > Evidence and start again."
+		).format(request.estimated_input_tokens, MAX_INPUT_TOKENS)
+		return
+	permit = hold_for_call(doc.name, request.estimated_input_tokens, settings)
+	doc.reserved = permit.amount
+	_commit()  # what is held is counted by any run that starts meanwhile
+	answer = caller.send(permit, request)
+	cost = cost_of(settings, answer.tokens_in, answer.tokens_out)
+	row.tokens_in = answer.tokens_in
+	row.tokens_out = answer.tokens_out
+	row.cost = cost
+	row.request_id = cstr(answer.request_id)[:140]
+	doc.tokens_in = cint(doc.tokens_in) + answer.tokens_in
+	doc.tokens_out = cint(doc.tokens_out) + answer.tokens_out
+	doc.cost = flt(doc.cost) + cost
+	doc.reserved = 0
+	release_hold(doc.name)
+	_save(doc)  # the cost is on the log before anything else can go wrong
+	if answer.status == caller.REFUSED:
+		row.status = "Refused by the provider"
+		row.message = answer.message
+		return
+	if answer.status != caller.OK:
+		row.status = "Failed"
+		row.message = answer.message
+		return
+	# A proposal is kept whole or not at all; the cost above stays on the log either way.
+	frappe.db.savepoint("pim_write_up_proposal")
+	try:
+		proposal, dropped = make_proposal(row.product_model, doc, answer.data, request.offer)
+	except Exception:
+		frappe.db.rollback(save_point="pim_write_up_proposal")
+		raise
+	row.status = "Proposal made"
+	row.proposal = proposal.name
+	if dropped:
+		notes.append(
+			_("1 value for a specification this family does not have was left out.")
+			if dropped == 1
+			else _("{0} values for specifications this family does not have were left out.").format(dropped)
+		)
+	row.message = " ".join(notes)
+
+
+def _release(doc):
+	doc.reserved = 0
+	if frappe.db.exists(RUN, doc.name):
+		release_hold(doc.name)
+
+
+def _summary(doc, stop_reason):
+	made = sum(1 for row in doc.products if row.status == "Proposal made")
+	other = sum(1 for row in doc.products if row.status in ("Failed", "Refused by the provider"))
+	not_started = sum(1 for row in doc.products if row.status == "Not started")
+	lines = [
+		_("1 proposal was made.") if made == 1 else _("{0} proposals were made.").format(made),
+	]
+	if other:
+		lines.append(
+			_("1 product got no proposal; its line says why.")
+			if other == 1
+			else _("{0} products got no proposal; their lines say why.").format(other)
+		)
+	if not_started:
+		lines.append(
+			_("1 product was not started.")
+			if not_started == 1
+			else _("{0} products were not started.").format(not_started)
+		)
+	if stop_reason:
+		lines.append(stop_reason)
+	return " ".join(lines)
+
+
+def _save(doc):
+	doc.flags[WRITER_FLAG] = True
+	doc.save(ignore_permissions=True)
+	_commit()
+
+
+def _commit():
+	if not frappe.flags.in_test:
+		frappe.db.commit()
+
+
+# ---------------------------------------------------------------- reading the answer
+
+
+def make_proposal(product, run, data, offer):
+	"""Keep the checked answer as a proposal. Writes nothing to the product."""
+	values, questions, dropped = [], [], 0
+	seen = set()
+	for item in _items(data.get("texts")):
+		target = cstr(item.get("field")).strip()
+		if target not in offer.text_fields or target in seen:
+			continue
+		value = cstr(item.get("value")).strip()
+		if not value:
+			continue
+		names = _evidence_names(item.get("evidence"), offer)
+		if not names:
+			questions.append(_no_evidence_question(target, field_label(target)))
+			continue
+		if not target.endswith("_fr") and looks_french(value):
+			# Refused: an English value written in French is not offered.
+			questions.append(
+				{
+					"target": target,
+					"label": field_label(target),
+					"question": _(
+						"What should {0} say in English? The provider wrote it in French, so it is not offered."
+					).format(field_label(target)),
+				}
+			)
+			continue
+		seen.add(target)
+		values.append(
+			{
+				"target": target,
+				"label": field_label(target),
+				"locale": locale_for(target),
+				"proposed_value": value,
+				"evidence": ",".join(names),
+				"risk": risk.combined(item.get("risk"), risk.text_risk(value)),
+				"decision": "Waiting",
+			}
+		)
+	for item in _items(data.get("specifications")):
+		code = cstr(item.get("attribute")).strip()
+		attribute = offer.attributes.get(code)
+		if not attribute:
+			dropped += 1
+			continue
+		if code in seen:
+			continue
+		value = cstr(item.get("value")).strip()
+		unit = cstr(item.get("unit")).strip()
+		if not value:
+			continue
+		names = _evidence_names(item.get("evidence"), offer)
+		if not names:
+			questions.append(_no_evidence_question(code, attribute["name"]))
+			continue
+		checked = typed_value(attribute, value, unit)
+		if checked.get("error"):
+			questions.append(
+				{
+					"target": code,
+					"label": attribute["name"],
+					"question": _('The value read for {0}, "{1}", does not fit: {2} What is it?').format(
+						attribute["name"], _shown(value, unit), checked["error"]
+					),
+				}
+			)
+			continue
+		seen.add(code)
+		unit = checked.get("unit") or ""
+		values.append(
+			{
+				"target": SPEC,
+				"label": attribute["name"],
+				"attribute": attribute["attribute"],
+				"proposed_value": checked["value"],
+				"proposed_unit": unit or None,
+				"evidence": ",".join(names),
+				"risk": risk.combined(
+					item.get("risk"),
+					risk.specification_risk(
+						attribute["name"], code, unit, unit and frappe.db.get_value("UOM", unit, "symbol")
+					)
+					or risk.text_risk(value),
+				),
+				"decision": "Waiting",
+			}
+		)
+	google = data.get("google_category") if isinstance(data.get("google_category"), dict) else {}
+	category_id = cstr(google.get("id")).strip()
+	if category_id and offer.google:
+		names = _evidence_names(google.get("evidence"), offer)
+		if category_id not in offer.google:
+			questions.append(
+				{
+					"target": GOOGLE,
+					"label": field_label(GOOGLE),
+					"question": _(
+						"Which Google category is right? The one proposed is not among those the PIM offered."
+					),
+				}
+			)
+		elif not names:
+			questions.append(_no_evidence_question(GOOGLE, field_label(GOOGLE)))
+		else:
+			values.append(
+				{
+					"target": GOOGLE,
+					"label": field_label(GOOGLE),
+					"proposed_value": category_id,
+					"evidence": ",".join(names),
+					"risk": "",
+					"decision": "Waiting",
+				}
+			)
+	for item in _items(data.get("questions"))[:MOST_QUESTIONS]:
+		text = cstr(item.get("question")).strip()
+		if not text:
+			continue
+		target = cstr(item.get("field")).strip()[:140]
+		label = (
+			FIELD_LABELS.get(target)
+			or (offer.attributes.get(target) or {}).get("name")
+			or target
+			or _("The product")
+		)
+		if looks_french(text):
+			# Flagged, not dropped: the question may still name a real gap in the evidence.
+			text = "{0} ({1})".format(
+				text, _("Written in French by the provider; questions are asked for in English.")
+			)
+		questions.append({"target": target, "label": _(label)[:140], "question": text[:1000]})
+	proposal = frappe.get_doc(
+		{
+			"doctype": PROPOSAL,
+			"product_model": product,
+			"status": "Waiting for decisions" if values else "All decided",
+			"started_by": run.started_by,
+			"run": run.name,
+			"prompt_name": run.prompt_name,
+			"prompt_version": run.prompt_version,
+			"provider": run.provider,
+			"model": run.model,
+			"values": values,
+			"questions": questions,
+		}
+	)
+	proposal.flags[WRITER_FLAG] = True
+	proposal.insert(ignore_permissions=True)
+	return proposal, dropped
+
+
+_FRENCH_WORDS = frozenset(
+	"le la les des du de est une un et pour avec cette cet ces quelle quel quels quelles sont dans sur pas que qui "
+	"au aux ou il elle ne se son sa ses leur être peut produit appareil tension puissance couleur taille "
+	"combien poids longueur largeur vendu fabriqué fabricant marque modèle utilisé".split()
+)
+_ENGLISH_WORDS = frozenset(
+	"the is are what which of and for with this that does do it in on to a an be how many much its was "
+	"by from has have made used product".split()
+)
+_ACCENTS = "àâçéèêëîïôûùüÿœ"
+
+
+def looks_french(text):
+	"""True when a text reads as French rather than English (common words, accents, a space before ? or :)."""
+	text = cstr(text).lower()
+	words = re.findall(rf"[a-z{_ACCENTS}]+", text)
+	french = sum(1 for word in words if word in _FRENCH_WORDS)
+	english = sum(1 for word in words if word in _ENGLISH_WORDS)
+	french += min(3, sum(1 for letter in text if letter in _ACCENTS))
+	if re.search(r"\w \?|\w :", text):
+		french += 1
+	return french >= 3 and french > english * 2
+
+
+def _items(value):
+	return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _evidence_names(labels, offer):
+	names = []
+	for label in labels if isinstance(labels, list) else []:
+		name = offer.labels.get(cstr(label).strip().strip("[]").upper())
+		if name and name not in names:
+			names.append(name)
+	return names
+
+
+def _no_evidence_question(target, label):
+	return {
+		"target": target,
+		"label": label,
+		"question": _(
+			"What should {0} be? A value was written for it without naming its evidence, so it is not offered."
+		).format(label),
+	}
+
+
+def _shown(value, unit):
+	return f"{value} {unit}".strip()
+
+
+# ---------------------------------------------------------------- values of specifications
+
+_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?$")
+
+
+def typed_value(attribute, value, unit=""):
+	"""Check one specification value against what the specification takes.
+
+	Returns {"value", "unit"} as the proposal keeps them, or {"error"}: a sentence for staff.
+	"""
+	data_type = attribute["data_type"]
+	value = cstr(value).strip()
+	unit = cstr(unit).strip()
+	if data_type in ("Integer", "Decimal", "Measurement"):
+		number = value.replace(",", "") if re.match(r"^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$", value) else value
+		number = number.replace(",", ".")
+		if not _NUMBER.match(number):
+			return {"error": _("it is not a number.")}
+		if data_type == "Integer":
+			if flt(number) != int(flt(number)):
+				return {"error": _("it is not a whole number.")}
+			return {"value": str(int(flt(number)))}
+		if data_type == "Decimal":
+			return {"value": number}
+		uom = _unit_named(unit)
+		if not uom:
+			return {"error": _("its unit is missing or not one the PIM knows.")}
+		allowed = attribute.get("units") or []
+		if allowed and uom not in allowed:
+			return {
+				"error": _("it is given in {0}, and this specification takes {1}.").format(
+					uom, ", ".join(allowed)
+				)
+			}
+		return {"value": number, "unit": uom}
+	if data_type == "Boolean":
+		word = value.lower()
+		if word in ("yes", "true", "1", "oui"):
+			return {"value": "Yes"}
+		if word in ("no", "false", "0", "non"):
+			return {"value": "No"}
+		return {"error": _("it is not yes or no.")}
+	if data_type == "Date":
+		try:
+			return {"value": str(getdate(value))}
+		except Exception:
+			return {"error": _("it is not a date.")}
+	if data_type == "Select":
+		options = attribute.get("options") or {}
+		for code, option in options.items():
+			if value.lower() in (code.lower(), cstr(option["label"]).lower()):
+				return {"value": code}
+		return {"error": _("it is not one of the choices.")}
+	if data_type == "URL":
+		if not value.lower().startswith(("http://", "https://")):
+			return {"error": _("it is not a web address in full.")}
+		return {"value": value}
+	if data_type == "Text" and len(value) > 140:
+		return {"error": _("it is longer than 140 characters.")}
+	return {"value": value}
+
+
+def _unit_named(unit):
+	if not unit:
+		return None
+	if frappe.db.exists("UOM", unit):
+		return frappe.db.get_value("UOM", unit, "name")
+	return frappe.db.get_value("UOM", {"symbol": unit}, "name")
