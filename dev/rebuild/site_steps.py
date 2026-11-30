@@ -14,6 +14,7 @@ Steps. Each prints one fact a line; a line starting with "FAILED" means stop.
 	                     sync), pause and disable the scheduler, mute email, and mark mail waiting to go as
 	                     not to be sent. What was on is written to [file], so it can be switched on again on
 	                     purpose later.
+	forget-app <app>     take an app the image does not carry off the site's list, before any migrate
 	strip-chat           remove the staff chat's messages and what hangs on them, and their File records.
 	                     Channels and members stay.
 	quiet [since]        reading only: QUIET, or NOT QUIET with each reason. [since] is a time (UTC,
@@ -352,6 +353,39 @@ def quiet(since=None):
 		say("QUIET")
 
 
+# ---------------------------------------------------------------- apps the image does not carry
+
+
+def forget_app(app):
+	"""Take an app off the site's list of installed apps, before any migrate.
+
+	Frappe's own `remove-from-installed-apps` also refreshes Installed Applications, which needs the
+	newer schema and fails on a database that is not migrated yet (met with production's backup of
+	6 November 2026 on Frappe 16.60: the change was rolled back). Here only the three lists change:
+	the global default, the Installed Application rows and the site config's copy. The app's tables
+	and records stay; a migrate then drops only its record types from the list, not their data.
+	"""
+	import orjson
+	from frappe.installer import update_site_config
+
+	apps = orjson.loads(frappe.db.get_global("installed_apps") or "[]")
+	if app in apps:
+		apps.remove(app)
+		# Plain SQL: frappe.db.set_global saves a document, whose hooks (Frappe 16.60's Flow Trigger)
+		# need record types the older database does not have yet.
+		frappe.db.sql(
+			"update `tabDefaultValue` set defvalue = %s where defkey = 'installed_apps' and parent = '__global'",
+			(orjson.dumps(apps).decode(),),
+		)
+	if has_table("Installed Application"):
+		frappe.db.delete("Installed Application", {"app_name": app})
+	frappe.db.commit()
+	if "installed_apps" in frappe.get_site_config():
+		update_site_config("installed_apps", apps)
+	frappe.clear_cache()
+	say("taken off the list of installed apps:", app, "; the list now:", ", ".join(apps))
+
+
 # ---------------------------------------------------------------- the PIM layer
 
 
@@ -419,7 +453,7 @@ def layer_export(folder):
 	# ERPNext Items the PIM's items link to, with their child rows. On import only those the target
 	# lacks are made (the Items the PIM made itself); production's own Items are kept as production has them.
 	items = (
-		sorted(set(frappe.get_all("PIM SKU", filters={"item": ["is", "set"]}, pluck="item")))
+		sorted(set(frappe.get_all("PIM SKU", filters={"erp_item": ["is", "set"]}, pluck="erp_item")))
 		if has_table("PIM SKU")
 		else []
 	)
@@ -503,22 +537,33 @@ def _columns(dt):
 	return {c for c in frappe.db.get_table_columns(dt)}
 
 
-def _replace(table, rows, columns_of):
+def _literal(value):
+	"""A value read back from the export, written as SQL: numbers as numbers, text escaped."""
+	if value is None:
+		return "NULL"
+	if isinstance(value, bool):
+		return "1" if value else "0"
+	if isinstance(value, int | float):
+		return repr(value)
+	return frappe.db.escape(str(value))
+
+
+def _replace(table, rows, columns_of, strict=True):
+	"""Write rows into a table. The PIM's own tables must match exactly (strict). Frappe's and ERPNext's
+	shared tables (Item, File, Comment and the like) may have columns another app added on one site and not
+	on the other; there only the columns both have are written, and the others are named."""
 	if not rows:
 		return 0
 	cols = [c for c in rows[0] if c in columns_of]
 	missing = [c for c in rows[0] if c not in columns_of]
-	if missing:
+	if missing and strict:
 		raise SystemExit(f"FAILED: {table} lacks columns {missing}; are both apps at the export's versions?")
+	if missing:
+		say("  note:", table, "on this site has no column", ", ".join(missing), "- left out")
 	sql = f"replace into `{table}` ({', '.join('`' + c + '`' for c in cols)}) values "
 	for i in range(0, len(rows), 300):
 		chunk = rows[i : i + 300]
-		values = ", ".join(
-			"("
-			+ ", ".join(frappe.db.escape(r.get(c)) if r.get(c) is not None else "NULL" for c in cols)
-			+ ")"
-			for r in chunk
-		)
+		values = ", ".join("(" + ", ".join(_literal(r.get(c)) for c in cols) + ")" for r in chunk)
 		frappe.db.sql(sql + values)
 	return len(rows)
 
@@ -552,13 +597,15 @@ def layer_import(folder, force=False):
 		frappe.get_all("Item", filters={"name": ["in", [r["name"] for r in item_rows] or [""]]}, pluck="name")
 	)
 	new_items = [r for r in item_rows if r["name"] not in present]
-	_replace("tabItem", new_items, _columns("Item"))
+	_replace("tabItem", new_items, _columns("Item"), strict=False)
 	new_names = {r["name"] for r in new_items}
 	for child in manifest.get("item_children", {}):
 		rows = [r for r in _load(os.path.join(folder, "items", f"{child}.jsonl")) if r["parent"] in new_names]
-		_replace(f"tab{child}", rows, _columns(child))
+		_replace(f"tab{child}", rows, _columns(child), strict=False)
 	for dt in manifest["hangs_on"]:
-		_replace(f"tab{dt}", _load(os.path.join(folder, "hangs_on", f"{dt}.jsonl")), _columns(dt))
+		_replace(
+			f"tab{dt}", _load(os.path.join(folder, "hangs_on", f"{dt}.jsonl")), _columns(dt), strict=False
+		)
 	# Roles: only for logins that exist here; nothing else about a login changes.
 	missing_logins, given = set(), 0
 	for r in _load(os.path.join(folder, "roles.jsonl")):
@@ -569,7 +616,9 @@ def layer_import(folder, force=False):
 			frappe.get_doc("User", r["parent"]).add_roles(r["role"])
 			given += 1
 	for r in _load(os.path.join(folder, "series.jsonl")):
-		current = frappe.db.get_value("Series", r["name"], "current")
+		# tabSeries has no creation column, so frappe.db.get_value (which sorts by it) cannot read it.
+		row = frappe.db.sql("select `current` from `tabSeries` where name = %s", (r["name"],))
+		current = row[0][0] if row else None
 		if current is None:
 			frappe.db.sql(
 				"insert into `tabSeries` (name, current) values (%s, %s)", (r["name"], r["current"])
@@ -609,7 +658,7 @@ def layer_import(folder, force=False):
 	broken = []
 	if has_table("PIM SKU"):
 		for sku, item in frappe.get_all(
-			"PIM SKU", filters={"item": ["is", "set"]}, fields=["name", "item"], as_list=True
+			"PIM SKU", filters={"erp_item": ["is", "set"]}, fields=["name", "erp_item"], as_list=True
 		):
 			if not frappe.db.exists("Item", item):
 				broken.append(f"{sku} -> {item}")
@@ -695,18 +744,48 @@ def setup():
 
 
 def roles(path):
+	"""Give PIM roles from a JSON file: {"email": {"first_name": "...", "roles": ["PIM Editor"]}}.
+
+	A login that is not on the site is made, with no password and no welcome email; its owner gets a
+	set-password link from Frank. A plain list of roles in place of the object only gives roles to
+	logins that exist. Nothing else about an existing login changes.
+	"""
+	frappe.set_user("Administrator")
 	with open(path, encoding="utf-8") as f:
 		wanted = json.load(f)
-	for email, role_list in wanted.items():
-		if not frappe.db.exists("User", email):
-			say("not on this site:", email)
-			continue
+	for email, spec in wanted.items():
+		role_list = spec["roles"] if isinstance(spec, dict) else spec
 		bad = [r for r in role_list if r not in PIM_ROLES]
 		if bad:
 			raise SystemExit(f"FAILED: not PIM roles: {bad}")
+		if not frappe.db.exists("User", email):
+			if not isinstance(spec, dict) or not spec.get("first_name"):
+				say(
+					"not on this site, and no first name to make the login with:",
+					email.split("@")[0] + "@...",
+				)
+				continue
+			user = frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": email,
+					"first_name": spec["first_name"],
+					"send_welcome_email": 0,
+					"user_type": "System User",
+					"enabled": 1,
+				}
+			)
+			user.flags.no_welcome_mail = True
+			user.insert(ignore_permissions=True)
+			say("login made (no password, no email):", spec["first_name"])
 		user = frappe.get_doc("User", email)
 		user.add_roles(*role_list)
-		say("roles given to", email, ":", ", ".join(role_list))
+		say(
+			"roles given to",
+			spec.get("first_name") if isinstance(spec, dict) else email.split("@")[0],
+			":",
+			", ".join(role_list),
+		)
 	frappe.db.commit()
 
 
@@ -723,6 +802,8 @@ def main():
 			compare(*args)
 		elif step == "mute":
 			mute(*args)
+		elif step == "forget-app":
+			forget_app(args[0])
 		elif step == "strip-chat":
 			strip_chat()
 		elif step == "quiet":
