@@ -285,8 +285,18 @@ class TestItemsOfImportedProducts(ImportedCase):
 
 class TestStoreTextAsEvidence(ImportedCase):
 	def test_without_evidence_on_this_site_nothing_is_kept_and_nothing_fails(self):
-		with patch.dict(sys.modules, {"cetech_pim.services.evidence": None}):
-			self.assertFalse(add_store_text_as_evidence(self.model.name, "A red gas hose.", "staging"))
+		import cetech_pim.services as services
+
+		# A PIM without the write-ups has neither the module nor the package's name for it. Where the
+		# write-ups are installed, the package already holds the module, so both are hidden here.
+		saved = services.__dict__.pop("evidence", None)
+		try:
+			with patch.dict(sys.modules, {"cetech_pim.services.evidence": None}):
+				self.assertFalse(add_store_text_as_evidence(self.model.name, "A red gas hose.", "staging"))
+		finally:
+			if saved is not None:
+				services.evidence = saved
+		self.assertFalse(frappe.db.exists("PIM Product Evidence", {"product_model": self.model.name}))
 
 	def test_with_evidence_the_text_is_kept_as_the_stores_text(self):
 		kept = []
