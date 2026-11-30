@@ -10,7 +10,7 @@ frappe.listview_settings["PIM Listing"] = {
 	add_fields: ["editorial_state", "approval_current", "product_approval_current", "listing_readiness"],
 	get_indicator(doc) {
 		if (doc.editorial_state === "Approved" && !cint(doc.approval_current)) {
-			return [__("Approval Stale"), "orange", "editorial_state,=,Approved|approval_current,=,0"];
+			return [__("Approved, then changed"), "orange", "editorial_state,=,Approved|approval_current,=,0"];
 		}
 		if (cint(doc.approval_current) && !cint(doc.product_approval_current)) {
 			return [

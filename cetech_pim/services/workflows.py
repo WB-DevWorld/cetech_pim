@@ -110,7 +110,7 @@ def _ensure_workflow(name, document_type, transitions):
 	doc.document_type = document_type
 	doc.is_active = 1
 	# "Don't Override Status": the list Status column and the form header use the app's own
-	# indicators (Approval Stale, Product approval stale, Listing approved). With 0, Frappe
+	# indicators (Approved, then changed; Product approval stale; Listing approved). With 0, Frappe
 	# shows the workflow state there and never calls those indicators. The Editorial State
 	# column still shows the workflow state.
 	doc.override_status = 1

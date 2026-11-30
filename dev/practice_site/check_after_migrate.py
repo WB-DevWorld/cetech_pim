@@ -51,7 +51,19 @@ def counts():
 	out["approved products"] = frappe.db.count("PIM Product Model", {"editorial_state": "Approved"})
 	out["approved listings"] = frappe.db.count("PIM Listing", {"editorial_state": "Approved"})
 	out["highest PIM code number"] = one("select `current` from tabSeries where name = 'CETECH-PIM-SKU-CODE'")
+	# The other apps' versions too, so that comparing the two lines also shows a change to one of them.
+	out["other apps"] = other_apps()
 	return out
+
+
+def other_apps():
+	"""The apps other than the two CETECH ones, with the version the site records for each."""
+	return dict(
+		frappe.db.sql(
+			"select app_name, app_version from `tabInstalled Application`"
+			" where app_name not in ('cetech_pim', 'cetech_commerce_bridge') order by app_name"
+		)
+	)
 
 
 if COUNTS_ONLY:
@@ -106,11 +118,7 @@ check(
 	and all(int(p.select) == 1 and not int(p.read) and not int(p.report) and not int(p.print) for p in perms),
 	len(perms),
 )
-others = dict(
-	frappe.db.sql(
-		"select app_name, app_version from `tabInstalled Application` where app_name not in ('cetech_pim', 'cetech_commerce_bridge')"
-	)
-)
+others = other_apps()
 # The store app is the second CETECH app. It is checked by itself, here and not among the others.
 STORE_TYPES = (
 	"PIM WooCommerce Publication Profile",
@@ -229,15 +237,20 @@ if frappe.db.has_column("PIM Sales Surface", "store_name"):
 		"""
 	)
 	check("every sales surface shows its store's name", not no_store_name, no_store_name or "")
-expected = {
-	"frappe": "16.60.2", "erpnext": "16.60.0", "hrms": "16.60.0", "payments": "0.0.1", "lms": "16.2.0",
-	"telephony": "0.0.1", "helpdesk": "16.1.0", "crm": "16.0.4", "insights": "3.50.1", "lending": "16.8.1",
-	"raven": "3.2.0",
-}  # fmt: skip
+# Which other apps a site has differs (the pilot site had eleven, production nine): each one the
+# site records must be at the version the image carries. That they are the versions they were
+# before the migrate is in the `counts` lines, which name them.
+image_versions = {}
+for app in others:
+	try:
+		image_versions[app] = frappe.get_attr(f"{app}.__version__")
+	except Exception:
+		image_versions[app] = None
+behind = {app: (others[app], image_versions[app]) for app in others if others[app] != image_versions[app]}
 check(
-	"the other eleven apps are at the versions they were",
-	others == expected,
-	"" if others == expected else others,
+	f"the other {len(others)} apps are at the versions the image carries",
+	bool(others) and not behind,
+	behind or ", ".join(f"{app} {version}" for app, version in sorted(others.items())),
 )
 check("no SKU is without a PIM code", frappe.db.count("PIM SKU", {"sku_code": ["in", ["", None]]}) == 0)
 check(

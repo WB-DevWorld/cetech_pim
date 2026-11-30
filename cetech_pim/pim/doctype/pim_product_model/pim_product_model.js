@@ -76,8 +76,9 @@
 			call: function (options) {
 				return frappe.call(options);
 			},
-			alert: function (message) {
-				frappe.show_alert({ message: message, indicator: "green" });
+			// Green for something done; "blue" for a plain notice where nothing was changed.
+			alert: function (message, indicator) {
+				frappe.show_alert({ message: message, indicator: indicator || "green" });
 			},
 			message: function (message) {
 				frappe.msgprint(message);
@@ -480,6 +481,10 @@
 						if (outcome.failed) {
 							var result = dialog.fields_dict && dialog.fields_dict.result;
 							if (result && result.$wrapper) result.$wrapper.html(resultHtml(outcome, "offers"));
+						} else if (!outcome.created && outcome.skipped) {
+							// Nothing was done, so no green tick of success.
+							dialog.hide();
+							services.alert(translate("No offer added: every item already has one for one unit."), "blue");
 						} else {
 							dialog.hide();
 							var text = outcome.created + " " + translate(outcome.created === 1 ? "offer added" : "offers added");

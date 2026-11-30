@@ -315,6 +315,7 @@ class TestSealedCopiesForSeveralListings(PIMTestCase):
 			"This listing is not approved, or it was changed after it was approved", refused["message"]
 		)
 		self.assertIn("Send it for review and have it approved first", refused["message"])
+		self.assertNotIn("waiting for review or approval", refused["message"])
 		self.assertEqual(refused["title"], frappe.db.get_value("PIM Listing", draft.name, "listing_title"))
 		self.assertFalse(frappe.db.exists("PIM Publication Snapshot", {"listing": draft.name}))
 		self.assertEqual(self._events(draft.name), ["Validation Failed"])
@@ -326,6 +327,34 @@ class TestSealedCopiesForSeveralListings(PIMTestCase):
 		)
 		self.assertTrue(all(row["reused"] for row in again["rows"]))
 		self.assertEqual(frappe.db.count("PIM Publication Snapshot", {"listing": first["listing"].name}), 1)
+
+	def test_a_listing_that_waits_for_review_or_approval_is_not_told_to_be_sent_for_review(self):
+		from cetech_pim.publication.snapshots import prepare_listing_snapshots
+
+		helper = self._helper()
+		built = helper._approved("pfseal_e")
+		editor, reviewer, manager = built["people"]
+		listing = helper._act(built["listing"], "Reopen", manager.name)
+		for action, person, state in (
+			("Submit for Review", editor, "Ready for Review"),
+			("Mark Reviewed", reviewer, "Reviewed"),
+		):
+			listing = helper._act(listing, action, person.name)
+			self.assertEqual(listing.editorial_state, state)
+			frappe.set_user(manager.name)
+			try:
+				result = prepare_listing_snapshots([listing.name])
+			finally:
+				frappe.set_user("Administrator")
+			with self.subTest(state=state):
+				self.assertEqual(result["counts"]["left_out"], 1)
+				message = result["rows"][0]["message"]
+				self.assertIn(
+					"This listing is waiting for review or approval. Have it reviewed and approved first.",
+					message,
+				)
+				self.assertNotIn("Send it for review", message)
+				self.assertFalse(frappe.db.exists("PIM Publication Snapshot", {"listing": listing.name}))
 
 	def test_only_a_manager_prepares_and_the_step_needs_listings_and_not_too_many(self):
 		from cetech_pim.publication.snapshots import LISTINGS_AT_ONCE, prepare_listing_snapshots

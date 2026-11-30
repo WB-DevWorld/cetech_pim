@@ -63,6 +63,11 @@
 		"Product approval stale: the product changed after it was approved. Local catalogue snapshot preparation is blocked until the product is approved again.";
 	var REVIEW_FAILED =
 		"Review guidance could not be loaded. Values already on the form stay here.";
+	// An approved record changed afterwards: its approval no longer covers what it holds.
+	var PRODUCT_CHANGED_AFTER_APPROVAL =
+		"This product was approved, then changed. A PIM Manager reopens it with Actions → Reopen, so that it is reviewed and approved again.";
+	var LISTING_CHANGED_AFTER_APPROVAL =
+		"This listing was approved, then changed. A PIM Manager reopens it with Actions → Reopen, so that it is reviewed and approved again.";
 
 	function translate(text) {
 		return typeof root.__ === "function" ? root.__(text) : text;
@@ -367,6 +372,11 @@
 			if (actions && actions.length) {
 				next += " " + translate("You can still use:") + " " + translate("Actions") + " → " + actions.map(translate).join(" / ") + ".";
 			}
+		} else if (review.state === "Approved" && review.approval_current === false) {
+			// Approved, then changed: "nothing more is needed" would not be true. Said the same way
+			// to everyone, since it names who reopens it.
+			next = translate((frm && frm.doc && frm.doc.doctype) === "PIM Listing" ?
+				LISTING_CHANGED_AFTER_APPROVAL : PRODUCT_CHANGED_AFTER_APPROVAL);
 		} else if (actions && actions.length === 1 && actions[0] === "Reopen") {
 			// Reopen is not a next step. It is only for changing something that is already approved.
 			next = translate("This record is approved. Nothing more is needed here.") + " " +
@@ -383,9 +393,6 @@
 			next = "Use the Actions menu for the review steps available to this account.";
 		}
 		var html = renderLines([next]) + changeRequestNote(review) + listingsNote(review) + healthNote(frm) + workflowLock(frm);
-		if (!isDirty(frm) && !isNew(frm) && review.approval_current === false && review.state === "Approved") {
-			html += renderLines(["The stored approval is no longer current. Review the changes before preparing a catalogue snapshot."]);
-		}
 		if (Array.isArray(review.lines) && review.lines.length) {
 			html += disclosure("review", "Saving and review help", renderLines(review.lines));
 		}
@@ -671,7 +678,8 @@
 	}
 
 	// Frappe offers a workflow action for ticked rows only when all of them are in one stage, and
-	// says nothing when they are not. This says which stages are ticked.
+	// says nothing when they are not. This says which stages are ticked. It does not ask anyone to
+	// untick rows: other actions, such as Prepare catalogue snapshots, work on rows of any stage.
 	function mixedStages(rows) {
 		var stages = [];
 		(rows || []).forEach(function (row) {
@@ -685,7 +693,7 @@
 		var stages = mixedStages(rows);
 		if (!stages.length) return "";
 		return translate("The ticked rows are in different stages:") + " " + stages.map(translate).join(", ") + ". " +
-			translate("Tick rows of one stage only to act on them together.");
+			translate("The review steps (Submit for Review, Mark Reviewed, Approve) work only on rows of one stage.");
 	}
 
 	function watchSelection(listview) {
