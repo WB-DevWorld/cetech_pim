@@ -257,6 +257,14 @@ def _write_one(doc, row, settings):
 	request = prompts.build_request(row.product_model, settings)
 	row.evidence = ",".join(request.sent)
 	notes = [_("{0} was left out: {1}").format(name, _(why)) for name, why in request.left_out]
+	if request.amounts_removed:
+		notes.append(
+			_("1 money amount was taken out of the evidence before it was sent.")
+			if request.amounts_removed == 1
+			else _("{0} money amounts were taken out of the evidence before they were sent.").format(
+				request.amounts_removed
+			)
+		)
 	if not request.sent:
 		row.status = "Left out"
 		row.message = " ".join(notes) or _(
@@ -369,6 +377,18 @@ def make_proposal(product, run, data, offer):
 		if not names:
 			questions.append(_no_evidence_question(target, field_label(target)))
 			continue
+		if not target.endswith("_fr") and looks_french(value):
+			# Refused: an English value written in French is not offered.
+			questions.append(
+				{
+					"target": target,
+					"label": field_label(target),
+					"question": _(
+						"What should {0} say in English? The provider wrote it in French, so it is not offered."
+					).format(field_label(target)),
+				}
+			)
+			continue
 		seen.add(target)
 		values.append(
 			{
@@ -467,6 +487,11 @@ def make_proposal(product, run, data, offer):
 			or target
 			or _("The product")
 		)
+		if looks_french(text):
+			# Flagged, not dropped: the question may still name a real gap in the evidence.
+			text = "{0} ({1})".format(
+				text, _("Written in French by the provider; questions are asked for in English.")
+			)
 		questions.append({"target": target, "label": _(label)[:140], "question": text[:1000]})
 	proposal = frappe.get_doc(
 		{
@@ -486,6 +511,30 @@ def make_proposal(product, run, data, offer):
 	proposal.flags[WRITER_FLAG] = True
 	proposal.insert(ignore_permissions=True)
 	return proposal, dropped
+
+
+_FRENCH_WORDS = frozenset(
+	"le la les des du de est une un et pour avec cette cet ces quelle quel quels quelles sont dans sur pas que qui "
+	"au aux ou il elle ne se son sa ses leur être peut produit appareil tension puissance couleur taille "
+	"combien poids longueur largeur vendu fabriqué fabricant marque modèle utilisé".split()
+)
+_ENGLISH_WORDS = frozenset(
+	"the is are what which of and for with this that does do it in on to a an be how many much its was "
+	"by from has have made used product".split()
+)
+_ACCENTS = "àâçéèêëîïôûùüÿœ"
+
+
+def looks_french(text):
+	"""True when a text reads as French rather than English (common words, accents, a space before ? or :)."""
+	text = cstr(text).lower()
+	words = re.findall(rf"[a-z{_ACCENTS}]+", text)
+	french = sum(1 for word in words if word in _FRENCH_WORDS)
+	english = sum(1 for word in words if word in _ENGLISH_WORDS)
+	french += min(3, sum(1 for letter in text if letter in _ACCENTS))
+	if re.search(r"\w \?|\w :", text):
+		french += 1
+	return french >= 3 and french > english * 2
 
 
 def _items(value):

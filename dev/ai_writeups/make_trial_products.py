@@ -11,8 +11,8 @@
 For each product: the PIM product (name, family, brand, category; the manufacturer model where
 the file names one), one item for each ERPNext Item of the product with its variant values where
 they can be read, and two pieces of evidence: the shop's text as the file holds it (title,
-categories, brand, choices, how it is sold) and the file's notes. No price is read: the file's
-reference prices stay out of the PIM. No picture is fetched. Running it again makes nothing twice.
+categories, brand, choices, how it is sold) and the file's notes, less any sentence that holds a
+money amount. No price is read: the file's reference prices stay out of the PIM. No picture is fetched. Running it again makes nothing twice.
 """
 
 import csv
@@ -59,8 +59,9 @@ def main(site, products_file, items_file, numbers):
 			add_evidence(
 				name, "shop_text", text=_shop_text(product), source=f"{SHOP_SOURCE} ({product['store_url']})"
 			)
-			if product.get("notes"):
-				add_evidence(name, "note", text=product["notes"], source=NOTES_SOURCE)
+			notes = without_amounts(product.get("notes"))
+			if notes:
+				add_evidence(name, "note", text=notes, source=NOTES_SOURCE)
 			frappe.db.commit()
 			made.append((number, name, product["working_name"], len(rows)))
 		for number, name, title, items in made:
@@ -159,6 +160,21 @@ def _value(attribute, written):
 	if data_type == "Text":
 		return {"attribute": attribute, "value_text": written}
 	return None
+
+
+def without_amounts(text):
+	"""The text without any sentence that holds a money amount (the sample's notes mention prices)."""
+	import re
+
+	from cetech_pim.services.ai.prompts import remove_amounts
+
+	if not text:
+		return ""
+	sentences = re.findall(r"(?:[^.!?]|\.(?=\d))+(?:[.!?]+|$)", str(text))
+	kept = [
+		sentence.strip() for sentence in sentences if sentence.strip() and not remove_amounts(sentence)[1]
+	]
+	return " ".join(kept)
 
 
 def _shop_text(product):

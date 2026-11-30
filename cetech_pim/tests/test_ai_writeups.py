@@ -581,6 +581,78 @@ class TestRequestBody(WriteUpCase):
 		self.assertLessEqual(max(image.size), prompts.LONGEST_PICTURE_SIDE)
 
 
+# Found in the real trial of 30 Nov 2026: a note said "Size 42 is priced differently on the store
+# (250 against 195)" and was sent to both providers.
+PRICED_NOTE = (
+	"Size 42 is priced differently on the store (250 against 195). Sold at GHS 1,078.00 on the shop; "
+	"GH₵93 for the small one; ₵ 90 each; 1,078 cedis; USD 12.50; $5 or €3. It costs 40 now. "
+	"Rated 18 V, 750 W, 4 x 70 screws, 20 L bucket."
+)
+AMOUNTS = ("250", "195", "1,078", "93", " 90", "12.50", "$5", "€3", "costs 40")
+
+
+class TestNoMoneyLeaves(WriteUpCase):
+	"""No money amount leaves the site, whatever free text it is written in."""
+
+	def test_amounts_are_taken_out_and_measurements_stay(self):
+		text, count = prompts.remove_amounts(PRICED_NOTE)
+		self.assertEqual(count, 11)
+		for amount in AMOUNTS:
+			self.assertNotIn(amount, text)
+		for kept in ("18 V", "750 W", "4 x 70", "20 L", "Size"):
+			self.assertIn(kept, text)
+		self.assertEqual(prompts.remove_amounts("TOTAL 18V drill, low-cost, 66 Nm.")[1], 0)
+
+	def test_a_request_body_never_holds_an_amount(self):
+		evidence_service.add_evidence(self.product.name, "note", text=PRICED_NOTE, source="Typed by staff")
+		evidence_service.add_evidence(
+			self.product.name, "shop_text", text="<p>Now only <strong>GH₵ 450.00</strong>, was 520 cedis.</p>"
+		)
+		for provider, answer in ((settings.ANTHROPIC, anthropic_ok), (settings.OPENAI, openai_ok)):
+			self.switch_on(provider)
+			stand_in = StandIn(answer(good_answer()))
+			run = self.run_doc(self.run_with(stand_in))
+			body = json.dumps(stand_in.calls[0]["body"], ensure_ascii=False)
+			for amount in (*AMOUNTS, "450", "520"):
+				self.assertNotIn(amount, body)
+			self.assertIn(prompts.AMOUNT_REMOVED, body)
+			self.assertIn("18 V", body)
+			self.assertIn("13 money amounts were taken out of the evidence", run.products[0].message)
+
+
+class TestLanguage(WriteUpCase):
+	"""Values are in Ghana English except the French fields, and so are questions (trial of 30 Nov)."""
+
+	def test_the_prompt_asks_for_english_except_the_french_fields(self):
+		self.assertEqual(prompts.WRITE_UP_VERSION, "2026-11-30.1")
+		self.assertIn("Write every question in Ghana English", prompts.SYSTEM_PROMPT)
+		self.assertIn("are the only values in French", prompts.SYSTEM_PROMPT)
+
+	def test_french_where_english_is_asked_for_is_refused_or_flagged(self):
+		from cetech_pim.services.ai.proposals import looks_french
+
+		self.assertTrue(looks_french("Quelle est la tension de cet appareil ?"))
+		self.assertFalse(looks_french("What is the voltage of this tool?"))
+		self.assertFalse(looks_french("Perceuse sans fil Total"))
+		answer = good_answer()
+		answer["texts"][1]["value"] = "Une perceuse sans fil pour le bois et le métal."
+		answer["questions"].append(
+			{"field": "aiw_voltage", "question": "Quelle est la tension de cet appareil ?"}
+		)
+		self.switch_on(settings.OPENAI)
+		proposal = self.proposal_of(self.run_with(StandIn(openai_ok(answer))))
+		labels = {row.label for row in proposal.get("values")}
+		# The English value written in French is refused: not offered, asked about instead.
+		self.assertNotIn("Short description (English)", labels)
+		self.assertIn("Title (French)", labels)
+		questions = [row.question for row in proposal.get("questions")]
+		self.assertTrue(any("wrote it in French, so it is not offered" in question for question in questions))
+		# The French question is kept and flagged.
+		flagged = [question for question in questions if question.startswith("Quelle est la tension")]
+		self.assertEqual(len(flagged), 1)
+		self.assertIn("Written in French by the provider", flagged[0])
+
+
 class TestRuns(WriteUpCase):
 	def test_an_editor_runs_and_the_proposal_names_its_evidence(self):
 		before = frappe.get_doc("PIM Product Model", self.product.name)
