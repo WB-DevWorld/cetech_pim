@@ -28,6 +28,7 @@
 			},
 			product_model: function (frm) {
 				api.showVariantDimensions(frm, root.frappe);
+				api.showItemMaking(frm, root.frappe);
 			},
 			erp_item: function (frm) {
 				api.showItemSnapshot(frm, root.frappe);
@@ -46,6 +47,8 @@
 	var MAKING_METHOD = "cetech_pim.services.items.read_item_making";
 	var MAKING_TEXT =
 		"Leave this empty and the PIM makes the ERPNext Item when you save. Its Item code will be this item's PIM code. It goes in item group {0}, with the stock unit chosen below, or {1} if none is chosen. No price, cost or stock is written.";
+	var MAKING_NO_GROUP_TEXT =
+		"Leave this empty and the PIM makes the ERPNext Item when you save. Its Item code will be this item's PIM code. This product's family has no ERPNext item group yet: a PIM Manager sets one on the family first. No price, cost or stock is written.";
 	var NO_DIMENSIONS =
 		"This product's family has no variant dimensions, so there is nothing to enter here. If this product comes in sizes, colours or similar, ask a PIM Manager to mark those attributes as variant dimensions on the family.";
 	var CHOOSE_PRODUCT = "Choose the product first to see what its items differ by.";
@@ -163,7 +166,8 @@
 	}
 
 	function itemMakingText(making) {
-		return format(translate(MAKING_TEXT), [making && making.item_group, making && making.stock_uom]);
+		if (!(making && making.item_group)) return translate(MAKING_NO_GROUP_TEXT);
+		return format(translate(MAKING_TEXT), [making.item_group, making.stock_uom]);
 	}
 
 	// The box's own help, kept the first time it is replaced, so that it comes back after the save.
@@ -188,9 +192,13 @@
 			applyItemMaking(frm, null);
 			return;
 		}
+		var product = frm.doc.product_model || null;
 		desk.call({
 			method: MAKING_METHOD,
+			args: { product_model: product },
 			callback: function (response) {
+				// The product may have been changed again while the answer was on its way.
+				if (!frm.doc || (frm.doc.product_model || null) !== product) return;
 				applyItemMaking(frm, response && response.message);
 			},
 		});

@@ -77,7 +77,7 @@ def refuse_text_change_during_review(doc, deleting=False):
 		if state in IN_REVIEW_STATES:
 			frappe.throw(
 				_(
-					"This product is at the stage {0}, so its text cannot be changed now: someone is reading it for review or approval. It is sent back with Actions > Request Changes on the product, and its text can be changed again once it is in Enrichment."
+					"This product is at the stage {0}, so its text cannot be changed now: someone is reading it for review or approval. To change it, ask the Reviewer or PIM Manager to send the product back with Actions > Request Changes; once it is in Enrichment its text can be changed again."
 				).format(_(state)),
 				frappe.ValidationError,
 			)

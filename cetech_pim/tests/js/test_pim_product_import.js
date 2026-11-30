@@ -625,7 +625,8 @@ test("a sheet that cannot be started shows its problem and offers no import", ()
 test("the product list loads the import script and mounts it", () => {
 	const root = path.join(__dirname, "..", "..");
 	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
-	assert.match(hooks, /"PIM Product Model": "public\/js\/pim_product_import\.js"/);
+	// The product list loads this script first; the Google category script comes after it.
+	assert.match(hooks, /"PIM Product Model": \[?"public\/js\/pim_product_import\.js"/);
 	assert.ok(fs.existsSync(path.join(root, "public", "js", "pim_product_import.js")));
 	const list = fs.readFileSync(
 		path.join(root, "pim", "doctype", "pim_product_model", "pim_product_model_list.js"),

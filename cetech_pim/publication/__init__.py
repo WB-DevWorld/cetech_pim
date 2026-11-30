@@ -18,4 +18,9 @@ CONTRACT_NAME = "cetech_pim_publication"
 # gone. `identity.single_unit` says whether the offer is one stock unit of the item. A pack's
 # `identity.store_sku` is a plain code of its own and says nothing about what is in the pack;
 # the quantity is under `offer.quantity` and the pack's name under `identity.pack_unit`.
-CONTRACT_VERSION = "1.3"
+# 1.4 (lane 5, 28 Nov 2026, not released): `product.google_product_category` is the product's
+# Google category once a person has confirmed it, `{"id": 632, "path": "Hardware", "path_fr":
+# "Quincaillerie"}`, and null while there is none or it is only proposed. Nothing was removed or
+# renamed, so a reader of 1.0 to 1.3 payloads keeps working; an older payload simply has no
+# `google_product_category` and is read as having none (`contract.google_product_category`).
+CONTRACT_VERSION = "1.4"

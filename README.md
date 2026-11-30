@@ -6,7 +6,7 @@ The catalogue foundation stores attribute definitions, product families, product
 
 ## Status
 
-`main` is version 0.18.2, released on 24 November 2026 (tag `v0.18.2`). `CLAUDE.md` says which version the practice site `pim.cetechbpa.com` runs and holds the rules, the decisions and a dated progress log. `docs/DELIVERY.md` describes how a change gets from a branch to the practice site and what to read if the work has paused. Sections below that say `pilot/0.9` describe what came in with 0.9.0.
+`main` is version 0.19.0, released on 28 November 2026 (tag `v0.19.0`). `CLAUDE.md` says which version the practice site `pim.cetechbpa.com` runs and holds the rules, the decisions and a dated progress log. `docs/DELIVERY.md` describes how a change gets from a branch to the practice site and what to read if the work has paused. Sections below that say `pilot/0.9` describe what came in with 0.9.0.
 
 ## Architecture boundary
 
@@ -694,7 +694,44 @@ Provider adapter          future
 Network transport         future
 ```
 
-The contract version is `1.0` up to 0.8.2 and `1.1` on `pilot/0.9` (see Variants). The app version is separate. A breaking change to the payload must change the contract version on purpose.
+The contract version is `1.0` up to 0.8.2 and `1.1` on `pilot/0.9` (see Variants), and `1.4` now (see Contract versions below). The app version is separate. A breaking change to the payload must change the contract version on purpose.
+
+### Contract versions
+
+Each raise added keys and, once, took one away. A snapshot keeps the version it was made under, so a reader can tell what to expect; a snapshot of an older version is out of date (`snapshot_is_current` is false) and that listing is prepared again, but it stays readable. Readers treat a key that is missing as absent.
+
+| Version | App | What changed |
+| --- | --- | --- |
+| 1.0 | up to 0.8.2 | The envelope as below. |
+| 1.1 | 0.9.0 | `variant` (the item's label and typed variant values), `identity` (PIM code, store SKU, pack unit), `unit_symbol` and `option_label` on every attribute entry. |
+| 1.2 | 0.10.0 | `option_sort_order` on every Select option. |
+| 1.3 | 0.13.0 | `identity.pack_code` removed; `identity.single_unit` added. A pack's store SKU is a plain code. |
+| 1.4 | not released (lane 5, 28 Nov 2026) | `product.google_product_category`, and the names in the listing's language (see below). |
+
+`product.google_product_category` is the product's Google category once a person has confirmed it:
+
+```json
+"google_product_category": {"id": 1167, "path": "Hardware > Tools", "path_fr": "Quincaillerie > Outils"}
+```
+
+`id` is Google's number (an integer), `path` and `path_fr` the path as Google writes it in English and in French, from Google's list version 2021-09-21 (PIM Google Category). It is `null` while the product has no Google category or has one that is only proposed: a proposal from the category map or from the AI is not the catalogue's word until a PIM Editor or Manager has confirmed it. A payload made under 1.0 to 1.3 has no such key and is read as having none; `cetech_pim.publication.contract.google_product_category(payload)` reads it from a payload of any version and returns the dict or `None`.
+
+Names in the listing's language (1.4, decision D20). In a payload the names are given in the listing's language where a PIM Name Translation holds one, and in English (the name on the record itself) where none does: `attributes[].attribute_name` and `attributes[].option_label`, the same in `variant.values[]`, and `offer.display_label`. Every attribute entry also has `unit_name`, the unit in the listing's language, beside `unit`, which stays the ERPNext UOM name and is the unit's identity. Codes never change with the language (`attribute_code`, `option_code`, `unit`, `offer_code`). A listing in `fr-FR` uses the names written for `fr-FR`, then those for `fr`. The new top-level part `names` says which language the names are in and which fell back to English:
+
+```json
+"names": {
+  "language": "fr",
+  "fallback_language": "en-GH",
+  "fell_back": [
+    {"kind": "attribute", "code": "colour", "name": "Colour"},
+    {"kind": "option", "code": "red", "attribute_code": "colour", "name": "Red"},
+    {"kind": "unit", "code": "Volt", "name": "Volt"},
+    {"kind": "offer", "code": "PIM-OFFER-00001", "name": "Each"}
+  ]
+}
+```
+
+For a listing in the catalogue's main language `language` and `fallback_language` are the same and `fell_back` is empty. Before 1.4 the names were always English and a payload has no `names` and no `unit_name`; a reader takes `unit` where `unit_name` is missing. The pack unit words of an offer (`identity.pack_unit`: Box, Carton and so on) are a fixed list in code, not records, and are not translated.
 
 ### Two lanes
 
@@ -710,7 +747,7 @@ The catalogue snapshot contains the first column only. A future commerce integra
 
 ### Canonical payload
 
-`build_publication_contract` loads one Listing and the localized content for that listing's locale. It does not substitute en-GH. The envelope is `contract`, `target`, `listing`, `product`, `offer`, `content`, `taxonomy`, `attributes`, `media`, `logistics`, and `erp_reference`.
+`build_publication_contract` loads one Listing and the localized content for that listing's locale. It does not substitute en-GH. The envelope is `contract`, `target`, `listing`, `product`, `offer`, `content`, `taxonomy`, `attributes`, `variant`, `identity`, `media`, `logistics`, `erp_reference`, and `names`.
 
 The target identifies the external system, instance, environment, sales surface, locale, and audiences. Training and production are different instances and surfaces, so they get different payload hashes and different idempotency keys even when the catalogue copy matches. The payload has no base URL and no credentials.
 

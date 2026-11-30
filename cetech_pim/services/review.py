@@ -692,6 +692,11 @@ def _restore_audit(doc, previous, fields):
 def _product_material_changed(doc, previous):
 	if values_changed(doc, previous, PRODUCT_FIELDS):
 		return True
+	from cetech_pim.services.google_categories import confirmed_google_category
+
+	# The confirmed Google category goes into the snapshot; a proposal does not.
+	if confirmed_google_category(doc) != confirmed_google_category(previous):
+		return True
 	if _rows_changed(
 		doc.get("attribute_values"),
 		previous.get("attribute_values"),

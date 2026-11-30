@@ -37,6 +37,14 @@
   "primary_category",
   "additional_categories",
   "applications",
+  "google_category_section",
+  "google_category",
+  "google_category_state",
+  "google_category_source",
+  "google_category_proposed_on",
+  "google_category_column",
+  "google_category_confirmed_by",
+  "google_category_confirmed_on",
   "health_section",
   "completeness_score",
   "completeness_state",
@@ -308,6 +316,60 @@
    "label": "Applications",
    "options": "PIM Product Application",
    "description": "What this product is used for. Not a category and not customer-facing narrative."
+  },
+  {
+   "fieldname": "google_category_section",
+   "fieldtype": "Section Break",
+   "label": "Google Category"
+  },
+  {
+   "fieldname": "google_category",
+   "fieldtype": "Link",
+   "label": "Google Category",
+   "options": "PIM Google Category",
+   "search_index": 1,
+   "description": "Where this product sits in Google's list of product categories, for a Google product feed. Type a word in English or in French to find it. Choosing one here confirms it in your name. One proposed by the category map or by the AI is confirmed with the button Confirm Google category."
+  },
+  {
+   "fieldname": "google_category_state",
+   "fieldtype": "Select",
+   "label": "Google Category Status",
+   "options": "\nProposed\nConfirmed",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "Proposed: suggested, and not yet checked by a person. Confirmed: a person checked it. Only a confirmed Google category goes into the catalogue snapshot."
+  },
+  {
+   "fieldname": "google_category_source",
+   "fieldtype": "Select",
+   "label": "Google Category From",
+   "options": "\nCategory map\nAI proposal\nChosen by a person",
+   "read_only": 1,
+   "description": "Category map: the Google category given to the product's primary category, under Setup > Category."
+  },
+  {
+   "fieldname": "google_category_proposed_on",
+   "fieldtype": "Datetime",
+   "label": "Google Category Proposed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "google_category_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "google_category_confirmed_by",
+   "fieldtype": "Link",
+   "label": "Google Category Confirmed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "google_category_confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Google Category Confirmed On",
+   "read_only": 1
   },
   {
    "fieldname": "health_section",

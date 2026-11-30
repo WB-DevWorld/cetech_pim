@@ -101,7 +101,7 @@
 				return typeof name === "string" && name;
 			});
 		if (!names.length) {
-			services.msgprint({ message: translate("Tick the approved listings to prepare first.") });
+			services.msgprint({ message: translate("First tick the approved listings you want to prepare.") });
 			return;
 		}
 		if (names.length > AT_ONCE) {

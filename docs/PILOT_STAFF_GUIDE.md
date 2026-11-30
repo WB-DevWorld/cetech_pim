@@ -1,6 +1,6 @@
 # CETECH PIM pilot: guide for staff
 
-For the Editor, the Reviewer and the Manager. Version 0.18.2.
+For the Editor, the Reviewer and the Manager. Version 0.19.0.
 
 ## What this is
 
@@ -28,7 +28,7 @@ Use the menu on the left, under Daily.
 
 1. **Product Model > Add.** Give the name, the family, the brand if there is one, and the category. Save. You do not type a code for the product: the PIM gives it one, and you find the product by its name.
 2. **Specifications.** In the table on the product, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
-3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step. For the other pictures: **Pictures > Add more pictures**, where you can choose several files at once. The pictures then show at the top of the page. A wrong one: **Remove** under it, or **Pictures > Replace main picture**. A picture of the packaging, of the product in use, or a drawing with measurements: **Pictures > Add pictures of another kind**, say what the pictures show, then choose the files. A manual, a datasheet, a safety data sheet or a certificate goes on the same way: **Documents and videos > Add a document**, choose its kind, then the PDF file. The documents are listed under the pictures, each with **Remove**. A document that is already on another product is not uploaded again: **Documents and videos > Use a document already in the PIM**, choose its kind and pick it. A video is not uploaded: **Documents and videos > Add a video**, and paste the web address of the video as your browser shows it, starting with https://.
+3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step. For the other pictures: **Pictures > Add more pictures**, where you can choose several files at once. The pictures then show at the top of the page. A wrong one: **Remove** under it, or **Pictures > Replace main picture**. A picture of the packaging, of the product in use, or a drawing with measurements: **Pictures > Add pictures of another kind**, say what the pictures show, then choose the files. A manual, a datasheet, a safety data sheet or a certificate goes on the same way: **Documents and videos > Add a document**, choose its kind, then the PDF file. The documents are listed under the pictures, each with **Remove**. A document that is already on another product is not uploaded again: **Documents and videos > Use a document already in the PIM**, choose its kind and pick it. A video is not uploaded: **Documents and videos > Add a video**, and paste the web address of the video as your browser shows it, starting with https://. Pictures, documents and videos are changed only while the product is in Draft or Enrichment, as its other details are; once it is sent for review the two menus and **Remove** are gone.
 4. **Localized Content > Add.** Title, short description and long description, in English (en-GH). Once the product is sent for review its text cannot be changed until it comes back to you: the Reviewer is reading it.
 5. **Items.** For a product with several items, open the product and use **Items > Add several items**: one line for each item, with its ERPNext Item and what it differs by, and an offer name such as "1 bucket" to get the one-unit offer for each. Items saved without an offer name have no offer and cannot be listed; the page says so, and **Items > Add an offer to each item** gives every item without one an offer of one unit, with the name you give. A Manager on a site where the PIM makes ERPNext Items (see "Manager" below) can leave ERPNext Item empty on a line, and the PIM makes it. For a single item, or to correct one: **SKU > Add**, once for each item. Pick the product and the ERPNext Item (type part of its code). If the form says items of this product differ by something, such as Size and Colour, add one row for each in Variant Values. Save. The item now shows its PIM code.
 6. **Sellable Offer > Add**, once for each way the item is sold. Give it an **Offer Name**, such as 1 piece or Box of 200. One piece: quantity 1. A pack: the quantity in it, and a Pack Unit such as Box. Save, and read the Store SKU it was given. A pack gets a code of its own. The code does not say what is in the pack; the offer does.
@@ -68,7 +68,7 @@ Once, before the first listing can be made: in the menu on the left, under Chann
 
 Nothing is sent anywhere by any of these steps.
 
-Where the Item for an item is not in ERPNext yet, a Manager can have the PIM make it, once PIM Settings has **The PIM Makes ERPNext Items** ticked under ERPNext Items. On a new SKU, leave the ERPNext Item empty, choose the stock unit if it is not the usual one, and save. The Item gets the item's PIM code as its code. It has no price, cost or stock; those are entered in ERPNext by whoever does that work. An Editor still picks an Item, or asks the Manager.
+Where the Item for an item is not in ERPNext yet, a Manager can have the PIM make it, once PIM Settings has **The PIM Makes ERPNext Items** ticked under ERPNext Items. On a new SKU, leave the ERPNext Item empty, choose the stock unit if it is not the usual one, and save. The Item gets the item's PIM code as its code and goes in the ERPNext item group of the product's family (the box ERPNext Item Group on the family). It has no price, cost or stock; those are entered in ERPNext by whoever does that work. An Editor still picks an Item, or asks the Manager.
 
 **The shop's whole catalogue into the PIM** (store app, Manager): on the shop's **Store Connection**, **Bringing in > Take in as imported** makes every product brought in from the shop a draft product in the PIM, marked Imported, not yet refined, a batch at a time in the background. Only lines of **The Map** you have confirmed are used: a product whose category is not mapped to a PIM family yet waits, and is taken in by the next run once you confirm the line. The **Take-In Run** page shows the numbers as they grow; **Intake Exceptions** lists, one line each, what could not be read and why; when you have put one right, tick it and choose **Actions > Dealt with**. Each batch can be undone on its own page until one of its products is sent for review. Running it again makes nothing twice; a product the shop has changed since is listed, not overwritten.
 
@@ -83,14 +83,26 @@ For a PIM Manager, in the Product Model list, menu (three dots): **Example produ
 - The first time, the dialog asks for four example Items in ERPNext and gives the file for them. Whoever looks after ERPNext loads it once.
 - In the import dialog, every family's sheet also comes with two made-up lines that show how a filled sheet looks.
 
+## Google category
+
+Every product is given a category from Google's own list of product categories (5,595 of them, in English and in French), for a Google product feed. It is proposed first and then confirmed by a person. Only a confirmed Google category goes into the catalogue snapshot.
+
+- **Manager:** give each category its Google category once, under **Setup > Category**, box **Google Category**. This is the category map: a product whose primary category has one is given it as a proposal. In the product list, the menu entry **Propose Google categories from the category map** does the same for every product that has none yet.
+- **Editor or Manager:** on the product, under **Google Category**, check the proposal and press **Confirm Google category**. Or choose another one in the box (type a word in English or in French): a category you choose is confirmed in your name. For several products at once, tick them in the product list and choose **Actions > Confirm Google categories**.
+- Confirming is a change of the product, like a change of its brand: do it while the product is in Draft or Enrichment. On a product that is with the Reviewer or approved, it needs Reopen first, and the product is reviewed again.
+- **Catalogue Health** counts the products without a Google category and those whose Google category is proposed but not confirmed; its filter **Google Category** lists them.
+- The Reviewer sees the Google category and does not confirm it.
+
 ## A second language
 
-Product text can be held in more than one language. This is ready to use; nothing new has to be switched on.
+Product text can be held in more than one language. French (`fr`, Français) is the PIM's second language, beside Ghana English; it is ready to use and nothing has to be switched on. English stays the only language every product must have.
 
-- **Editor:** on the product, under Content, add a second **Localized Content** and choose the language. Title, descriptions and benefits are written again in that language.
+- **Editor:** on the product, under Content, add a second **Localized Content** and choose the language (type `fr` or Français). Title, descriptions and benefits are written again in that language. French text is reviewed and approved with the product, exactly as English is: it keeps still while the product is with the Reviewer or waiting for approval, and a change after approval makes the approval out of date.
 - **Editor:** a listing is in one language. **Items > Add listings for all offers** asks for the language; a listing in French takes the French text. English text is never used in its place: a French listing without French text says what is missing.
 - **Manager:** to make a language compulsory for every product, add it in **PIM Settings > Required Locales**. Every product without text in it then shows as incomplete.
-- Not translated yet: the names of specifications and their choices (Colour: Cream), units and offer names. They read the same in every language.
+- **Names in another language.** The names of specifications and their choices (Colour: Cream), of units and of offers can be written in French too. On the specification, the choice, the unit or the offer, press **Names in other languages**, then add one: choose the language (fr for French) and write the name as a customer should read it (Tension for Voltage, Rouge for Red). The list is also under **Setup > Name in Another Language**. A listing in French uses them; where none is written it uses the English name, and its catalogue snapshot says which names were left in English.
+- **Who writes them:** a Manager for specifications, choices and units, as for their English names; an Editor or a Manager for an offer. A new French name of an offer makes the approval of that offer's French listings out of date, as a new English name does for all its listings; the other names reach the next catalogue snapshot without a new approval.
+- Not translated: the pack words of an offer (Box, Carton and so on).
 
 ## When something stops you
 
