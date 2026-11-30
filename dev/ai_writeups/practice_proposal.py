@@ -156,6 +156,12 @@ def main(site, product, user):
 			settings_doc.enabled = 0
 			settings_doc.flags.ignore_permissions = True
 			settings_doc.save()
+			# The placeholder goes again, so a later switch-on asks for a real key.
+			from frappe.utils.password import get_decrypted_password, remove_encrypted_password
+
+			if get_decrypted_password(SETTINGS, SETTINGS, "api_key", raise_exception=False) == PLACEHOLDER:
+				remove_encrypted_password(SETTINGS, SETTINGS, "api_key")
+				frappe.db.set_single_value(SETTINGS, "api_key", None)
 		frappe.db.commit()
 		run = frappe.get_doc("PIM AI Run", result["run"])
 		print(run.name, run.status, [(row.product_model, row.status, row.proposal) for row in run.products])

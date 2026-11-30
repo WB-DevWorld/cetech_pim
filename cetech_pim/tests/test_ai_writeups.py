@@ -15,6 +15,7 @@ import json
 from unittest.mock import patch
 
 import frappe
+import requests
 
 from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 from cetech_pim.services import evidence as evidence_service
@@ -622,6 +623,8 @@ class TestRuns(WriteUpCase):
 		self.assertFalse(frappe.db.exists("PIM Localized Content", {"product_model": self.product.name}))
 
 	def test_every_run_is_logged_with_its_cost(self):
+		# A site may already hold runs of this month; only this run's cost is counted here.
+		month_before = settings.spent_this_month()
 		self.as_user(self.editor)
 		result = self.run_with(StandIn(anthropic_ok(good_answer(), tokens_in=2000, tokens_out=1000)))
 		run = self.run_doc(result)
@@ -639,7 +642,7 @@ class TestRuns(WriteUpCase):
 		self.assertIn(self.shop_text, row.evidence)
 		self.assertNotIn(self.unchosen, row.evidence)
 		self.assertIn("1 proposal was made.", run.message)
-		self.assertAlmostEqual(settings.spent_this_month(), 0.004, places=6)
+		self.assertAlmostEqual(settings.spent_this_month() - month_before, 0.004, places=6)
 		with self.assertRaises(frappe.ValidationError):
 			run.cost = 0
 			run.save(ignore_permissions=True)
@@ -706,6 +709,20 @@ class TestRuns(WriteUpCase):
 			self.assertIn(words, row.message)
 			self.assertNotIn(STAND_IN_KEY, row.message)
 			self.assertEqual(len(stand_in.calls), 1)  # a billing refusal is not tried again
+
+	def test_a_certificate_that_cannot_be_checked_is_said_and_not_tried_again(self):
+		calls = []
+
+		def untrusted(url, headers, body, timeout):
+			calls.append(url)
+			raise requests.exceptions.SSLError("certificate verify failed: self-signed certificate in chain")
+
+		run = self.run_doc(self.run_with(untrusted))
+		row = run.products[0]
+		self.assertEqual(row.status, "Failed")
+		self.assertIn("certificate could not be checked", row.message)
+		self.assertEqual(len(calls), 1)
+		self.assertEqual((row.cost, run.reserved), (0, 0))
 
 	def test_a_busy_provider_is_tried_again(self):
 		stand_in = StandIn(

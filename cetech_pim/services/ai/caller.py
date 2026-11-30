@@ -101,6 +101,15 @@ def send(permit, request):
 		except requests.exceptions.Timeout:
 			response = None
 			reason = _("The provider did not answer in time. Start again later.")
+		except requests.exceptions.SSLError:
+			# The provider's certificate could not be checked, most often because something between
+			# the site and the internet (an antivirus, a company proxy) reads web traffic and signs
+			# it again. Certificate checks stay on: the key must never go to a stand-in.
+			response = None
+			reason = _(
+				"The connection to the provider could not be trusted: its certificate could not be checked. Something between this site and the internet, such as an antivirus or a proxy, may be reading web traffic. Nothing was sent. Ask whoever looks after the site; the check stays on."
+			)
+			break
 		except requests.exceptions.RequestException:
 			response = None
 			reason = _(
