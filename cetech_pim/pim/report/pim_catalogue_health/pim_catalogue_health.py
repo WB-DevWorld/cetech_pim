@@ -73,6 +73,19 @@ def execute(filters=None):
 			"width": 140,
 		},
 		{"label": _("Approval Current"), "fieldname": "approval_current", "fieldtype": "Check", "width": 120},
+		{
+			"label": _("Google Category"),
+			"fieldname": "google_category",
+			"fieldtype": "Link",
+			"options": "PIM Google Category",
+			"width": 220,
+		},
+		{
+			"label": _("Google Category Status"),
+			"fieldname": "google_category_state",
+			"fieldtype": "Data",
+			"width": 140,
+		},
 		{"label": _("Modified"), "fieldname": "modified", "fieldtype": "Datetime", "width": 160},
 	]
 	conditions = []
@@ -86,6 +99,7 @@ def execute(filters=None):
 		("approval_current", "approval_current"),
 	):
 		add_equals(conditions, values, column, key, filters)
+	_google_condition(conditions, values, filters)
 	where = " and ".join(conditions)
 	if where:
 		where = "where " + where
@@ -95,7 +109,7 @@ def execute(filters=None):
 			name, product_name, product_family, primary_category,
 			completeness_score, completeness_state, base_publication_readiness,
 			open_quality_issue_count, blocking_quality_issue_count,
-			editorial_state, approval_current, modified
+			editorial_state, approval_current, google_category, google_category_state, modified
 		from `tabPIM Product Model`
 		{where}
 		order by modified desc, name asc
@@ -103,4 +117,44 @@ def execute(filters=None):
 		values,
 		as_dict=True,
 	)
-	return columns, data
+	for row in data:
+		if not row.google_category:
+			row.google_category_state = _("Not chosen")
+	return columns, data, None, None, _google_summary(data)
+
+
+# The Google category filter: "Not chosen" means no Google category at all.
+GOOGLE_STATES = ("Not chosen", "Proposed", "Confirmed")
+
+
+def _google_condition(conditions, values, filters):
+	state = (filters or {}).get("google_category_state")
+	if state not in GOOGLE_STATES:
+		return
+	if state == "Not chosen":
+		conditions.append("ifnull(google_category, '') = ''")
+		return
+	conditions.append(
+		"ifnull(google_category, '') != '' and google_category_state = %(google_category_state)s"
+	)
+	values["google_category_state"] = state
+
+
+def _google_summary(data):
+	"""Counted from the products the report shows, so the numbers agree with the rows."""
+	without = sum(1 for row in data if not row.google_category)
+	proposed = sum(1 for row in data if row.google_category and row.google_category_state == "Proposed")
+	return [
+		{
+			"value": without,
+			"label": _("Products without a Google category"),
+			"datatype": "Int",
+			"indicator": "Red" if without else "Green",
+		},
+		{
+			"value": proposed,
+			"label": _("Products whose Google category is proposed, not confirmed"),
+			"datatype": "Int",
+			"indicator": "Orange" if proposed else "Green",
+		},
+	]

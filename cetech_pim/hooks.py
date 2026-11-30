@@ -52,11 +52,26 @@ app_include_js = [
 # include js in doctype views
 doctype_js = {
 	"PIM Listing": "public/js/pim_listing_snapshot.js",
-	"PIM Product Model": ["public/js/pim_product_quality.js", "public/js/pim_ai_writeup.js"],
+	# The button Confirm Google category (public/js/pim_google_category.js) and the Write-up menu (public/js/pim_ai_writeup.js).
+	"PIM Product Model": [
+		"public/js/pim_product_quality.js",
+		"public/js/pim_google_category.js",
+		"public/js/pim_ai_writeup.js",
+	],
+	# The button Names in other languages (public/js/pim_name_translations.js).
+	"PIM Attribute": "public/js/pim_name_translations.js",
+	"PIM Attribute Option": "public/js/pim_name_translations.js",
+	"PIM Sellable Offer": "public/js/pim_name_translations.js",
+	"UOM": "public/js/pim_name_translations.js",
 }
 doctype_list_js = {
 	"PIM Listing": "public/js/pim_listing_prepare.js",
-	"PIM Product Model": ["public/js/pim_product_import.js", "public/js/pim_ai_writeup_list.js"],
+	# Actions > Confirm Google categories and its menu entry; Actions > Write proposals.
+	"PIM Product Model": [
+		"public/js/pim_product_import.js",
+		"public/js/pim_google_category.js",
+		"public/js/pim_ai_writeup_list.js",
+	],
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
 }
@@ -154,6 +169,8 @@ on_login = "cetech_pim.permissions.land_on_pim_after_sign_in"
 doc_events = {
 	# Catalogue-only staff land on the PIM after signing in. See permissions.pim_home_for_catalogue_staff.
 	"User": {"validate": "cetech_pim.permissions.pim_home_for_catalogue_staff"},
+	# A unit deleted in ERPNext takes its names in other languages (PIM Name Translation) with it.
+	"UOM": {"on_trash": "cetech_pim.services.name_translations.delete_unit_translations"},
 }
 
 # doc_events = {

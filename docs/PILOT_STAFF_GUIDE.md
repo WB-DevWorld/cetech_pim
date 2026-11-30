@@ -77,14 +77,26 @@ For a PIM Manager, in the Product Model list, menu (three dots): **Example produ
 - The first time, the dialog asks for four example Items in ERPNext and gives the file for them. Whoever looks after ERPNext loads it once.
 - In the import dialog, every family's sheet also comes with two made-up lines that show how a filled sheet looks.
 
+## Google category
+
+Every product is given a category from Google's own list of product categories (5,595 of them, in English and in French), for a Google product feed. It is proposed first and then confirmed by a person. Only a confirmed Google category goes into the catalogue snapshot.
+
+- **Manager:** give each category its Google category once, under **Setup > Category**, box **Google Category**. This is the category map: a product whose primary category has one is given it as a proposal. In the product list, the menu entry **Propose Google categories from the category map** does the same for every product that has none yet.
+- **Editor or Manager:** on the product, under **Google Category**, check the proposal and press **Confirm Google category**. Or choose another one in the box (type a word in English or in French): a category you choose is confirmed in your name. For several products at once, tick them in the product list and choose **Actions > Confirm Google categories**.
+- Confirming is a change of the product, like a change of its brand: do it while the product is in Draft or Enrichment. On a product that is with the Reviewer or approved, it needs Reopen first, and the product is reviewed again.
+- **Catalogue Health** counts the products without a Google category and those whose Google category is proposed but not confirmed; its filter **Google Category** lists them.
+- The Reviewer sees the Google category and does not confirm it.
+
 ## A second language
 
-Product text can be held in more than one language. This is ready to use; nothing new has to be switched on.
+Product text can be held in more than one language. French (`fr`, Français) is the PIM's second language, beside Ghana English; it is ready to use and nothing has to be switched on. English stays the only language every product must have.
 
-- **Editor:** on the product, under Content, add a second **Localized Content** and choose the language. Title, descriptions and benefits are written again in that language.
+- **Editor:** on the product, under Content, add a second **Localized Content** and choose the language (type `fr` or Français). Title, descriptions and benefits are written again in that language. French text is reviewed and approved with the product, exactly as English is: it keeps still while the product is with the Reviewer or waiting for approval, and a change after approval makes the approval out of date.
 - **Editor:** a listing is in one language. **Items > Add listings for all offers** asks for the language; a listing in French takes the French text. English text is never used in its place: a French listing without French text says what is missing.
 - **Manager:** to make a language compulsory for every product, add it in **PIM Settings > Required Locales**. Every product without text in it then shows as incomplete.
-- Not translated yet: the names of specifications and their choices (Colour: Cream), units and offer names. They read the same in every language.
+- **Names in another language.** The names of specifications and their choices (Colour: Cream), of units and of offers can be written in French too. On the specification, the choice, the unit or the offer, press **Names in other languages**, then add one: choose the language (fr for French) and write the name as a customer should read it (Tension for Voltage, Rouge for Red). The list is also under **Setup > Name in Another Language**. A listing in French uses them; where none is written it uses the English name, and its catalogue snapshot says which names were left in English.
+- **Who writes them:** a Manager for specifications, choices and units, as for their English names; an Editor or a Manager for an offer. A new French name of an offer makes the approval of that offer's French listings out of date, as a new English name does for all its listings; the other names reach the next catalogue snapshot without a new approval.
+- Not translated: the pack words of an offer (Box, Carton and so on).
 
 ## Write-ups by AI, from evidence
 

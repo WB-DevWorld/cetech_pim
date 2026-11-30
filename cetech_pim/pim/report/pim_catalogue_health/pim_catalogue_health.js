@@ -36,5 +36,11 @@ frappe.query_reports["PIM Catalogue Health"] = {
 			fieldtype: "Select",
 			options: "\n1\n0",
 		},
+		{
+			fieldname: "google_category_state",
+			label: __("Google Category"),
+			fieldtype: "Select",
+			options: "\nNot chosen\nProposed\nConfirmed",
+		},
 	],
 };

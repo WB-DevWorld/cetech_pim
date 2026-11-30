@@ -1,0 +1,151 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-11-28 00:00:00",
+ "description": "The name of a specification, a choice, a unit or an offer in a language other than English, such as French. A listing in that language uses it; where there is none, the English name is used and the catalogue snapshot says so.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "record_type",
+  "record_name",
+  "language",
+  "column_break",
+  "english_name",
+  "translated_name",
+  "translation_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "record_type",
+   "fieldtype": "Select",
+   "label": "Name Of",
+   "options": "PIM Attribute\nPIM Attribute Option\nUOM\nPIM Sellable Offer",
+   "description": "What is named: a specification (PIM Attribute), one of its choices (PIM Attribute Option), a unit (UOM) or an offer (PIM Sellable Offer).",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "record_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Which One",
+   "options": "record_type",
+   "description": "The specification, choice, unit or offer whose name this is.",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "default": "fr",
+   "fieldname": "language",
+   "fieldtype": "Link",
+   "label": "Language",
+   "options": "Language",
+   "description": "Any language but English, which is the name on the record itself. French is fr.",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "english_name",
+   "fieldtype": "Data",
+   "label": "Name in English",
+   "description": "Read from the record when this is saved.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "translated_name",
+   "fieldtype": "Data",
+   "label": "Name in This Language",
+   "description": "As a customer should read it on the store, for example Tension for Voltage, or Rouge for Red.",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "translation_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Translation Key",
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-28 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Name Translation",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Reviewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "search_fields": "english_name,translated_name",
+ "show_title_field_in_link": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "translated_name",
+ "track_changes": 1
+}

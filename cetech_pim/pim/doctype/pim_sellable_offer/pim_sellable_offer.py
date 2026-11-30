@@ -22,6 +22,12 @@ class PIMSellableOffer(Document):
 		if offer_presentation_is_material(self):
 			bump_listings_for_offer(self.name)
 
+	def on_trash(self):
+		from cetech_pim.services.name_translations import delete_translations_of
+
+		# Its names in other languages go with it.
+		delete_translations_of(self.doctype, self.name)
+
 	def after_delete(self):
 		from cetech_pim.services.review import bump_listings_for_offer
 

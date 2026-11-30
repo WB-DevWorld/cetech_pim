@@ -325,6 +325,15 @@ if frappe.db.has_column("PIM Product Family", "erp_item_group"):
 		f"note: families with an item group: {frappe.db.count('PIM Product Family') - without}; without one: {without}"
 	)
 
+if frappe.db.table_exists("PIM Google Category"):
+	google_count = frappe.db.count(
+		"PIM Google Category", {"in_current_list": 1, "taxonomy_version": "2021-09-21"}
+	)
+	check("Google's 5,595 product categories of 2021-09-21 are loaded", google_count == 5595, google_count)
+	french_paths = frappe.db.count("PIM Google Category", {"path_fr": ["not in", ["", None]]})
+	check("each Google category has its French path", french_paths >= 5595, french_paths)
+	check("French (fr) is a language of the site", frappe.db.get_value("Language", "fr", "enabled") == 1)
+
 stale = 0
 if frappe.db.table_exists("PIM Publication Snapshot"):
 	stale = frappe.db.count("PIM Publication Snapshot", {"contract_version": ["!=", CONTRACT_VERSION]})

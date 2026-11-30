@@ -12,6 +12,7 @@
   "is_group",
   "enabled",
   "description",
+  "google_category",
   "lft",
   "rgt",
   "old_parent"
@@ -64,6 +65,13 @@
    "label": "Description"
   },
   {
+   "fieldname": "google_category",
+   "fieldtype": "Link",
+   "label": "Google Category",
+   "options": "PIM Google Category",
+   "description": "The category map: a product whose primary category is this one is given this Google category as a proposal, and a person confirms it on the product. Leave empty if Google's list has nothing that fits."
+  },
+  {
    "fieldname": "lft",
    "fieldtype": "Int",
    "label": "Left",
@@ -92,7 +100,7 @@
  "index_web_pages_for_search": 0,
  "is_tree": 1,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-11-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Category",

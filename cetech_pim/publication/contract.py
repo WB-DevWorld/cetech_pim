@@ -17,6 +17,7 @@ from frappe import _
 from cetech_pim.publication import CONTRACT_NAME, CONTRACT_VERSION
 from cetech_pim.publication.access import read_authorized
 from cetech_pim.publication.canonical import as_bool, as_decimal, as_integer
+from cetech_pim.services.name_translations import NameBook
 
 FORBIDDEN_SECRET_KEYS = frozenset(
 	{
@@ -65,9 +66,12 @@ def _walk(listing_name, require_content):
 	content = _authorized_content(product.name, listing.locale)
 	_audience_codes(listing)
 	taxonomy = _taxonomy(product)
-	attributes = _attributes(product, family)
-	variant = _variant(sku, family)
+	# The names of specifications, choices, units and the offer, in the listing's language.
+	names = NameBook(listing.locale, read=read_authorized)
+	attributes = _attributes(product, family, names)
+	variant = _variant(sku, family, names)
 	identity = _identity(sku, offer)
+	offer_part = _offer(offer, names)
 	media = _media(product.name)
 	logistics = _logistics(sku.name, offer.name)
 	erp_reference = _erp_reference(offer)
@@ -85,7 +89,7 @@ def _walk(listing_name, require_content):
 		"target": _target(system, instance, surface, listing),
 		"listing": _listing(listing, surface),
 		"product": _product(product, family),
-		"offer": _offer(offer),
+		"offer": offer_part,
 		"content": _content(content),
 		"taxonomy": taxonomy,
 		"attributes": attributes,
@@ -94,6 +98,7 @@ def _walk(listing_name, require_content):
 		"media": media,
 		"logistics": logistics,
 		"erp_reference": erp_reference,
+		"names": names.summary(),
 	}
 
 
@@ -159,13 +164,47 @@ def _product(product, family):
 		"manufacturer_model": product.manufacturer_model or None,
 		"family_code": family.family_code,
 		"family_name": family.family_name,
+		"google_product_category": _google_product_category(product),
 	}
 
 
-def _offer(offer):
+def _google_product_category(product):
+	"""The product's Google category once a person has confirmed it (contract 1.4), else None.
+
+	Google's number, and the path in English and in French as Google writes them. A proposal
+	is not carried: it is not the catalogue's word until a person has confirmed it.
+	"""
+	from cetech_pim.services.google_categories import confirmed_google_category
+
+	name = confirmed_google_category(product)
+	if not name:
+		return None
+	category = read_authorized("PIM Google Category", name)
+	if not category:
+		return None
+	return {
+		"id": int(category.google_id),
+		"path": category.path,
+		"path_fr": category.path_fr or None,
+	}
+
+
+def google_product_category(payload):
+	"""Read the Google category from a payload of any contract version: the dict, or None.
+
+	Payloads made under contract 1.0 to 1.3 have no such key and are read as having none.
+	"""
+	if isinstance(payload, str):
+		payload = frappe.parse_json(payload)
+	product = (payload or {}).get("product") or {}
+	value = product.get("google_product_category")
+	return value if isinstance(value, dict) and value.get("id") is not None else None
+
+
+def _offer(offer, names):
 	return {
 		"offer_code": offer.offer_code,
-		"display_label": offer.display_label,
+		"display_label": names.offer(offer),
 		"quantity": as_decimal(offer.quantity),
 		"base_uom": offer.base_uom,
 		"offer_mapping": offer.offer_mapping,
@@ -258,7 +297,7 @@ def _category_node(name):
 	return {"category_code": category.category_code, "category_name": category.category_name}
 
 
-def _attributes(product, family):
+def _attributes(product, family, names):
 	grouped = {}
 	for row in product.attribute_values or []:
 		if row.attribute:
@@ -271,35 +310,37 @@ def _attributes(product, family):
 	emitted = []
 	for schema in ordered:
 		seen.add(schema.attribute)
-		emitted.extend(_attribute_entries(schema.attribute, grouped.get(schema.attribute) or []))
+		emitted.extend(_attribute_entries(schema.attribute, grouped.get(schema.attribute) or [], names))
 	for attribute in sorted(set(grouped) - seen):
-		emitted.extend(_attribute_entries(attribute, grouped[attribute]))
+		emitted.extend(_attribute_entries(attribute, grouped[attribute], names))
 	return emitted
 
 
-def _attribute_entries(attribute_name, rows):
+def _attribute_entries(attribute_name, rows, names):
 	if not rows:
 		return []
 	meta = read_authorized("PIM Attribute", attribute_name)
 	if not meta:
 		return []
-	built = [_one_attribute(meta, row) for row in rows]
+	built = [_one_attribute(meta, row, names) for row in rows]
 	if len(built) == 1:
 		return built
 	return sorted(built, key=lambda item: json_sort_key(item.get("option_code") or item.get("value")))
 
 
-def _one_attribute(meta, row):
+def _one_attribute(meta, row, names):
+	"""One specification or choice. Names are in the listing's language (1.4); codes and the unit stay as they are."""
 	value, unit, option_code = _typed_value(meta.data_type, row)
 	return {
 		"attribute_code": meta.attribute_code,
-		"attribute_name": meta.attribute_name,
+		"attribute_name": names.attribute(meta),
 		"data_type": meta.data_type,
 		"value": value,
 		"unit": unit,
+		"unit_name": names.unit(unit),
 		"unit_symbol": _unit_symbol(unit),
 		"option_code": option_code,
-		"option_label": _option_label(row) if option_code else None,
+		"option_label": _option_label(row, meta.attribute_code, names) if option_code else None,
 		"option_sort_order": _option_sort_order(row) if option_code else None,
 	}
 
@@ -332,13 +373,13 @@ def _unit_symbol(unit):
 	return (symbol or "").strip() or None
 
 
-def _option_label(row):
-	"""The words staff chose for a Select option. The code stays the stable identity."""
+def _option_label(row, attribute_code, names):
+	"""The words staff chose for a Select option, in the listing's language. The code stays the stable identity."""
 	if not row.value_option:
 		return None
 	option = read_authorized("PIM Attribute Option", row.value_option)
 	label = (option.option_label or "").strip() if option else ""
-	return label or None
+	return names.option(option, attribute_code, label or None)
 
 
 def _option_sort_order(row):
@@ -352,7 +393,7 @@ def _option_sort_order(row):
 		return 0
 
 
-def _variant(sku, family):
+def _variant(sku, family, names):
 	"""What makes this item different from the product's other items.
 
 	One typed entry for each of the family's variant dimensions the SKU has a
@@ -371,7 +412,7 @@ def _variant(sku, family):
 			continue
 		meta = read_authorized("PIM Attribute", schema.attribute)
 		if meta:
-			values.append(_one_attribute(meta, row))
+			values.append(_one_attribute(meta, row, names))
 	return {"label": (sku.variant_label or "").strip() or None, "values": values}
 
 
