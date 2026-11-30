@@ -58,6 +58,8 @@ class ImportedCase(PIMTestCase):
 			"imported_family", "Imported Hoses", [{"attribute": self.colour, "variant_dimension": 1}]
 		).name
 		self.model = make_model("imported_hose", "Gas Hose", self.family)
+		# Every site starts with the PIM not making Items; a site where it is ticked must not decide.
+		frappe.db.set_single_value("PIM Settings", "make_erp_items", 0)
 
 	def tearDown(self):
 		frappe.db.set_single_value("PIM Settings", "make_erp_items", 0)
