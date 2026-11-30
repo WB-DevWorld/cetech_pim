@@ -268,7 +268,7 @@ test("the sentences agree with their numbers, and nothing ticked or too many tic
 	const none = prepareDesk();
 	prepareApi.prepare(listing([]), none);
 	assert.equal(none.log.calls.length, 0);
-	assert.deepEqual(none.log.messages, [{ message: "Tick the approved listings to prepare first." }]);
+	assert.deepEqual(none.log.messages, [{ message: "First tick the approved listings you want to prepare." }]);
 
 	const many = prepareDesk();
 	const rows = Array.from({ length: 101 }, (unused, index) => ({ name: "PIM-LIST-" + index }));

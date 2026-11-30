@@ -72,16 +72,16 @@
    "fieldtype": "Check",
    "label": "The PIM Makes ERPNext Items",
    "default": "0",
-   "description": "When ticked, a PIM Manager can save a new item without choosing an ERPNext Item, and the PIM makes the Item. Its Item code is the item's PIM code, for example CT-000123. Only the name, item group, stock unit and brand are filled in. No price, cost or stock is written. When unticked, every item needs an ERPNext Item made in ERPNext first, as before."
+   "description": "When ticked, a PIM Manager can save a new item without choosing an ERPNext Item, and the PIM makes the Item. Its Item code is the item's PIM code, for example CT-000123. It goes in the item group of its product's family. Only the name, item group, stock unit and brand are filled in. No price, cost or stock is written. When unticked, every item needs an ERPNext Item made in ERPNext first, as before."
   },
   {
    "fieldname": "new_item_group",
    "fieldtype": "Link",
-   "label": "Item Group for New Items",
+   "label": "Item Group When the Family Has None",
    "options": "Item Group",
-   "mandatory_depends_on": "eval:doc.make_erp_items",
    "depends_on": "eval:doc.make_erp_items",
-   "description": "The ERPNext item group an Item made by the PIM is put in. Someone who looks after ERPNext Items can move it to another group later."
+   "description": "A new Item goes in the ERPNext item group of its product's family. This group is used only for a family that has none. Only a group with no groups under it can be chosen. Someone who looks after ERPNext Items can move an Item to another group later.",
+   "link_filters": "[[\"Item Group\",\"is_group\",\"=\",0]]"
   },
   {
    "fieldname": "new_item_stock_uom",
@@ -104,7 +104,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-19 00:00:00.000000",
+ "modified": "2026-11-19 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

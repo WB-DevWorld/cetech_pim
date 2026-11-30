@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased: write-ups by AI, from evidence (branch `feat/lane4-ai-writeups`)
+## Unreleased
+
+**Write-ups by AI, from evidence** (branch `feat/lane4-ai-writeups`, 28 November 2026). Not released.
 
 Frank's rule (28 November 2026): evidence, then what was read from it, then a proposal, then a person's approval, then publication. AI is never the authority for a product fact; an unknown stays empty and is listed as a question. Upgrading: `bench migrate`, which adds eight record types and fills PIM AI Settings with its defaults, switched off. No patch, no contract change. An ERPNext Item is still written only in `services/items.py`, and `tests/test_safety_boundary.py` is unchanged. `tests/test_app.py` changed on Frank's permission: exactly one module, `services/ai/caller.py`, may make an outside call, and every other still may not.
 
@@ -16,9 +18,17 @@ Frank's rule (28 November 2026): evidence, then what was read from it, then a pr
 - Older tests changed with the rules: three JS tests read the product form's and list's scripts in `hooks.py` as one name each, and now accept a list (`test_pim_form_guidance`, `test_pim_product_quality`, `test_pim_product_import`); `tests/test_app.py` as said above.
 - Taken from the reviews of 7 and 8 November as defaults Frank may overrule: no fixed word counts, no blog post, no logo on the main picture, Ghana English spelling, units in full where they matter for buying.
 
-## Unreleased (after 0.18.2: what the pilot teams stumbled on)
 
-The first four are merged into `main` (25 November); the five after them are on branch `feat/pending-items`.
+- **The rebuild of the PIM site from production's backup is scripted** (`dev/rebuild/`, no change to the app): fetch the newest backup from storage (database and public files only), rehearse on a throwaway copy with everything that reaches outside switched off first, and carry the PIM's own records across a catch-up. `dev/rebuild/README.md` gives the order and how PIM work survives a catch-up. Rehearsed on the laptop and on the PIM server with the site's own backup on 28 November 2026: all checks passed, nothing sent.
+- **Four messages say who does what, in staff words** (found by the checker on 28 November 2026). A second store id for the same store, kind of record and language is refused with what to do ("Change the store id it already has instead of adding a second one"), not with the form's words "external id" and "instance". The lock on a product's text and the lock on its pictures, documents and videos now say to ask the Reviewer or PIM Manager to send the product back with Actions > Request Changes, since an Editor has no such step. Prepare catalogue snapshots with nothing ticked reads "First tick the approved listings you want to prepare."
+
+## 0.19.0 — 2026-11-28
+
+Released on Frank's standing go-ahead of 28 November 2026 (merging into `main` once GitHub's check is green, and version tags). Everything since 0.18.2 in one release: nine pieces from the pilot teams' results (merged into `main` on 25 November), the lock on pictures, documents and videos during review (pull request 34, built as 0.18.3) and the family's item group for Items the PIM makes (pull request 26).
+
+Upgrading from 0.18.2: `bench migrate`. It adds three fields to the product and to the listing, a field to the product family, changes five labels, and runs one patch (`v0_18.family_item_groups`), which fills each family's item group once. No contract change, nothing prepared again. Nothing here publishes or sends; an ERPNext Item is still written only in `services/items.py`.
+
+The first four below were built on branch `feat/after-pilot-followups`, the five after them on `feat/pending-items`.
 
 Four things from the two pilot teams' results (23 to 25 November 2026) and from writing their testing kits, built on branch `feat/after-pilot-followups`. None was a fault that stopped anyone; each cost a team time or left a record half done. Not released. The media lock of `fix/0.18.3-media-lock` is a separate branch and is not in here; both branches write at the top of this file, and whichever is merged second joins the two parts by hand.
 
@@ -34,6 +44,23 @@ Upgrading from 0.18.2: `bench migrate`, which adds three fields to the product a
 - The answer of **Prepare catalogue snapshots** says "catalogue snapshot", the words of the button, where it said "sealed copy".
 - **Fixed: a category written in other capitals was read as a change.** With **Also change products that are already in the PIM** ticked, a product whose category has a code and a name that differ in nothing but capitals (code `paint`, name Paint) was reported as changed by every sheet, its own untouched download included: "Category: Paint (was Paint)". The category is now compared by its own code as the record has it. Found by looking at the sheet on screen on 25 November.
 - Older tests changed with the rules: `test_catalogue_guidance` (the listing's Review record now ends with the three new fields; the reworded approval sentence) and `test_review_guidance_contract` (the panel's answer is built with two more read-outs). In `test_team1_fixes_0181` the class that needs Frappe 16.60 now skips itself before it writes anything: on an older Frappe its skip left test data behind and the next five tests could not start. On 16.60, which the site and GitHub's check run, nothing changes.
+
+Found in team 2's pilot on 24 November 2026 (Wisdom, W1 step 20) and built on Frank's "Yes, build 0.18.3". The account: `../Claude outputs/pilot_team2_results_2026-11-25/00_READ_ME_FIRST.md`.
+
+Upgrading from 0.18.2: `bench migrate` as usual. No patch, no record changed, nothing prepared again.
+
+- **A product's pictures, documents and videos lock with its fields.** Once a product was sent for review its fields could not be changed, but the Pictures and the Documents and videos menus were still offered to the Editor and the server took the change, so a Reviewer or an approver could pass pictures nobody had looked at. Adding, replacing or removing a picture, document or video is now refused outside Draft and Enrichment, with what to do ("This product is at the stage Ready for Review, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval it is sent back with Actions > Request Changes, and once approved a PIM Manager reopens it with Actions > Reopen."), and the product page offers neither menu nor **Remove** then. The pictures and documents are still shown. Checked in one place, where the product is held for the change (`services/media.py`, `_hold_product`), so every one-step route is covered. A change made on a Product Media form, the older route, is not stopped by this, as before; after approval such a change still makes the approval out of date.
+
+An Item the PIM makes goes in the ERPNext item group of its product's family. Asked for on 19 November 2026 ("can't the item be placed in the correct group by default?"); the site's item groups are already one for each family. Not released; it was written for 0.18.0, which was released on 23 November without it, as were 0.18.1 and 0.18.2 on 24 November.
+
+Upgrading from 0.18.2: `bench migrate` and nothing else. One patch fills the new box on each family once (it keeps the name `v0_18.family_item_groups` it was written under); nothing is prepared again.
+
+- **Each family has an ERPNext item group.** New box **ERPNext Item Group** on the product family. When the PIM makes the ERPNext Item for a new item, the Item goes in the group of the item's product's family. A group asked for by the caller comes first (the store app's `item_group`); PIM Settings' group is used only for a family that has none, and is now called **Item Group When the Family Has None** and is no longer required. If no group is found, saving is refused with what to do, and nothing is made.
+- **Filled in on the upgrade.** Patch `v0_18.family_item_groups` gives each family with an empty box the item group of exactly its name, where that group has no groups under it. On the practice site that is all twelve families (Emulsion Paint, Screws, Safety Footwear and the rest). A family that already has a group, or whose name matches no such group, is left alone. A Manager can change any of them.
+- **Only groups an Item can go in.** Both boxes offer only item groups with no groups under them, and a group with groups under it is refused with what to choose instead. ERPNext puts no Item in such a group.
+- The SKU form says which group the new Item will go in, for the product chosen, or that the product's family has no group yet.
+
+## 0.18.2 — 2026-11-24
 
 Found on the practice site on 24 November 2026, looked into on Frank's word ("Yes, look into them") and put right on his "Yes, build the fix", and released on his "Yes, release 0.18.2". The account: `../Claude outputs/release_0.18.1_and_store_app_0.10.0_2026-11-24/06_not_a_valid_workflow_action.md`.
 

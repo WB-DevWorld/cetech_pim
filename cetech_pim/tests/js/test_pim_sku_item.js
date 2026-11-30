@@ -272,8 +272,28 @@ test("a saved SKU does not ask the server whether the Item may be made", () => {
 	assert.equal(fresh.reqd.erp_item, false);
 });
 
-test("an empty setting reads as a dash, not as undefined", () => {
-	assert.match(api.itemMakingText({ item_group: "", stock_uom: null }), /item group -,/);
+test("an empty stock unit reads as a dash, not as undefined", () => {
+	assert.match(api.itemMakingText({ item_group: "Paints", stock_uom: null }), /or - if none/);
+});
+
+test("a family with no item group says a Manager sets one first", () => {
+	const text = api.itemMakingText({ item_group: "", stock_uom: "Nos" });
+	assert.match(text, /has no ERPNext item group yet/);
+	assert.match(text, /PIM Manager sets one on the family/);
+});
+
+test("the form asks for the chosen product's group, and ignores a late answer for another product", () => {
+	const frm = makingForm({ __islocal: 1, product_model: "paint" });
+	let pending;
+	api.showItemMaking(frm, {
+		call(options) {
+			assert.deepEqual(options.args, { product_model: "paint" });
+			pending = options.callback;
+		},
+	});
+	frm.doc.product_model = "screws";
+	pending({ message: MAKING });
+	assert.equal(frm.reqd.erp_item, undefined);
 });
 
 test("after the save the Item box gets its own help back", () => {
