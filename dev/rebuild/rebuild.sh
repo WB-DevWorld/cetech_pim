@@ -198,7 +198,7 @@ swap)
 	docker cp "$DB_FILE" "$BACKEND:/tmp/rebuild/src/" >/dev/null
 	[ -n "$FILES_FILE" ] && docker cp "$FILES_FILE" "$BACKEND:/tmp/rebuild/src/" >/dev/null
 	[ -n "${CHECKS:-}" ] && for f in "$CHECKS"/*.py; do docker cp "$f" "$BACKEND:/tmp/rebuild/checks/" >/dev/null; done
-	docker exec -u 0 "$BACKEND" chown -R frappe:frappe /tmp/rebuild 2>/dev/null
+	docker exec -u 0 "$BACKEND" chown -R frappe /tmp/rebuild
 	stp counts /tmp/rebuild/s0_before.json | tail -1
 	say "1. a fresh backup of $SITE (the way back)"
 	flock -n /run/cetech-pim-backup.lock /usr/local/sbin/cetech-pim-backup.sh
@@ -247,7 +247,7 @@ swap)
 	if [ "$CARRY" = "carry" ]; then say "6a. the PIM layer in"; stp layer-import /tmp/rebuild/layer; fi
 	say "7. set-up after the swap"
 	stp setup
-	if [ -n "${ROLES:-}" ]; then docker cp "$ROLES" "$BACKEND:/tmp/rebuild/roles.json" >/dev/null; stp roles /tmp/rebuild/roles.json; fi
+	if [ -n "${ROLES:-}" ]; then docker cp "$ROLES" "$BACKEND:/tmp/rebuild/roles.json" >/dev/null; docker exec -u 0 "$BACKEND" chown frappe /tmp/rebuild/roles.json; stp roles /tmp/rebuild/roles.json; fi
 	stp counts /tmp/rebuild/s2_final.json >/dev/null
 	stp compare /tmp/rebuild/s1_restored.json /tmp/rebuild/s2_final.json
 	say "8. checks"
