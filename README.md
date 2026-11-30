@@ -650,7 +650,7 @@ Script Reports are used because each report has optional filters. They are read-
 
 Donut charts group products by completeness, products by editorial state, listings by readiness, and open quality issues by severity.
 
-List indicators on Product Model and Listing show Approval Stale, Approved, the editorial state, or Incomplete / Ready from the stored readiness fields.
+List indicators on Product Model and Listing show "Approved, then changed" (an approved record changed afterwards), Approved, the editorial state, or Incomplete / Ready from the stored readiness fields.
 
 Up to 0.8.2 those indicators were not actually displayed: the review workflows left Frappe's "Don't Override Status" off, so the Status column and the form header showed the workflow state. On `pilot/0.9` both workflows set it, the Status column and form header use the indicators, and the Editorial State column keeps the workflow state.
 
