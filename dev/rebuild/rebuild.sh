@@ -130,8 +130,8 @@ step counts /tmp/c2_stripped.json >/dev/null
 say "5. apps the copy has on its list but the image does not carry"
 for app in $(bench --site copy.local list-apps 2>/dev/null | awk "{print \$1}"); do
 	if [ ! -d "apps/$app" ]; then
-		echo "not in the image, taken off the list of installed apps: $app"
-		bench --site copy.local remove-from-installed-apps "$app" 2>&1 | quiet | tail -1
+		echo "not in the image: $app"
+		step forget-app "$app"
 	fi
 done
 say "6. migrate to the image versions"

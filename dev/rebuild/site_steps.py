@@ -14,6 +14,7 @@ Steps. Each prints one fact a line; a line starting with "FAILED" means stop.
 	                     sync), pause and disable the scheduler, mute email, and mark mail waiting to go as
 	                     not to be sent. What was on is written to [file], so it can be switched on again on
 	                     purpose later.
+	forget-app <app>     take an app the image does not carry off the site's list, before any migrate
 	strip-chat           remove the staff chat's messages and what hangs on them, and their File records.
 	                     Channels and members stay.
 	quiet [since]        reading only: QUIET, or NOT QUIET with each reason. [since] is a time (UTC,
@@ -350,6 +351,34 @@ def quiet(since=None):
 			say("  -", r)
 	else:
 		say("QUIET")
+
+
+# ---------------------------------------------------------------- apps the image does not carry
+
+
+def forget_app(app):
+	"""Take an app off the site's list of installed apps, before any migrate.
+
+	Frappe's own `remove-from-installed-apps` also refreshes Installed Applications, which needs the
+	newer schema and fails on a database that is not migrated yet (met with production's backup of
+	6 November 2026 on Frappe 16.60: the change was rolled back). Here only the three lists change:
+	the global default, the Installed Application rows and the site config's copy. The app's tables
+	and records stay; a migrate then drops only its record types from the list, not their data.
+	"""
+	import orjson
+	from frappe.installer import update_site_config
+
+	apps = orjson.loads(frappe.db.get_global("installed_apps") or "[]")
+	if app in apps:
+		apps.remove(app)
+		frappe.db.set_global("installed_apps", orjson.dumps(apps).decode())
+	if has_table("Installed Application"):
+		frappe.db.delete("Installed Application", {"app_name": app})
+	frappe.db.commit()
+	if "installed_apps" in frappe.get_site_config():
+		update_site_config("installed_apps", apps)
+	frappe.clear_cache()
+	say("taken off the list of installed apps:", app, "; the list now:", ", ".join(apps))
 
 
 # ---------------------------------------------------------------- the PIM layer
@@ -738,6 +767,8 @@ def main():
 			compare(*args)
 		elif step == "mute":
 			mute(*args)
+		elif step == "forget-app":
+			forget_app(args[0])
 		elif step == "strip-chat":
 			strip_chat()
 		elif step == "quiet":
