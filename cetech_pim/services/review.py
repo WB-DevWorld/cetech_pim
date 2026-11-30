@@ -348,7 +348,12 @@ def evaluate_publication_eligibility(listing_name):
 		)
 	if not readiness.ready:
 		reasons.extend(readiness.reasons)
-	if listing.editorial_state != "Approved" or int(listing.approved_revision or 0) != int(
+	if listing.editorial_state in ("Ready for Review", "Reviewed"):
+		# Already sent for review: the next step is the review or the approval, not sending it.
+		reasons.append(
+			_("This listing is waiting for review or approval. Have it reviewed and approved first.")
+		)
+	elif listing.editorial_state != "Approved" or int(listing.approved_revision or 0) != int(
 		listing.editorial_revision or 0
 	):
 		reasons.append(

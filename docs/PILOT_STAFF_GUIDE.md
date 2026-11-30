@@ -122,14 +122,15 @@ The rule: evidence, then what was read from it, then a proposal, then a person's
 | The item or the quantity of an offer will not change | A listing of that offer was approved, so what its Store SKU stands for is fixed. Create a new offer for the different pack and disable the old one. The name and the pack unit can still be changed. |
 | "This product is at the stage Ready for Review, so its text cannot be changed now ..." | Someone is reading the product for review or approval. Ask for it to be sent back (the Reviewer or the Manager uses Actions > Request Changes on the product), change the text, and send it for review again. |
 | "This listing is not approved, or it was changed after it was approved ..." | A catalogue snapshot is made of an approved listing only. Send the listing for review, have it reviewed and approved, then prepare it. The same sentence about the product means the product has to be approved again first. |
+| "This listing is waiting for review or approval ..." | The listing has been sent for review already. A Reviewer marks it reviewed and a Manager approves it; then prepare it. |
 | "Reopen this record to Enrichment before changing reviewed information." | The product has been reviewed or approved, so it cannot be changed, on its page or from a sheet. A Manager reopens it (Actions > Reopen); it then needs review and approval again. |
 | "Your login may not ..." | Your login does not have the role for that step. Ask the Manager. |
 | "You sent this for review yourself ..." | The person who submits a record cannot review or approve it. Someone else has to. |
-| An approved record shows "Approval Stale" | Something was changed after approval. The Manager uses Actions > Reopen, and it goes through review again. |
+| An approved record shows "Approved, then changed" | Something was changed after approval. The Manager uses Actions > Reopen, and it goes through review again. |
 | A listing shows "Product approval stale" | Its product needs approval again first. |
 | The plan will not capture | The message names the listings. Prepare each one again, then capture. |
 | "Another transaction is blocking this one" | Two people saved at the same moment. Save again. |
-| Several rows ticked in a list, but no action offered | The ticked rows are in different stages; a notice names them. Tick rows of one stage only. |
+| Several rows ticked in a list, but no review step offered | The ticked rows are in different stages; a notice names them. The review steps (Submit for Review, Mark Reviewed, Approve) work only on rows of one stage. Other actions, such as Prepare catalogue snapshots, work on rows of any stage. |
 | A yellow warning says the manufacturer model is missing | Enter it, or tick Has No Manufacturer Model if the maker gives none (loose screws, hose by the yard). |
 
 ## Who to ask

@@ -48,7 +48,7 @@
 	var MAKING_TEXT =
 		"Leave this empty and the PIM makes the ERPNext Item when you save. Its Item code will be this item's PIM code. It goes in item group {0}, with the stock unit chosen below, or {1} if none is chosen. No price, cost or stock is written.";
 	var MAKING_NO_GROUP_TEXT =
-		"Leave this empty and the PIM makes the ERPNext Item when you save. Its Item code will be this item's PIM code. This product's family has no ERPNext item group yet: a PIM Manager sets one on the family first. No price, cost or stock is written.";
+		"The PIM can make the ERPNext Item for this item, but this product's family has no ERPNext item group yet, and PIM Settings has none. Pick an existing ERPNext Item, or set the group on the family first.";
 	var NO_DIMENSIONS =
 		"This product's family has no variant dimensions, so there is nothing to enter here. If this product comes in sizes, colours or similar, ask a PIM Manager to mark those attributes as variant dimensions on the family.";
 	var CHOOSE_PRODUCT = "Choose the product first to see what its items differ by.";

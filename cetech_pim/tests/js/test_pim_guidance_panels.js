@@ -145,7 +145,10 @@ test("new and dirty copies ask for save without claiming a current approval", ()
 test("stale approval remains visible without expanding reference text", () => {
 	const frm = form({ editorial_state: "Approved" });
 	api.attachProduct(frm, services(review({ state: "Approved", actions: ["Reopen"], approval_current: false })));
-	assert.match(visibleLead(frm.panels[api.workingField]), /approval is no longer current/);
+	assert.match(
+		visibleLead(frm.panels[api.workingField]),
+		/This product was approved, then changed\. A PIM Manager reopens it with Actions → Reopen/
+	);
 });
 
 test("failed and partial specification reads never announce completed requirements", () => {

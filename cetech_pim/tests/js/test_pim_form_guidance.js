@@ -649,7 +649,8 @@ test("an approved listing whose product needs approval again is not shown green"
 		product_approval_current: 0,
 		listing_readiness: "Ready",
 	});
-	assert.equal(own[0], "Approval Stale");
+	assert.equal(own[0], "Approved, then changed");
+	assert.equal(own[2], "editorial_state,=,Approved|approval_current,=,0");
 
 	// A listing that is not approved yet says nothing about the product's approval.
 	const draft = listingIndicator({
@@ -720,6 +721,43 @@ test("Reopen on an approved record is not presented as the next step", () => {
 	assert.doesNotMatch(editor, /Reopen/);
 });
 
+test("an approved record changed afterwards does not say nothing more is needed", () => {
+	const changed = "This product was approved, then changed. A PIM Manager reopens it with Actions → Reopen, so that it is reviewed and approved again.";
+	// The Manager, who can reopen it, and an Editor, who cannot, read the same: it names who reopens it.
+	[["Reopen"], []].forEach(function (actions) {
+		const html = api.renderReview({ state: "Approved", actions: actions, approval_current: false, lines: [] }, savedForm());
+		assert.ok(html.includes("<p>" + changed + "</p>"), html);
+		assert.doesNotMatch(html, /Nothing more is needed|Nothing is needed from you/);
+		assert.doesNotMatch(html, /stored approval|[Ss]tale/);
+	});
+	const listing = savedForm();
+	listing.doc.doctype = "PIM Listing";
+	assert.match(
+		api.renderReview({ state: "Approved", actions: ["Reopen"], approval_current: false, lines: [] }, listing),
+		/This listing was approved, then changed\. A PIM Manager reopens it with Actions → Reopen, so that it is reviewed and approved again\./
+	);
+	// Unsaved edits still come first.
+	const dirty = savedForm();
+	dirty.is_dirty = function () { return true; };
+	const unsaved = api.renderReview({ state: "Approved", actions: ["Reopen"], approval_current: false, lines: [] }, dirty);
+	assert.match(unsaved, /Save your changes/);
+	assert.doesNotMatch(unsaved, /approved, then changed/);
+});
+
+test("the product list shows an approved product changed afterwards as Approved, then changed", () => {
+	const settings = {};
+	const source = fs.readFileSync(
+		path.join(root, "pim", "doctype", "pim_product_model", "pim_product_model_list.js"),
+		"utf8"
+	);
+	const cint = (value) => parseInt(value, 10) || 0;
+	new Function("frappe", "cint", "__", source)({ listview_settings: settings }, cint, (text) => text);
+	const changed = settings["PIM Product Model"].get_indicator({ editorial_state: "Approved", approval_current: 0 });
+	assert.deepEqual(changed, ["Approved, then changed", "orange", "editorial_state,=,Approved|approval_current,=,0"]);
+	const current = settings["PIM Product Model"].get_indicator({ editorial_state: "Approved", approval_current: 1 });
+	assert.deepEqual(current.slice(0, 2), ["Approved", "green"]);
+});
+
 test("the person who sent a record for review is told someone else has to pass it", () => {
 	const review = api.renderReview(
 		{ state: "Ready for Review", actions: ["Request Changes"], own_submission: true, lines: [] },
@@ -769,7 +807,12 @@ test("ticked rows in different stages are named, rows in one stage are not", () 
 	assert.equal(api.mixedSelectionMessage([{ editorial_state: "Reviewed" }]), "");
 	assert.equal(
 		api.mixedSelectionMessage([{ editorial_state: "Draft" }, { editorial_state: "Reviewed" }]),
-		"The ticked rows are in different stages: Draft, Reviewed. Tick rows of one stage only to act on them together."
+		"The ticked rows are in different stages: Draft, Reviewed. The review steps (Submit for Review, Mark Reviewed, Approve) work only on rows of one stage."
+	);
+	// Other actions, such as Prepare catalogue snapshots, work on rows of any stage: nobody is told to untick.
+	assert.doesNotMatch(
+		api.mixedSelectionMessage([{ editorial_state: "Draft" }, { editorial_state: "Approved" }]),
+		/[Uu]ntick|Tick rows of one stage/
 	);
 });
 

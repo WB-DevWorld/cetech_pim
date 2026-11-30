@@ -276,10 +276,13 @@ test("an empty stock unit reads as a dash, not as undefined", () => {
 	assert.match(api.itemMakingText({ item_group: "Paints", stock_uom: null }), /or - if none/);
 });
 
-test("a family with no item group says a Manager sets one first", () => {
+test("a family with no item group says what to do, and does not say the Item will be made", () => {
 	const text = api.itemMakingText({ item_group: "", stock_uom: "Nos" });
-	assert.match(text, /has no ERPNext item group yet/);
-	assert.match(text, /PIM Manager sets one on the family/);
+	assert.equal(
+		text,
+		"The PIM can make the ERPNext Item for this item, but this product's family has no ERPNext item group yet, and PIM Settings has none. Pick an existing ERPNext Item, or set the group on the family first."
+	);
+	assert.doesNotMatch(text, /Leave this empty/);
 });
 
 test("the form asks for the chosen product's group, and ignores a late answer for another product", () => {

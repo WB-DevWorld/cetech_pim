@@ -93,12 +93,15 @@ function form() {
 }
 
 function services(creatable) {
-	const log = { calls: [], alerts: [], messages: [], dialogs: [] };
+	const log = { calls: [], alerts: [], indicators: [], messages: [], dialogs: [] };
 	return {
 		log,
 		canCreate: (doctype) => creatable.includes(doctype),
 		call: (options) => log.calls.push(options),
-		alert: (text) => log.alerts.push(text),
+		alert: (text, indicator) => {
+			log.alerts.push(text);
+			log.indicators.push(indicator || "green");
+		},
 		message: (text) => log.messages.push(text),
 		dialog(definition) {
 			const dialog = { definition, fields_dict: {}, show() {}, hide() { dialog.hidden = true; } };
@@ -136,6 +139,22 @@ test("the offers window asks for a name and sends it", () => {
 	call.callback({ message: { created: 3, skipped: 1, failed: 0, rows: [] } });
 	assert.equal(dialog.hidden, true);
 	assert.deepEqual(desk.log.alerts, ["3 offers added, 1 item already had one"]);
+	assert.deepEqual(desk.log.indicators, ["green"]);
+});
+
+test("when every item already has an offer, the answer is a plain notice, not a success", () => {
+	const frm = form();
+	let reloaded = 0;
+	frm.reload_doc = () => (reloaded += 1);
+	const desk = services(["PIM Sellable Offer"]);
+	product.openOffers(frm, desk);
+	const dialog = desk.log.dialogs[0];
+	dialog.definition.primary_action({ offer_label: "1 piece" });
+	desk.log.calls[0].callback({ message: { created: 0, skipped: 2, failed: 0, rows: [] } });
+	assert.equal(dialog.hidden, true);
+	assert.deepEqual(desk.log.alerts, ["No offer added: every item already has one for one unit."]);
+	assert.deepEqual(desk.log.indicators, ["blue"]);
+	assert.equal(reloaded, 0);
 });
 
 const guidance = require("../../public/js/pim_form_guidance.js");
