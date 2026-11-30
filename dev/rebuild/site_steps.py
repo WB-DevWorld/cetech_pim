@@ -371,7 +371,12 @@ def forget_app(app):
 	apps = orjson.loads(frappe.db.get_global("installed_apps") or "[]")
 	if app in apps:
 		apps.remove(app)
-		frappe.db.set_global("installed_apps", orjson.dumps(apps).decode())
+		# Plain SQL: frappe.db.set_global saves a document, whose hooks (Frappe 16.60's Flow Trigger)
+		# need record types the older database does not have yet.
+		frappe.db.sql(
+			"update `tabDefaultValue` set defvalue = %s where defkey = 'installed_apps' and parent = '__global'",
+			(orjson.dumps(apps).decode(),),
+		)
 	if has_table("Installed Application"):
 		frappe.db.delete("Installed Application", {"app_name": app})
 	frappe.db.commit()
