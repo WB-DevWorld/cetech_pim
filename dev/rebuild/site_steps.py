@@ -744,18 +744,48 @@ def setup():
 
 
 def roles(path):
+	"""Give PIM roles from a JSON file: {"email": {"first_name": "...", "roles": ["PIM Editor"]}}.
+
+	A login that is not on the site is made, with no password and no welcome email; its owner gets a
+	set-password link from Frank. A plain list of roles in place of the object only gives roles to
+	logins that exist. Nothing else about an existing login changes.
+	"""
+	frappe.set_user("Administrator")
 	with open(path, encoding="utf-8") as f:
 		wanted = json.load(f)
-	for email, role_list in wanted.items():
-		if not frappe.db.exists("User", email):
-			say("not on this site:", email)
-			continue
+	for email, spec in wanted.items():
+		role_list = spec["roles"] if isinstance(spec, dict) else spec
 		bad = [r for r in role_list if r not in PIM_ROLES]
 		if bad:
 			raise SystemExit(f"FAILED: not PIM roles: {bad}")
+		if not frappe.db.exists("User", email):
+			if not isinstance(spec, dict) or not spec.get("first_name"):
+				say(
+					"not on this site, and no first name to make the login with:",
+					email.split("@")[0] + "@...",
+				)
+				continue
+			user = frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": email,
+					"first_name": spec["first_name"],
+					"send_welcome_email": 0,
+					"user_type": "System User",
+					"enabled": 1,
+				}
+			)
+			user.flags.no_welcome_mail = True
+			user.insert(ignore_permissions=True)
+			say("login made (no password, no email):", spec["first_name"])
 		user = frappe.get_doc("User", email)
 		user.add_roles(*role_list)
-		say("roles given to", email, ":", ", ".join(role_list))
+		say(
+			"roles given to",
+			spec.get("first_name") if isinstance(spec, dict) else email.split("@")[0],
+			":",
+			", ".join(role_list),
+		)
 	frappe.db.commit()
 
 
