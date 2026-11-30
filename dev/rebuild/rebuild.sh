@@ -137,12 +137,13 @@ done
 say "6. migrate to the image versions"
 START=$(date +%s)
 bench --site copy.local migrate > /tmp/migrate.log 2>&1
-echo "migrate exit code $? after $(( $(date +%s) - START )) seconds"
+MIG=$?
+echo "migrate exit code $MIG after $(( $(date +%s) - START )) seconds"
 grep -n -i "traceback\|exception\|error:" /tmp/migrate.log | head -8
 say "7. the PIM and the store app"
 for app in cetech_pim cetech_commerce_bridge; do
 	if bench --site copy.local list-apps 2>/dev/null | grep -q "^$app "; then echo "$app already installed"; else
-		bench --site copy.local install-app $app > /tmp/install_$app.log 2>&1; echo "install $app exit code $?"; fi
+		bench --site copy.local install-app $app > /tmp/install_$app.log 2>&1; rc=$?; echo "install $app exit code $rc"; [ $rc -eq 0 ] || INST_FAIL=1; fi
 done
 bench --site copy.local list-apps 2>/dev/null
 say "7a. switch off again what the migrate and the installs switched on (new standard notifications and the like)"
@@ -158,8 +159,13 @@ SEND=/checks/check_send_list.py; [ -f "$SEND" ] || SEND=$PWD/apps/cetech_commerc
 if [ -f "$CHECK" ]; then (cd sites && ../env/bin/python "$CHECK" copy.local 2>&1 | quiet | tail -25); else echo "FAILED: no check_after_migrate.py (give CHECKS=<folder>)"; fi
 if [ -f "$SEND" ]; then (cd sites && ../env/bin/python "$SEND" copy.local try 2>&1 | quiet | tail -8); else echo "note: no check_send_list.py"; fi
 say "10. is it quiet? (mail sent and errors since the restore at $RESTORED_AT)"
-step quiet "$RESTORED_AT"
+step quiet "$RESTORED_AT" | tee /tmp/quiet.txt
 mkdir -p /tmp/out && cp /tmp/c*.json /tmp/muted*.json /tmp/out/ 2>/dev/null
+if [ "$MIG" -eq 0 ] && [ -z "${INST_FAIL:-}" ] && grep -q "^QUIET" /tmp/quiet.txt; then
+	touch /tmp/out/CLEAN; echo "REHEARSAL CLEAN (migrate, installs, quiet); read the checks above before a swap"
+else
+	echo "REHEARSAL NOT CLEAN: migrate $MIG, an install failed: ${INST_FAIL:-no}, quiet: $(head -1 /tmp/quiet.txt)"
+fi
 '
 	echo "== bench steps exit code: $?"
 	mkdir -p "$WORK/rehearsals/$STAMP"
@@ -173,10 +179,94 @@ swap)
 	SRC="${2:?folder with the backup}"
 	[ "${3:-}" = "--confirm" ] || { echo "FAILED: swap changes the real site; add --confirm"; exit 1; }
 	find_backup "$SRC"
-	[ -f "$WORK/rehearsals/$STAMP/c3_final.json" ] || { echo "FAILED: backup $STAMP has not passed a rehearsal (no $WORK/rehearsals/$STAMP/)"; exit 1; }
+	[ -f "$WORK/rehearsals/$STAMP/CLEAN" ] || { echo "FAILED: backup $STAMP has no clean rehearsal ($WORK/rehearsals/$STAMP/CLEAN)"; exit 1; }
 	CARRY="${4:-}"
-	echo "FAILED: the swap is written in README.md step by step and is run by hand on its first use, with the output kept; it is not automated until it has run once."
-	exit 1
+	DBC="${DBC:-cetecherpnext-erpfrontend-q1zikz-db-1}"
+	PROJECT="${BACKEND%-backend-1}"
+	WORKERS=("$PROJECT-scheduler-1" "$PROJECT-queue-short-1" "$PROJECT-queue-long-1")
+	OUT="$WORK/swaps/$(date -u +%Y%m%d_%H%M%S)"
+	mkdir -p "$OUT"
+	exec > >(tee -a "$OUT/swap.log") 2>&1
+	run() { docker exec "$BACKEND" bash -c "cd $BENCH && $1"; }
+	stp() { docker exec "$BACKEND" bash -c "cd $BENCH/sites && ../env/bin/python /tmp/rebuild/site_steps.py $SITE $*" 2>&1 | grep -v "Warning\|utcnow"; }
+	say "swap of $SITE with production's backup $STAMP (carry the PIM layer: ${CARRY:-no})"
+	say "0. read first"
+	docker inspect "$BACKEND" --format 'image {{.Config.Image}} ({{.Image}})'
+	docker exec "$BACKEND" rm -rf /tmp/rebuild
+	docker exec "$BACKEND" mkdir -p /tmp/rebuild/src /tmp/rebuild/checks
+	docker cp "$HERE/site_steps.py" "$BACKEND:/tmp/rebuild/site_steps.py" >/dev/null
+	docker cp "$DB_FILE" "$BACKEND:/tmp/rebuild/src/" >/dev/null
+	[ -n "$FILES_FILE" ] && docker cp "$FILES_FILE" "$BACKEND:/tmp/rebuild/src/" >/dev/null
+	[ -n "${CHECKS:-}" ] && for f in "$CHECKS"/*.py; do docker cp "$f" "$BACKEND:/tmp/rebuild/checks/" >/dev/null; done
+	docker exec -u 0 "$BACKEND" chown -R frappe:frappe /tmp/rebuild 2>/dev/null
+	stp counts /tmp/rebuild/s0_before.json | tail -1
+	say "1. a fresh backup of $SITE (the way back)"
+	flock -n /run/cetech-pim-backup.lock /usr/local/sbin/cetech-pim-backup.sh
+	tail -3 /var/log/cetech-pim-backup.log
+	WAYBACK="$(docker exec "$BACKEND" bash -c "ls -t $BENCH/sites/$SITE/private/backups/*-database.sql.gz | head -1")"
+	echo "way back: restore $WAYBACK with its files, on image $(docker inspect "$BACKEND" --format '{{.Config.Image}}')"
+	if [ "$CARRY" = "carry" ]; then
+		say "1a. the PIM layer out"
+		stp layer-export /tmp/rebuild/layer
+		docker cp "$BACKEND:/tmp/rebuild/layer" "$OUT/layer" >/dev/null && echo "layer kept in $OUT/layer"
+	fi
+	say "2. maintenance page on, scheduler paused, email muted, background workers stopped"
+	run "bench --site $SITE set-maintenance-mode on" >/dev/null && echo "maintenance page on"
+	run "bench --site $SITE set-config -p pause_scheduler 1" >/dev/null
+	run "bench --site $SITE set-config -p mute_emails 1" >/dev/null
+	docker stop "${WORKERS[@]}" >/dev/null && echo "stopped: ${WORKERS[*]}"
+	say "3. restore production's backup into $SITE"
+	RESTORED_AT="$(date -u +"%Y-%m-%d %H:%M:%S")"
+	R="$(docker inspect "$DBC" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^MYSQL_ROOT_PASSWORD=//p')"
+	FILESARG=""
+	[ -n "$FILES_FILE" ] && FILESARG="--with-public-files /tmp/rebuild/src/$(basename "$FILES_FILE")"
+	docker exec -e R="$R" "$BACKEND" bash -c "cd $BENCH && bench --site $SITE restore /tmp/rebuild/src/$(basename "$DB_FILE") $FILESARG --db-root-password \"\$R\" --force 2>&1 | tail -2; exit \${PIPESTATUS[0]}"
+	RRC=$?
+	unset R
+	[ $RRC -eq 0 ] || { echo "FAILED: the restore (exit $RRC); the site is in maintenance; way back: $WAYBACK"; exit 1; }
+	stp counts /tmp/rebuild/s1_restored.json | tail -1
+	say "4. switch off what reaches outside; staff chat; apps the image does not carry"
+	stp mute /tmp/rebuild/muted.json
+	stp strip-chat
+	for app in $(run "bench --site $SITE list-apps 2>/dev/null" | awk '{print $1}'); do
+		docker exec "$BACKEND" test -d "$BENCH/apps/$app" || stp forget-app "$app"
+	done
+	say "5. migrate"
+	START=$(date +%s)
+	run "bench --site $SITE migrate" > "$OUT/migrate.log" 2>&1
+	MIG=$?
+	echo "migrate exit code $MIG after $(( $(date +%s) - START )) seconds"
+	[ $MIG -eq 0 ] || { grep -n -i "traceback\|error" "$OUT/migrate.log" | head -8; echo "FAILED: the migrate; the site is in maintenance; way back: $WAYBACK"; exit 1; }
+	say "6. the PIM and the store app"
+	for app in cetech_pim cetech_commerce_bridge; do
+		if run "bench --site $SITE list-apps 2>/dev/null" | grep -q "^$app "; then echo "$app already installed"; else
+			run "bench --site $SITE install-app $app" > "$OUT/install_$app.log" 2>&1 || { echo "FAILED: install $app; the site is in maintenance; way back: $WAYBACK"; exit 1; }
+			echo "installed $app"; fi
+	done
+	stp mute /tmp/rebuild/muted_after_migrate.json
+	if [ "$CARRY" = "carry" ]; then say "6a. the PIM layer in"; stp layer-import /tmp/rebuild/layer; fi
+	say "7. set-up after the swap"
+	stp setup
+	if [ -n "${ROLES:-}" ]; then docker cp "$ROLES" "$BACKEND:/tmp/rebuild/roles.json" >/dev/null; stp roles /tmp/rebuild/roles.json; fi
+	stp counts /tmp/rebuild/s2_final.json >/dev/null
+	stp compare /tmp/rebuild/s1_restored.json /tmp/rebuild/s2_final.json
+	say "8. checks"
+	[ -f "${CHECKS:-}/check_after_migrate.py" ] && docker exec "$BACKEND" bash -c "cd $BENCH/sites && ../env/bin/python /tmp/rebuild/checks/check_after_migrate.py $SITE 2>&1 | tail -30"
+	[ -f "${CHECKS:-}/check_send_list.py" ] && docker exec "$BACKEND" bash -c "cd $BENCH/sites && ../env/bin/python /tmp/rebuild/checks/check_send_list.py $SITE 2>&1 | tail -8"
+	say "9. is it quiet? (since the restore at $RESTORED_AT)"
+	stp quiet "$RESTORED_AT" | tee "$OUT/quiet.txt"
+	docker exec "$BACKEND" rm -rf /tmp/rebuild/src /tmp/rebuild/layer
+	docker cp "$BACKEND:/tmp/rebuild/." "$OUT/site_steps_out" >/dev/null 2>&1
+	if grep -q "^QUIET" "$OUT/quiet.txt"; then
+		run "bench --site $SITE clear-cache" >/dev/null
+		run "bench --site $SITE set-config -p pause_scheduler 0" >/dev/null
+		run "bench --site $SITE scheduler enable" 2>&1 | tail -1
+		docker start "${WORKERS[@]}" >/dev/null && echo "started: ${WORKERS[*]}"
+		run "bench --site $SITE set-maintenance-mode off" >/dev/null && echo "maintenance page off; email stays muted"
+		say "SWAP DONE. Read the checks above. Output: $OUT"
+	else
+		echo "NOT QUIET: the site stays in maintenance with the scheduler paused and the workers stopped. Switch off what is listed, then: bench --site $SITE set-config -p pause_scheduler 0; bench --site $SITE scheduler enable; docker start ${WORKERS[*]}; bench --site $SITE set-maintenance-mode off. Way back: $WAYBACK"
+	fi
 	;;
 *)
 	sed -n '2,30p' "$0"
