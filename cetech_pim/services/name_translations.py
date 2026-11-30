@@ -199,13 +199,57 @@ def after_change(doc, deleting=False):
 	for row in (doc, previous):
 		if row and row.record_type == "PIM Sellable Offer" and row.record_name and row.language:
 			targets.add((row.record_name, row.language))
+	out_of_date = []
 	for offer, language in sorted(targets):
 		for listing in frappe.get_all(
 			"PIM Listing",
 			filters={"sellable_offer": offer, "locale": ["in", list(_languages_using(language))]},
-			pluck="name",
+			fields=["name", "listing_title", "editorial_state", "approval_current"],
 		):
-			bump_listing_revision(listing)
+			bump_listing_revision(listing.name)
+			if listing.editorial_state == "Approved" and listing.approval_current:
+				if not frappe.db.get_value("PIM Listing", listing.name, "approval_current"):
+					out_of_date.append(listing.listing_title or listing.name)
+	if not out_of_date:
+		return
+	message = listings_out_of_date_message(out_of_date)
+	if deleting:
+		frappe.msgprint(message, title=_("Approved, then changed"), indicator="orange")
+	else:
+		# Shown at the top of the form once the save is back (pim_name_translations.js). A message box
+		# opened by the save of a new record is emptied by Frappe as the page moves to the saved
+		# record's address (seen on lane5.localhost, 30 Nov 2026), so the form carries it instead.
+		# Frappe empties the record's onload data after the save and then runs `onload` again
+		# (frappe/desk/form/save.py, savedocs), so the sentence waits on the record's flags.
+		doc.flags[OUT_OF_DATE_KEY] = message
+
+
+# Where the sentence travels back to the form with the saved record.
+OUT_OF_DATE_KEY = "listings_out_of_date"
+
+
+def carry_out_of_date_message(doc):
+	"""From the controller's onload: hand the sentence of this save to the form, once."""
+	message = doc.flags.get(OUT_OF_DATE_KEY)
+	if message:
+		doc.set_onload(OUT_OF_DATE_KEY, message)
+
+
+def listings_out_of_date_message(titles):
+	"""Which approved listings this name put out of date, and who acts (checker's W28, 30 Nov 2026).
+
+	In the words the listing's own panel uses: approved, then changed; a PIM Manager reopens it.
+	"""
+	titles = sorted({frappe.utils.escape_html(title) for title in titles})
+	if len(titles) == 1:
+		message = _(
+			"The approved listing {0} uses the offer's name in this language, so it was approved, then changed. A PIM Manager reopens it with Actions → Reopen, so that it is reviewed and approved again."
+		).format(titles[0])
+	else:
+		message = _(
+			"{0} approved listings use the offer's name in this language, so each was approved, then changed: {1}. A PIM Manager reopens each with Actions → Reopen, so that it is reviewed and approved again."
+		).format(len(titles), ", ".join(titles))
+	return message
 
 
 def _languages_using(language):

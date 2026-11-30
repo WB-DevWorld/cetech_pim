@@ -58,11 +58,15 @@ doctype_js = {
 		"public/js/pim_google_category.js",
 		"public/js/pim_ai_writeup.js",
 	],
+	# The Google category's path in French under the box of the category map.
+	"PIM Category": "public/js/pim_google_category.js",
 	# The button Names in other languages (public/js/pim_name_translations.js).
 	"PIM Attribute": "public/js/pim_name_translations.js",
 	"PIM Attribute Option": "public/js/pim_name_translations.js",
 	"PIM Sellable Offer": "public/js/pim_name_translations.js",
 	"UOM": "public/js/pim_name_translations.js",
+	# Staff words for Name Of, and the line about an offer's listings (same file).
+	"PIM Name Translation": "public/js/pim_name_translations.js",
 }
 doctype_list_js = {
 	"PIM Listing": "public/js/pim_listing_prepare.js",
@@ -74,6 +78,8 @@ doctype_list_js = {
 	],
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
+	# Staff words in the Name Of column and filter (public/js/pim_name_translations.js).
+	"PIM Name Translation": "public/js/pim_name_translations.js",
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}

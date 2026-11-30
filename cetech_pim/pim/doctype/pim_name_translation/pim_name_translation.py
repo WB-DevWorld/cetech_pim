@@ -5,6 +5,11 @@ from frappe.model.document import Document
 
 
 class PIMNameTranslation(Document):
+	def onload(self):
+		from cetech_pim.services.name_translations import carry_out_of_date_message
+
+		carry_out_of_date_message(self)
+
 	def validate(self):
 		from cetech_pim.services.name_translations import validate_name_translation
 

@@ -4,7 +4,8 @@
 // Proposals come from the category map (the Google category a PIM Category gives its
 // products) and from the AI write-up. A PIM Editor or a PIM Manager confirms them. The server
 // decides everything (cetech_pim.services.google_categories); this file only offers the steps
-// and says what the server answered.
+// and says what the server answered. On the product and on the category it also shows the chosen
+// Google category's path in French under the box.
 
 (function (root, factory) {
 	var api = factory(root);
@@ -18,6 +19,19 @@
 		root.frappe.ui.form.on("PIM Product Model", {
 			refresh: function (frm) {
 				root.pimGoogleCategory.mountForm(frm);
+				root.pimGoogleCategory.showFrenchPath(frm);
+			},
+			google_category: function (frm) {
+				root.pimGoogleCategory.showFrenchPath(frm);
+			},
+		});
+		// The category map: the same box on a category, with its French path under it.
+		root.frappe.ui.form.on("PIM Category", {
+			refresh: function (frm) {
+				root.pimGoogleCategory.showFrenchPath(frm);
+			},
+			google_category: function (frm) {
+				root.pimGoogleCategory.showFrenchPath(frm);
 			},
 		});
 	}
@@ -30,6 +44,8 @@
 	var PROPOSE_LABEL = "Propose Google categories from the category map";
 	var CONFIRM_ROLES = ["PIM Editor", "PIM Manager", "System Manager"];
 	var AT_ONCE = 100;
+	var GOOGLE_DOCTYPE = "PIM Google Category";
+	var GOOGLE_FIELD = "google_category";
 
 	function translate(text) {
 		return typeof root.__ === "function" ? root.__(text) : text;
@@ -49,6 +65,21 @@
 		return {
 			user: function () {
 				return { name: frappe.session.user, roles: frappe.user_roles || [] };
+			},
+			// The line under the box as the record type defines it, before this file adds to it.
+			baseDescription: function (doctype, fieldname) {
+				var meta = frappe.get_meta && frappe.get_meta(doctype);
+				var fields = (meta && meta.fields) || [];
+				for (var i = 0; i < fields.length; i++) {
+					if (fields[i].fieldname === fieldname) return fields[i].description || "";
+				}
+				return "";
+			},
+			frenchPath: function (category, done) {
+				return frappe.db.get_value(GOOGLE_DOCTYPE, category, "path_fr").then(function (response) {
+					var row = response && response.message;
+					done((row && row.path_fr) || "");
+				});
 			},
 			call: function (options) {
 				return frappe.call(options);
@@ -87,6 +118,34 @@
 		if (!confirmWanted(frm.doc, services.user(), isNew)) return false;
 		frm.add_custom_button(translate(CONFIRM_LABEL), function () {
 			confirmOne(frm, services);
+		});
+		return true;
+	}
+
+	// Once a Google category is chosen, the box shows only its English path; the French one goes
+	// into the catalogue snapshot of a French listing and could not be checked (checker's W31,
+	// 30 Nov 2026). It is put in the line under the box, above that line's own words.
+	function frenchPathLine(path) {
+		return translate("In French:") + " " + path;
+	}
+
+	function showFrenchPath(frm, services) {
+		services = services || desk();
+		if (!frm || !frm.doc || typeof frm.set_df_property !== "function") return false;
+		var base = services.baseDescription(frm.doctype, GOOGLE_FIELD);
+		var category = frm.doc[GOOGLE_FIELD];
+		if (!category) {
+			frm.set_df_property(GOOGLE_FIELD, "description", base);
+			return false;
+		}
+		services.frenchPath(category, function (path) {
+			// The box may have changed while the path was being read.
+			if (!frm.doc || frm.doc[GOOGLE_FIELD] !== category) return;
+			frm.set_df_property(
+				GOOGLE_FIELD,
+				"description",
+				path ? escapeHtml(frenchPathLine(path)) + (base ? "<br>" + base : "") : base
+			);
 		});
 		return true;
 	}
@@ -263,6 +322,8 @@
 		mayConfirm: mayConfirm,
 		confirmWanted: confirmWanted,
 		mountForm: mountForm,
+		frenchPathLine: frenchPathLine,
+		showFrenchPath: showFrenchPath,
 		confirmOne: confirmOne,
 		confirmSummary: confirmSummary,
 		confirmResultHtml: confirmResultHtml,

@@ -64,14 +64,91 @@ const editor = { name: "editor@example.com", roles: ["PIM Editor"] };
 const reviewer = { name: "reviewer@example.com", roles: ["PIM Reviewer"] };
 const proposed = { name: "PIM-PM-00001", google_category: "1167", google_category_state: "Proposed" };
 
-test("the form step is bound once to the product form", () => {
-	assert.equal(registered.length, 1);
-	assert.equal(registered[0].doctype, "PIM Product Model");
-	assert.equal(typeof registered[0].events.refresh, "function");
+test("the form steps are bound once, to the product form and to the category form", () => {
+	assert.deepEqual(
+		registered.map((row) => row.doctype),
+		["PIM Product Model", "PIM Category"]
+	);
+	for (const row of registered) {
+		assert.equal(typeof row.events.refresh, "function");
+		// Choosing another Google category shows its French path at once.
+		assert.equal(typeof row.events.google_category, "function");
+	}
 	// Loaded a second time (the list, then the form), it does not bind a second step.
 	delete require.cache[require.resolve("../../public/js/pim_google_category.js")];
 	require("../../public/js/pim_google_category.js");
-	assert.equal(registered.length, 1);
+	assert.equal(registered.length, 2);
+});
+
+// W31: once chosen, the French path is in the line under the box, above the box's own words.
+function pathForm(doctype, doc) {
+	const set = [];
+	return {
+		doctype: doctype,
+		doc: doc,
+		set: set,
+		set_df_property(fieldname, property, value) {
+			set.push({ fieldname, property, value });
+		},
+	};
+}
+
+function pathServices(paths, asked) {
+	return {
+		baseDescription: (doctype, fieldname) => doctype + " line for " + fieldname + ".",
+		frenchPath: (category, done) => {
+			asked.push(category);
+			done(paths[category] || "");
+		},
+	};
+}
+
+test("a chosen Google category shows its path in French under the box, on a product and on a category", () => {
+	const paths = { 499676: "Entreprise et industrie > Équipement de protection" };
+	for (const doctype of ["PIM Product Model", "PIM Category"]) {
+		const asked = [];
+		const frm = pathForm(doctype, { google_category: "499676" });
+		assert.equal(api.showFrenchPath(frm, pathServices(paths, asked)), true);
+		assert.deepEqual(asked, ["499676"]);
+		assert.deepEqual(frm.set, [
+			{
+				fieldname: "google_category",
+				property: "description",
+				value:
+					"In French: Entreprise et industrie &gt; Équipement de protection<br>" +
+					doctype +
+					" line for google_category.",
+			},
+		]);
+	}
+	assert.equal(api.frenchPathLine("Maison"), "In French: Maison");
+});
+
+test("an empty box, or a category with no French path, keeps only the box's own line", () => {
+	const empty = pathForm("PIM Product Model", { google_category: "" });
+	const asked = [];
+	assert.equal(api.showFrenchPath(empty, pathServices({}, asked)), false);
+	assert.deepEqual(asked, []);
+	assert.deepEqual(empty.set, [
+		{ fieldname: "google_category", property: "description", value: "PIM Product Model line for google_category." },
+	]);
+	const noFrench = pathForm("PIM Category", { google_category: "1167" });
+	api.showFrenchPath(noFrench, pathServices({}, []));
+	assert.equal(noFrench.set[0].value, "PIM Category line for google_category.");
+});
+
+test("a path that arrives after the box was changed again is not shown", () => {
+	const frm = pathForm("PIM Product Model", { google_category: "1167" });
+	let answer = null;
+	api.showFrenchPath(frm, {
+		baseDescription: () => "Line.",
+		frenchPath: (category, done) => {
+			answer = done;
+		},
+	});
+	frm.doc.google_category = "632";
+	answer("Outils");
+	assert.deepEqual(frm.set, []);
 });
 
 test("Confirm Google category is offered for a proposal, to an Editor or a Manager only", () => {
@@ -220,4 +297,20 @@ test("the product form and list load the script", () => {
 	assert.match(hooks, /"PIM Product Model": \[\s*"public\/js\/pim_product_import\.js",\s*"public\/js\/pim_google_category\.js"/);
 	const list = fs.readFileSync(path.join(root, "pim", "doctype", "pim_product_model", "pim_product_model_list.js"), "utf8");
 	assert.match(list, /window\.pimGoogleCategory\.mountList\(listview\)/);
+	// The category form loads it too, for the French path under the category map's box.
+	assert.match(hooks, /"PIM Category": "public\/js\/pim_google_category\.js"/);
+});
+
+test("the line under the product's Google Category says who confirms a proposal (W26)", () => {
+	const meta = JSON.parse(
+		fs.readFileSync(path.join(root, "pim", "doctype", "pim_product_model", "pim_product_model.json"), "utf8")
+	);
+	const field = meta.fields.find((row) => row.fieldname === "google_category");
+	assert.match(field.description, /is checked by a PIM Editor or Manager, who confirms it with the button Confirm Google category\./);
+	const category = JSON.parse(
+		fs.readFileSync(path.join(root, "pim", "doctype", "pim_category", "pim_category.json"), "utf8")
+	);
+	const map = category.fields.find((row) => row.fieldname === "google_category");
+	assert.match(map.description, /a PIM Editor or Manager confirms it on the product\./);
+	assert.doesNotMatch(map.description + field.description, /a person confirms/);
 });

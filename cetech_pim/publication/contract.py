@@ -102,6 +102,29 @@ def _walk(listing_name, require_content):
 	}
 
 
+def names_left_in_english(listing_name):
+	"""The names a listing's catalogue snapshot would leave in English, read as the snapshot reads them.
+
+	For the listing's panel, so that a Manager or Editor sees them before a snapshot is prepared
+	(checker's W27, 30 Nov 2026: they were only in the snapshot's raw record). The same NameBook
+	walks the product's specifications, the item's variant values and the offer. Empty for a
+	listing in the catalogue's main language. Each entry is ``{"kind", "code", "name"}`` as in
+	the payload's ``names.fell_back``.
+	"""
+	listing = _required("PIM Listing", listing_name)
+	names = NameBook(listing.locale, read=read_authorized)
+	if not names.translating or not listing.sellable_offer:
+		return []
+	offer = _required("PIM Sellable Offer", listing.sellable_offer)
+	sku = _required("PIM SKU", offer.sku)
+	product = _required("PIM Product Model", sku.product_model)
+	family = _required("PIM Product Family", product.product_family)
+	_attributes(product, family, names)
+	_variant(sku, family, names)
+	_offer(offer, names)
+	return names.summary()["fell_back"]
+
+
 def _required(doctype, name):
 	document = read_authorized(doctype, name)
 	if document:
