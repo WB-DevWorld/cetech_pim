@@ -290,6 +290,43 @@
 		return html;
 	}
 
+	// A product taken in from a store that nobody has worked on yet. The mark further down said
+	// what it is, not what to do (checker's W23, 30 Nov 2026). The server sends this only to a PIM
+	// Editor, who sends the product for review, and only while the mark is Imported, not yet refined.
+	function importedNote(review) {
+		var imported = review && review.imported;
+		if (!imported || typeof imported !== "object") return "";
+		var store = typeof imported.store === "string" && imported.store ? imported.store : translate("a store");
+		var lead = translate("Taken in from") + " " + store +
+			(typeof imported.on === "string" && imported.on ? " " + translate("on") + " " + imported.on : "") + ". " +
+			translate("Its name, text, pictures, specifications and items are as the store wrote them, and nobody has checked them yet.");
+		var check = translate("Before you send it for review, check each of them and correct what is wrong or missing.") + " " +
+			translate("What the take-in could not read, and the products it held back, are listed in the store app with the reason, for a PIM Manager to deal with.");
+		return '<p class="pim-guidance-warning">' + escapeHtml(lead) + "<br>" + escapeHtml(check) + "</p>";
+	}
+
+	// The names a listing in another language leaves in English: before, they were only in the
+	// raw record of its catalogue snapshot (checker's W27, 30 Nov 2026).
+	var NAME_KIND_WORDS = { attribute: "specification", option: "choice", unit: "unit", offer: "offer" };
+
+	function namesInEnglishNote(status) {
+		var rows = status && status.names_in_english;
+		if (!Array.isArray(rows)) return "";
+		var named = rows
+			.filter(function (row) {
+				return row && typeof row.name === "string" && row.name && NAME_KIND_WORDS[row.kind];
+			})
+			.map(function (row) {
+				return row.name + " (" + translate(NAME_KIND_WORDS[row.kind]) + ")";
+			});
+		if (!named.length) return "";
+		var lead = named.length === 1 ?
+			translate("This name stays in English in this listing, as none is written in its language:") :
+			translate("These names stay in English in this listing, as none is written in its language:");
+		var how = translate("A PIM Manager writes those of specifications, choices and units, and a PIM Editor or Manager those of offers: open it and press Names in other languages.");
+		return '<p class="pim-guidance-warning">' + escapeHtml(lead + " " + named.join(", ") + ".") + "<br>" + escapeHtml(how) + "</p>";
+	}
+
 	// The panel is plain HTML in a field, so its links are caught once on the form.
 	function bindListingLinks(frm, services) {
 		var jq = root.jQuery || root.$;
@@ -392,7 +429,7 @@
 		} else {
 			next = "Use the Actions menu for the review steps available to this account.";
 		}
-		var html = renderLines([next]) + changeRequestNote(review) + listingsNote(review) + healthNote(frm) + workflowLock(frm);
+		var html = renderLines([next]) + changeRequestNote(review) + importedNote(review) + listingsNote(review) + healthNote(frm) + workflowLock(frm);
 		if (Array.isArray(review.lines) && review.lines.length) {
 			html += disclosure("review", "Saving and review help", renderLines(review.lines));
 		}
@@ -428,6 +465,7 @@
 						"Local catalogue snapshot preparation is blocked."),
 				]);
 			}
+			html += namesInEnglishNote(status);
 			html += disclosure("listing-checks", "Listing checks and preparation details", renderLines(status.lines));
 		}
 		html = '<div class="pim-working-guidance" role="status" aria-live="polite">' + html + "</div>";
@@ -833,6 +871,8 @@
 		paintProduct: paintProduct,
 		paintListing: paintListing,
 		changeRequestNote: changeRequestNote,
+		importedNote: importedNote,
+		namesInEnglishNote: namesInEnglishNote,
 		listingsNote: listingsNote,
 		bindListingLinks: bindListingLinks,
 		openListings: openListings,

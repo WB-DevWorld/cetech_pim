@@ -172,6 +172,85 @@ class TestTheFrenchSnapshot(FrenchCatalogue, PIMTestCase):
 		self.assertEqual(frappe.db.get_value("PIM Listing", french.name, "approval_current"), 0)
 		self.assertEqual(frappe.db.get_value("PIM Listing", english.name, "approval_current"), 1)
 
+	def test_the_listing_panel_names_what_stays_in_english_and_a_new_offer_name_says_whom_it_affects(self):
+		"""Checker's W27 and W28 (30 Nov 2026), read as staff read them."""
+		from cetech_pim.services.form_guidance import read_listing_status
+
+		editor, reviewer, manager = self.people("nmpanel")
+		built = self.french_catalogue("nmpanel")
+		name_row("PIM Attribute", built.voltage.name, "Tension")
+		self.approve(built.model, editor, reviewer, manager)
+		french = self.approve(
+			make_listing(built.offer.name, built.surface.name, locale="fr", audiences=["retail"]),
+			editor,
+			reviewer,
+			manager,
+		)
+		english = self.approve(
+			make_listing(built.offer.name, built.surface.name, locale="en-GH", audiences=["retail"]),
+			editor,
+			reviewer,
+			manager,
+		)
+		# W27: the panel, before any snapshot is prepared, as the Editor reads it. Specifications
+		# come first, then choices, units and the offer, as the panel names them.
+		frappe.set_user(editor.name)
+		try:
+			left = read_listing_status(french.name)["names_in_english"]
+			self.assertEqual(read_listing_status(english.name)["names_in_english"], [])
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(
+			left,
+			[
+				{"kind": "attribute", "name": "Colour"},
+				{"kind": "option", "name": "Red"},
+				{"kind": "unit", "name": "Volt"},
+				{"kind": "offer", "name": "Each"},
+			],
+		)
+		# The snapshot leaves the same names in English.
+		payload = build_publication_contract(french.name)
+		self.assertEqual(
+			sorted((entry["kind"], entry["name"]) for entry in payload["names"]["fell_back"]),
+			sorted((row["kind"], row["name"]) for row in left),
+		)
+
+		# W28: the Editor's French offer name says which approved listing it put out of date, and who acts.
+		# The sentence comes back with the saved record, as Frappe's save hands it to the form
+		# (savedocs: save, then run_onload); a fresh load of the record does not carry it.
+		from frappe.desk.form.load import run_onload
+
+		frappe.set_user(editor.name)
+		try:
+			saved = name_row("PIM Sellable Offer", built.offer.name, "À l'unité")
+			run_onload(saved)
+			said = saved.get("__onload").get("listings_out_of_date")
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("PIM Listing", french.name, "approval_current"), 0)
+		self.assertEqual(frappe.db.get_value("PIM Listing", english.name, "approval_current"), 1)
+		title = frappe.db.get_value("PIM Listing", french.name, "listing_title")
+		self.assertEqual(
+			said,
+			f"The approved listing {frappe.utils.escape_html(title)} uses the offer's name in this language, so it was approved, then changed. A PIM Manager reopens it with Actions → Reopen, so that it is reviewed and approved again.",
+		)
+		fresh = frappe.get_doc(DOCTYPE, saved.name)
+		run_onload(fresh)
+		self.assertNotIn("listings_out_of_date", fresh.get("__onload"))
+		# Changed again while already out of date: nothing more to say.
+		fresh.translated_name = "La pièce"
+		fresh.save()
+		run_onload(fresh)
+		self.assertNotIn("listings_out_of_date", fresh.get("__onload"))
+		# Several listings at once are counted and named, in the plural.
+		from cetech_pim.services.name_translations import listings_out_of_date_message
+
+		self.assertEqual(
+			listings_out_of_date_message(["Pump - Each", "Pump <b>Box</b>"]),
+			"2 approved listings use the offer's name in this language, so each was approved, then changed: Pump &lt;b&gt;Box&lt;/b&gt;, Pump - Each. A PIM Manager reopens each with Actions → Reopen, so that it is reviewed and approved again.",
+		)
+
 	def as_manager(self, function, *args):
 		manager = make_user("pim.manager.nmsnap2@example.com", "PIM Manager")
 		frappe.set_user(manager.name)

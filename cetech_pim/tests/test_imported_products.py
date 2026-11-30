@@ -143,6 +143,32 @@ class TestTheMark(ImportedCase):
 		doc.save()
 		self.assertFalse(self.mark().imported_state)
 
+	def test_the_panel_tells_who_works_on_it_where_it_came_from_until_it_is_sent_for_review(self):
+		# Checker's W23 (30 Nov 2026): the mark said what it is, not what to do.
+		from cetech_pim.services.form_guidance import read_review_guidance
+
+		editor = make_user("imported.panel.editor@example.com", "PIM Editor")
+		manager = make_user("imported.panel.manager@example.com", "PIM Manager")
+		reviewer = make_user("imported.panel.reviewer@example.com", "PIM Reviewer")
+
+		def note(user):
+			frappe.set_user(user)
+			try:
+				return read_review_guidance(record_kind="product", name=self.model.name)["imported"]
+			finally:
+				frappe.set_user("Administrator")
+
+		self.assertIsNone(note(editor.name))
+		mark_imported(self.model.name, self.store)
+		taken_in_on = frappe.utils.format_date(self.mark().imported_on)
+		self.assertEqual(note(editor.name), {"store": "Imported Store", "on": taken_in_on})
+		# Only the Editor sends it for review. The Manager and the Reviewer have no step before review;
+		# the panel tells them whose turn it is.
+		self.assertIsNone(note(manager.name))
+		self.assertIsNone(note(reviewer.name))
+		frappe.db.set_value(MODEL, self.model.name, "imported_state", REFINED, update_modified=False)
+		self.assertIsNone(note(editor.name))
+
 	def test_an_editor_without_the_right_to_change_the_product_cannot_mark_it(self):
 		reviewer = make_user("imported.onlyreads@example.com", "PIM Reviewer")
 		frappe.set_user(reviewer.name)

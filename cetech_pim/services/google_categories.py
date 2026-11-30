@@ -544,7 +544,12 @@ def propose_from_category_map():
 	proposal, and how many are still without a Google category because their primary category
 	has none in the map (or they have no primary category).
 	"""
-	require_confirmer()
+	if not may_confirm():
+		# This step proposes; it confirms nothing (checker's W30, 30 Nov 2026).
+		frappe.throw(
+			_("Only a PIM Editor or a PIM Manager can propose Google categories. Ask one of them."),
+			frappe.PermissionError,
+		)
 	return propose_missing_from_map()
 
 

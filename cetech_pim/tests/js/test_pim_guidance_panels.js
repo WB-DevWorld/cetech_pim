@@ -288,3 +288,65 @@ test("schema additions are HTML-only and specification guidance is beside the ta
 		}
 	}
 });
+
+// W23 (checker, 30 Nov 2026): an imported product nobody has worked on says what to check.
+test("an imported product tells the person who works on it what to check before review", () => {
+	const frm = form();
+	api.attachProduct(frm, services(review({ imported: { store: "CETECH staging shop", on: "29-11-2026" } })));
+	const lead = visibleLead(frm.panels[api.workingField]);
+	assert.match(lead, /Taken in from CETECH staging shop on 29-11-2026\. Its name, text, pictures, specifications and items are as the store wrote them, and nobody has checked them yet\./);
+	assert.match(lead, /Before you send it for review, check each of them and correct what is wrong or missing\./);
+	assert.match(lead, /What the take-in could not read, and the products it held back, are listed in the store app with the reason, for a PIM Manager to deal with\./);
+	// The PIM names no store app screen.
+	assert.doesNotMatch(lead, /Intake Exceptions|Commerce Bridge/);
+	// Without a store or a date it still reads as a sentence.
+	assert.match(api.importedNote({ imported: { store: "", on: "" } }), /Taken in from a store\. Its name/);
+	// The store's name is text, not HTML.
+	assert.match(api.importedNote({ imported: { store: "<b>Shop</b>", on: "" } }), /Taken in from &lt;b&gt;Shop&lt;\/b&gt;\./);
+});
+
+test("a product that is not imported, or a Reviewer's, gets no line about the take-in", () => {
+	const frm = form();
+	api.attachProduct(frm, services(review({ imported: null })));
+	assert.doesNotMatch(frm.panels[api.workingField], /Taken in from/);
+	assert.equal(api.importedNote(review()), "");
+});
+
+// W27 (checker, 30 Nov 2026): the names a listing leaves in English, on its panel.
+function listingForm() {
+	const frm = form({ doctype: "PIM Listing", name: "PIM-LIST-00007", editorial_state: "Approved" });
+	return frm;
+}
+
+const listingFacts = { listing_readiness: "Ready", eligible: true, listing_approval_current: true, product_approval_current: true };
+
+test("a listing in another language names what stays in English, in staff words", () => {
+	const frm = listingForm();
+	api.paintListing(frm, { lines: [] }, {
+		facts: listingFacts,
+		lines: [],
+		names_in_english: [
+			{ kind: "attribute", name: "Example Material" },
+			{ kind: "option", name: "L" },
+			{ kind: "unit", name: "Litre" },
+			{ kind: "offer", name: "1 pair" },
+		],
+	});
+	const lead = visibleLead(frm.panels[api.workingField]);
+	assert.match(lead, /These names stay in English in this listing, as none is written in its language: Example Material \(specification\), L \(choice\), Litre \(unit\), 1 pair \(offer\)\./);
+	assert.match(lead, /A PIM Manager writes those of specifications, choices and units, and a PIM Editor or Manager those of offers: open it and press Names in other languages\./);
+});
+
+test("one name left in English is said in the singular; none, or unknown, says nothing", () => {
+	assert.match(
+		api.namesInEnglishNote({ names_in_english: [{ kind: "offer", name: "1 pair" }] }),
+		/This name stays in English in this listing, as none is written in its language: 1 pair \(offer\)\./
+	);
+	assert.equal(api.namesInEnglishNote({ names_in_english: [] }), "");
+	assert.equal(api.namesInEnglishNote({ names_in_english: null }), "");
+	assert.equal(api.namesInEnglishNote({ names_in_english: [{ kind: "product", name: "x" }] }), "");
+	const frm = listingForm();
+	api.paintListing(frm, { lines: [] }, { facts: listingFacts, lines: [] });
+	assert.doesNotMatch(frm.panels[api.workingField], /stay in English|stays in English/);
+	assert.match(api.namesInEnglishNote({ names_in_english: [{ kind: "attribute", name: "<i>Size</i>" }] }), /&lt;i&gt;Size&lt;\/i&gt; \(specification\)/);
+});

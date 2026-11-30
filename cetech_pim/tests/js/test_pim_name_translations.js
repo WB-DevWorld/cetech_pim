@@ -43,14 +43,91 @@ function services(canRead, routes) {
 	};
 }
 
-test("the step is bound once to each record that can be named", () => {
+test("the step is bound once to each record that can be named, and to the name's own form", () => {
 	assert.deepEqual(
 		registered.map((row) => row.doctype),
-		["PIM Attribute", "PIM Attribute Option", "UOM", "PIM Sellable Offer"]
+		["PIM Attribute", "PIM Attribute Option", "UOM", "PIM Sellable Offer", "PIM Name Translation"]
 	);
+	const own = registered[4].events;
+	assert.equal(typeof own.refresh, "function");
+	assert.equal(typeof own.record_type, "function");
 	delete require.cache[require.resolve("../../public/js/pim_name_translations.js")];
 	require("../../public/js/pim_name_translations.js");
-	assert.equal(registered.length, 4);
+	assert.equal(registered.length, 5);
+});
+
+// W29: Name Of shows the staff guide's words; what is stored stays the record type.
+function nameForm(recordType) {
+	const set = [];
+	return {
+		doctype: "PIM Name Translation",
+		doc: { record_type: recordType },
+		set: set,
+		set_df_property(fieldname, property, value) {
+			set.push({ fieldname, property, value });
+		},
+	};
+}
+
+const base = { baseDescription: () => "As a customer should read it on the store." };
+
+test("Name Of offers specification, choice, unit and offer, and stores the record type", () => {
+	assert.deepEqual(api.kindOptions(), [
+		{ value: "PIM Attribute", label: "Specification" },
+		{ value: "PIM Attribute Option", label: "Choice" },
+		{ value: "UOM", label: "Unit" },
+		{ value: "PIM Sellable Offer", label: "Offer" },
+	]);
+	const frm = nameForm("PIM Attribute");
+	assert.equal(api.dressForm(frm, base), true);
+	assert.deepEqual(frm.set[0], { fieldname: "record_type", property: "options", value: api.kindOptions() });
+	// No record type name is shown: only the stored values carry them.
+	assert.doesNotMatch(frm.set[0].value.map((option) => option.label).join(" "), /PIM |UOM/);
+	assert.equal(api.kindWord("UOM"), "Unit");
+	assert.equal(api.kindWord("PIM Sellable Offer"), "Offer");
+	assert.equal(api.listSettings.formatters.record_type("PIM Attribute Option"), "Choice");
+});
+
+test("for an offer the form says before saving that its approved listings need approval again (W28)", () => {
+	const offer = nameForm("PIM Sellable Offer");
+	api.dressForm(offer, base);
+	assert.deepEqual(offer.set[1], {
+		fieldname: "translated_name",
+		property: "description",
+		value:
+			"As a customer should read it on the store. This offer's approved listings in this language show this name: they need review and approval again after you save.",
+	});
+	const unit = nameForm("UOM");
+	api.dressForm(unit, base);
+	assert.equal(unit.set[1].value, "As a customer should read it on the store.");
+});
+
+test("the list's Name Of filter uses the same words and keeps the chosen value", () => {
+	let refreshed = 0;
+	const field = { df: { options: "\nPIM Attribute\nPIM Attribute Option\nUOM\nPIM Sellable Offer" }, set_options(value) {
+		refreshed += 1;
+		assert.equal(value, undefined);
+	} };
+	assert.equal(api.dressFilter({ page: { fields_dict: { record_type: field } } }), true);
+	assert.equal(refreshed, 1);
+	assert.deepEqual(field.df.options[0], { value: "", label: "" });
+	assert.deepEqual(field.df.options.slice(1), api.kindOptions());
+	assert.equal(api.dressFilter({ page: { fields_dict: {} } }), false);
+	assert.equal(api.listSettings.onload, api.dressFilter);
+	assert.equal(api.listSettings.refresh, api.dressFilter);
+});
+
+test("the name's own form, its list and the four named forms load the script", () => {
+	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
+	const doctypeJs = hooks.split("doctype_list_js")[0];
+	const listJs = hooks.split("doctype_list_js")[1];
+	assert.match(doctypeJs, /"PIM Name Translation": "public\/js\/pim_name_translations\.js"/);
+	assert.match(listJs, /"PIM Name Translation": "public\/js\/pim_name_translations\.js"/);
+	const meta = JSON.parse(
+		fs.readFileSync(path.join(root, "pim", "doctype", "pim_name_translation", "pim_name_translation.json"), "utf8")
+	);
+	const nameOf = meta.fields.find((row) => row.fieldname === "record_type");
+	assert.equal(nameOf.description, "What is named: a specification, one of its choices, a unit or an offer.");
 });
 
 test("a saved record offers its names in other languages and opens them", () => {
@@ -79,4 +156,20 @@ test("the four forms load the script", () => {
 	for (const doctype of ["PIM Attribute", "PIM Attribute Option", "PIM Sellable Offer", "UOM"]) {
 		assert.match(hooks, new RegExp('"' + doctype + '": "public/js/pim_name_translations\\.js"'));
 	}
+});
+
+test("after a save that put approved listings out of date, the form says which, once (W28)", () => {
+	const intros = [];
+	const frm = nameForm("PIM Sellable Offer");
+	frm.set_intro = (...given) => intros.push(given);
+	frm.doc.__onload = { listings_out_of_date: "The approved listing Gloves - 1 pair uses the offer's name in this language, so it was approved, then changed." };
+	api.dressForm(frm, base);
+	assert.deepEqual(intros, [[frm.doc.__onload.listings_out_of_date, "orange"]]);
+	// The record loaded afresh carries no such sentence: the line goes.
+	frm.doc.__onload = {};
+	api.dressForm(frm, base);
+	assert.deepEqual(intros[1], []);
+	// Nothing was shown, so nothing is taken away (another line at the top stays).
+	api.dressForm(frm, base);
+	assert.equal(intros.length, 2);
 });

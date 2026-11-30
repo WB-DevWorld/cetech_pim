@@ -69,7 +69,7 @@
    "fieldtype": "Link",
    "label": "Google Category",
    "options": "PIM Google Category",
-   "description": "The category map: a product whose primary category is this one is given this Google category as a proposal, and a person confirms it on the product. Leave empty if Google's list has nothing that fits."
+   "description": "The category map: a product whose primary category is this one is given this Google category as a proposal, and a PIM Editor or Manager confirms it on the product. Leave empty if Google's list has nothing that fits."
   },
   {
    "fieldname": "lft",
@@ -100,7 +100,7 @@
  "index_web_pages_for_search": 0,
  "is_tree": 1,
  "links": [],
- "modified": "2026-11-28 12:00:00.000000",
+ "modified": "2026-11-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Category",

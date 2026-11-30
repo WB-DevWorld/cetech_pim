@@ -166,8 +166,11 @@ class TestTheCategoryMap(GoogleCategoryCase):
 		# A second run finds nothing more to do for these.
 		again = self.as_user(self.editor.name, google.propose_missing_from_map)
 		self.assertEqual(again["proposed"], 0)
-		with self.assertRaises(frappe.PermissionError):
+		with self.assertRaises(frappe.PermissionError) as refused:
 			self.as_user(self.reviewer.name, google.propose_from_category_map)
+		# The refusal speaks of proposing, the step that was asked for (checker's W30).
+		self.assertIn("can propose Google categories. Ask one of them.", str(refused.exception))
+		self.assertNotIn("confirm", str(refused.exception))
 
 	def test_the_map_accepts_only_google_s_current_list(self):
 		with self.assertRaises(validation_errors()):

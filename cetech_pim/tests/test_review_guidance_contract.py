@@ -53,6 +53,9 @@ def endpoint(roles, state="Draft", approval_current=False, readable=True, own_su
 		# stored records; their own tests are in test_after_pilot_followups.
 		"_change_request": lambda document, state: None,
 		"_listings_waiting": lambda name: None,
+		# Where an imported product came from is read from the stored record; its own test is in
+		# test_imported_products.
+		"_imported_note": lambda document: None,
 	}
 	exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
 	return namespace["read_review_guidance"], calls

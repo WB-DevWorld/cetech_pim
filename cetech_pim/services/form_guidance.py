@@ -198,6 +198,37 @@ def _listings_waiting(product_model):
 	return waiting
 
 
+# Who sends a product for review (Begin Enrichment, Submit for Review), and so is told what to check on
+# an imported one. A PIM Manager has neither step; the panel tells them whose turn it is.
+PRODUCT_WORKERS = frozenset({"PIM Editor"})
+
+
+def _imported_note(document):
+	"""Where and when a product nobody has worked on yet was taken in, for the person who works on it.
+
+	Only while the mark says Imported, not yet refined, and only for a PIM Editor: they check it and
+	send it for review. The store is named as the PIM names it (its External
+	Instance); the PIM names no store app screen (checker's W23, 30 Nov 2026).
+	"""
+	from cetech_pim.services.imported import IMPORTED
+
+	if document.get("imported_state") != IMPORTED:
+		return None
+	if frappe.session.user != "Administrator" and not PRODUCT_WORKERS.intersection(frappe.get_roles()):
+		return None
+	store = None
+	if document.get("imported_from"):
+		store = (
+			frappe.db.get_value("PIM External Instance", document.imported_from, "instance_name")
+			or document.imported_from
+		)
+	taken_in_on = document.get("imported_on")
+	return {
+		"store": store or "",
+		"on": frappe.utils.format_date(taken_in_on) if taken_in_on else "",
+	}
+
+
 @frappe.whitelist()
 def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=None):
 	"""Next review sentence for the signed-in roles. This does not change workflow.
@@ -213,6 +244,7 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 	own_submission = False
 	change_request = None
 	listings_waiting = None
+	imported_note = None
 	if name and not unsaved:
 		if not frappe.has_permission(doctype, "read", doc=name):
 			frappe.throw(_("You cannot read this record."), frappe.PermissionError)
@@ -225,6 +257,7 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 		change_request = _change_request(document, state)
 		if kind == "product":
 			listings_waiting = _listings_waiting(name)
+			imported_note = _imported_note(document)
 	roles = frappe.get_roles()
 	return {
 		"state": state,
@@ -233,6 +266,7 @@ def read_review_guidance(editorial_state=None, record_kind=None, is_new=0, name=
 		"own_submission": own_submission,
 		"change_request": change_request,
 		"listings_waiting": listings_waiting,
+		"imported": imported_note,
 		"lines": review_lines(
 			state,
 			roles,
@@ -287,4 +321,35 @@ def read_listing_status(name):
 		)
 	from cetech_pim.services.catalogue_guidance import listing_status_lines
 
-	return {"lines": listing_status_lines(facts), "facts": facts}
+	return {
+		"lines": listing_status_lines(facts),
+		"facts": facts,
+		"names_in_english": _names_in_english(listing.name),
+	}
+
+
+# The order in which the panel names them: as the staff guide's words come.
+NAME_KINDS = ("attribute", "option", "unit", "offer")
+
+
+def _names_in_english(listing_name):
+	"""The names this listing leaves in English, for its panel: ``[{"kind", "name"}]``.
+
+	None when a record behind the listing cannot be read by this person; the panel then says
+	nothing about names rather than something that may not be true.
+	"""
+	from cetech_pim.publication.contract import names_left_in_english
+
+	messages = len(frappe.local.message_log or [])
+	try:
+		fell_back = names_left_in_english(listing_name)
+	except (frappe.PermissionError, frappe.DoesNotExistError, frappe.ValidationError):
+		# A refusal while reading is not a message for this person: the panel is only guidance.
+		frappe.local.message_log = (frappe.local.message_log or [])[:messages]
+		return None
+	rows = [
+		{"kind": entry.get("kind"), "name": entry.get("name") or entry.get("code") or ""}
+		for entry in fell_back
+		if entry.get("kind") in NAME_KINDS
+	]
+	return sorted(rows, key=lambda row: NAME_KINDS.index(row["kind"]))
