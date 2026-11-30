@@ -582,7 +582,9 @@ def layer_import(folder, force=False):
 			frappe.get_doc("User", r["parent"]).add_roles(r["role"])
 			given += 1
 	for r in _load(os.path.join(folder, "series.jsonl")):
-		current = frappe.db.get_value("Series", r["name"], "current")
+		# tabSeries has no creation column, so frappe.db.get_value (which sorts by it) cannot read it.
+		row = frappe.db.sql("select `current` from `tabSeries` where name = %s", (r["name"],))
+		current = row[0][0] if row else None
 		if current is None:
 			frappe.db.sql(
 				"insert into `tabSeries` (name, current) values (%s, %s)", (r["name"], r["current"])
