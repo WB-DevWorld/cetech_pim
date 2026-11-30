@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-**Write-ups by AI, from evidence** (branch `feat/lane4-ai-writeups`, 28 November 2026). Not released.
+## 0.20.0 — 2026-11-30
+
+Released on Frank's standing go-ahead of 28 November 2026 (merging into `main` once GitHub's check is green, and version tags). Lanes 3, 4 and 5a of the 28 November brief, the checker's wording findings W5 to W9 and its screen look of lanes 3 and 5a (W23, W26 to W31), the rebuild scripts and the after-migrate check for any set of other apps.
+
+Upgrading from 0.19.0: `bench migrate`. It adds ten record types (PIM AI Settings, PIM Product Evidence, PIM AI Proposal and its two tables, PIM AI Run and its table, PIM Picture Copy, PIM Google Category, PIM Name Translation), fields on the product, the family, the category and the listing, loads Google's list of product categories in English and French, and makes sure French is a language of the site. No patch. **Publication contract 1.4**: every catalogue snapshot made before shows as out of date, so approved listings are prepared again before a store plan is captured. The AI write-ups are off until a PIM Manager switches them on and a key is typed on the site; nothing here publishes or sends. An ERPNext Item is still written only in `services/items.py`, and `tests/test_safety_boundary.py` is unchanged.
+
+**Write-ups by AI, from evidence** (branch `feat/lane4-ai-writeups`, 28 November 2026).
 
 Frank's rule (28 November 2026): evidence, then what was read from it, then a proposal, then a person's approval, then publication. AI is never the authority for a product fact; an unknown stays empty and is listed as a question. Upgrading: `bench migrate`, which adds eight record types and fills PIM AI Settings with its defaults, switched off. No patch, no contract change. An ERPNext Item is still written only in `services/items.py`, and `tests/test_safety_boundary.py` is unchanged. `tests/test_app.py` changed on Frank's permission: exactly one module, `services/ai/caller.py`, may make an outside call, and every other still may not.
 
@@ -35,7 +41,7 @@ On branch `feat/lane3-take-in-as-imported` (28 November 2026, lane 3: the shop's
 - **An approved product changed afterwards no longer says that nothing more is needed** (checker, W8, 30 November 2026). The panel said "This record is approved. Nothing more is needed here." and, under it, "The stored approval is no longer current. ..."; it now says, to everyone, "This product was approved, then changed. A PIM Manager reopens it with Actions → Reopen, so that it is reviewed and approved again." (on a listing, "This listing ..."). The status in the product and listing lists and in the form header reads **Approved, then changed** instead of Approval Stale. That status is worked out on screen from two stored values (the stage Approved and the approval being out of date); no stored value was renamed, so nothing needs a patch and the store app reads the same.
 - **Add an offer to each item, when every item already has one, is a plain notice** (checker, W9, 30 November 2026). It said "0 offers added, 2 items already had one" with the green tick of success; it now says "No offer added: every item already has one for one unit." in blue.
 
-**Google categories and French**, on branch `feat/lane5-google-categories-french` (28 November 2026). Not released.
+**Google categories and French**, on branch `feat/lane5-google-categories-french` (28 November 2026).
 
 Upgrading: `bench migrate`, which adds two record types (PIM Google Category, PIM Name Translation), six fields on the product and one on the category, and loads Google's list of 5,595 categories (a few seconds, once). No patch. The publication contract is 1.4, so every catalogue snapshot made before is out of date and its listing is prepared again. Nothing here publishes or sends, the PIM calls nothing outside, an ERPNext Item is still written only in `services/items.py`, and `tests/test_safety_boundary.py` is unchanged.
 
