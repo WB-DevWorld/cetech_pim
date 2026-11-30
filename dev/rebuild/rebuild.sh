@@ -145,6 +145,8 @@ for app in cetech_pim cetech_commerce_bridge; do
 		bench --site copy.local install-app $app > /tmp/install_$app.log 2>&1; echo "install $app exit code $?"; fi
 done
 bench --site copy.local list-apps 2>/dev/null
+say "7a. switch off again what the migrate and the installs switched on (new standard notifications and the like)"
+step mute /tmp/muted_after_migrate.json
 step counts /tmp/c3_final.json >/dev/null
 say "8. counts: restored against chat removed; chat removed against the end"
 step compare /tmp/c1_restored.json /tmp/c2_stripped.json
@@ -157,7 +159,7 @@ if [ -f "$CHECK" ]; then (cd sites && ../env/bin/python "$CHECK" copy.local 2>&1
 if [ -f "$SEND" ]; then (cd sites && ../env/bin/python "$SEND" copy.local try 2>&1 | quiet | tail -8); else echo "note: no check_send_list.py"; fi
 say "10. is it quiet? (mail sent and errors since the restore at $RESTORED_AT)"
 step quiet "$RESTORED_AT"
-mkdir -p /tmp/out && cp /tmp/c*.json /tmp/muted.json /tmp/out/ 2>/dev/null
+mkdir -p /tmp/out && cp /tmp/c*.json /tmp/muted*.json /tmp/out/ 2>/dev/null
 '
 	echo "== bench steps exit code: $?"
 	mkdir -p "$WORK/rehearsals/$STAMP"
