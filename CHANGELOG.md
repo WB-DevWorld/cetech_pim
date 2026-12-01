@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.20.1 — 2026-12-01
+
+Released on Frank's standing go-ahead of 28 November 2026. The checker's screen look of the AI write-ups (lane 4) on 30 November: six faults (none stopped staff) and wording rows W32 to W46.
+
+Upgrading from 0.20.0: `bench migrate`. Two patches: `v0_20.backfill_proposal_values_waiting` counts the values still waiting on each existing proposal; `v0_20.search_words_in_quality_rules` renames the two search quality rules where a Manager has not renamed them. On product text, SEO Title and Meta Description are now labelled Search Title and Search Description; the fields themselves are unchanged. No contract change. The AI write-ups stay off until a PIM Manager switches them on. An ERPNext Item is still written only in `services/items.py`, and `tests/test_safety_boundary.py` is unchanged.
+
 **The write-up screens after the checker's look of 30 November 2026** (branch `fix/lane4-screens`; lane 4's faults 1 to 6 and wording rows W32 to W46). Upgrading: `bench migrate`. It adds one box to PIM AI Proposal (Values Waiting) and runs two small patches: `v0_20.backfill_proposal_values_waiting` counts the values still waiting on the proposals made before, and `v0_20.search_words_in_quality_rules` renames the two search rules where nobody renamed them. The menu and the home page are reloaded from their files (their dates moved). No contract change; nothing is sent; write-ups stay switched off until a PIM Manager switches them on; `tests/test_safety_boundary.py` is unchanged.
 
 - **A menu leads to the write-ups.** The PIM menu has a section **Write-ups by AI** after Review, with **Proposals**, **Runs** and **AI Settings**, and the home page a card of the same name. Frappe shows each to whoever may open it: the Manager sees all three, an Editor and a Reviewer the proposals and the runs, a Viewer the proposals. A test now fails when the menu or the home page changes without its date moving (Frappe reloads them only when the date is newer).
