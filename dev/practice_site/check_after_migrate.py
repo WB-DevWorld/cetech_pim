@@ -157,9 +157,7 @@ if store_app:
 	if frappe.db.has_column("PIM WooCommerce Publication Profile", "profile_title"):
 		from cetech_pim.services.locales import primary_locale
 
-		unnamed = frappe.db.count(
-			"PIM WooCommerce Publication Profile", {"profile_title": ["in", ["", None]]}
-		)
+		unnamed = frappe.db.count("PIM WooCommerce Publication Profile", {"profile_title": ["is", "not set"]})
 		check("every store profile has its name", unnamed == 0, unnamed)
 		starts = frappe.get_meta("PIM WooCommerce Publication Profile").get_field("locale").default
 		check(
@@ -252,10 +250,10 @@ check(
 	bool(others) and not behind,
 	behind or ", ".join(f"{app} {version}" for app, version in sorted(others.items())),
 )
-check("no SKU is without a PIM code", frappe.db.count("PIM SKU", {"sku_code": ["in", ["", None]]}) == 0)
+check("no SKU is without a PIM code", frappe.db.count("PIM SKU", {"sku_code": ["is", "not set"]}) == 0)
 check(
 	"no offer is without a Store SKU",
-	frappe.db.count("PIM Sellable Offer", {"store_sku": ["in", ["", None]]}) == 0,
+	frappe.db.count("PIM Sellable Offer", {"store_sku": ["is", "not set"]}) == 0,
 )
 try:
 	from cetech_pim.services.sku_codes import is_plain_code, is_single_unit
@@ -333,7 +331,7 @@ if frappe.db.has_column("PIM Product Family", "erp_item_group"):
 		not heading_groups,
 		[row[0] for row in heading_groups][:5] or "",
 	)
-	without = frappe.db.count("PIM Product Family", {"erp_item_group": ["in", ["", None]]})
+	without = frappe.db.count("PIM Product Family", {"erp_item_group": ["is", "not set"]})
 	print(
 		f"note: families with an item group: {frappe.db.count('PIM Product Family') - without}; without one: {without}"
 	)
@@ -343,7 +341,7 @@ if frappe.db.table_exists("PIM Google Category"):
 		"PIM Google Category", {"in_current_list": 1, "taxonomy_version": "2021-09-21"}
 	)
 	check("Google's 5,595 product categories of 2021-09-21 are loaded", google_count == 5595, google_count)
-	french_paths = frappe.db.count("PIM Google Category", {"path_fr": ["not in", ["", None]]})
+	french_paths = frappe.db.count("PIM Google Category", {"path_fr": ["is", "set"]})
 	check("each Google category has its French path", french_paths >= 5595, french_paths)
 	check("French (fr) is a language of the site", frappe.db.get_value("Language", "fr", "enabled") == 1)
 
