@@ -15,6 +15,7 @@
   "column_a",
   "prompt_name",
   "prompt_version",
+  "instructions",
   "provider",
   "model",
   "tokens_in",
@@ -89,13 +90,23 @@
    "fieldname": "prompt_name",
    "fieldtype": "Data",
    "label": "Prompt",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "prompt_version",
    "fieldtype": "Data",
    "label": "Prompt Version",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "instructions",
+   "fieldtype": "Data",
+   "label": "Instructions Used",
+   "read_only": 1,
+   "is_virtual": 1,
+   "description": "The instructions the provider was given, by name and version, so each value can be traced back to them."
   },
   {
    "fieldname": "provider",
@@ -114,13 +125,15 @@
    "fieldname": "tokens_in",
    "fieldtype": "Int",
    "label": "Tokens Sent",
-   "read_only": 1
+   "read_only": 1,
+   "description": "The provider's measure of the text and pictures sent to it. The cost is worked out from it."
   },
   {
    "fieldname": "tokens_out",
    "fieldtype": "Int",
    "label": "Tokens Received",
-   "read_only": 1
+   "read_only": 1,
+   "description": "The provider's measure of what it wrote back. The cost is worked out from it."
   },
   {
    "fieldname": "cost",
@@ -153,7 +166,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-28 00:00:00.000000",
+ "modified": "2026-12-01 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Run",

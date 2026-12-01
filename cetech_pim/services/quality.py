@@ -309,27 +309,27 @@ def default_quality_rules():
 		},
 		{
 			"rule_code": "missing_seo_title",
-			"rule_name": "SEO Title Missing",
+			"rule_name": "Search Title Missing",
 			"scope": SCOPE_PRODUCT_MODEL,
 			"evaluator_key": "missing_seo_title",
 			"severity": "Warning",
 			"blocks_readiness": 0,
 			"sort_order": 90,
 			"description": (
-				"Warns when a required-locale content record exists without an SEO title. "
+				"Warns when a required-locale content record exists without a search title. "
 				"It does not block base readiness."
 			),
 		},
 		{
 			"rule_code": "missing_meta_description",
-			"rule_name": "Meta Description Missing",
+			"rule_name": "Search Description Missing",
 			"scope": SCOPE_PRODUCT_MODEL,
 			"evaluator_key": "missing_meta_description",
 			"severity": "Warning",
 			"blocks_readiness": 0,
 			"sort_order": 100,
 			"description": (
-				"Warns when a required-locale content record exists without a meta description. "
+				"Warns when a required-locale content record exists without a search description. "
 				"It does not block base readiness."
 			),
 		},
@@ -621,12 +621,14 @@ def evaluate_missing_long_description(rule, product, context):
 
 def evaluate_missing_seo_title(rule, product, context):
 	del product
-	return _missing_optional_copy(rule, context, "seo_title", _("SEO Title ({0}) is missing."))
+	return _missing_optional_copy(rule, context, "seo_title", _("Search Title ({0}) is missing."))
 
 
 def evaluate_missing_meta_description(rule, product, context):
 	del product
-	return _missing_optional_copy(rule, context, "meta_description", _("Meta Description ({0}) is missing."))
+	return _missing_optional_copy(
+		rule, context, "meta_description", _("Search Description ({0}) is missing.")
+	)
 
 
 def evaluate_disabled_category_assigned(rule, product, context):

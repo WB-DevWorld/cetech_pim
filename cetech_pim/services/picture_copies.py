@@ -213,9 +213,18 @@ def picture_copies(product):
 	for row in rows:
 		row.original_url = frappe.db.get_value("PIM Media Asset", row.original_asset, "file_url") or ""
 		row.original_name = frappe.db.get_value("PIM Media Asset", row.original_asset, "asset_name") or ""
-		row.kind = frappe.db.get_value("PIM Media Role", row.media_role, "role_name") or row.media_role
+		row.kind = picture_kind(row.media_role)
 	state = frappe.db.get_value("PIM Product Model", product, "editorial_state") or "Draft"
 	return {"copies": rows, "may_decide": may_decide(), "lock": _lock(state)}
+
+
+def picture_kind(media_role):
+	"""The picture's place in the words of the product page: "Main picture", or its kind."""
+	from cetech_pim.services.media import PRIMARY_IMAGE_ROLE
+
+	if media_role == PRIMARY_IMAGE_ROLE:
+		return _("Main picture")
+	return cstr(frappe.db.get_value("PIM Media Role", media_role, "role_name") or media_role)
 
 
 def _lock(state):
@@ -269,14 +278,17 @@ def _use_copy(doc):
 			),
 			frappe.ValidationError,
 		)
-	original_name = (
-		frappe.db.get_value("PIM Media Asset", doc.original_asset, "asset_name") or doc.original_asset
+	product_name = (
+		frappe.db.get_value("PIM Product Model", doc.product_model, "product_name") or doc.product_model
 	)
+	kind = picture_kind(placement.media_role)
 	asset = frappe.get_doc(
 		{
 			"doctype": "PIM Media Asset",
 			"asset_code": _next_asset_code(doc.product_model, "cleaned"),
-			"asset_name": _("{0} (cleaned)").format(original_name)[:140],
+			"asset_name": _("{0}, {1} (cleaned copy)").format(
+				product_name, kind.lower() if kind == _("Main picture") else kind
+			)[:140],
 			"asset_kind": "Image",
 			"source_type": SOURCE_FRAPPE_FILE,
 			"file": doc.copy_file,

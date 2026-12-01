@@ -33,6 +33,7 @@
 	var NOTE_METHOD = "cetech_pim.services.evidence.add_note";
 	var FILES_METHOD = "cetech_pim.services.evidence.add_product_files";
 	var START_METHOD = "cetech_pim.services.ai.proposals.start_write_up";
+	var STATE_METHOD = "cetech_pim.services.ai.proposals.write_up_state";
 	var COPIES_METHOD = "cetech_pim.services.picture_copies.picture_copies";
 	var MAKE_COPIES_METHOD = "cetech_pim.services.picture_copies.make_picture_copies";
 	var DECIDE_COPY_METHOD = "cetech_pim.services.picture_copies.decide_picture_copy";
@@ -70,6 +71,10 @@
 			},
 			alert: function (message) {
 				frappe.show_alert({ message: message, indicator: "green" });
+			},
+			// Blue: something to know, not a success.
+			notice: function (message) {
+				frappe.show_alert({ message: message, indicator: "blue" });
 			},
 			message: function (message, title) {
 				frappe.msgprint({ message: message, title: title });
@@ -174,9 +179,13 @@
 		var html =
 			'<p class="text-muted">' +
 			escapeHtml(
-				translate(
-					"Ticked rows are sent to the AI provider when a proposal is written. Untick a row to leave it out."
-				)
+				result.can_change
+					? translate(
+							"Ticked rows are sent to the AI provider when a proposal is written. Untick a row to leave it out."
+					  )
+					: translate(
+							"Ticked rows are sent to the AI provider when a proposal is written. A PIM Editor or Manager chooses which rows are ticked."
+					  )
 			) +
 			'</p><table class="table table-bordered pim-evidence"><thead><tr><th>' +
 			escapeHtml(translate("Use")) +
@@ -266,7 +275,7 @@
 					label: translate("Note"),
 					reqd: 1,
 					description: translate(
-						"What the label, the box, the manual or a supplier says about the product, in their words."
+						"What the label, the box, the manual or a supplier says about the product, in their words. Leave prices out: any amount of money is taken out before a note is sent."
 					),
 				},
 				{
@@ -301,11 +310,22 @@
 				var result = response && response.message;
 				if (!result) return;
 				var added = result.added || 0;
-				services.alert(
-					added === 1
-						? translate("1 picture or document was added as evidence.")
-						: format("{0} pictures and documents were added as evidence.", [added])
-				);
+				if (!added) {
+					// Nothing was done, so nothing is shown as a success; it says why.
+					services.notice(
+						result.already
+							? translate("Every picture and document of this product is already in the evidence.")
+							: translate(
+									"This product has no pictures or documents yet. Add them with Pictures > Add main picture, or Documents and videos > Add a document, first."
+							  )
+					);
+				} else {
+					services.alert(
+						added === 1
+							? translate("1 picture or document was added as evidence.")
+							: format("{0} pictures and documents were added as evidence.", [added])
+					);
+				}
 				openEvidence(frm, services);
 			},
 		});
@@ -313,13 +333,19 @@
 
 	// ---- Write a proposal ----------------------------------------------------------------
 
+	// The question to write is asked only while write-ups are switched on; while they are off,
+	// the screen says so and who switches them on, as the server would after a Yes.
 	function writeProposal(frm, services) {
 		services.call({
-			method: EVIDENCE_METHOD,
+			method: STATE_METHOD,
 			args: { product: frm.doc.name },
 			callback: function (response) {
 				var result = response && response.message;
 				if (!result) return;
+				if (!result.switched_on) {
+					services.message(escapeHtml(result.message), translate(WRITE_LABEL));
+					return;
+				}
 				var chosen = result.chosen || 0;
 				if (!chosen) {
 					services.message(
@@ -333,7 +359,9 @@
 				services.confirm(
 					escapeHtml(
 						format(
-							"Write a proposal from {0}? The AI provider reads them and proposes values, each naming its evidence. Nothing on the product changes until a value is accepted.",
+							chosen === 1
+								? "Write a proposal from {0}? The AI provider reads it and proposes values, each naming its evidence. This costs money, within the limits in PIM AI Settings. Nothing on the product changes until a value is accepted."
+								: "Write a proposal from {0}? The AI provider reads them and proposes values, each naming its evidence. This costs money, within the limits in PIM AI Settings. Nothing on the product changes until a value is accepted.",
 							[pieces(chosen)]
 						)
 					),
@@ -477,11 +505,21 @@
 				var result = response && response.message;
 				if (!result) return;
 				var made = result.made || 0;
-				var lines = [
-					made === 1
-						? translate("1 cleaned copy was made.")
-						: format("{0} cleaned copies were made.", [made]),
-				];
+				var lines = [];
+				if (made) {
+					lines.push(
+						made === 1 ? translate("1 cleaned copy was made.") : format("{0} cleaned copies were made.", [made])
+					);
+				} else if (!result.unreadable) {
+					// Nothing was made, so nothing is shown as a success; it says why.
+					lines.push(
+						result.already
+							? translate("Every picture of this product already has a cleaned copy waiting, or is itself a cleaned copy.")
+							: translate(
+									"This product has no pictures yet, so there is nothing to copy. Add one with Pictures > Add main picture."
+							  )
+					);
+				}
 				if (result.unreadable) {
 					lines.push(
 						result.unreadable === 1
@@ -489,7 +527,8 @@
 							: format("{0} pictures could not be read and have no copy.", [result.unreadable])
 					);
 				}
-				services.alert(lines.join(" "));
+				if (made) services.alert(lines.join(" "));
+				else services.notice(lines.join(" "));
 				openCopies(frm, services);
 			},
 		});

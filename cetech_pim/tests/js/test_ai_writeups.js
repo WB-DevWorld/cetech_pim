@@ -35,7 +35,7 @@ function form(doc, flags = {}) {
 }
 
 function services(options = {}) {
-	const log = { calls: [], alerts: [], messages: [], confirms: [], dialogs: [], routes: [], listeners: [] };
+	const log = { calls: [], alerts: [], notices: [], messages: [], confirms: [], dialogs: [], routes: [], listeners: [] };
 	return {
 		log,
 		roles: () => options.roles || ["PIM Editor"],
@@ -44,6 +44,7 @@ function services(options = {}) {
 			if (options.answer && callOptions.callback) callOptions.callback({ message: options.answer(callOptions) });
 		},
 		alert: (message) => log.alerts.push(message),
+		notice: (message) => log.notices.push(message),
 		message: (message) => log.messages.push(message),
 		msgprint: (message) => log.messages.push(message),
 		confirm(message, yes) {
@@ -89,16 +90,18 @@ test("Write a proposal counts what is ticked in words that agree, and starts onl
 	const frm = form({ name: "PIM-PM-00001" });
 	const desk = services({
 		answer: (call) =>
-			call.method.endsWith("product_evidence") ? { evidence: [], chosen: 2 } : { run: "PIM-AIR-00001", products: 1 },
+			call.method.endsWith("write_up_state") ? { switched_on: true, chosen: 2 } : { run: "PIM-AIR-00001", products: 1 },
 	});
 	writeup.writeProposal(frm, desk);
-	assert.match(desk.log.confirms[0], /2 pieces of evidence/);
+	assert.equal(desk.log.calls[0].method, "cetech_pim.services.ai.proposals.write_up_state");
+	assert.match(desk.log.confirms[0], /2 pieces of evidence\? The AI provider reads them /);
+	assert.match(desk.log.confirms[0], /This costs money, within the limits in PIM AI Settings\./);
 	assert.equal(desk.log.calls[1].method, "cetech_pim.services.ai.proposals.start_write_up");
 	assert.match(desk.log.alerts[0], /has started/);
 });
 
 test("with nothing ticked, no run is started and the Editor is told what to do", () => {
-	const desk = services({ answer: () => ({ evidence: [], chosen: 0 }) });
+	const desk = services({ answer: () => ({ switched_on: true, chosen: 0 }) });
 	writeup.writeProposal(form({ name: "PIM-PM-00001" }), desk);
 	assert.equal(desk.log.calls.length, 1);
 	assert.match(desk.log.messages[0], /Write-up > Evidence/);
@@ -198,7 +201,7 @@ test("the proposal page shows each value, its evidence and its marks, as text", 
 	const html = proposal.viewHtml(VIEW);
 	assert.match(html, /2 values wait for a decision\./);
 	assert.match(html, /For a specialist: Electrical rating/);
-	assert.match(html, /Label: 18 V \(Box label\)/);
+	assert.match(html, /Label: 18 V<div class="text-muted small">Where it came from: Box label<\/div>/);
 	assert.match(html, /&lt;b&gt;A drill&lt;\/b&gt;/);
 	assert.doesNotMatch(html, /<b>A drill<\/b>/);
 	assert.match(html, /Accepted by Amanda/);
@@ -249,12 +252,18 @@ test("Write proposals is in the product list's Actions for an Editor, not for a 
 		},
 	};
 	assert.equal(list.mount(listview, services({ roles: ["PIM Reviewer"] })), false);
-	const desk = services({ answer: () => ({ run: "PIM-AIR-00002", products: 1, left_out: [{ product: "PIM-PM-00002", reason: "No evidence is ticked." }] }) });
+	const desk = services({
+		answer: (call) =>
+			call.method.endsWith("write_up_state")
+				? { switched_on: true, message: "" }
+				: { run: "PIM-AIR-00002", products: 1, left_out: [{ product: "PIM-PM-00002", reason: "No evidence is ticked." }] },
+	});
 	assert.equal(list.mount(listview, desk), true);
 	assert.equal(items[0].label, "Write proposals");
 	items[0].handler();
 	assert.match(desk.log.confirms[0], /for 2 products/);
-	assert.deepEqual(desk.log.calls[0].args.products, ["PIM-PM-00001", "PIM-PM-00002"]);
+	assert.match(desk.log.confirms[0], /This costs money, within the limits in PIM AI Settings\. Nothing on a product changes/);
+	assert.deepEqual(desk.log.calls[1].args.products, ["PIM-PM-00001", "PIM-PM-00002"]);
 	assert.match(desk.log.messages[0].message, /started for 1 product\./);
 	assert.match(desk.log.messages[0].message, /1 product was left out:/);
 	assert.equal(listview.cleared, true);
@@ -267,4 +276,176 @@ test("choosing the other provider puts in its suggested model and prices, not ov
 	const own = form({ provider: "Anthropic", model: "gpt-5-mini-custom" });
 	assert.equal(aiSettings.applyDefaults(own), false);
 	assert.equal(own.doc.model, "gpt-5-mini-custom");
+});
+
+// ---- The checker's look of 30 Nov 2026 (faults 2, 3, 5, 6; W33, W36 to W38, W42, W43, W45)
+
+test("a long description is shown formatted from the server's cleaned HTML; other text stays text", () => {
+	const html = proposal.viewHtml({
+		...VIEW,
+		values: [
+			{
+				row: "r9",
+				label: "Long description (English)",
+				rich: true,
+				proposed: "<p>Leather boots.</p><ul><li><strong>Material:</strong> leather</li></ul>",
+				proposed_html: "<p>Leather boots.</p><ul><li><strong>Material:</strong> leather</li></ul>",
+				current: "",
+				current_html: "",
+				evidence: [],
+				risk: "",
+				decision: "Waiting",
+				lock: "",
+				may_accept: true,
+				may_refuse: true,
+			},
+			VIEW.values[1],
+		],
+	});
+	assert.match(
+		html,
+		/<div class="pim-rich-text"><p>Leather boots\.<\/p><ul><li><strong>Material:<\/strong> leather<\/li><\/ul><\/div>/
+	);
+	assert.doesNotMatch(html, /&lt;p&gt;Leather/);
+	// The short description is plain: what tags it holds are shown as text, never run.
+	assert.match(html, /&lt;b&gt;A drill&lt;\/b&gt;/);
+});
+
+test("Change opens a text editor for a long description and a plain box for the rest", () => {
+	const frm = form({ name: "PIM-AIP-00001" });
+	const desk = services();
+	const rich = proposal.act(frm, desk, { ...VIEW.values[1], label: "Long description (English)", rich: true }, "change");
+	assert.equal(rich.definition.fields[0].fieldtype, "Text Editor");
+	const plain = proposal.act(frm, desk, VIEW.values[1], "change");
+	assert.equal(plain.definition.fields[0].fieldtype, "Small Text");
+	const title = proposal.act(frm, desk, { ...VIEW.values[1], is_long: false }, "change");
+	assert.equal(title.definition.fields[0].fieldtype, "Data");
+});
+
+test("the Change window keeps the typed text until the server has accepted it", () => {
+	const frm = form({ name: "PIM-AIP-00001", status: "Waiting for decisions" });
+	let refuse = true;
+	const desk = services();
+	desk.call = (options) => {
+		desk.log.calls.push(options);
+		if (refuse) {
+			if (options.error) options.error();
+		} else {
+			options.callback({ message: { ...VIEW, status: "Waiting for decisions" } });
+		}
+		if (options.always) options.always();
+	};
+	const dialog = proposal.act(frm, desk, VIEW.values[1], "change");
+	let hidden = 0;
+	dialog.hide = () => {
+		hidden += 1;
+	};
+	// Refused (for example: the text names a rating): the window stays open with the text.
+	dialog.definition.primary_action({ value: "A cordless drill, 18 V." });
+	assert.equal(hidden, 0);
+	assert.equal(desk.log.alerts.length, 0);
+	assert.equal(desk.log.calls[0].args.value, "A cordless drill, 18 V.");
+	// Accepted: the window closes and the page says so.
+	refuse = false;
+	dialog.definition.primary_action({ value: "A cordless drill." });
+	assert.equal(hidden, 1);
+	assert.match(desk.log.alerts[0], /put on the product/);
+});
+
+test("when the last value is decided, the form is loaded again so its status reads All decided", () => {
+	const frm = form({ name: "PIM-AIP-00001", status: "Waiting for decisions" });
+	let reloads = 0;
+	frm.reload_doc = () => {
+		reloads += 1;
+	};
+	const answered = { ...VIEW, waiting: 1, status: "Waiting for decisions" };
+	proposal.send(frm, services({ answer: () => answered }), VIEW.values[1], "refuse");
+	assert.equal(reloads, 0);
+	const last = { ...VIEW, waiting: 0, status: "All decided" };
+	proposal.send(frm, services({ answer: () => last }), VIEW.values[1], "refuse");
+	assert.equal(reloads, 1);
+});
+
+test("a decided value drops the line on who may accept it, and a refusal is grey, not green", () => {
+	const accepted = proposal.valueHtml({ ...VIEW.values[0], decision: "Accepted", decided_by: "Jeremy", final: "18 Volt" });
+	assert.doesNotMatch(accepted, /A PIM Manager accepts this value/);
+	assert.match(accepted, /For a specialist: Electrical rating/);
+	assert.match(accepted, /alert alert-success/);
+	const refused = proposal.valueHtml({ ...VIEW.values[1], decision: "Refused", decided_by: "Amanda" });
+	assert.match(refused, /alert alert-secondary/);
+	assert.doesNotMatch(refused, /alert-success/);
+	assert.match(refused, /Refused by Amanda\. Nothing was put on the product\./);
+	const waiting = proposal.valueHtml(VIEW.values[0]);
+	assert.match(waiting, /A PIM Manager accepts this value, with a note\. An Editor may refuse it\./);
+});
+
+const OFF =
+	"Write-ups by AI are switched off. A PIM Manager switches them on in PIM AI Settings, once the key and the limits are filled in.";
+
+test("while write-ups are switched off, Write a proposal says so instead of asking", () => {
+	const desk = services({ answer: () => ({ switched_on: false, message: OFF, chosen: 2 }) });
+	writeup.writeProposal(form({ name: "PIM-PM-00001" }), desk);
+	assert.equal(desk.log.confirms.length, 0);
+	assert.equal(desk.log.calls.length, 1);
+	assert.equal(desk.log.messages[0], OFF);
+});
+
+test("Write a proposal from one piece of evidence says it, not them", () => {
+	const desk = services({
+		answer: (call) => (call.method.endsWith("write_up_state") ? { switched_on: true, chosen: 1 } : { run: "PIM-AIR-00003" }),
+	});
+	writeup.writeProposal(form({ name: "PIM-PM-00001" }), desk);
+	assert.match(desk.log.confirms[0], /from 1 piece of evidence\? The AI provider reads it and proposes values/);
+	assert.match(desk.log.confirms[0], /This costs money, within the limits in PIM AI Settings\./);
+});
+
+test("while write-ups are switched off, Write proposals in the list says so instead of asking", () => {
+	const items = [];
+	const listview = {
+		page: { add_actions_menu_item: (label, handler) => items.push({ label, handler }) },
+		get_checked_items: () => ["PIM-PM-00001"],
+	};
+	const desk = services({ answer: () => ({ switched_on: false, message: OFF }) });
+	list.mount(listview, desk);
+	items[0].handler();
+	assert.equal(desk.log.confirms.length, 0);
+	assert.equal(desk.log.calls.length, 1);
+	assert.match(desk.log.messages[0].message, /switched off\. A PIM Manager switches them on/);
+});
+
+function answering(method, result) {
+	return services({ answer: (call) => (call.method.endsWith(method) ? result : { evidence: [], copies: [] }) });
+}
+
+test("nothing added or made is not shown as a success, and says why", () => {
+	const none = answering("add_product_files", { added: 0, already: 0 });
+	writeup.addFiles(form({ name: "PIM-PM-00001" }), none);
+	assert.equal(none.log.alerts.length, 0);
+	assert.match(none.log.notices[0], /This product has no pictures or documents yet\. Add them with Pictures > Add main picture/);
+	const already = answering("add_product_files", { added: 0, already: 2 });
+	writeup.addFiles(form({ name: "PIM-PM-00001" }), already);
+	assert.match(already.log.notices[0], /already in the evidence/);
+	const noPictures = answering("make_picture_copies", { made: 0, already: 0, unreadable: 0 });
+	writeup.makeCopies(form({ name: "PIM-PM-00001" }), noPictures);
+	assert.equal(noPictures.log.alerts.length, 0);
+	assert.equal(
+		noPictures.log.notices[0],
+		"This product has no pictures yet, so there is nothing to copy. Add one with Pictures > Add main picture."
+	);
+	const added = answering("add_product_files", { added: 2, already: 0 });
+	writeup.addFiles(form({ name: "PIM-PM-00001" }), added);
+	assert.equal(added.log.alerts[0], "2 pictures and documents were added as evidence.");
+});
+
+test("a Reviewer is not told to untick evidence; an Editor is", () => {
+	const rows = [{ name: "PIM-EVI-00001", kind: "Note", summary: "Label", source: "", use_in_write_ups: 1 }];
+	const reviewer = writeup.evidenceHtml({ evidence: rows, can_change: false });
+	assert.doesNotMatch(reviewer, /Untick a row/);
+	assert.match(reviewer, /A PIM Editor or Manager chooses which rows are ticked\./);
+	assert.match(writeup.evidenceHtml({ evidence: rows, can_change: true }), /Untick a row to leave it out\./);
+});
+
+test("the settings page says Switched on or Switched off, as its box does", () => {
+	assert.deepEqual(aiSettings.indicator({ enabled: 0 }), ["Switched off", "gray", "enabled,=,0"]);
+	assert.deepEqual(aiSettings.indicator({ enabled: 1 }), ["Switched on", "green", "enabled,=,1"]);
 });

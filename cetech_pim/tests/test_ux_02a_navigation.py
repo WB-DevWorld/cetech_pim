@@ -6,6 +6,7 @@
 These tests do not boot Frappe, open a site, or touch a preview.
 """
 
+import hashlib
 import json
 import unittest
 from pathlib import Path
@@ -13,6 +14,9 @@ from pathlib import Path
 from cetech_pim.services.quality_presentation import destination_for, present_findings
 
 ROOT = Path(__file__).resolve().parents[1]
+# See test_a_change_to_the_menu_or_the_home_page_moves_its_date.
+SIDEBAR_FINGERPRINT = "8cbdf14f47507d75"
+WORKSPACE_FINGERPRINT = "19770a43589d8171"
 
 
 def load(relative):
@@ -184,6 +188,57 @@ class TestNavigationMetadata(unittest.TestCase):
 		for name in ("PIM SKU Logistics", "PIM Offer Logistics"):
 			self.assertNotIn(name, linked)
 
+	def test_the_write_up_screens_are_in_the_menu_and_on_the_home_page(self):
+		"""The checker found no menu leading to them on 30 Nov 2026 (fault 1 of lane 4's look).
+
+		Frappe drops a row the person may not read, so the Manager sees all three, an Editor
+		and a Reviewer the proposals and the runs, a Viewer the proposals.
+		"""
+		sidebar = load("pim/sidebar/pim/pim.json")
+		labels = [item["label"] for item in sidebar["items"]]
+		start = labels.index("Write-ups by AI")
+		self.assertEqual(sidebar["items"][start]["type"], "Section Break")
+		self.assertEqual(labels.index("Review") < start < labels.index("Setup"), True)
+		self.assertEqual(
+			[(item["label"], item["link_to"]) for item in sidebar["items"][start + 1 : start + 4]],
+			[("Proposals", "PIM AI Proposal"), ("Runs", "PIM AI Run"), ("AI Settings", "PIM AI Settings")],
+		)
+		workspace = load("pim/workspace/product_information_management/product_information_management.json")
+		links = {row["label"]: row.get("link_to") for row in workspace["links"]}
+		self.assertEqual(links["Proposals"], "PIM AI Proposal")
+		self.assertEqual(links["Runs"], "PIM AI Run")
+		self.assertEqual(links["AI Settings"], "PIM AI Settings")
+		cards = [block["data"].get("card_name") for block in json.loads(workspace["content"])]
+		self.assertIn("Write-ups by AI", cards)
+		# Only a PIM Manager or a System Manager may open the settings.
+		settings = load("pim/doctype/pim_ai_settings/pim_ai_settings.json")
+		self.assertEqual(
+			{row["role"] for row in settings["permissions"] if row.get("read")},
+			{"System Manager", "PIM Manager"},
+		)
+
+	def test_a_change_to_the_menu_or_the_home_page_moves_its_date(self):
+		"""Frappe loads the sidebar and the home page from their files only when the file's
+		`modified` is newer than the site's (`frappe/modules/import_file.py`). A row added without
+		moving that date never reaches a site that already has them, as the counts on the home
+		page did not on 11 Nov 2026. Each pair below is (date, fingerprint of the rest). When the
+		rows change, the fingerprint changes: move the file's date, then write both here."""
+
+		def fingerprint(relative):
+			doc = load(relative)
+			body = {key: value for key, value in doc.items() if key not in ("modified", "modified_by")}
+			digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+			return doc["modified"], digest
+
+		self.assertEqual(
+			fingerprint("pim/sidebar/pim/pim.json"),
+			("2026-12-01 10:00:00.000000", SIDEBAR_FINGERPRINT),
+		)
+		self.assertEqual(
+			fingerprint("pim/workspace/product_information_management/product_information_management.json"),
+			("2026-12-01 10:00:00", WORKSPACE_FINGERPRINT),
+		)
+
 	def test_only_the_setup_records_can_be_loaded_with_data_import(self):
 		"""Attributes, families and categories can be loaded from files. Products cannot:
 		entering them is the catalogue work itself, with its checks and its review."""
@@ -220,6 +275,10 @@ class TestNavigationMetadata(unittest.TestCase):
 				"Listing Readiness",
 				"Listings",
 				"Listing",
+				"Write-ups by AI",
+				"Proposals",
+				"Runs",
+				"AI Settings",
 			],
 		)
 		self.assertNotIn("Commercial Intent", labels)

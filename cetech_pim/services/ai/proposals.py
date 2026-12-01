@@ -16,9 +16,13 @@ Checks on the answer:
 - a text goes to a text field asked for; a specification only to one of the family's own, with a
   value that fits it (a number, a unit it allows, one of its choices); a Google category only one
   from the short list the request offered;
-- the PIM marks values for a specialist itself as well (`risk.py`).
+- the PIM marks values for a specialist itself as well (`risk.py`), and a text marked in one
+  language marks the same text in the other;
+- a text whose box on the product is plain (a title, a short description, the search text) is
+  kept without HTML tags; only a long description, whose box is a text editor, keeps them.
 """
 
+import html
 import re
 
 import frappe
@@ -38,6 +42,7 @@ from cetech_pim.services.ai.settings import (
 	release_hold,
 	require_may_start_runs,
 )
+from cetech_pim.services.content import plain_text
 from cetech_pim.services.locales import primary_locale
 
 RUN = "PIM AI Run"
@@ -71,10 +76,95 @@ CONTENT_FIELDS = {
 	"short_description_fr": "short_description",
 	"long_description_fr": "long_description",
 }
+# The long description's box on the product is a text editor, so it keeps its paragraphs and
+# lists. Every other text box is plain: a tag in it would show as code.
+RICH_TARGETS = frozenset({"long_description", "long_description_fr"})
+PLAIN_TARGETS = frozenset(CONTENT_FIELDS) - RICH_TARGETS
+# The same text in the other language: a mark for a specialist on one is a mark on both.
+OTHER_LANGUAGE = {
+	"title": "title_fr",
+	"short_description": "short_description_fr",
+	"long_description": "long_description_fr",
+	"title_fr": "title",
+	"short_description_fr": "short_description",
+	"long_description_fr": "long_description",
+}
+# What a question is about, when the provider names a part of the product the PIM has a box for.
+# Anything else is filed under "Other": a provider's own word is not shown as a label.
+QUESTION_LABELS = {
+	"brand": "Brand",
+	"manufacturer_model": "Manufacturer model",
+	"model": "Manufacturer model",
+	"model_number": "Manufacturer model",
+	"primary_image": "Main picture",
+	"main_picture": "Main picture",
+	"main_image": "Main picture",
+	"image": "Pictures",
+	"images": "Pictures",
+	"picture": "Pictures",
+	"pictures": "Pictures",
+	"photo": "Pictures",
+	"photos": "Pictures",
+	"category": "Category",
+	"primary_category": "Category",
+	"family": "Family",
+	"product_family": "Family",
+	"product_name": "Product name",
+	"name": "Product name",
+	"specification": "Specifications",
+	"specifications": "Specifications",
+	"attributes": "Specifications",
+	"variants": "Items",
+	"items": "Items",
+	"document": "Documents",
+	"documents": "Documents",
+	"manual": "Documents",
+	"datasheet": "Documents",
+}
 
 
 def field_label(target):
 	return _(FIELD_LABELS.get(target, target))
+
+
+def plain_of(text):
+	"""A text without HTML tags, for a box that is plain: what a person reads, not the code."""
+	text = cstr(text)
+	if "<" not in text and "&" not in text:
+		return text.strip()
+	text = re.sub(r"(?i)<\s*(br|/p|/li|/h\d|/div)\s*/?>", "\n", text)
+	text = re.sub(r"(?i)<\s*li\b[^>]*>", "\n- ", text)
+	lines = [html.unescape(plain_text(line)) for line in text.split("\n")]
+	return "\n".join(line for line in lines if line).strip()
+
+
+def question_label(target, attributes=None):
+	"""What a question is about, in the PIM's own words."""
+	target = cstr(target).strip()
+	if not target:
+		return _("The product")
+	if target in FIELD_LABELS:
+		return field_label(target)
+	attributes = attributes or {}
+	if target in attributes:
+		return attributes[target]["name"]
+	key = re.sub(r"[\s-]+", "_", target.lower())
+	for attribute in attributes.values():
+		if re.sub(r"[\s-]+", "_", cstr(attribute["name"]).lower()) == key:
+			return attribute["name"]
+	if key in QUESTION_LABELS:
+		return _(QUESTION_LABELS[key])
+	return _("Other")
+
+
+def mark_both_languages(values):
+	"""A text marked for a specialist in one language marks the same text in the other."""
+	by_target = {value["target"]: value for value in values}
+	for value in values:
+		other = by_target.get(OTHER_LANGUAGE.get(value["target"]))
+		if other and other.get("risk") and not value.get("risk"):
+			value["risk"] = other["risk"]
+	return values
 
 
 def locale_for(target):
@@ -101,16 +191,33 @@ def start_write_ups(products):
 	return start_run(list(names or []))
 
 
+@frappe.whitelist()
+def write_up_state(product=None):
+	"""Asked before the question to write: are write-ups switched on, and what is ticked.
+
+	While they are off, the screen says so instead of asking a question whose Yes the server
+	would refuse.
+	"""
+	require_may_start_runs()
+	switched_on = bool(load_settings().enabled)
+	result = {"switched_on": switched_on, "message": "" if switched_on else switched_off_message()}
+	if product:
+		evidence_service.require_product(product)
+		result["chosen"] = len(evidence_service.chosen_evidence(product))
+	return result
+
+
+def switched_off_message():
+	return _(
+		"Write-ups by AI are switched off. A PIM Manager switches them on in PIM AI Settings, once the key and the limits are filled in."
+	)
+
+
 def start_run(products):
 	require_may_start_runs()
 	settings = load_settings()
 	if not settings.enabled:
-		frappe.throw(
-			_(
-				"Write-ups by AI are switched off. A PIM Manager switches them on in PIM AI Settings, once the key and the limits are filled in."
-			),
-			frappe.ValidationError,
-		)
+		frappe.throw(switched_off_message(), frappe.ValidationError)
 	names = []
 	for name in products:
 		if name and name not in names:
@@ -371,6 +478,9 @@ def make_proposal(product, run, data, offer):
 		if target not in offer.text_fields or target in seen:
 			continue
 		value = cstr(item.get("value")).strip()
+		if target in PLAIN_TARGETS:
+			# A plain box on the product: tags the provider wrote are taken out here.
+			value = plain_of(value)
 		if not value:
 			continue
 		names = _evidence_names(item.get("evidence"), offer)
@@ -481,23 +591,20 @@ def make_proposal(product, run, data, offer):
 		if not text:
 			continue
 		target = cstr(item.get("field")).strip()[:140]
-		label = (
-			FIELD_LABELS.get(target)
-			or (offer.attributes.get(target) or {}).get("name")
-			or target
-			or _("The product")
-		)
+		label = question_label(target, offer.attributes)
 		if looks_french(text):
 			# Flagged, not dropped: the question may still name a real gap in the evidence.
 			text = "{0} ({1})".format(
 				text, _("Written in French by the provider; questions are asked for in English.")
 			)
-		questions.append({"target": target, "label": _(label)[:140], "question": text[:1000]})
+		questions.append({"target": target, "label": cstr(label)[:140], "question": text[:1000]})
+	mark_both_languages(values)
 	proposal = frappe.get_doc(
 		{
 			"doctype": PROPOSAL,
 			"product_model": product,
 			"status": "Waiting for decisions" if values else "All decided",
+			"values_waiting": len(values),
 			"started_by": run.started_by,
 			"run": run.name,
 			"prompt_name": run.prompt_name,

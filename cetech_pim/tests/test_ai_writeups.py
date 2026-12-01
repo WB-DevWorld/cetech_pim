@@ -896,8 +896,10 @@ class TestDecisions(WriteUpCase):
 		self.assertEqual((material.decision, material.decided_by), ("Changed and accepted", self.editor.name))
 
 	def test_a_french_text_goes_on_the_french_text(self):
-		self.as_user(self.editor)
-		self.decide("Title (French)", "accept")
+		# The English title names "18V", so the French title is for a specialist as well (the
+		# checker's fault 4, 30 Nov 2026): a Manager accepts it, with a note.
+		self.as_user(self.manager)
+		self.decide("Title (French)", "accept", note="Same title as the English one, read on the box.")
 		self.assertEqual(
 			frappe.db.get_value(
 				"PIM Localized Content", {"product_model": self.product.name, "locale": "fr"}, "title"
@@ -919,7 +921,10 @@ class TestDecisions(WriteUpCase):
 		for label in ("Voltage", "Title (English)"):
 			with self.assertRaisesRegex(frappe.PermissionError, "specialist"):
 				self.decide(label, "accept")
-		with self.assertRaisesRegex(frappe.PermissionError, "specialist"):
+		# The Editor's own text names a rating: the message says so (the checker's W33).
+		with self.assertRaisesRegex(
+			frappe.PermissionError, r"Your text names an electrical rating \(230 V\)"
+		):
 			self.decide("Short description (English)", "change", value="A drill rated 230 V for wood.")
 		view = decisions.proposal_view(self.proposal.name)
 		voltage = next(value for value in view["values"] if value["label"] == "Voltage")

@@ -195,8 +195,25 @@ def _summary(doc):
 		name = doc.media_asset and frappe.db.get_value("PIM Media Asset", doc.media_asset, "asset_name")
 		name = name or frappe.db.get_value("File", doc.file, "file_name") or doc.file
 		return cstr(name)[:SUMMARY_LENGTH]
-	words = plain_text(doc.text)
-	return words if len(words) <= SUMMARY_LENGTH else words[: SUMMARY_LENGTH - 3].rstrip() + "..."
+	return text_summary(doc.text)
+
+
+def text_summary(text):
+	"""The start of a text, cut at the end of a word, for a list."""
+	words = plain_text(text)
+	if len(words) <= SUMMARY_LENGTH:
+		return words
+	cut = words[: SUMMARY_LENGTH - 3]
+	if " " in cut and not words[SUMMARY_LENGTH - 3].isspace():
+		cut = cut.rsplit(" ", 1)[0]
+	return cut.rstrip(" ,;:") + "..."
+
+
+def shown_summary(row):
+	"""What a list shows for one row; a text is cut again at a word, for rows kept before that rule."""
+	if row.get("kind") in TEXT_KINDS and row.get("text"):
+		return text_summary(row.get("text"))
+	return cstr(row.get("summary"))
 
 
 def refuse_deleting_used_evidence(doc):
@@ -240,6 +257,9 @@ def _require_product(product, ptype="read"):
 		)
 
 
+require_product = _require_product
+
+
 def _require_may_add():
 	if not frappe.has_permission(DOCTYPE, "create"):
 		frappe.throw(
@@ -255,13 +275,25 @@ def product_evidence(product):
 	rows = frappe.get_all(
 		DOCTYPE,
 		filters={"product_model": product},
-		fields=["name", "kind", "summary", "source", "use_in_write_ups", "added_by", "added_on", "file_url"],
+		fields=[
+			"name",
+			"kind",
+			"summary",
+			"text",
+			"source",
+			"use_in_write_ups",
+			"added_by",
+			"added_on",
+			"file_url",
+		],
 		order_by="creation asc, name asc",
 	)
 	for row in rows:
 		row.added_by_name = frappe.utils.get_fullname(row.added_by) if row.added_by else ""
 		row.picture_url = row.file_url if row.kind == PICTURE else ""
+		row.summary = shown_summary(row)
 		row.pop("file_url", None)
+		row.pop("text", None)
 	return {
 		"evidence": rows,
 		"can_change": bool(

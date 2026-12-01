@@ -11,11 +11,13 @@
   "product_model",
   "product_name",
   "status",
+  "values_waiting",
   "started_by",
   "column_b",
   "run",
   "prompt_name",
   "prompt_version",
+  "instructions",
   "provider",
   "model",
   "values",
@@ -51,7 +53,6 @@
    "options": "PIM Product Model",
    "reqd": 1,
    "read_only": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
   },
@@ -60,8 +61,7 @@
    "fieldtype": "Data",
    "label": "Product Name",
    "read_only": 1,
-   "fetch_from": "product_model.product_name",
-   "in_list_view": 1
+   "fetch_from": "product_model.product_name"
   },
   {
    "fieldname": "status",
@@ -72,6 +72,15 @@
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "values_waiting",
+   "fieldtype": "Int",
+   "label": "Values Waiting",
+   "read_only": 1,
+   "in_list_view": 1,
+   "default": "0",
+   "description": "How many values still wait for Accept, Change or Refuse."
   },
   {
    "fieldname": "started_by",
@@ -95,19 +104,31 @@
    "fieldname": "prompt_name",
    "fieldtype": "Data",
    "label": "Prompt",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "prompt_version",
    "fieldtype": "Data",
    "label": "Prompt Version",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "instructions",
+   "fieldtype": "Data",
+   "label": "Instructions Used",
+   "read_only": 1,
+   "is_virtual": 1,
+   "description": "The instructions the provider was given, by name and version, so each value can be traced back to them."
   },
   {
    "fieldname": "provider",
    "fieldtype": "Data",
    "label": "Provider",
-   "read_only": 1
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "model",
@@ -134,7 +155,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-28 00:00:00.000000",
+ "modified": "2026-12-01 10:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Proposal",

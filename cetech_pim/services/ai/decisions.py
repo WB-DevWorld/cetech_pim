@@ -13,10 +13,18 @@ permissions and the product's own rules, so the locks hold:
 - specifications change only while the product is in Draft or Enrichment (`review.py`).
 
 A value marked for a specialist is accepted, or changed, only by a PIM Manager, with a note.
-An Editor may refuse it.
+An Editor may refuse it. A text marked in one language is marked in the other as well
+(`marked_risk`), and a person's own text in Change is checked the same way: when it names a
+rating, a chemical, a safety fact or a certificate, a Manager accepts it, and the message names
+the words. The window keeps the typed text until the server has accepted it.
+
+A long description is shown formatted, as its text editor on the product shows it (tags the PIM
+does not allow are taken out first); every other text is plain, and tags are taken out of it
+before it is shown or put on the product.
 """
 
 import frappe
+import nh3
 from frappe import _
 from frappe.utils import cint, cstr, flt, get_fullname, getdate, now_datetime
 
@@ -26,8 +34,13 @@ from cetech_pim.services.ai import prompts, risk
 from cetech_pim.services.ai.proposals import (
 	CONTENT_FIELDS,
 	GOOGLE,
+	OTHER_LANGUAGE,
+	PLAIN_TARGETS,
 	PROPOSAL,
+	RICH_TARGETS,
 	SPEC,
+	plain_of,
+	question_label,
 	typed_value,
 )
 from cetech_pim.services.ai.settings import is_specialist, may_decide
@@ -42,6 +55,53 @@ LONGEST_NOTE = 1000
 # Data fields on PIM Localized Content and on a specification line.
 SHORT_FIELDS = frozenset({"title", "seo_title"})
 SHORT_LENGTH = 140
+# What a formatted long description may hold on the proposal page: paragraphs, lists, emphasis,
+# headings and tables. No picture, link or style: nothing is loaded from elsewhere.
+RICH_TAGS = frozenset(
+	{
+		"p",
+		"br",
+		"ul",
+		"ol",
+		"li",
+		"strong",
+		"b",
+		"em",
+		"i",
+		"u",
+		"h2",
+		"h3",
+		"h4",
+		"h5",
+		"h6",
+		"table",
+		"thead",
+		"tbody",
+		"tr",
+		"th",
+		"td",
+		"blockquote",
+		"div",
+		"span",
+		"sub",
+		"sup",
+	}
+)
+
+
+def rich_html(text):
+	"""A long description as formatted text, with only the tags above and no attributes."""
+	return nh3.clean(cstr(text), tags=set(RICH_TAGS), attributes={}, link_rel=None)
+
+
+def marked_risk(doc, item):
+	"""A value's mark for a specialist: its own, or that of the same text in the other language."""
+	if item.risk:
+		return item.risk
+	other = OTHER_LANGUAGE.get(item.target)
+	if not other:
+		return ""
+	return next((row.risk for row in doc.get("values") or [] if row.target == other and row.risk), "")
 
 
 # ---------------------------------------------------------------- what the screen shows
@@ -58,9 +118,14 @@ def proposal_view(proposal):
 	deciding = may_decide()
 	specialist = is_specialist()
 	evidence = _evidence_rows(doc)
+	attributes = prompts.proposable_attributes(doc.product_model)
 	rows = []
 	for value in doc.get("values") or []:
 		lock = _lock_for(value, locks)
+		marked = marked_risk(doc, value)
+		rich = value.target in RICH_TARGETS
+		current = _current(doc.product_model, value)
+		final = _shown(value, value.final_value, value.final_unit) if value.decision != "Refused" else ""
 		rows.append(
 			{
 				"row": value.name,
@@ -68,8 +133,16 @@ def proposal_view(proposal):
 				"target": value.target,
 				"language": value.locale or "",
 				"proposed": _shown(value, value.proposed_value, value.proposed_unit),
-				"proposed_value": value.proposed_value or "",
+				"proposed_value": plain_of(value.proposed_value)
+				if value.target in PLAIN_TARGETS
+				else cstr(value.proposed_value),
 				"proposed_unit": value.proposed_unit or "",
+				# A long description is shown and changed formatted, as its box on the product is a
+				# text editor; the server has taken out every tag it does not allow.
+				"rich": rich,
+				"proposed_html": rich_html(value.proposed_value) if rich else "",
+				"current_html": rich_html(current) if rich else "",
+				"final_html": rich_html(value.final_value) if rich and final else "",
 				"is_long": value.target
 				in (
 					"long_description",
@@ -80,23 +153,22 @@ def proposal_view(proposal):
 				)
 				or (value.target == SPEC and _data_type(value.attribute) == "Long Text"),
 				"takes_unit": value.target == SPEC and _data_type(value.attribute) == "Measurement",
-				"current": _current(doc.product_model, value),
+				"current": current,
 				"evidence": [evidence[name] for name in cstr(value.evidence).split(",") if name in evidence],
-				"risk": risk.label(value.risk),
+				"risk": risk.label(marked),
 				"decision": value.decision or WAITING,
-				"final": _shown(value, value.final_value, value.final_unit)
-				if value.decision != "Refused"
-				else "",
+				"final": final,
 				"decided_by": get_fullname(value.decided_by) if value.decided_by else "",
 				"decided_on": cstr(value.decided_on or ""),
 				"note": value.note or "",
 				"lock": lock,
-				"may_accept": deciding and not lock and (specialist or not value.risk),
+				"may_accept": deciding and not lock and (specialist or not marked),
 				"may_refuse": deciding,
 			}
 		)
 	return {
 		"proposal": doc.name,
+		"status": doc.status,
 		"product": product.name,
 		"product_name": product.product_name,
 		"stage": _(state),
@@ -110,7 +182,12 @@ def proposal_view(proposal):
 		"is_specialist": specialist,
 		"values": rows,
 		"questions": [
-			{"label": question.label, "question": question.question}
+			# The label is worked out again from what the question is about, so a proposal kept
+			# before the PIM named it in its own words reads the same as a new one.
+			{
+				"label": question_label(question.target, attributes) if question.target else question.label,
+				"question": question.question,
+			}
 			for question in doc.get("questions") or []
 		],
 		"waiting": sum(1 for row in rows if row["decision"] == WAITING),
@@ -136,12 +213,14 @@ def _locks(state):
 	text = ""
 	specs = ""
 	if state in IN_REVIEW_STATES:
+		# Who sends it back: the Reviewer while it waits for review, a Manager once it is reviewed.
+		who = _("A PIM Reviewer") if state == "Ready for Review" else _("A PIM Manager")
 		text = _(
-			"This product is at the stage {0}, so its text cannot be changed now: someone is reading it for review or approval. It is sent back with Actions > Request Changes on the product; a text can be accepted here once it is in Enrichment."
-		).format(_(state))
+			"This product is at the stage {0}, so its text cannot be changed now: someone is reading it for review or approval. {1} sends it back with Actions > Request Changes on the product; a text can be accepted here once it is in Enrichment."
+		).format(_(state), who)
 		specs = _(
-			"This product is at the stage {0}, so its specifications cannot be changed now. It is sent back with Actions > Request Changes on the product; a specification can be accepted here once it is in Enrichment."
-		).format(_(state))
+			"This product is at the stage {0}, so its specifications cannot be changed now. {1} sends it back with Actions > Request Changes on the product; a specification can be accepted here once it is in Enrichment."
+		).format(_(state), who)
 	elif state not in EDITABLE_STATES:
 		specs = _(
 			"This product is at the stage {0}, so its specifications cannot be changed now. A PIM Manager reopens it with Actions > Reopen; a specification can be accepted here once it is in Enrichment."
@@ -165,12 +244,12 @@ def _evidence_rows(doc):
 	for row in frappe.get_all(
 		evidence_service.DOCTYPE,
 		filters={"name": ["in", list(names) or [""]]},
-		fields=["name", "kind", "summary", "source", "file_url"],
+		fields=["name", "kind", "summary", "text", "source", "file_url"],
 	):
 		rows[row.name] = {
 			"name": row.name,
 			"kind": _(row.kind),
-			"summary": row.summary or "",
+			"summary": evidence_service.shown_summary(row),
 			"source": row.source or "",
 			"picture_url": row.file_url if row.kind == evidence_service.PICTURE else "",
 		}
@@ -188,6 +267,9 @@ def _shown(value, text, unit=None):
 		return f"{path} ({text})" if path else text
 	if value.target == SPEC:
 		return f"{text} {cstr(unit)}".strip()
+	if value.target in PLAIN_TARGETS:
+		# A proposal kept before tags were taken out of plain text reads as text too.
+		return plain_of(text)
 	return text
 
 
@@ -260,13 +342,25 @@ def decide(proposal, row, decision, value=None, unit=None, note=None):
 		item.decision = "Refused"
 	else:
 		final_value = cstr(item.proposed_value if decision == ACCEPT else value).strip()
+		if item.target in PLAIN_TARGETS:
+			# The box on the product is plain: it never receives a tag, from the provider or typed.
+			final_value = plain_of(final_value)
 		final_unit = cstr(item.proposed_unit if decision == ACCEPT else (unit or item.proposed_unit)).strip()
 		if not final_value:
 			frappe.throw(_("Write the value, or refuse it."), frappe.ValidationError)
-		kind = item.risk or ""
+		kind = marked_risk(doc, item)
+		found = ""
 		if decision == CHANGE and not kind and item.target != SPEC:
-			kind = risk.text_risk(final_value)
+			# The person's own words are checked as the provider's are.
+			kind, found = risk.text_risk_found(plain_of(final_value))
 		if kind and not is_specialist():
+			if found:
+				frappe.throw(
+					_(
+						'Your text names {0} ({1}), so a PIM Manager has to accept it, with a note. Take "{1}" out of your text, or ask a PIM Manager to accept it.'
+					).format(_(risk.named(kind)), found),
+					frappe.PermissionError,
+				)
 			frappe.throw(
 				_(
 					"This value is for a specialist ({0}), so an Editor alone cannot accept it. A PIM Manager accepts it, with a note; you may refuse it."
@@ -274,6 +368,13 @@ def decide(proposal, row, decision, value=None, unit=None, note=None):
 				frappe.PermissionError,
 			)
 		if kind and not note:
+			if found:
+				frappe.throw(
+					_(
+						"Your text names {0} ({1}), so it needs a note. Write in Note why it is right, for example where on the label or in which document it was read."
+					).format(_(risk.named(kind)), found),
+					frappe.ValidationError,
+				)
 			frappe.throw(
 				_(
 					"Write a note on why this value is right, for example where on the label or in which document it was read."
@@ -287,7 +388,10 @@ def decide(proposal, row, decision, value=None, unit=None, note=None):
 	item.decided_by = frappe.session.user
 	item.decided_on = now_datetime()
 	item.note = note
-	if all((value_row.decision or WAITING) != WAITING for value_row in doc.get("values") or []):
+	doc.values_waiting = sum(
+		1 for value_row in doc.get("values") or [] if (value_row.decision or WAITING) == WAITING
+	)
+	if not doc.values_waiting:
 		doc.status = "All decided"
 	doc.flags[WRITER_FLAG] = True
 	doc.save(ignore_permissions=True)

@@ -4,7 +4,12 @@
 // An accepted value is written to the product as ordinary draft content, by the server, under
 // the person's own permissions and the product's own locks; the product then goes through
 // review and approval as after any change. A value marked for a specialist is accepted by a
-// PIM Manager, with a note. Nothing is shown as done before the server has answered.
+// PIM Manager, with a note. Nothing is shown as done before the server has answered, and the
+// Change and Accept windows keep what was typed until the server has accepted it.
+//
+// A long description is shown formatted, as its text editor on the product shows it, from HTML
+// the server has cleaned (only paragraphs, lists, emphasis, headings and tables; no picture,
+// link or style). Every other value is shown as text.
 
 (function (root, factory) {
 	var api = factory(root);
@@ -47,6 +52,16 @@
 		return '<div style="white-space:pre-wrap">' + escapeHtml(text) + "</div>";
 	}
 
+	// A long description, formatted. The HTML comes from the server, which kept only the tags
+	// above and no attribute (`decisions.rich_html`).
+	function shownRich(html) {
+		return '<div class="pim-rich-text">' + (html || "") + "</div>";
+	}
+
+	function shownValue(value, text, html) {
+		return value.rich ? shownRich(html) : shownText(text);
+	}
+
 	function desk(scope) {
 		var frappe = scope.frappe;
 		return {
@@ -84,7 +99,9 @@
 				escapeHtml(row.kind) +
 				": " +
 				escapeHtml(row.summary) +
-				(row.source ? " (" + escapeHtml(row.source) + ")" : "") +
+				(row.source
+					? '<div class="text-muted small">' + escapeHtml(format("Where it came from: {0}", [row.source])) + "</div>"
+					: "") +
 				"</li>";
 		});
 		return html + "</ul></div>";
@@ -101,8 +118,10 @@
 		} else {
 			line = translate("Accepted") + who + ". " + translate("Put on the product:");
 		}
-		var html = '<div class="alert alert-success" style="margin:8px 0 0">' + escapeHtml(line);
-		if (value.decision !== "Refused") html += shownText(value.final);
+		// A refusal is not a success: it is shown in grey.
+		var box = value.decision === "Refused" ? "alert alert-secondary" : "alert alert-success";
+		var html = '<div class="' + box + '" style="margin:8px 0 0">' + escapeHtml(line);
+		if (value.decision !== "Refused") html += shownValue(value, value.final, value.final_html);
 		if (value.note) html += '<div class="small">' + escapeHtml(translate("Note")) + ": " + escapeHtml(value.note) + "</div>";
 		return html + "</div>";
 	}
@@ -150,19 +169,25 @@
 			html +=
 				' <span class="indicator-pill orange">' +
 				escapeHtml(format("For a specialist: {0}", [value.risk])) +
-				"</span>" +
-				'<div class="text-muted small">' +
-				escapeHtml(translate("A PIM Manager accepts this value, with a note. An Editor may refuse it.")) +
-				"</div>";
+				"</span>";
+			// Who may accept it matters only while it waits.
+			if (value.decision === "Waiting") {
+				html +=
+					'<div class="text-muted small">' +
+					escapeHtml(translate("A PIM Manager accepts this value, with a note. An Editor may refuse it.")) +
+					"</div>";
+			}
 		}
 		html += '<div class="row" style="margin-top:6px"><div class="col-sm-6"><div class="text-muted small">' +
 			escapeHtml(translate("Proposed")) +
 			"</div>" +
-			shownText(value.proposed) +
+			shownValue(value, value.proposed, value.proposed_html) +
 			'</div><div class="col-sm-6"><div class="text-muted small">' +
 			escapeHtml(translate("On the product now")) +
 			"</div>" +
-			(value.current ? shownText(value.current) : '<div class="text-muted">' + escapeHtml(translate("Nothing yet")) + "</div>") +
+			(value.current
+				? shownValue(value, value.current, value.current_html)
+				: '<div class="text-muted">' + escapeHtml(translate("Nothing yet")) + "</div>") +
 			"</div></div>";
 		html += evidenceHtml(value.evidence);
 		html += decisionHtml(value);
@@ -226,8 +251,12 @@
 		});
 	}
 
-	function send(frm, services, value, decision, values) {
+	// The window, when there is one, stays open with what was typed until the server has
+	// accepted the decision; a refusal leaves the text in it to correct.
+	function send(frm, services, value, decision, values, dialog) {
 		values = values || {};
+		var button = dialog && typeof dialog.get_primary_btn === "function" ? dialog.get_primary_btn() : null;
+		if (button) button.prop("disabled", true);
 		services.call({
 			method: DECIDE_METHOD,
 			args: {
@@ -242,12 +271,21 @@
 			callback: function (response) {
 				var view = response && response.message;
 				if (!view) return;
+				if (dialog) dialog.hide();
 				render(frm, services, view);
 				services.alert(
 					decision === "refuse"
 						? translate("The value was refused. Nothing was put on the product.")
 						: translate("The value was put on the product. It goes through review and approval as any change does.")
 				);
+				// The status at the top is the record's own: when the last value is decided, the
+				// form is loaded again so it reads All decided.
+				if (view.status && frm.doc.status !== view.status && typeof frm.reload_doc === "function") {
+					frm.reload_doc();
+				}
+			},
+			always: function () {
+				if (button) button.prop("disabled", false);
 			},
 		});
 	}
@@ -266,7 +304,9 @@
 		var fields = [];
 		if (decision === "change") {
 			fields.push({
-				fieldtype: value.is_long ? "Small Text" : "Data",
+				// The same kind of box as on the product: a text editor for a long description,
+				// plain text for everything else.
+				fieldtype: value.rich ? "Text Editor" : value.is_long ? "Small Text" : "Data",
 				fieldname: "value",
 				label: value.label,
 				reqd: 1,
@@ -288,10 +328,10 @@
 		var dialog = services.dialog({
 			title: decision === "change" ? format("Change {0}", [value.label]) : format("Accept {0}", [value.label]),
 			fields: fields,
+			size: value.rich ? "large" : undefined,
 			primary_action_label: translate("Put it on the product"),
 			primary_action: function (values) {
-				dialog.hide();
-				send(frm, services, value, decision, values);
+				send(frm, services, value, decision, values, dialog);
 			},
 		});
 		dialog.show();

@@ -13,6 +13,7 @@
 	root.pimAiWriteupList = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var METHOD = "cetech_pim.services.ai.proposals.start_write_ups";
+	var STATE_METHOD = "cetech_pim.services.ai.proposals.write_up_state";
 	var LABEL = "Write proposals";
 	var AT_ONCE = 100;
 	var STARTERS = ["PIM Editor", "PIM Manager", "System Manager"];
@@ -110,10 +111,29 @@
 			});
 			return false;
 		}
+		// The question is asked only while write-ups are switched on; while they are off, the
+		// screen says so and who switches them on, as the server would after a Yes.
+		services.call({
+			method: STATE_METHOD,
+			args: {},
+			callback: function (response) {
+				var state = response && response.message;
+				if (!state) return;
+				if (!state.switched_on) {
+					services.msgprint({ title: translate(LABEL), message: escapeHtml(state.message) });
+					return;
+				}
+				ask(listview, services, names);
+			},
+		});
+		return true;
+	}
+
+	function ask(listview, services, names) {
 		services.confirm(
 			escapeHtml(
 				format(
-					"Write proposals for {0}? The AI provider reads each product's ticked evidence; this costs money, within the limits in PIM AI Settings.",
+					"Write proposals for {0}? The AI provider reads each product's ticked evidence and proposes values, each naming its evidence. This costs money, within the limits in PIM AI Settings. Nothing on a product changes until a value is accepted.",
 					[products(names.length)]
 				)
 			),
@@ -133,7 +153,6 @@
 				});
 			}
 		);
-		return true;
 	}
 
 	// The entry is in the list's Actions menu, which shows once rows are ticked.

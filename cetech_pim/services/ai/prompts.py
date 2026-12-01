@@ -140,10 +140,20 @@ class Prompt:
 
 
 PROMPTS = {WRITE_UP: Prompt(WRITE_UP, WRITE_UP_VERSION, SYSTEM_PROMPT, ANSWER_SCHEMA)}
+# What staff read for a prompt's name on a run and a proposal.
+TITLES = {WRITE_UP: "Product write-up"}
 
 
 def prompt(name=WRITE_UP):
 	return PROMPTS[name]
+
+
+def instructions_label(name, version):
+	"""The instructions a run used, in words: "Product write-up, version 2026-11-30.1"."""
+	if not name:
+		return ""
+	title = frappe._(TITLES.get(name, name))
+	return frappe._("{0}, version {1}").format(title, version) if version else title
 
 
 @dataclass
