@@ -103,13 +103,13 @@
    "fieldtype": "Data",
    "label": "Search Title",
    "length": 500,
-   "description": "The title a search engine shows for this product, in this language. Plain text, without tags."
+   "description": "The title a search engine shows for this product, in this language. Plain text."
   },
   {
    "fieldname": "meta_description",
    "fieldtype": "Small Text",
    "label": "Search Description",
-   "description": "The line or two a search engine shows under that title. Plain text, without tags."
+   "description": "The line or two a search engine shows under that title. Plain text."
   }
  ],
  "index_web_pages_for_search": 0,

@@ -93,7 +93,6 @@ OTHER_LANGUAGE = {
 # Anything else is filed under "Other": a provider's own word is not shown as a label.
 QUESTION_LABELS = {
 	"brand": "Brand",
-	"manufacturer": "Brand",
 	"manufacturer_model": "Manufacturer model",
 	"model": "Manufacturer model",
 	"model_number": "Manufacturer model",

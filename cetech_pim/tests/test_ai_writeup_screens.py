@@ -126,7 +126,7 @@ class TestOwnTextForASpecialist(ScreenCase):
 		message = str(refused.exception)
 		self.assertIn("Your text names an electrical rating (18 V)", message)
 		self.assertIn("a PIM Manager has to accept it, with a note", message)
-		self.assertIn("Take 18 V out of your text, or ask a PIM Manager to accept it.", message)
+		self.assertIn('Take "18 V" out of your text, or ask a PIM Manager to accept it.', message)
 		self.assertNotIn("you may refuse it", message)
 		self.assertEqual(self.row(self.proposal, "Short description (English)").decision, "Waiting")
 		# Without the rating, the Editor's text is accepted.
@@ -255,8 +255,12 @@ class TestStatusAndCount(ScreenCase):
 	def test_the_list_shows_one_product_column_the_provider_and_the_count(self):
 		meta = frappe.get_meta("PIM AI Proposal")
 		in_list = [df.fieldname for df in meta.fields if df.in_list_view]
+		# Frappe shows the title, the product's name, as the first column; the product's code is
+		# not shown a second time beside it.
+		self.assertEqual(meta.title_field, "product_name")
+		self.assertNotIn("product_model", in_list)
 		self.assertNotIn("product_name", in_list)
-		for fieldname in ("product_model", "provider", "values_waiting", "status"):
+		for fieldname in ("provider", "values_waiting", "status"):
 			self.assertIn(fieldname, in_list)
 
 

@@ -357,7 +357,7 @@ def decide(proposal, row, decision, value=None, unit=None, note=None):
 			if found:
 				frappe.throw(
 					_(
-						"Your text names {0} ({1}), so a PIM Manager has to accept it, with a note. Take {1} out of your text, or ask a PIM Manager to accept it."
+						'Your text names {0} ({1}), so a PIM Manager has to accept it, with a note. Take "{1}" out of your text, or ask a PIM Manager to accept it.'
 					).format(_(risk.named(kind)), found),
 					frappe.PermissionError,
 				)
