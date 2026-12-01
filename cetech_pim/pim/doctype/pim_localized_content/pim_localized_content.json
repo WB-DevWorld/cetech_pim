@@ -96,25 +96,25 @@
   {
    "fieldname": "seo_section",
    "fieldtype": "Section Break",
-   "label": "Search Metadata"
+   "label": "Search"
   },
   {
    "fieldname": "seo_title",
    "fieldtype": "Data",
-   "label": "SEO Title",
+   "label": "Search Title",
    "length": 500,
-   "description": "Plain metadata. PIM does not truncate it and does not enforce a search-engine pixel limit."
+   "description": "The title a search engine shows for this product, in this language. Plain text, without tags."
   },
   {
    "fieldname": "meta_description",
    "fieldtype": "Small Text",
-   "label": "Meta Description",
-   "description": "Plain metadata. PIM does not truncate it and does not apply channel-specific merchant rules."
+   "label": "Search Description",
+   "description": "The line or two a search engine shows under that title. Plain text, without tags."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-25 19:00:00.000000",
+ "modified": "2026-12-01 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Localized Content",

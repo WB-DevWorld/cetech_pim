@@ -76,7 +76,8 @@
    "fieldtype": "Float",
    "label": "Price per Million Tokens Received (US$)",
    "default": "0.50",
-   "precision": "4"
+   "precision": "4",
+   "description": "From the same price page. What the provider writes back usually costs more than what it is sent."
   },
   {
    "fieldname": "monthly_limit",
@@ -129,7 +130,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-28 00:00:00.000000",
+ "modified": "2026-12-01 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Settings",

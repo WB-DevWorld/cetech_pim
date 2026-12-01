@@ -12,6 +12,7 @@
   "cost",
   "proposal",
   "evidence",
+  "evidence_sent",
   "message",
   "request_id"
  ],
@@ -41,7 +42,8 @@
    "label": "Tokens Sent",
    "read_only": 1,
    "in_list_view": 1,
-   "columns": 1
+   "columns": 1,
+   "description": "The provider's measure of the text and pictures sent to it. The cost is worked out from it."
   },
   {
    "fieldname": "tokens_out",
@@ -49,7 +51,8 @@
    "label": "Tokens Received",
    "read_only": 1,
    "in_list_view": 1,
-   "columns": 1
+   "columns": 1,
+   "description": "The provider's measure of what it wrote back. The cost is worked out from it."
   },
   {
    "fieldname": "cost",
@@ -73,7 +76,16 @@
    "fieldname": "evidence",
    "fieldtype": "Small Text",
    "label": "Evidence Sent",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "evidence_sent",
+   "fieldtype": "Small Text",
+   "label": "Evidence Sent",
+   "read_only": 1,
+   "is_virtual": 1,
+   "description": "What was sent for this product, by kind, as listed under Write-up > Evidence on the product."
   },
   {
    "fieldname": "message",
@@ -85,12 +97,13 @@
    "fieldname": "request_id",
    "fieldtype": "Data",
    "label": "Provider's Reference",
-   "read_only": 1
+   "read_only": 1,
+   "description": "The provider's own number for this call, for its support, if a call is ever questioned."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-28 00:00:00.000000",
+ "modified": "2026-12-01 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Run Product",

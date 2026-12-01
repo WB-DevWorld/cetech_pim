@@ -10,6 +10,12 @@ WRITER_FLAG = "pim_ai_writer"
 
 
 class PIMAIRun(Document):
+	@property
+	def instructions(self):
+		from cetech_pim.services.ai.prompts import instructions_label
+
+		return instructions_label(self.prompt_name, self.prompt_version)
+
 	def validate(self):
 		if not self.flags.get(WRITER_FLAG):
 			frappe.throw(

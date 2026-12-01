@@ -9,6 +9,12 @@ from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 
 
 class PIMAIProposal(Document):
+	@property
+	def instructions(self):
+		from cetech_pim.services.ai.prompts import instructions_label
+
+		return instructions_label(self.prompt_name, self.prompt_version)
+
 	def validate(self):
 		# Decisions go through Accept, Change and Refuse on the proposal, which check who may
 		# take them and what the product allows. A save from the form changes nothing.
