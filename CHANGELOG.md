@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.20.2 — 2026-12-04
+
+Released on Frank's standing go-ahead of 28 November 2026. The checker's look at the live site on 4 December, as the three PIM roles with switched-off check logins: three faults (none stopped staff) and wording rows W47 to W51; with them the store app's Sync Log line, wording W3/W4, the staff guide's Product Feeds paragraph and the ERPNext set-up scripts.
+
+Upgrading from 0.20.1: `bench migrate`. No patch. The migrate reloads three record types (Google Category, AI Run, Sync Log) and gives the four PIM roles a pick-only rule on Item Group (role rules added; no catalogue record is changed). No contract change: nothing prepared or captured before needs preparing again.
+
 - The after-migrate check sees a value left empty or never set (`dev/practice_site/check_after_migrate.py`): four of its filters compared with NULL and could never be true. No change to the app.
 - The rebuild's set-up after a swap (`dev/rebuild/site_steps.py setup`) sets the site to keep 14 backups, as decision D15 says. Production's System Settings keep 3, and the rebuild of 30 November 2026 carried that across. No change to the app.
 - Wording (W3, W4): the lock on a product's text and the lock on its pictures, documents and videos name who opens the product by its stage, as the proposal's lock does since W44: "... ask a PIM Reviewer to send the product back with Actions > Request Changes ..." while it waits for review, "... ask a PIM Manager ..." once reviewed, and for pictures once approved "... a PIM Manager reopens it with Actions > Reopen.", where both said "the Reviewer or PIM Manager" at every stage. The cleaned copies window, which still had the words of 0.18.3, says the same as the picture lock; the staff guide's line on the text lock follows.
