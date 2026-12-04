@@ -166,12 +166,17 @@
 	function evidenceHtml(result) {
 		var rows = (result && result.evidence) || [];
 		if (!rows.length) {
+			// Only a login that may add evidence is told to add it; the others are told who does (W48).
 			return (
 				'<p class="text-muted">' +
 				escapeHtml(
-					translate(
-						"No evidence yet. Add the product's pictures and documents, or a note with what the label, the box or the manual says."
-					)
+					result && result.can_change
+						? translate(
+								"No evidence yet. Add the product's pictures and documents, or a note with what the label, the box or the manual says."
+						  )
+						: translate(
+								"No evidence yet. A PIM Editor or Manager adds the product's pictures and documents, or a note with what the label, the box or the manual says."
+						  )
 				) +
 				"</p>"
 			);
@@ -360,8 +365,8 @@
 					escapeHtml(
 						format(
 							chosen === 1
-								? "Write a proposal from {0}? The AI provider reads it and proposes values, each naming its evidence. This costs money, within the limits in PIM AI Settings. Nothing on the product changes until a value is accepted."
-								: "Write a proposal from {0}? The AI provider reads them and proposes values, each naming its evidence. This costs money, within the limits in PIM AI Settings. Nothing on the product changes until a value is accepted.",
+								? "Write a proposal from {0}? The AI provider reads it and proposes values, each naming its evidence. This costs money, within the limits in AI Settings. Nothing on the product changes until a value is accepted."
+								: "Write a proposal from {0}? The AI provider reads them and proposes values, each naming its evidence. This costs money, within the limits in AI Settings. Nothing on the product changes until a value is accepted.",
 							[pieces(chosen)]
 						)
 					),

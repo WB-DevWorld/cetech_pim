@@ -78,8 +78,11 @@ doctype_list_js = {
 	],
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
-	# Staff words in the Name Of column and filter (public/js/pim_name_translations.js).
-	"PIM Name Translation": "public/js/pim_name_translations.js",
+	# Staff words in the Name Of column and filter (public/js/pim_name_translations.js), and for
+	# the empty list and its Add button (public/js/pim_list_words.js, loaded first).
+	"PIM Name Translation": ["public/js/pim_list_words.js", "public/js/pim_name_translations.js"],
+	# The empty runs list in staff words (W47).
+	"PIM AI Run": "public/js/pim_list_words.js",
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}

@@ -209,7 +209,7 @@ def write_up_state(product=None):
 
 def switched_off_message():
 	return _(
-		"Write-ups by AI are switched off. A PIM Manager switches them on in PIM AI Settings, once the key and the limits are filled in."
+		"Write-ups by AI are switched off. A PIM Manager switches them on in AI Settings (Write-ups by AI > AI Settings), once the key and the limits are filled in."
 	)
 
 

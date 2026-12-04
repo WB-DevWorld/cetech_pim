@@ -270,14 +270,14 @@ def hold_for_call(run_name, input_tokens, settings=None):
 	if run_cost + ceiling > settings.run_limit + 1e-9:
 		raise LimitReached(
 			_(
-				"Stopped before the limit per run was passed: this run has cost US${0}, and the next product could cost up to US${1}, while the limit per run is US${2}. Start the products that were not started in a new run, or a PIM Manager raises the limit per run in PIM AI Settings."
+				"Stopped before the limit per run was passed: this run has cost US${0}, and the next product could cost up to US${1}, while the limit per run is US${2}. Start the products that were not started in a new run, or a PIM Manager raises the limit per run in AI Settings."
 			).format(_money(run_cost), _money(ceiling), _money(settings.run_limit))
 		)
 	month = spent_this_month()
 	if month + ceiling > settings.monthly_limit + 1e-9:
 		raise LimitReached(
 			_(
-				"Stopped before this month's spending limit was passed: this month has cost US${0}, and the next product could cost up to US${1}, while the limit is US${2}. A PIM Manager can raise the limit in PIM AI Settings."
+				"Stopped before this month's spending limit was passed: this month has cost US${0}, and the next product could cost up to US${1}, while the limit is US${2}. A PIM Manager can raise the limit in AI Settings."
 			).format(_money(month), _money(ceiling), _money(settings.monthly_limit))
 		)
 	frappe.db.set_value("PIM AI Run", run_name, "reserved", ceiling, update_modified=False)

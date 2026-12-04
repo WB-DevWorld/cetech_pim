@@ -95,7 +95,7 @@ test("Write a proposal counts what is ticked in words that agree, and starts onl
 	writeup.writeProposal(frm, desk);
 	assert.equal(desk.log.calls[0].method, "cetech_pim.services.ai.proposals.write_up_state");
 	assert.match(desk.log.confirms[0], /2 pieces of evidence\? The AI provider reads them /);
-	assert.match(desk.log.confirms[0], /This costs money, within the limits in PIM AI Settings\./);
+	assert.match(desk.log.confirms[0], /This costs money, within the limits in AI Settings\./);
 	assert.equal(desk.log.calls[1].method, "cetech_pim.services.ai.proposals.start_write_up");
 	assert.match(desk.log.alerts[0], /has started/);
 });
@@ -124,6 +124,16 @@ test("the evidence list shows ticks, and a Reviewer's ticks cannot change", () =
 	assert.match(html, /Drill &lt;main&gt;/);
 	assert.match(writeup.evidenceHtml({ evidence: rows, can_change: false }), /disabled/);
 	assert.match(writeup.evidenceHtml({ evidence: [] }), /No evidence yet/);
+});
+
+test("an empty evidence window tells only a login that may add evidence to add it (W48)", () => {
+	const editor = writeup.evidenceHtml({ evidence: [], can_change: true });
+	assert.match(editor, /No evidence yet\. Add the product&#39;s pictures and documents, or a note/);
+	for (const answer of [{ evidence: [], can_change: false }, { evidence: [] }]) {
+		const reviewer = writeup.evidenceHtml(answer);
+		assert.match(reviewer, /No evidence yet\. A PIM Editor or Manager adds the product&#39;s pictures and documents, or a note/);
+		assert.doesNotMatch(reviewer, /No evidence yet\. Add /);
+	}
 });
 
 test("cleaned copies are shown beside the originals, with no buttons while the product is locked", () => {
@@ -262,7 +272,7 @@ test("Write proposals is in the product list's Actions for an Editor, not for a 
 	assert.equal(items[0].label, "Write proposals");
 	items[0].handler();
 	assert.match(desk.log.confirms[0], /for 2 products/);
-	assert.match(desk.log.confirms[0], /This costs money, within the limits in PIM AI Settings\. Nothing on a product changes/);
+	assert.match(desk.log.confirms[0], /This costs money, within the limits in AI Settings\. Nothing on a product changes/);
 	assert.deepEqual(desk.log.calls[1].args.products, ["PIM-PM-00001", "PIM-PM-00002"]);
 	assert.match(desk.log.messages[0].message, /started for 1 product\./);
 	assert.match(desk.log.messages[0].message, /1 product was left out:/);
@@ -380,14 +390,15 @@ test("a decided value drops the line on who may accept it, and a refusal is grey
 });
 
 const OFF =
-	"Write-ups by AI are switched off. A PIM Manager switches them on in PIM AI Settings, once the key and the limits are filled in.";
+	"Write-ups by AI are switched off. A PIM Manager switches them on in AI Settings (Write-ups by AI > AI Settings), once the key and the limits are filled in.";
 
 test("while write-ups are switched off, Write a proposal says so instead of asking", () => {
 	const desk = services({ answer: () => ({ switched_on: false, message: OFF, chosen: 2 }) });
 	writeup.writeProposal(form({ name: "PIM-PM-00001" }), desk);
 	assert.equal(desk.log.confirms.length, 0);
 	assert.equal(desk.log.calls.length, 1);
-	assert.equal(desk.log.messages[0], OFF);
+	// Shown as HTML, so the menu's ">" is written as &gt; and reads as > on screen.
+	assert.equal(desk.log.messages[0], OFF.replace(">", "&gt;"));
 });
 
 test("Write a proposal from one piece of evidence says it, not them", () => {
@@ -396,7 +407,7 @@ test("Write a proposal from one piece of evidence says it, not them", () => {
 	});
 	writeup.writeProposal(form({ name: "PIM-PM-00001" }), desk);
 	assert.match(desk.log.confirms[0], /from 1 piece of evidence\? The AI provider reads it and proposes values/);
-	assert.match(desk.log.confirms[0], /This costs money, within the limits in PIM AI Settings\./);
+	assert.match(desk.log.confirms[0], /This costs money, within the limits in AI Settings\./);
 });
 
 test("while write-ups are switched off, Write proposals in the list says so instead of asking", () => {

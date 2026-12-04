@@ -113,8 +113,8 @@ test("the list's Name Of filter uses the same words and keeps the chosen value",
 	assert.deepEqual(field.df.options[0], { value: "", label: "" });
 	assert.deepEqual(field.df.options.slice(1), api.kindOptions());
 	assert.equal(api.dressFilter({ page: { fields_dict: {} } }), false);
-	assert.equal(api.listSettings.onload, api.dressFilter);
-	assert.equal(api.listSettings.refresh, api.dressFilter);
+	assert.equal(api.listSettings.onload, api.dressList);
+	assert.equal(api.listSettings.refresh, api.dressList);
 });
 
 test("the name's own form, its list and the four named forms load the script", () => {
@@ -122,7 +122,10 @@ test("the name's own form, its list and the four named forms load the script", (
 	const doctypeJs = hooks.split("doctype_list_js")[0];
 	const listJs = hooks.split("doctype_list_js")[1];
 	assert.match(doctypeJs, /"PIM Name Translation": "public\/js\/pim_name_translations\.js"/);
-	assert.match(listJs, /"PIM Name Translation": "public\/js\/pim_name_translations\.js"/);
+	assert.match(
+		listJs,
+		/"PIM Name Translation": \["public\/js\/pim_list_words\.js", "public\/js\/pim_name_translations\.js"\]/
+	);
 	const meta = JSON.parse(
 		fs.readFileSync(path.join(root, "pim", "doctype", "pim_name_translation", "pim_name_translation.json"), "utf8")
 	);

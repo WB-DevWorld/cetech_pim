@@ -133,7 +133,7 @@
 		services.confirm(
 			escapeHtml(
 				format(
-					"Write proposals for {0}? The AI provider reads each product's ticked evidence and proposes values, each naming its evidence. This costs money, within the limits in PIM AI Settings. Nothing on a product changes until a value is accepted.",
+					"Write proposals for {0}? The AI provider reads each product's ticked evidence and proposes values, each naming its evidence. This costs money, within the limits in AI Settings. Nothing on a product changes until a value is accepted.",
 					[products(names.length)]
 				)
 			),

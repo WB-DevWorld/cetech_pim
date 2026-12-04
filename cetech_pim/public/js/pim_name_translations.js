@@ -158,15 +158,49 @@
 		return true;
 	}
 
-	// The list: the Name Of column and its filter in the same words as the form.
+	// The list's Record filter shows the record's name, as a link box on a form does, not its code
+	// (checker's W49, 4 Dec 2026: "check_material" for the specification CHECK Material). The box
+	// links to the record type chosen in Name Of. Frappe works that out from the form last opened
+	// when there is one, which is the case when the list is opened from a specification's button,
+	// so it did not know the record type and showed the value as stored. The box now takes the
+	// record type from Name Of. The value the filter uses stays the record's code.
+	function dressRecordFilter(listview) {
+		var fields = listview && listview.page && listview.page.fields_dict;
+		var record = fields && fields.record_name;
+		var kind = fields && fields.record_type;
+		if (!record || !record.df || !kind) return false;
+		if (!record.df.get_options) {
+			record.df.get_options = function () {
+				if (typeof kind.get_input_value === "function") return kind.get_input_value() || "";
+				return (typeof kind.get_value === "function" && kind.get_value()) || "";
+			};
+		}
+		// The filters of the address are filled in before the list's first refresh, Name Of
+		// perhaps after Record; the name is looked up again once both are there.
+		var value = typeof record.get_value === "function" ? record.get_value() : "";
+		if (value && typeof record.set_formatted_input === "function") record.set_formatted_input(value);
+		return true;
+	}
+
+	// The list: the Name Of column and its filter in the same words as the form, the record by
+	// its name, and the empty list and its Add button in staff words (public/js/pim_list_words.js).
+	function dressList(listview) {
+		var dressed = dressFilter(listview);
+		dressRecordFilter(listview);
+		if (root.pimListWords && typeof root.pimListWords.dress === "function") {
+			root.pimListWords.dress(listview);
+		}
+		return dressed;
+	}
+
 	var listSettings = {
 		formatters: {
 			record_type: function (value) {
 				return escapeHtml(kindWord(value));
 			},
 		},
-		onload: dressFilter,
-		refresh: dressFilter,
+		onload: dressList,
+		refresh: dressList,
 	};
 
 	return {
@@ -179,6 +213,8 @@
 		dressForm: dressForm,
 		showOutOfDate: showOutOfDate,
 		dressFilter: dressFilter,
+		dressRecordFilter: dressRecordFilter,
+		dressList: dressList,
 		listSettings: listSettings,
 		filtersFor: filtersFor,
 		mount: mount,

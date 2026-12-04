@@ -153,7 +153,7 @@ def _google_summary(data):
 		},
 		{
 			"value": proposed,
-			"label": _("Products whose Google category is proposed, not confirmed"),
+			"label": _("Google category proposed, not confirmed"),
 			"datatype": "Int",
 			"indicator": "Orange" if proposed else "Green",
 		},

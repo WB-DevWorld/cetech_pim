@@ -273,7 +273,9 @@ class TestSwitchedOff(ScreenCase):
 		state = proposals.write_up_state(self.product.name)
 		self.assertFalse(state["switched_on"])
 		self.assertIn("switched off", state["message"])
-		self.assertIn("A PIM Manager switches them on in PIM AI Settings", state["message"])
+		self.assertIn(
+			"A PIM Manager switches them on in AI Settings (Write-ups by AI > AI Settings)", state["message"]
+		)
 		self.assertEqual(state["chosen"], 2)
 
 	def test_the_state_says_on_with_nothing_to_say(self):

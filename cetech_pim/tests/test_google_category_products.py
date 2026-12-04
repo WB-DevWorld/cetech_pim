@@ -393,7 +393,7 @@ class TestManyAtOnceAndTheCounts(GoogleCategoryCase):
 			[item["label"] for item in summary],
 			[
 				"Products without a Google category",
-				"Products whose Google category is proposed, not confirmed",
+				"Google category proposed, not confirmed",
 			],
 		)
 		states = sorted(row.google_category_state for row in rows)
