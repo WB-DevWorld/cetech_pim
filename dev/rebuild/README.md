@@ -21,7 +21,7 @@ Nothing here contacts production. The source is its backup in storage (bucket `c
    3. counted (these are "the counts read from the backup");
    4. everything that reaches outside switched off, before any migrate (list below), and what was on written to `muted.json`;
    5. the staff chat's messages and everything hanging on them removed, with their File records; channels and members stay;
-   6. apps the backup lists but the image does not carry taken off the list (production's `offsite_backups`, which is also the app that uploads production's backups; without its code nothing on the copy can upload);
+   6. apps the backup lists but the image does not carry taken off the list (production's `offsite_backups`, which is also the app that uploads production's backups; without its code nothing on the copy can upload). From the base that adds `offsite_backups` (plan step 10.3, 4 Dec 2026) the image carries it, so it stays: what stops an upload to production's bucket is then step 4's switch-off, a stored secret that cannot be opened on the copy (it was made with production's encryption key), and the nightly copy's refusal of production's bucket. After a catch-up or a swap, S3 Backup Settings holds production's values again: run `dev/practice_site/backup_copy_settings.py prepare` and Frank types the backup key again;
    7. migrate to the image's versions; the PIM and the store app installed;
    8. counted twice more and compared;
    9. the PIM's checks and the store app's checks;

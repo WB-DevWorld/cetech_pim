@@ -1,25 +1,38 @@
-# The eleven apps under the CETECH apps, one line each: app, version, the release's commit,
-# its repository on GitHub, and what the base-image recipe does with it.
+# The apps under the CETECH apps, one line each: app, version, commit, its repository on GitHub,
+# and what the base-image recipe does with it.
 #
 #   keep     the app stays exactly as it is in the base image named in BASE
 #   replace  the app is put in again from the tag v<version> of its repository, which must
 #            be that commit
+#   add      an app the base does not have is put in at that commit (fetched by commit, since
+#            some of Frappe's apps have no release tags), installed without its dependencies;
+#            the Python packages it needs and the base lacks are the lines of PACKAGES
 #
 # To update one app: change its version and commit and set it to replace. Frappe itself
-# cannot be replaced by this recipe; a new Frappe needs a full build.
+# cannot be replaced by this recipe; a new Frappe needs a full build (dev/full-base), after
+# which every "add" line is run again on the new full base.
 #
-# The base holds these apps as its own sites/apps.json records them (built 19 Oct 2026, from
-# branches). The commits below for the kept apps are the ones it records.
+# The base in BASE is the full base full-base-frappe-16.60.2-0dc6c5ba (19 Nov 2026); the kept
+# lines are those of dev/full-base/APPS.
 #
-# app        version   commit                                    repository                    action
-frappe       16.52.0   -                                         frappe/frappe                 keep
-erpnext      16.53.0   9cd11b19575bfc34f092a24f6c8b368c4dd69481  frappe/erpnext                replace
-hrms         16.51.0   2478afc7a8f4959d500f6d17522853f0d244e38f  frappe/hrms                   keep
-payments     0.0.1     cca07d9f9392e2ea0e521c5975151db9e4b6c321  frappe/payments               keep
-lms          2.66.0    aa8b53b0a7e940871cdb006962a212daccb52a09  frappe/lms                    keep
-insights     3.15.0    1f08dfadbd2781756a76f79741528b8cff2af730  frappe/insights               keep
-telephony    0.0.1     a611dee1431023183fbcde0320af588861e5a250  frappe/telephony              keep
-helpdesk     1.31.0    7d7e394e7571fbdbdda04a65a279566b0ac9ce7f  frappe/helpdesk               keep
-crm          1.88.0    0baa1e8ea462b92d2920bcfdc7a532a730329b6c  frappe/crm                    keep
-lending      16.6.2    0061add34de043a7afef2942273d38b86fb35d1e  frappe/lending                keep
-raven        3.1.0     d752e015adabdad61e99ab74f34b1e16eec8625f  The-Commit-Company/raven      keep
+# offsite_backups is Frappe's own app for copying a site's backups to a bucket (S3 Backup
+# Settings; the key's secret is a Password field on the site). Branch version-16, 8 Sep 2026.
+# It has no release tag. Production runs it; the PIM site needs it for the nightly copy to
+# Backblaze (dev/practice_site/copy_backup_to_bucket.py). It is added without its
+# dependencies because its pins would move packages the base needs: boto3~=1.34 (litellm
+# has 1.44.6) and google-api-python-client~=2.172 (Frappe pins ~=2.188.0). Its code works
+# with the base's boto3 1.44.6 (proved on the laptop, 4 Dec 2026).
+#
+# app              version   commit                                    repository                    action
+frappe             16.60.2   2df0425571ebbaed878eabc3edc5b7e7c3327ae0  frappe/frappe                 keep
+lms                16.2.0    7a372b100c144b7e38d12c36195bde8cb1920885  frappe/lms                    keep
+crm                16.0.4    9ace234fceb3c5e7bd630b74f44ba1779e831abe  frappe/crm                    keep
+insights           3.50.1    4cdc09e0ec15edfaefb2a9d180efd1b6b552394e  frappe/insights               keep
+hrms               16.60.0   1b2d7e034e0de8e30a9e513541d7741710587ad5  frappe/hrms                   keep
+helpdesk           16.1.0    e326986329341c803dd4bf094322670ad0591ca5  frappe/helpdesk               keep
+lending            16.8.1    838df2cce8e80ca02ff5dae2de4171ccb160a156  frappe/lending                keep
+telephony          0.0.1     a611dee1431023183fbcde0320af588861e5a250  frappe/telephony              keep
+payments           0.0.1     cca07d9f9392e2ea0e521c5975151db9e4b6c321  frappe/payments               keep
+raven              3.2.0     5a5e4c48e477831d82943ba241e20cc9fb6ce578  The-Commit-Company/raven      keep
+erpnext            16.60.0   886ab6ae187244e7f1b852393384ab6019d56264  frappe/erpnext                keep
+offsite_backups    0.0.1     4764d4312fe15204fbff0726a44e02c9947ab26c  frappe/offsite_backups        add

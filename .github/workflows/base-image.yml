@@ -2,7 +2,8 @@ name: Base image
 
 # Builds the base under the CETECH apps and publishes it to the registry: the suite image named
 # in dev/base-image/BASE, with the apps marked "replace" in dev/base-image/APPS put in again
-# from their releases (dev/base-image/Dockerfile). Every other app stays as it is in that base,
+# from their releases and those marked "add" put in at their commits (dev/base-image/Dockerfile;
+# an added app's missing Python packages come from dev/base-image/PACKAGES). Every other app stays as it is in that base,
 # and the check proves it before anything is published.
 #
 # Started by hand only. It does not deploy and builds no CETECH app. After it, the digest it
@@ -44,7 +45,7 @@ jobs:
             ghcr.io/wb-devworld/cetech-frappe-suite-pim@sha256:*) ;;
             *) echo "The base must be the suite package with a digest. Got: $base"; exit 1 ;;
           esac
-          what="$(grep -v -e '^#' -e '^[[:space:]]*$' dev/base-image/APPS | awk '$5 == "replace" {print $1 "-" $2}' | paste -sd_ -)"
+          what="$(grep -v -e '^#' -e '^[[:space:]]*$' dev/base-image/APPS | awk '$5 == "replace" || $5 == "add" {print $1 "-" $2}' | paste -sd_ -)"
           digest="${base##*@sha256:}"
           echo "BASE_IMAGE=$base" >> "$GITHUB_ENV"
           echo "IMAGE_TAG=base-$what-on-${digest:0:8}" >> "$GITHUB_ENV"
@@ -81,6 +82,7 @@ jobs:
             echo ""
             echo "- built on: \`$BASE_IMAGE\`"
             echo "- replaced: $(cat "$RUNNER_TEMP/build/ctx/replace.txt" | paste -sd, -)"
+            echo "- added: $(cat "$RUNNER_TEMP/build/ctx/add.txt" | paste -sd, -)"
             echo "- tag: \`$PACKAGE:$IMAGE_TAG\`"
             echo "- for \`dev/image/BASE_IMAGE\`: \`$published\`"
             echo ""

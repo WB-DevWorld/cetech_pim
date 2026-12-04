@@ -53,6 +53,18 @@ held that day. From now on they are updated like this:
 The first such update moves ERPNext from 16.51.1 to 16.53.0, which closes the twelve security
 advisories GitHub listed for 16.51.1 on 6 Nov 2026.
 
+### Adding an app the base does not have (from 4 Dec 2026)
+
+`dev/base-image/APPS` also takes the action `add`: an app the base lacks, fetched by its commit
+(some of Frappe's apps have no release tags) and installed without its dependencies. The Python
+packages it needs and the base lacks are the lines of `dev/base-image/PACKAGES`, each pinned with
+its sha256 from PyPI and installed with `--no-deps --require-hashes`. `check.sh` proves that only
+the added app, those packages and the two app lists in `sites/` differ from the base, that the base
+had none of them, and that the added app's code imports. The first such app is Frappe's
+`offsite_backups`, for the nightly copy of the site's backups to Backblaze (plan step 10.3); its own
+pins would have moved `boto3` and `google-api-python-client` under Frappe, which is why it goes in
+without them. When the full base is built again (Frappe moves), each `add` line is run again on it.
+
 ### When Frappe itself moves (from 19 Nov 2026)
 
 The recipe above cannot change Frappe: Frappe builds every app's screen files and sets the shared
@@ -89,6 +101,7 @@ To carry on: read `CLAUDE.md`, bring up the laptop stack (`dev/laptop/README.md`
 | Thing | State | What it waits for |
 |-------|-------|-------------------|
 | Deploy and upgrade of the practice site | By hand, scripted | The owner presses Deploy and gives the word for each change (rule 3). Decision D18 |
-| Nightly backup of the practice site | Script written, not installed | The owner's word (decision D15) |
+| Nightly backup of the practice site | Installed 18 Nov 2026 (decision D15), 01:30 UTC, 14 kept on the server | - |
+| Nightly copy of that backup to Backblaze (plan step 10.3) | Written and proven on the laptop against a stand-in bucket, 4 Dec 2026: `offsite_backups` added to the base (below), `dev/practice_site/copy_backup_to_bucket.py` run by `nightly_backup.sh`, 14 sets kept in the bucket | The owner's bucket and key, typed by him on the site's S3 Backup Settings; the new base and images, his Deploy, and his word for the server step |
 | Upgrade rehearsal in the GitHub check | Not built. The rehearsal runs on the server, on a copy of the real site | Would need a copy of site data on GitHub, which is not wanted |
 | Sending to a store | Not built | Decision D13 |
