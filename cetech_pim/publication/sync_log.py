@@ -97,7 +97,9 @@ def append_store_app_line(
 	number = str(external_id or "").strip()
 	if not external_instance or not entity_type or not number:
 		frappe.throw(
-			_("A Sent to Store line names the store, the kind of record at the store and its number there."),
+			_(
+				"A Sent to Store line needs the store, the kind of record at the store and its number there. One of them is missing."
+			),
 			frappe.ValidationError,
 		)
 	return _insert(
