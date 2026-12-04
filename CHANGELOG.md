@@ -4,6 +4,7 @@
 
 - The after-migrate check sees a value left empty or never set (`dev/practice_site/check_after_migrate.py`): four of its filters compared with NULL and could never be true. No change to the app.
 - The rebuild's set-up after a swap (`dev/rebuild/site_steps.py setup`) sets the site to keep 14 backups, as decision D15 says. Production's System Settings keep 3, and the rebuild of 30 November 2026 carried that across. No change to the app.
+- Wording (W3, W4): the lock on a product's text and the lock on its pictures, documents and videos name who opens the product by its stage, as the proposal's lock does since W44: "... ask a PIM Reviewer to send the product back with Actions > Request Changes ..." while it waits for review, "... ask a PIM Manager ..." once reviewed, and for pictures once approved "... a PIM Manager reopens it with Actions > Reopen.", where both said "the Reviewer or PIM Manager" at every stage. The cleaned copies window, which still had the words of 0.18.3, says the same as the picture lock; the staff guide's line on the text lock follows.
 
 ## 0.20.1 — 2026-12-01
 

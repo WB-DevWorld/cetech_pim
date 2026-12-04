@@ -414,7 +414,12 @@ class TestTextIsNotChangedDuringReview(PilotFollowupCase):
 					with self.assertRaises(frappe.ValidationError) as caught:
 						self._change(model, person, short_description="Changed while it is being read.")
 					self.assertIn(f"This product is at the stage {state_now}", str(caught.exception))
-					self.assertIn("Actions > Request Changes", str(caught.exception))
+					# The Reviewer sends it back while it waits for review, a Manager once reviewed.
+					who = "a PIM Reviewer" if state_now == "Ready for Review" else "a PIM Manager"
+					self.assertIn(
+						f"ask {who} to send the product back with Actions > Request Changes",
+						str(caught.exception),
+					)
 				# A second language cannot be slipped in either, and the text is not deleted.
 				ensure_language("fr-FR", "French (France)")
 				frappe.set_user(self.editor.name)

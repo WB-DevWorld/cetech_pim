@@ -229,12 +229,12 @@ def picture_kind(media_role):
 
 def _lock(state):
 	"""The same rule as the media lock of 0.18.3: pictures change only in Draft or Enrichment."""
+	from cetech_pim.services.media import closed_product_message
+
 	state = state or "Draft"
 	if state in EDITABLE_STATES:
 		return ""
-	return _(
-		"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval it is sent back with Actions > Request Changes, and once approved a PIM Manager reopens it with Actions > Reopen."
-	).format(_(state))
+	return closed_product_message(state)
 
 
 @frappe.whitelist()

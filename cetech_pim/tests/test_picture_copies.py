@@ -120,7 +120,10 @@ class TestPictureCopies(PIMTestCase):
 		copy = picture_copies.picture_copies(self.product.name)["copies"][0]
 		frappe.db.set_value("PIM Product Model", self.product.name, "editorial_state", "Ready for Review")
 		self.as_user(self.editor)
-		self.assertIn("Request Changes", picture_copies.picture_copies(self.product.name)["lock"])
+		self.assertIn(
+			"ask a PIM Reviewer to send it back with Actions > Request Changes",
+			picture_copies.picture_copies(self.product.name)["lock"],
+		)
 		with self.assertRaisesRegex(frappe.ValidationError, "Draft or Enrichment"):
 			picture_copies.decide_picture_copy(copy.name, "accept")
 		self.assertTrue(frappe.db.get_value("PIM Product Media", self.original.name, "enabled"))

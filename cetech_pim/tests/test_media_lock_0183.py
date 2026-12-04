@@ -27,6 +27,12 @@ from cetech_pim.tests.factories import make_attribute, make_family, make_group, 
 from cetech_pim.tests.test_product_document import _pdf
 
 CLOSED = ("Ready for Review", "Reviewed", "Approved")
+# Who may open the product again at each stage, as the workflow gives the step.
+WHO_OPENS_IT = {
+	"Ready for Review": "ask a PIM Reviewer to send it back with Actions > Request Changes.",
+	"Reviewed": "ask a PIM Manager to send it back with Actions > Request Changes.",
+	"Approved": "a PIM Manager reopens it with Actions > Reopen.",
+}
 
 
 class TestMediaLock(PIMTestCase):
@@ -120,7 +126,8 @@ class TestMediaLock(PIMTestCase):
 						message = str(refused.exception)
 						self.assertIn(state, message)
 						self.assertIn("Draft or Enrichment", message)
-						self.assertIn("Request Changes", message)
+						# Who opens it again, by stage, as the workflow has it (W3, W4, W44).
+						self.assertIn(WHO_OPENS_IT[state], message)
 				frappe.set_user("Administrator")
 			self.assertEqual(self._placements(), before, state)
 		self.assertTrue(frappe.db.get_value("PIM Product Media", main["product_media"], "enabled"))

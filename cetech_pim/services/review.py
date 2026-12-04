@@ -685,6 +685,15 @@ def _can_enrich():
 	return bool(ENRICH_ROLES.intersection(frappe.get_roles()))
 
 
+def who_sends_back(state):
+	"""Who sends a product back with Request Changes from this stage, in a message's words.
+
+	As the workflow gives the step (`workflows.py`): a PIM Reviewer while the product waits
+	for review, a PIM Manager once it is reviewed and waits for approval.
+	"""
+	return _("a PIM Reviewer") if state == "Ready for Review" else _("a PIM Manager")
+
+
 def _restore_audit(doc, previous, fields):
 	if not previous:
 		for field in fields:

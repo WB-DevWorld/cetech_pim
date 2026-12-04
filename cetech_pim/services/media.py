@@ -17,7 +17,7 @@ from frappe import _
 from frappe.utils import cstr, validate_url
 
 from cetech_pim.services.attributes import CODE_PATTERN
-from cetech_pim.services.review import EDITABLE_STATES
+from cetech_pim.services.review import EDITABLE_STATES, who_sends_back
 
 ASSET_KINDS = ("Image", "Document", "Video")
 SOURCE_FRAPPE_FILE = "Frappe File"
@@ -848,12 +848,23 @@ def _require_open_product(state):
 	state = state or "Draft"
 	if state in EDITABLE_STATES:
 		return
-	frappe.throw(
-		_(
-			"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: while it waits for review or approval, ask the Reviewer or PIM Manager to send it back with Actions > Request Changes; once it is approved, a PIM Manager reopens it with Actions > Reopen."
-		).format(_(state)),
-		frappe.ValidationError,
-	)
+	frappe.throw(closed_product_message(state), frappe.ValidationError)
+
+
+def closed_product_message(state):
+	"""Why a product's pictures, documents and videos cannot be changed at this stage, and who opens it.
+
+	The person named is the one the workflow gives the step to (`workflows.py`): a PIM Reviewer
+	sends the product back while it waits for review, a PIM Manager once it is reviewed, and a
+	PIM Manager reopens it once it is approved. The cleaned copies window says the same.
+	"""
+	if state in ("Ready for Review", "Reviewed"):
+		return _(
+			"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: ask {1} to send it back with Actions > Request Changes."
+		).format(_(state), who_sends_back(state))
+	return _(
+		"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: a PIM Manager reopens it with Actions > Reopen."
+	).format(_(state))
 
 
 def _place_picture(product_model, row, media_role):

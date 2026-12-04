@@ -60,7 +60,7 @@ def refuse_text_change_during_review(doc, deleting=False):
 	the approval out of date, as it always has, and the product is reviewed again.
 	"""
 	from cetech_pim.services.examples import REMOVAL_FLAG
-	from cetech_pim.services.review import content_is_material
+	from cetech_pim.services.review import content_is_material, who_sends_back
 
 	if doc.flags.get(REMOVAL_FLAG):
 		return
@@ -77,8 +77,8 @@ def refuse_text_change_during_review(doc, deleting=False):
 		if state in IN_REVIEW_STATES:
 			frappe.throw(
 				_(
-					"This product is at the stage {0}, so its text cannot be changed now: someone is reading it for review or approval. To change it, ask the Reviewer or PIM Manager to send the product back with Actions > Request Changes; once it is in Enrichment its text can be changed again."
-				).format(_(state)),
+					"This product is at the stage {0}, so its text cannot be changed now: someone is reading it for review or approval. To change it, ask {1} to send the product back with Actions > Request Changes; once it is in Enrichment its text can be changed again."
+				).format(_(state), who_sends_back(state)),
 				frappe.ValidationError,
 			)
 
