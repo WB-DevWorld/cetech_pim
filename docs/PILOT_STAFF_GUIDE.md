@@ -94,6 +94,7 @@ Every product is given a category from Google's own list of product categories (
 - Confirming is a change of the product, like a change of its brand: do it while the product is in Draft or Enrichment. On a product that is with the Reviewer or approved, it needs Reopen first, and the product is reviewed again.
 - **Catalogue Health** counts the products without a Google category and those whose Google category is proposed but not confirmed; its filter **Google Category** lists them.
 - The Reviewer sees the Google category and does not confirm it.
+- **Google's whole list** is under **Setup > Google Category**, for anyone in the PIM: search it by its path in English or in French and open a category to read it. Nobody changes it; it is Google's.
 
 ## A second language
 
