@@ -18,7 +18,7 @@
 
 	function notice(doctype) {
 		if (doctype === "PIM Sync Log") {
-			return "Sync log rows are written by local preparation. This list does not create one.";
+			return "Sync log rows are written by local preparation, and by the store app when a store confirms a change. This list does not create one.";
 		}
 		return "Prepare a catalogue snapshot from the Listing. This list does not create one.";
 	}

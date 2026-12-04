@@ -59,12 +59,12 @@
    "fieldname": "event_type",
    "fieldtype": "Select",
    "label": "Event Type",
-   "options": "Preflight\nSnapshot Prepared\nSnapshot Reused\nIdentity Recorded\nDry Run\nValidation Failed\nProvider Plan Prepared\nProvider Plan Blocked\nCreate\nUpdate\nMedia Export\nReconcile\nWebhook",
+   "options": "Preflight\nSnapshot Prepared\nSnapshot Reused\nIdentity Recorded\nDry Run\nValidation Failed\nProvider Plan Prepared\nProvider Plan Blocked\nSent to Store\nCreate\nUpdate\nMedia Export\nReconcile\nWebhook",
    "reqd": 1,
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Create, Update, Media Export, Reconcile, and Webhook are reserved. This version only writes local events."
+   "description": "Sent to Store is written by the store app once a store has confirmed a product or a choice it created or changed there. Create, Update, Media Export, Reconcile, and Webhook are reserved. Every other kind is a local event."
   },
   {
    "fieldname": "status",
@@ -75,7 +75,7 @@
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Succeeded means the local event finished. It does not mean a remote system was updated."
+   "description": "Succeeded means the local event finished. It does not mean a remote system was updated, except on a Sent to Store line: there the store has confirmed the change."
   },
   {
    "fieldname": "external_instance",
@@ -186,7 +186,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-17 00:00:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sync Log",
@@ -241,7 +241,7 @@
  "sort_order": "DESC",
  "states": [],
  "track_changes": 1,
- "description": "Local integration ledger. A row records a preflight, snapshot, or identity write. It is not a remote publication.",
+ "description": "Local integration ledger. A row records a preflight, snapshot, or identity write, or a change a store confirmed to the store app (Sent to Store). It is not a remote publication.",
  "autoname": "naming_series:",
  "naming_rule": "By \"Naming Series\" field",
  "search_fields": "listing,event_type,correlation_id"
