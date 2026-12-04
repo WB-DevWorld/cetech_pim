@@ -24,6 +24,7 @@ SOURCE_FRAPPE_FILE = "Frappe File"
 SOURCE_EXTERNAL_URL = "External URL"
 SOURCE_TYPES = (SOURCE_FRAPPE_FILE, SOURCE_EXTERNAL_URL)
 PRIMARY_IMAGE_ROLE = "primary_image"
+PRODUCT = "PIM Product Model"
 
 BUILTIN_MEDIA_ROLES = (
 	{
@@ -865,6 +866,41 @@ def closed_product_message(state):
 	return _(
 		"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: a PIM Manager reopens it with Actions > Reopen."
 	).format(_(state))
+
+
+def file_has_permission(doc, ptype=None, user=None, debug=False):
+	"""A file attached to a product is deleted only while the product is open for work (0.20.2).
+
+	The side panel's list of attachments kept its remove mark on the product's picture files after
+	the product was sent for review (checker, 4 Dec 2026), and Frappe lets the person who uploaded
+	a file delete it whatever the stage of the record it is on. The lock on pictures, documents and
+	videos (0.18.3) did not cover that route.
+
+	This is a `has_permission` hook, because Frappe asks it before anything is deleted. A hook on
+	the File's `on_trash` runs after Frappe's own, and in Frappe 16.52 that one has already removed
+	the file from the disk by then. It only ever refuses, and only a delete. A product being deleted
+	removes its files without asking for permission, so it is not held back; nor is Remove example
+	products, a System Manager or the Administrator.
+	"""
+	if ptype != "delete" or doc.get("attached_to_doctype") != PRODUCT or not doc.get("attached_to_name"):
+		return True
+	user = user or frappe.session.user
+	if user == "Administrator" or "System Manager" in frappe.get_roles(user):
+		return True
+	from cetech_pim.services.examples import REMOVAL_FLAG
+
+	if doc.flags.get(REMOVAL_FLAG):
+		return True
+	state = frappe.db.get_value(PRODUCT, doc.attached_to_name, "editorial_state")
+	if (state or "Draft") in EDITABLE_STATES:
+		return True
+	# The person deleting is told why and what to do, if they may see the product. Someone else, and
+	# a question about another login (Frappe's permission inspector), only gets the refusal.
+	if user == frappe.session.user and frappe.has_permission(
+		PRODUCT, "read", doc=doc.attached_to_name, user=user
+	):
+		_require_open_product(state)
+	return False
 
 
 def _place_picture(product_model, row, media_role):

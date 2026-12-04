@@ -160,6 +160,8 @@ permission_query_conditions = {
 has_permission = {
 	# Deny-only, same users: Frappe accepts `print` in place of `read`, and ERPNext gives it to every desk user.
 	"Item": "cetech_pim.permissions.item_has_permission",
+	# Deny-only: a file on a product is not deleted once the product is sent for review (0.20.2).
+	"File": "cetech_pim.services.media.file_has_permission",
 }
 
 # Sign-in

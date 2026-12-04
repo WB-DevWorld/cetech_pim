@@ -22,6 +22,7 @@
 				api.mountPictures(frm, api.desk(root));
 				api.mountDocuments(frm, api.desk(root));
 				api.mountItems(frm, api.desk(root));
+				api.lockAttachments(frm);
 			},
 		});
 	}
@@ -616,6 +617,25 @@
 		return OPEN_STATES.indexOf((frm && frm.doc && frm.doc.editorial_state) || "") !== -1;
 	}
 
+	// The list of attachments in the side panel offers a remove mark on each file to whoever may
+	// change the record (Frappe's `can_delete_attachment`, in `form/sidebar/attachments.js`). A
+	// workflow stage that locks the product does not take that right away, so the mark stayed on its
+	// picture files after it was sent for review (checker, 4 Dec 2026). The mark now follows the same
+	// lock as the Pictures and Documents menus; the server refuses the rest (0.20.2).
+	function lockAttachments(frm) {
+		var attachments = frm && frm.attachments;
+		if (!attachments || typeof attachments.can_delete_attachment !== "function") return false;
+		if (!attachments.__pim_lock) {
+			var frappeRule = attachments.can_delete_attachment;
+			attachments.can_delete_attachment = function () {
+				return isOpen(frm) && !!frappeRule.apply(this, arguments);
+			};
+			attachments.__pim_lock = true;
+		}
+		if (typeof attachments.refresh === "function") attachments.refresh();
+		return true;
+	}
+
 	function canShow(frm, services) {
 		if (!frm || !frm.doc || !frm.doc.name) return false;
 		if (typeof frm.is_new === "function" && frm.is_new()) return false;
@@ -1152,6 +1172,7 @@
 		desk: desk,
 		canShow: canShow,
 		isOpen: isOpen,
+		lockAttachments: lockAttachments,
 		addPicture: addPicture,
 		mount: mount,
 	};
