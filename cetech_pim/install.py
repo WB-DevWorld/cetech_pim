@@ -6,7 +6,8 @@
 PIM roles do not receive stock, accounting, or payroll permissions.
 Read access on Brand and UOM lets catalogue users link those ERPNext masters.
 Item is pick-only: a catalogue user can choose an Item in a link box and
-cannot open the Item or read its cost and price fields.
+cannot open the Item or read its cost and price fields. Item Group is pick-only
+too, for the family's ERPNext Item Group box.
 """
 
 import frappe
@@ -19,7 +20,15 @@ READ_ONLY_ERP_DOCTYPES = ("Brand", "UOM", "Language", "File")
 # Pick-only. Frappe's `select` permission lets a link box search and name the record and
 # exposes only the name, title, and search fields. The Item form, list, and reports stay
 # closed, so `valuation_rate`, `standard_rate`, and every other Item field are not readable.
-PICK_ONLY_ERP_DOCTYPES = ("Item",)
+#
+# Item Group is picked on a family (ERPNext Item Group) and in PIM Settings. ERPNext gives every
+# desk user `select` on it, but only in its standard rules, and Frappe stops reading those as soon
+# as a site has any Custom DocPerm row for the record type. Production has two (for its own buying
+# and till roles), so a PIM Manager got "Insufficient Permission for Item Group" in the family's
+# box (checker, 4 Dec 2026). The PIM roles get their own `select` row, as on Item; nothing more is
+# needed, since the box searches and validates with `select` and the PIM reads the group itself
+# (`services/items.py`) without a person's permission.
+PICK_ONLY_ERP_DOCTYPES = ("Item", "Item Group")
 
 ERP_GRANTS = {
 	"read": ("select", "read", "report", "print"),
