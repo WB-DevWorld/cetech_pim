@@ -12,6 +12,10 @@
 # (apps/frappe/ui), so they must be releases made for the Frappe named here: CRM 1.88.0, for
 # Frappe 16.52.0, does not build on any later Frappe (tried 18 Nov 2026).
 #
+# offsite_backups (Frappe's app for copying backups to a bucket) is not built here: it goes on top
+# with dev/base-image (action add), without its own dependency pins, which would move packages
+# Frappe needs. After a new full base, run that add on it again.
+#
 # app        version   commit                                    repository
 frappe       16.60.2   2df0425571ebbaed878eabc3edc5b7e7c3327ae0  frappe/frappe
 lms          16.2.0    7a372b100c144b7e38d12c36195bde8cb1920885  frappe/lms

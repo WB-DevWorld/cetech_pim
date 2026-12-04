@@ -1,0 +1,10 @@
+# Python packages an added app needs and the base lacks, one line each in pip's own form, with
+# the sha256 of the file on PyPI. The Dockerfile installs them with --no-deps --require-hashes,
+# so nothing else in the Python environment moves; check.sh allows exactly these and nothing else.
+#
+# offsite_backups imports dropbox for its Dropbox Settings (and Frappe's scheduler imports that
+# module every day, used or not). dropbox 12.0.2 is the version offsite_backups pins; stone and
+# ply are what dropbox needs and the base lacks (requests and six are in the base already).
+dropbox==12.0.2 --hash=sha256:c5b7e9c2668adb6b12dcecd84342565dc50f7d35ab6a748d155cb79040979d1c
+stone==3.3.1 --hash=sha256:e15866fad249c11a963cce3bdbed37758f2e88c8ff4898616bc0caeb1e216047
+ply==3.11 --hash=sha256:096f9b8350b65ebd2fd1346b12452efe5b9607f7482813ffca50c22722a807ce
