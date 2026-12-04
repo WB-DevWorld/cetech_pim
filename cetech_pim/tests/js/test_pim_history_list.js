@@ -37,4 +37,5 @@ test("history lists clear Add and do not create a document", () => {
 	}
 	assert.match(messages.join("\n"), /Prepare a catalogue snapshot from the Listing/);
 	assert.match(messages.join("\n"), /Sync log rows are written by local preparation/);
+	assert.match(messages.join("\n"), /by the store app when a store confirms a change/);
 });
