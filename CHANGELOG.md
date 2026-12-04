@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **No file can be added to a product once it is sent for review** (left out of 0.20.2, which stopped files being removed). The **+** above the list of attachments on the left of the product still took a new file while the product waited for review or was approved, because Frappe offers it to whoever may change the record, and the Editor and the Reviewer may at every stage. The **+** now follows the same lock as the Pictures and Documents menus and the remove mark: shown in Draft and Enrichment, gone after. The server also refuses a new file on a product outside Draft and Enrichment, with the lock's own words, before the file is written; this covers the side panel's upload, a file dropped on the page, the uploader's web address and library, and a file made through the API (`frappe.client.attach_file`, `frappe.client.insert`, the REST API). A saved file cannot be moved onto or off such a product either. Not held back: a System Manager, the Administrator, the example products, the PIM's own picture and document steps in Draft and Enrichment, and the store app's take-in (it makes its files with permission checks off and places them only in Draft). Same rule in Frappe 16.52 and 16.60.2. No patch, no migrate step. New: `test_file_attach_lock` (9 tests), `test_attachment_add_lock.js` (5 tests).
+
 ## 0.20.2 — 2026-12-04
 
 Released on Frank's standing go-ahead of 28 November 2026. The checker's look at the live site on 4 December, as the three PIM roles with switched-off check logins: three faults (none stopped staff) and wording rows W47 to W51; with them the store app's Sync Log line, wording W3/W4, the staff guide's Product Feeds paragraph and the ERPNext set-up scripts.
