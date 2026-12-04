@@ -91,7 +91,12 @@ def send(permit, request):
 		url, headers, body = OPENAI_URL, openai_headers(key), openai_body(settings.model, request)
 		reader = read_openai
 	else:
-		return Answer(ERROR, message=_("The provider in AI Settings is neither Anthropic nor OpenAI."))
+		return Answer(
+			ERROR,
+			message=_(
+				"The provider in AI Settings is neither Anthropic nor OpenAI. A PIM Manager chooses one of the two there."
+			),
+		)
 	response = None
 	for attempt in range(TRIES):
 		try:
