@@ -21,8 +21,9 @@ Steps. Each prints one fact a line; a line starting with "FAILED" means stop.
 	                     "YYYY-MM-DD HH:MM:SS"); mail sent after it counts against quiet.
 	layer-export <dir>   write this site's PIM layer (both CETECH apps' records and what hangs on them) to <dir>
 	layer-import <dir>   load a PIM layer into this site (same versions of both CETECH apps)
-	setup                after a swap: PIM Settings as agreed, the stores and sales surfaces of decision D29
-	                     (sending Disabled), an empty store connection for the staging shop
+	setup                after a swap: PIM Settings as agreed, 14 backups kept (decision D15), the stores
+	                     and sales surfaces of decision D29 (sending Disabled), an empty store connection
+	                     for the staging shop
 	roles <file>         give PIM roles to the logins named in a JSON file {"email": ["PIM Editor"], ...}
 	                     (only logins that exist; nothing else about a login changes)
 
@@ -683,6 +684,10 @@ def setup():
 	settings.different_person_approval = 1
 	settings.save()
 	say("PIM Settings: main language", settings.primary_locale, "; different-person approval on")
+	# Decision D15: the nightly backup keeps 14. Production's System Settings say 3, and Frappe's
+	# hourly clean-up keeps only that many, so a swap would otherwise leave 3 (met 4 Dec 2026).
+	frappe.db.set_single_value("System Settings", "backup_limit", 14)
+	say("System Settings: backups kept 14 (decision D15)")
 	if not frappe.db.exists("PIM External System", "woocommerce"):
 		frappe.get_doc(
 			{

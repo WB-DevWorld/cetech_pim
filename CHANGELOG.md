@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The after-migrate check sees a value left empty or never set (`dev/practice_site/check_after_migrate.py`): four of its filters compared with NULL and could never be true. No change to the app.
+- The rebuild's set-up after a swap (`dev/rebuild/site_steps.py setup`) sets the site to keep 14 backups, as decision D15 says. Production's System Settings keep 3, and the rebuild of 30 November 2026 carried that across. No change to the app.
+
 ## 0.20.1 — 2026-12-01
 
 Released on Frank's standing go-ahead of 28 November 2026. The checker's screen look of the AI write-ups (lane 4) on 30 November: six faults (none stopped staff) and wording rows W32 to W46.

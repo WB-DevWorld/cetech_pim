@@ -27,7 +27,7 @@ Nothing here contacts production. The source is its backup in storage (bucket `c
    9. the PIM's checks and the store app's checks;
    10. the quiet check, and mail sent and errors since the restore.
    A clean rehearsal leaves `$WORK/rehearsals/<stamp>/`; the swap refuses a backup without one.
-3. **Swap.** On the real site, the same steps after a fresh backup of it (copied to the laptop), then the set-up after a swap (`site_steps.py <site> setup`: PIM Settings, the stores and sales surfaces of decision D29 with sending Disabled, an empty store connection for the staging shop), the PIM roles for the logins Frank names, and the scheduler started only after the quiet check passes. Email stays muted until Frank decides otherwise.
+3. **Swap.** On the real site, the same steps after a fresh backup of it (copied to the laptop), then the set-up after a swap (`site_steps.py <site> setup`: PIM Settings, 14 backups kept as decision D15 says (production's System Settings keep 3), the stores and sales surfaces of decision D29 with sending Disabled, an empty store connection for the staging shop), the PIM roles for the logins Frank names, and the scheduler started only after the quiet check passes. Email stays muted until Frank decides otherwise.
 
 ## What "switched off" covers
 
