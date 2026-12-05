@@ -625,14 +625,16 @@
 		return OPEN_STATES.indexOf((frm && frm.doc && frm.doc.editorial_state) || "") !== -1;
 	}
 
-	// The remove mark from the very first drawing of the list (checker, live site, 4 and 5 Dec 2026).
+	// The remove mark and the "+" from the very first drawing of the list (remove mark: checker, live
+	// site, 4 and 5 Dec 2026; "+": seen when both lock branches were tried together, 5 Dec 2026).
 	// Each time Frappe draws the page it makes a new side panel and a new list of attachments
 	// (`render_form`: `new Sidebar(...).make()`, whose `make_attachments` sets `frm.attachments`) and
-	// draws the list at once, before any `refresh` of this page runs. That refresh waits for the
-	// server calls of the scripts before it, so on a locked product the mark stood for about a second
-	// before `lockAttachments` below took it away. From `setup`, which Frappe runs once for the form
-	// before the page is first drawn, each new list gets the lock the moment Frappe hands it to the
-	// form, so the mark is never drawn while the product is locked. `lockAttachments` stays as it is.
+	// draws the list at once, before any `refresh` of this page runs: the list's own `refresh` shows
+	// the "+" and asks for each file's remove mark, both on the right to change the record. The
+	// page's refresh waits for the server calls of the scripts before it, so on a locked product the
+	// mark, and then the "+", stood for a moment before `lockAttachments` below took them away. From
+	// `setup`, which Frappe runs once for the form before the page is first drawn, each new list gets
+	// the lock the moment Frappe hands it to the form, so neither is drawn while the product is locked.
 	function guardAttachments(frm) {
 		if (!frm || frm.__pim_attachments_guard) return false;
 		var current = frm.attachments;
@@ -644,22 +646,12 @@
 			},
 			set: function (attachments) {
 				current = attachments;
-				guardRemoveMark(frm, attachments);
+				lockList(frm, attachments);
 			},
 		});
 		frm.__pim_attachments_guard = true;
-		guardRemoveMark(frm, current);
+		lockList(frm, current);
 		return true;
-	}
-
-	function guardRemoveMark(frm, attachments) {
-		if (!attachments || typeof attachments.can_delete_attachment !== "function") return;
-		if (attachments.__pim_remove_guard) return;
-		var frappeRule = attachments.can_delete_attachment;
-		attachments.can_delete_attachment = function () {
-			return isOpen(frm) && !!frappeRule.apply(this, arguments);
-		};
-		attachments.__pim_remove_guard = true;
 	}
 
 	// The list of attachments in the side panel offers a remove mark on each file to whoever may
@@ -670,8 +662,9 @@
 	// The "+" that adds a file is shown by Frappe on the same right, in the list's `refresh`. It is
 	// taken away after each of those refreshes while the product is not open; a file dropped on the
 	// page, or a "+" left on a page opened before the product was sent, is refused by the server.
-	function lockAttachments(frm) {
-		var attachments = frm && frm.attachments;
+	// Each list gets the lock once, from `setup` (above) or from the page's refresh, whichever comes
+	// first.
+	function lockList(frm, attachments) {
 		if (!attachments || typeof attachments.can_delete_attachment !== "function") return false;
 		if (!attachments.__pim_lock) {
 			var frappeRule = attachments.can_delete_attachment;
@@ -688,6 +681,12 @@
 			}
 			attachments.__pim_lock = true;
 		}
+		return true;
+	}
+
+	function lockAttachments(frm) {
+		var attachments = frm && frm.attachments;
+		if (!lockList(frm, attachments)) return false;
 		if (typeof attachments.refresh === "function") attachments.refresh();
 		return true;
 	}

@@ -104,8 +104,9 @@ test("the guard is put on once, a list there already is guarded too, and the old
 	const rule = frm.attachments.can_delete_attachment;
 	assert.equal(rule(), false);
 
-	// `lockAttachments` from the page's refresh wraps the guarded rule; the answer is the same.
+	// `lockAttachments` from the page's refresh finds the lock already on and wraps nothing twice.
 	assert.equal(api.lockAttachments(frm), true);
+	assert.equal(frm.attachments.can_delete_attachment, rule);
 	assert.deepEqual(frm.attachments.drawn, [false]);
 	frm.doc = { name: "rld_drill", editorial_state: "Enrichment" };
 	frm.attachments.refresh();
