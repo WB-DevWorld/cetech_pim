@@ -919,7 +919,7 @@ def file_has_permission(doc, ptype=None, user=None, debug=False):
 		# Someone else, and a question about another login (Frappe's permission inspector), only
 		# gets the refusal.
 		if user == frappe.session.user and frappe.has_permission(PRODUCT, "read", doc=product, user=user):
-			_require_open_product(state)
+			_require_open_product(state, product)
 		return False
 	return True
 

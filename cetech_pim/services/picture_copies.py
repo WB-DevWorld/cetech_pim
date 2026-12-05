@@ -155,7 +155,7 @@ def make_picture_copies(product):
 	not be changed then and the copy could not be accepted.
 	"""
 	_require_product(product, write=True)
-	lock = _lock(frappe.db.get_value("PIM Product Model", product, "editorial_state"))
+	lock = _lock(frappe.db.get_value("PIM Product Model", product, "editorial_state"), product)
 	if lock:
 		frappe.throw(lock, frappe.ValidationError)
 	size = load_settings().picture_size

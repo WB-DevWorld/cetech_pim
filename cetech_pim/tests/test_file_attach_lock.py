@@ -101,6 +101,14 @@ class TestFileAttachLock(PIMTestCase):
 				frappe.form_dict.pop(key, None)
 			del frappe.local.request
 
+	def _words_for(self, user, state, product=None):
+		"""The lock's words as this person reads them: they depend on who reads them (W53)."""
+		frappe.set_user(user)
+		try:
+			return closed_product_message(state, product or self.model.name)
+		finally:
+			frappe.set_user("Administrator")
+
 	def _file(self, file_name, product=None, **extra):
 		values = {
 			"doctype": "File",
@@ -130,7 +138,13 @@ class TestFileAttachLock(PIMTestCase):
 				with self.subTest(state=state, user=user):
 					with self.assertRaises(frappe.ValidationError) as refused:
 						self._upload_as(user, file_name)
-					self.assertEqual(str(refused.exception), closed_product_message(state))
+					expected = self._words_for(user, state)
+					self.assertEqual(str(refused.exception), expected)
+					# Whoever may send it back at this stage is told to (W53).
+					if (state, user) in (("Ready for Review", self.reviewer), ("Reviewed", self.manager)):
+						self.assertTrue(
+							expected.endswith("To change them, send it back with Actions > Request Changes.")
+						)
 					self.assertEqual(self._files(), before)
 					# Refused before Frappe wrote anything: no file on the disk, no half upload.
 					self._not_written(file_name)
@@ -218,7 +232,7 @@ class TestFileAttachLock(PIMTestCase):
 			with self.subTest(file=name, onto=product):
 				with self.assertRaises(frappe.ValidationError) as refused:
 					move(name, product)
-				self.assertEqual(str(refused.exception), closed_product_message("Ready for Review"))
+				self.assertEqual(str(refused.exception), self._words_for(self.editor, "Ready for Review"))
 				frappe.clear_messages()
 		self.assertEqual(self._files(), {on_closed.name})
 		self.assertEqual(self._files(self.other.name), {on_open.name})

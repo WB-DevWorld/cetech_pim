@@ -58,7 +58,11 @@ class TestMakingCopiesFollowsTheLock(PIMTestCase):
 					picture_copies.make_picture_copies(self.product.name)
 				message = str(refused.exception)
 				self.assertIn(f"This product is at the stage {state}", message)
-				self.assertIn(words, message)
+				if state == "Reviewed" and user is self.manager:
+					# The Manager may send it back at this stage, so is told to (W53).
+					self.assertIn("To change them, send it back with Actions > Request Changes.", message)
+				else:
+					self.assertIn(words, message)
 				frappe.set_user("Administrator")
 			self.assertEqual(self.files(), before, state)
 			self.assertEqual(
