@@ -694,6 +694,48 @@ def who_sends_back(state):
 	return _("a PIM Reviewer") if state == "Ready for Review" else _("a PIM Manager")
 
 
+SEND_BACK_ACTION = "Request Changes"
+
+
+def may_send_back(state, product=None):
+	"""True when the signed-in person may send a product at this stage back with Request Changes.
+
+	The lock lines then tell this person to send it back themself, where they tell everyone else
+	whom to ask (W53, 5 Dec 2026: a PIM Reviewer was told to ask a PIM Reviewer). Read from the
+	product's review workflow as migrate installs it (`workflows.py`): a Request Changes step from
+	this stage that one of the person's roles holds. Today that is a PIM Reviewer while the product
+	waits for review, a PIM Manager once it is reviewed, and a System Manager at both. The person
+	who sent the product for review is not held back here: the rule on that (`_require_another_person`)
+	covers Mark Reviewed and Approve, not Request Changes. Should a step carry a condition or refuse
+	self-approval, it counts only when it is met for the product given; without the product it does
+	not count, and the person is told whom to ask, as before.
+	"""
+	from frappe.model.workflow import (
+		get_workflow_name,
+		has_approval_access,
+		is_transition_condition_satisfied,
+	)
+
+	workflow_name = get_workflow_name("PIM Product Model")
+	if not workflow_name or not state:
+		return False
+	roles = set(frappe.get_roles())
+	doc = None
+	for step in frappe.get_cached_doc("Workflow", workflow_name).transitions:
+		if step.state != state or step.action != SEND_BACK_ACTION or step.allowed not in roles:
+			continue
+		if not step.condition and step.allow_self_approval:
+			return True
+		if not product or not frappe.db.exists("PIM Product Model", product):
+			continue
+		doc = doc or frappe.get_doc("PIM Product Model", product)
+		if is_transition_condition_satisfied(step, doc) and has_approval_access(
+			frappe.session.user, doc, step
+		):
+			return True
+	return False
+
+
 def _restore_audit(doc, previous, fields):
 	if not previous:
 		for field in fields:
