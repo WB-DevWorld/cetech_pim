@@ -17,7 +17,7 @@ from frappe import _
 from frappe.utils import cstr, validate_url
 
 from cetech_pim.services.attributes import CODE_PATTERN
-from cetech_pim.services.review import EDITABLE_STATES, who_sends_back
+from cetech_pim.services.review import EDITABLE_STATES, may_send_back, who_sends_back
 
 ASSET_KINDS = ("Image", "Document", "Video")
 SOURCE_FRAPPE_FILE = "Frappe File"
@@ -830,7 +830,7 @@ def _hold_product(product_model):
 	It also refuses a product that is not open for work, as its fields are (0.18.3).
 	"""
 	state = frappe.db.get_value("PIM Product Model", product_model, "editorial_state", for_update=True)
-	_require_open_product(state)
+	_require_open_product(state, product_model)
 
 
 def product_is_open(product_model):
@@ -839,7 +839,7 @@ def product_is_open(product_model):
 	return (state or "Draft") in EDITABLE_STATES
 
 
-def _require_open_product(state):
+def _require_open_product(state, product=None):
 	"""Refuse a change to a product's pictures, documents or videos outside Draft and Enrichment.
 
 	The product's own fields lock once it is sent for review. Its pictures, documents and videos
@@ -849,16 +849,22 @@ def _require_open_product(state):
 	state = state or "Draft"
 	if state in EDITABLE_STATES:
 		return
-	frappe.throw(closed_product_message(state), frappe.ValidationError)
+	frappe.throw(closed_product_message(state, product), frappe.ValidationError)
 
 
-def closed_product_message(state):
+def closed_product_message(state, product=None):
 	"""Why a product's pictures, documents and videos cannot be changed at this stage, and who opens it.
 
 	The person named is the one the workflow gives the step to (`workflows.py`): a PIM Reviewer
 	sends the product back while it waits for review, a PIM Manager once it is reviewed, and a
-	PIM Manager reopens it once it is approved. The cleaned copies window says the same.
+	PIM Manager reopens it once it is approved. A person who may send it back at this stage is
+	told to do so (W53, `review.may_send_back`; the product, when given, answers a step's
+	condition). The cleaned copies window says the same.
 	"""
+	if state in ("Ready for Review", "Reviewed") and may_send_back(state, product):
+		return _(
+			"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment. To change them, send it back with Actions > Request Changes."
+		).format(_(state))
 	if state in ("Ready for Review", "Reviewed"):
 		return _(
 			"This product is at the stage {0}, so its pictures, documents and videos cannot be changed now. They can be changed while the product is in Draft or Enrichment: ask {1} to send it back with Actions > Request Changes."

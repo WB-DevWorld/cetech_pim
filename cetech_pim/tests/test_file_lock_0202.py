@@ -80,7 +80,17 @@ class TestFileLock(PIMTestCase):
 				with self.subTest(state=state, user=user):
 					with self.assertRaises(frappe.ValidationError) as refused:
 						self._remove_as(user, file_doc)
-					self.assertEqual(str(refused.exception), closed_product_message(state))
+					# The words as that person reads them (W53: they depend on who reads them).
+					frappe.set_user(user)
+					try:
+						expected = closed_product_message(state)
+					finally:
+						frappe.set_user("Administrator")
+					self.assertEqual(str(refused.exception), expected)
+					if state == "Reviewed" and user == self.manager:
+						self.assertTrue(
+							expected.endswith("To change them, send it back with Actions > Request Changes.")
+						)
 					self.assertTrue(frappe.db.exists("File", file_doc.name))
 					# Refused before Frappe removed anything: the file is still on the disk.
 					self.assertTrue(os.path.exists(path))

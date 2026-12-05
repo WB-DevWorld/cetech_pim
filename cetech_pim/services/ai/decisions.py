@@ -45,7 +45,7 @@ from cetech_pim.services.ai.proposals import (
 )
 from cetech_pim.services.ai.settings import is_specialist, may_decide
 from cetech_pim.services.content import IN_REVIEW_STATES
-from cetech_pim.services.review import EDITABLE_STATES
+from cetech_pim.services.review import EDITABLE_STATES, may_send_back
 
 ACCEPT = "accept"
 CHANGE = "change"
@@ -114,7 +114,7 @@ def proposal_view(proposal):
 		"PIM Product Model", doc.product_model, ["name", "product_name", "editorial_state"], as_dict=True
 	)
 	state = product.editorial_state or "Draft"
-	locks = _locks(state)
+	locks = _locks(state, doc.product_model)
 	deciding = may_decide()
 	specialist = is_specialist()
 	evidence = _evidence_rows(doc)
@@ -209,10 +209,18 @@ def _proposal(proposal):
 	return doc
 
 
-def _locks(state):
+def _locks(state, product=None):
 	text = ""
 	specs = ""
-	if state in IN_REVIEW_STATES:
+	if state in IN_REVIEW_STATES and may_send_back(state, product):
+		# The person reading may send it back at this stage, so is told to (W53).
+		text = _(
+			"This product is at the stage {0}, so its text cannot be changed now: someone is reading it for review or approval. To change it, send it back with Actions > Request Changes on the product; a text can be accepted here once it is in Enrichment."
+		).format(_(state))
+		specs = _(
+			"This product is at the stage {0}, so its specifications cannot be changed now. To change them, send it back with Actions > Request Changes on the product; a specification can be accepted here once it is in Enrichment."
+		).format(_(state))
+	elif state in IN_REVIEW_STATES:
 		# Who sends it back: the Reviewer while it waits for review, a Manager once it is reviewed.
 		who = _("A PIM Reviewer") if state == "Ready for Review" else _("A PIM Manager")
 		text = _(
@@ -402,7 +410,7 @@ def _write(doc, item, value, unit):
 	"""Put one value on the product, as a person would by hand. Returns the record written."""
 	product = doc.product_model
 	state = frappe.db.get_value("PIM Product Model", product, "editorial_state") or "Draft"
-	lock = _lock_for(item, _locks(state))
+	lock = _lock_for(item, _locks(state, product))
 	if lock:
 		frappe.throw(lock, frappe.ValidationError)
 	if item.target in CONTENT_FIELDS:

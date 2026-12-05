@@ -416,10 +416,12 @@ class TestTextIsNotChangedDuringReview(PilotFollowupCase):
 					self.assertIn(f"This product is at the stage {state_now}", str(caught.exception))
 					# The Reviewer sends it back while it waits for review, a Manager once reviewed.
 					who = "a PIM Reviewer" if state_now == "Ready for Review" else "a PIM Manager"
-					self.assertIn(
-						f"ask {who} to send the product back with Actions > Request Changes",
-						str(caught.exception),
-					)
+					if state_now == "Reviewed" and person is self.manager:
+						# The Manager may send it back at this stage, so is told to (W53).
+						sends = "To change it, send the product back with Actions > Request Changes"
+					else:
+						sends = f"ask {who} to send the product back with Actions > Request Changes"
+					self.assertIn(sends, str(caught.exception))
 				# A second language cannot be slipped in either, and the text is not deleted.
 				ensure_language("fr-FR", "French (France)")
 				frappe.set_user(self.editor.name)

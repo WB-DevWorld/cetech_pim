@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wording (W53): the lock lines of a product waiting for review or approval tell the person reading them what they do. Whoever the review workflow lets send the product back at that stage (a PIM Reviewer while it waits for review, a PIM Manager once it is reviewed, a System Manager at both) reads "... To change it, send the product back with Actions > Request Changes; ..." where they were told to ask a PIM Reviewer or a PIM Manager, that is, someone like themselves. Everyone else reads the lines as before ("... ask a PIM Reviewer to send it back ..."). The same goes for the lock on the product's text, on its pictures, documents and videos (also when a file is removed), on the cleaned copies window, and on a proposal's text and specifications. The person who sent the product for review is told the same as anyone else with their roles: the review rule keeps them from Mark Reviewed and Approve, not from Request Changes. The first half of each line is unchanged, and so are the lines once the product is approved. Upgrading: nothing beyond the usual `bench migrate`; no patch, no contract change. New: `test_lock_line_reader_w53` (6 tests) and one more in `test_ai_writeup_screens`; four older test files now say who reads the line they check.
+
 ## 0.20.2 — 2026-12-04
 
 Released on Frank's standing go-ahead of 28 November 2026. The checker's look at the live site on 4 December, as the three PIM roles with switched-off check logins: three faults (none stopped staff) and wording rows W47 to W51; with them the store app's Sync Log line, wording W3/W4, the staff guide's Product Feeds paragraph and the ERPNext set-up scripts.

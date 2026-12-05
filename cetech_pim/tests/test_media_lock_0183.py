@@ -33,6 +33,9 @@ WHO_OPENS_IT = {
 	"Reviewed": "ask a PIM Manager to send it back with Actions > Request Changes.",
 	"Approved": "a PIM Manager reopens it with Actions > Reopen.",
 }
+# W53: a person who may send it back at that stage is told to do so, not whom to ask.
+SENDS_IT_BACK = "To change them, send it back with Actions > Request Changes."
+MAY_SEND_BACK = {("Reviewed", "lock.manager@example.com")}
 
 
 class TestMediaLock(PIMTestCase):
@@ -126,8 +129,11 @@ class TestMediaLock(PIMTestCase):
 						message = str(refused.exception)
 						self.assertIn(state, message)
 						self.assertIn("Draft or Enrichment", message)
-						# Who opens it again, by stage, as the workflow has it (W3, W4, W44).
-						self.assertIn(WHO_OPENS_IT[state], message)
+						# Who opens it again, by stage, as the workflow has it (W3, W4, W44, W53).
+						if (state, user.name) in MAY_SEND_BACK:
+							self.assertIn(SENDS_IT_BACK, message)
+						else:
+							self.assertIn(WHO_OPENS_IT[state], message)
 				frappe.set_user("Administrator")
 			self.assertEqual(self._placements(), before, state)
 		self.assertTrue(frappe.db.get_value("PIM Product Media", main["product_media"], "enabled"))

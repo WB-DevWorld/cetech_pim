@@ -215,7 +215,7 @@ def picture_copies(product):
 		row.original_name = frappe.db.get_value("PIM Media Asset", row.original_asset, "asset_name") or ""
 		row.kind = picture_kind(row.media_role)
 	state = frappe.db.get_value("PIM Product Model", product, "editorial_state") or "Draft"
-	return {"copies": rows, "may_decide": may_decide(), "lock": _lock(state)}
+	return {"copies": rows, "may_decide": may_decide(), "lock": _lock(state, product)}
 
 
 def picture_kind(media_role):
@@ -227,14 +227,17 @@ def picture_kind(media_role):
 	return cstr(frappe.db.get_value("PIM Media Role", media_role, "role_name") or media_role)
 
 
-def _lock(state):
-	"""The same rule as the media lock of 0.18.3: pictures change only in Draft or Enrichment."""
+def _lock(state, product=None):
+	"""The same rule as the media lock of 0.18.3: pictures change only in Draft or Enrichment.
+
+	In the same words, for the person reading (W53): the product, when given, goes with them.
+	"""
 	from cetech_pim.services.media import closed_product_message
 
 	state = state or "Draft"
 	if state in EDITABLE_STATES:
 		return ""
-	return closed_product_message(state)
+	return closed_product_message(state, product)
 
 
 @frappe.whitelist()
@@ -252,7 +255,7 @@ def decide_picture_copy(copy, decision):
 		frappe.throw(_("Choose Accept or Refuse."), frappe.ValidationError)
 	if decision == "accept":
 		state = frappe.db.get_value("PIM Product Model", doc.product_model, "editorial_state") or "Draft"
-		lock = _lock(state)
+		lock = _lock(state, doc.product_model)
 		if lock:
 			frappe.throw(lock, frappe.ValidationError)
 		doc.new_asset = _use_copy(doc)

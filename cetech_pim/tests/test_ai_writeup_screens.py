@@ -325,18 +325,53 @@ class TestQuestionsInStaffWords(ScreenCase):
 class TestLockSaysWho(ScreenCase):
 	"""W44: the lock line says who sends the product back."""
 
+	def _locks_as(self, proposal, user):
+		frappe.set_user(user.name)
+		try:
+			return decisions.proposal_view(proposal.name)["locks"]
+		finally:
+			frappe.set_user("Administrator")
+
 	def test_the_reviewer_or_the_manager_is_named_by_stage(self):
+		# Read by an Editor, who may not send it back at either stage.
 		proposal = self.propose(good_answer())
 		frappe.db.set_value("PIM Product Model", self.product.name, "editorial_state", "Ready for Review")
-		locks = decisions.proposal_view(proposal.name)["locks"]
+		locks = self._locks_as(proposal, self.editor)
 		self.assertTrue(
 			any("A PIM Reviewer sends it back with Actions > Request Changes" in lock for lock in locks)
 		)
 		frappe.db.set_value("PIM Product Model", self.product.name, "editorial_state", "Reviewed")
-		locks = decisions.proposal_view(proposal.name)["locks"]
+		locks = self._locks_as(proposal, self.editor)
 		self.assertTrue(
 			any("A PIM Manager sends it back with Actions > Request Changes" in lock for lock in locks)
 		)
+
+	def test_the_person_who_may_send_it_back_is_told_to(self):
+		"""W53: the Reviewer while it waits for review, the Manager once reviewed."""
+		proposal = self.propose(good_answer())
+		for state, sender, other in (
+			("Ready for Review", self.reviewer, self.manager),
+			("Reviewed", self.manager, self.reviewer),
+		):
+			frappe.db.set_value("PIM Product Model", self.product.name, "editorial_state", state)
+			with self.subTest(state=state):
+				locks = self._locks_as(proposal, sender)
+				self.assertTrue(locks)
+				self.assertTrue(
+					all(
+						"send it back with Actions > Request Changes on the product" in lock for lock in locks
+					),
+					locks,
+				)
+				self.assertFalse(any("PIM Reviewer" in lock or "PIM Manager" in lock for lock in locks))
+				# The other role is told whom to ask, as before.
+				who = "A PIM Reviewer" if state == "Ready for Review" else "A PIM Manager"
+				self.assertTrue(
+					all(
+						f"{who} sends it back with Actions > Request Changes" in lock
+						for lock in self._locks_as(proposal, other)
+					)
+				)
 
 
 class TestEvidenceAndRunWords(ScreenCase):
