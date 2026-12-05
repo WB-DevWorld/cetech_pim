@@ -6,7 +6,7 @@
 // becomes a proposal; nothing on the product changes until a person accepts a value on it.
 // Proposals: the list of this product's proposals.
 // Cleaned copies of the pictures: made on the site, shown beside the originals, used only when
-// accepted.
+// accepted. Made and accepted only while the product is in Draft or Enrichment.
 // Nothing is said to be done before the server has answered.
 
 (function (root, factory) {
@@ -402,6 +402,8 @@
 		var rows = (result && result.copies) || [];
 		var html = "";
 		if (result && result.lock) html += '<p class="text-warning">' + escapeHtml(result.lock) + "</p>";
+		// While the product is locked no copy is made (W52), so the window says only why.
+		if (!rows.length && result && result.lock) return html;
 		if (!rows.length) {
 			return (
 				html +
@@ -464,7 +466,8 @@
 			size: "extra-large",
 			fields: [{ fieldtype: "HTML", fieldname: "copies" }],
 		};
-		if (result.may_decide) {
+		// Making copies is refused outside Draft and Enrichment, as accepting one is (W52).
+		if (result.may_decide && !result.lock) {
 			options.primary_action_label = translate("Make cleaned copies");
 			options.primary_action = function () {
 				dialog.hide();

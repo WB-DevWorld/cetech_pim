@@ -17,6 +17,10 @@
 	}
 	if (root.frappe && root.frappe.ui && root.frappe.ui.form) {
 		root.frappe.ui.form.on("PIM Product Model", {
+			// Frappe runs `setup` once for the form, before the page is first drawn.
+			setup: function (frm) {
+				api.guardAttachments(frm);
+			},
 			refresh: function (frm) {
 				api.mount(frm, api.desk(root));
 				api.mountPictures(frm, api.desk(root));
@@ -94,10 +98,14 @@
 			linkOptions: function (doctype, text) {
 				return frappe.db.get_link_options(doctype, text || "");
 			},
-			// A section at the top of the form. Frappe removes it on every refresh.
-			section: function (frm, html, label) {
+			// A section at the top of the form. Frappe removes it on every refresh. `key` names the
+			// section: one drawn before under the same key is taken away first, so it is never there twice.
+			section: function (frm, html, label, key) {
 				if (!frm.dashboard || typeof frm.dashboard.add_section !== "function") return null;
+				var parent = frm.dashboard.parent;
+				if (key && parent && typeof parent.find === "function") parent.find("." + key).remove();
 				var body = frm.dashboard.add_section(html, label);
+				if (key && body && typeof body.parent === "function") body.parent().addClass(key);
 				if (typeof frm.dashboard.show === "function") frm.dashboard.show();
 				return body;
 			},
@@ -617,6 +625,43 @@
 		return OPEN_STATES.indexOf((frm && frm.doc && frm.doc.editorial_state) || "") !== -1;
 	}
 
+	// The remove mark from the very first drawing of the list (checker, live site, 4 and 5 Dec 2026).
+	// Each time Frappe draws the page it makes a new side panel and a new list of attachments
+	// (`render_form`: `new Sidebar(...).make()`, whose `make_attachments` sets `frm.attachments`) and
+	// draws the list at once, before any `refresh` of this page runs. That refresh waits for the
+	// server calls of the scripts before it, so on a locked product the mark stood for about a second
+	// before `lockAttachments` below took it away. From `setup`, which Frappe runs once for the form
+	// before the page is first drawn, each new list gets the lock the moment Frappe hands it to the
+	// form, so the mark is never drawn while the product is locked. `lockAttachments` stays as it is.
+	function guardAttachments(frm) {
+		if (!frm || frm.__pim_attachments_guard) return false;
+		var current = frm.attachments;
+		Object.defineProperty(frm, "attachments", {
+			configurable: true,
+			enumerable: true,
+			get: function () {
+				return current;
+			},
+			set: function (attachments) {
+				current = attachments;
+				guardRemoveMark(frm, attachments);
+			},
+		});
+		frm.__pim_attachments_guard = true;
+		guardRemoveMark(frm, current);
+		return true;
+	}
+
+	function guardRemoveMark(frm, attachments) {
+		if (!attachments || typeof attachments.can_delete_attachment !== "function") return;
+		if (attachments.__pim_remove_guard) return;
+		var frappeRule = attachments.can_delete_attachment;
+		attachments.can_delete_attachment = function () {
+			return isOpen(frm) && !!frappeRule.apply(this, arguments);
+		};
+		attachments.__pim_remove_guard = true;
+	}
+
 	// The list of attachments in the side panel offers a remove mark on each file to whoever may
 	// change the record (Frappe's `can_delete_attachment`, in `form/sidebar/attachments.js`). A
 	// workflow stage that locks the product does not take that right away, so the mark stayed on its
@@ -800,15 +845,33 @@
 		});
 	}
 
+	// The strip showed twice right after Actions > Submit for Review (checker, live site, 4 Dec 2026).
+	// Frappe clears the top of the page at each refresh, but the pictures arrive later, from the
+	// server: when the page is refreshed twice in quick succession (the step's own refresh, then
+	// one when the site tells the page the product changed), both answers arrived after the second
+	// clearing and both were drawn. Only the answer to the newest asking is drawn now, and a strip
+	// already there is taken away first. The documents below do the same.
+	var PICTURES_KEY = "pim-pictures-strip";
+	var DOCUMENTS_KEY = "pim-documents-strip";
+
+	function ask(frm, counter) {
+		frm[counter] = (frm[counter] || 0) + 1;
+		var asked = frm[counter];
+		return function () {
+			return asked === frm[counter];
+		};
+	}
+
 	function mountPictures(frm, services) {
 		if (!frm || !frm.doc || (typeof frm.is_new === "function" && frm.is_new())) return;
 		var product = frm.doc.name;
+		var newest = ask(frm, "_pimPicturesAsked");
 		services.call({
 			method: PICTURES_METHOD,
 			args: { product_model: product },
 			callback: function (response) {
 				var info = response && response.message;
-				if (!info || !frm.doc || frm.doc.name !== product) return;
+				if (!info || !newest() || !frm.doc || frm.doc.name !== product) return;
 				var kinds = info.kinds || [];
 				if (canShow(frm, services) && kinds.length) {
 					frm.add_custom_button(
@@ -823,7 +886,8 @@
 				var body = services.section(
 					frm,
 					picturesHtml(info.pictures, !!info.can_change),
-					translate(GROUP)
+					translate(GROUP),
+					PICTURES_KEY
 				);
 				if (!body || !info.can_change || typeof body.on !== "function") return;
 				body.on("click", ".pim-picture-remove", function (event) {
@@ -1039,12 +1103,13 @@
 	function mountDocuments(frm, services) {
 		if (!frm || !frm.doc || (typeof frm.is_new === "function" && frm.is_new())) return;
 		var product = frm.doc.name;
+		var newest = ask(frm, "_pimDocumentsAsked");
 		services.call({
 			method: DOCUMENTS_METHOD,
 			args: { product_model: product },
 			callback: function (response) {
 				var answer = response && response.message;
-				if (!answer || !frm.doc || frm.doc.name !== product) return;
+				if (!answer || !newest() || !frm.doc || frm.doc.name !== product) return;
 				var kinds = answer.kinds || [];
 				if (canShow(frm, services) && kinds.length) {
 					frm.add_custom_button(
@@ -1076,7 +1141,8 @@
 				var body = services.section(
 					frm,
 					documentsHtml(documents, !!answer.can_change),
-					translate(DOCUMENTS_GROUP)
+					translate(DOCUMENTS_GROUP),
+					DOCUMENTS_KEY
 				);
 				if (!body || !answer.can_change || typeof body.on !== "function") return;
 				body.on("click", ".pim-document-remove", function (event) {
@@ -1172,6 +1238,9 @@
 		desk: desk,
 		canShow: canShow,
 		isOpen: isOpen,
+		guardAttachments: guardAttachments,
+		picturesKey: PICTURES_KEY,
+		documentsKey: DOCUMENTS_KEY,
 		lockAttachments: lockAttachments,
 		addPicture: addPicture,
 		mount: mount,
