@@ -14,6 +14,9 @@ Made by AI: no.
 A copy is used only when a person accepts it. Then it becomes a picture of its own (a Media
 Asset), placed where the original was, and the original's placement is switched off: the
 original picture and its file are kept. Refusing a copy changes nothing on the product.
+
+Copies are made and accepted only while the product is in Draft or Enrichment, as its pictures
+are changed (the media lock of 0.18.3).
 """
 
 import io
@@ -144,8 +147,17 @@ def _pictures(product):
 
 @frappe.whitelist()
 def make_picture_copies(product):
-	"""Make a cleaned copy of each picture on the product that has none waiting."""
+	"""Make a cleaned copy of each picture on the product that has none waiting.
+
+	Only while the product is in Draft or Enrichment, as accepting a copy (W52, checker,
+	4 Dec 2026). Each copy is a new file attached to the product, so a copy made while the
+	product waited for review appeared in its list of attachments, although its pictures could
+	not be changed then and the copy could not be accepted.
+	"""
 	_require_product(product, write=True)
+	lock = _lock(frappe.db.get_value("PIM Product Model", product, "editorial_state"))
+	if lock:
+		frappe.throw(lock, frappe.ValidationError)
 	size = load_settings().picture_size
 	made = already = unreadable = 0
 	for placement, asset in _pictures(product):
