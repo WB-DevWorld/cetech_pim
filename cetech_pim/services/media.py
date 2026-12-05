@@ -869,20 +869,34 @@ def closed_product_message(state):
 
 
 def file_has_permission(doc, ptype=None, user=None, debug=False):
-	"""A file attached to a product is deleted only while the product is open for work (0.20.2).
+	"""A file is added to or deleted from a product only while the product is open for work.
 
-	The side panel's list of attachments kept its remove mark on the product's picture files after
-	the product was sent for review (checker, 4 Dec 2026), and Frappe lets the person who uploaded
-	a file delete it whatever the stage of the record it is on. The lock on pictures, documents and
-	videos (0.18.3) did not cover that route.
+	Delete (0.20.2): the side panel's list of attachments kept its remove mark on the product's
+	picture files after the product was sent for review (checker, 4 Dec 2026), and Frappe lets the
+	person who uploaded a file delete it whatever the stage of the record it is on. The lock on
+	pictures, documents and videos (0.18.3) did not cover that route.
 
-	This is a `has_permission` hook, because Frappe asks it before anything is deleted. A hook on
-	the File's `on_trash` runs after Frappe's own, and in Frappe 16.52 that one has already removed
-	the file from the disk by then. It only ever refuses, and only a delete. A product being deleted
-	removes its files without asking for permission, so it is not held back; nor is Remove example
-	products, a System Manager or the Administrator.
+	Add: the side panel's "+" took a new file on a product waiting for review or approved (found
+	after 0.20.2), because Frappe asks only for the right to change the product, and an Editor
+	keeps that right at every stage. Every route that makes a File as the person asks this hook
+	with `create` before the file is written (`File.insert`, read in Frappe 16.52 and 16.60.2): the
+	side panel's upload, a file dropped on the page and the uploader's web address and library
+	(`frappe.handler.upload_file`), `frappe.client.attach_file`, `frappe.client.insert` and the
+	REST API. A saved File moved onto or off a product, by changing what it is attached to, asks
+	it with `write`; any other change to a File (its name, its folder) is not held back. Code that
+	makes a File with permission checks off is not asked, so it is not held back either: the store
+	app's take-in, a picture pasted into a comment, a cleaned copy (placed only in Draft or
+	Enrichment).
+
+	This is a `has_permission` hook, because Frappe asks it before anything is written or deleted.
+	A hook on the File's `on_trash` runs after Frappe's own, and in Frappe 16.52 that one has already
+	removed the file from the disk by then; a `before_insert` hook runs after Frappe has written the
+	file. It only ever refuses. A product being deleted removes its files without asking for
+	permission, so it is not held back; nor is Remove example products, a System Manager or the
+	Administrator.
 	"""
-	if ptype != "delete" or doc.get("attached_to_doctype") != PRODUCT or not doc.get("attached_to_name"):
+	products = _products_whose_files_change(doc, ptype)
+	if not products:
 		return True
 	user = user or frappe.session.user
 	if user == "Administrator" or "System Manager" in frappe.get_roles(user):
@@ -891,16 +905,33 @@ def file_has_permission(doc, ptype=None, user=None, debug=False):
 
 	if doc.flags.get(REMOVAL_FLAG):
 		return True
-	state = frappe.db.get_value(PRODUCT, doc.attached_to_name, "editorial_state")
-	if (state or "Draft") in EDITABLE_STATES:
-		return True
-	# The person deleting is told why and what to do, if they may see the product. Someone else, and
-	# a question about another login (Frappe's permission inspector), only gets the refusal.
-	if user == frappe.session.user and frappe.has_permission(
-		PRODUCT, "read", doc=doc.attached_to_name, user=user
-	):
-		_require_open_product(state)
-	return False
+	for product in products:
+		state = frappe.db.get_value(PRODUCT, product, "editorial_state")
+		if (state or "Draft") in EDITABLE_STATES:
+			continue
+		# The person adding or deleting is told why and what to do, if they may see the product.
+		# Someone else, and a question about another login (Frappe's permission inspector), only
+		# gets the refusal.
+		if user == frappe.session.user and frappe.has_permission(PRODUCT, "read", doc=product, user=user):
+			_require_open_product(state)
+		return False
+	return True
+
+
+def _products_whose_files_change(doc, ptype):
+	"""The products that would gain or lose this file, for the permission Frappe asks about."""
+	attached = cstr(doc.get("attached_to_name")) if doc.get("attached_to_doctype") == PRODUCT else ""
+	if ptype in ("create", "delete"):
+		return [attached] if attached else []
+	if ptype != "write" or not doc.get("name"):
+		return []
+	saved = frappe.db.get_value("File", doc.name, ["attached_to_doctype", "attached_to_name"], as_dict=True)
+	if not saved:
+		return []
+	before = cstr(saved.attached_to_name) if saved.attached_to_doctype == PRODUCT else ""
+	if before == attached:
+		return []
+	return [name for name in (attached, before) if name]
 
 
 def _place_picture(product_model, row, media_role):

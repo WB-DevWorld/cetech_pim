@@ -667,6 +667,9 @@
 	// workflow stage that locks the product does not take that right away, so the mark stayed on its
 	// picture files after it was sent for review (checker, 4 Dec 2026). The mark now follows the same
 	// lock as the Pictures and Documents menus; the server refuses the rest (0.20.2).
+	// The "+" that adds a file is shown by Frappe on the same right, in the list's `refresh`. It is
+	// taken away after each of those refreshes while the product is not open; a file dropped on the
+	// page, or a "+" left on a page opened before the product was sent, is refused by the server.
 	function lockAttachments(frm) {
 		var attachments = frm && frm.attachments;
 		if (!attachments || typeof attachments.can_delete_attachment !== "function") return false;
@@ -675,10 +678,26 @@
 			attachments.can_delete_attachment = function () {
 				return isOpen(frm) && !!frappeRule.apply(this, arguments);
 			};
+			var frappeRefresh = attachments.refresh;
+			if (typeof frappeRefresh === "function") {
+				attachments.refresh = function () {
+					var result = frappeRefresh.apply(this, arguments);
+					hideAddButton(this, frm);
+					return result;
+				};
+			}
 			attachments.__pim_lock = true;
 		}
 		if (typeof attachments.refresh === "function") attachments.refresh();
 		return true;
+	}
+
+	function hideAddButton(attachments, frm) {
+		if (isOpen(frm)) return;
+		var wrapper = attachments && attachments.add_attachment_wrapper;
+		if (!wrapper || typeof wrapper.find !== "function") return;
+		var button = wrapper.find(".add-attachment-btn");
+		if (button && typeof button.toggle === "function") button.toggle(false);
 	}
 
 	function canShow(frm, services) {
