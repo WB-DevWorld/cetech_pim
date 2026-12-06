@@ -27,7 +27,7 @@ From the bench's `sites` folder, as plain Python (never through `bench console`)
 - `--apply` writes everything in one go. If one step fails, the line says where and why and nothing from that run is kept.
 - A second `--apply` changes nothing. A dry run after an `--apply` is the check that everything is as meant.
 - Nothing printed carries a password, a key, a customer's details or an account number: a run of five or more digits in a name is shown as `...`.
-- It does not change what a person has set differently: an account, template, rule or category that already exists with other values is reported as a `note` and left.
+- It does not change what a person has set differently: an account, template, rule or category that already exists with other values is reported as a `note` and left (Delivery Income with another Account Type, and a price list under the general list's earlier name, as `held`: see Held steps).
 - Names the steps rely on, read on the copy of production on 4 Dec 2026, are at the top of `setup_settings.py`: company `CETECH Ghana`, till profile `Nmai Dzorn Branch`, customer `Walk in`, cost centre `Shared Operations`, card payments `Credit Card`, the sales tax templates `Exclusive - Ghana Standard Sales 2026` and `Inclusive - Ghana Standard Sales 2026`, the output tax accounts `Output VAT Payable`, `Output NHIL Payable`, `Output GETFund Payable`.
 
 ### Held steps
@@ -40,6 +40,12 @@ A held step is written and tried, and a dry run shows what it would change, but 
 | E3 (Q55) | One of the ten: purchase order and receipt before a supplier bill |
 | F2 (item 6) | ERPNext 16 sends each person, at their first sign-in after it is on, an email with the link that sets up their authenticator app. Production has no outgoing email account (item 34, waits for Q56), and the copy has email muted, so those people could not sign in. It needs outgoing email first, and each person's phone |
 | G4 (item 9) | The plan switches it on at go-live, after the opening entries |
+
+Two steps can also end in a **held** line of their own, on every run, with or without `--include-held`, because what they found is for a person to decide and the script never changes it: B3, when a price list "Wholesale" (the general list's earlier name) is on the site; B9, when Delivery Income exists with an Account Type other than Chargeable.
+
+### The store app's set-up
+
+The store app's go-live set-up (`dev/go_live/ghana_setup.py` in `cetech_commerce_bridge`) makes the same price list "B2B Users" and the same Delivery Income, Chargeable, in the same place. Either script may run first: the second finds the first's as already right and makes nothing twice. A price list "Wholesale" left from before is shown by the store app's set-up as **differs** (exit code 2).
 
 ## The steps
 
@@ -63,13 +69,13 @@ A held step is written and tried, and a dry run shows what it would change, but 
 | --- | --- | --- | --- | --- |
 | B1 | Q12, item 15 | The tax-added template "Exclusive - Ghana Standard Sales 2026" becomes the default, so desk sales get tax added | Yes | Untick Default on the template |
 | B2 | Q11, item 19 | **Held.** Till profile: Taxes and Charges = "Inclusive - Ghana Standard Sales 2026" (the till charges tax inside the shelf price) | Yes (same as B8) | Clear Taxes and Charges on the till profile |
-| B3 | Q13 | Price list "Wholesale", for selling, in GHS, with no prices in it | Made | Untick Enabled, or delete it while it holds no price |
+| B3 | Q13, plan 7.1 | Price list "B2B Users", the general wholesale list, for selling, in GHS, with no prices in it. It carries the name of its customer group, as every wholesale group's list does; "Wholesale" is only the heading of the customer group tree (plan of 5 Dec 2026, section 7). Up to 6 Dec 2026 this step called the list "Wholesale": a list of that name on a site is left as it is, never renamed or removed, and shown in a **held** line with its prices counted, for Frank to decide | Made. The name "B2B Users" is the plan's recommendation; Frank has not confirmed it | Untick Enabled, or delete it while it holds no price |
 | B4 | item 25 | Customer "Walk in": customer group Individual; the till profile's default customer = Walk in | As the plan | Clear the group; clear Customer on the till profile |
 | B5 | item 26 | Selling Settings: default customer group Individual, default territory Ghana | As the plan | Clear both boxes |
 | B6 | item 27 | Stock Settings: "Auto insert Item Price if missing" off, so no sale or purchase writes a price by itself | Off | Tick it again |
 | B7 | item 35 | A naming rule: a Sales Invoice that is a return (credit note) is numbered `ACC-SRET-2026-00001` and on; every other invoice keeps `ACC-SINV-` | As the plan | Tick Disabled on the naming rule; returns then take `ACC-SINV-` again |
 | B8 | Q17 (cashier part) | Till profile: cashiers may not change a rate or a discount | Off for both (already so on production) | Tick them |
-| B9 | Q18, item 16 | Accounts Delivery Income, Sales Zero-rated, Sales Exempt (under Direct Income) | Made | Delete while they hold no entry, or disable |
+| B9 | Q18, item 16, answer 43 | Accounts Delivery Income, Sales Zero-rated, Sales Exempt (under Direct Income). Delivery Income has ERPNext's Account Type **Chargeable** (Frank's answer 43, 5 Dec 2026), so ERPNext offers it when a delivery charge is added by hand to a Sales Order's taxes and charges; it changes no figure. A Delivery Income that exists with no Account Type is given Chargeable; one with another type is left as it is and shown in a **held** line for a person. Sales Zero-rated and Sales Exempt have no type | Made; Delivery Income as Chargeable | Delete while they hold no entry, or disable. For the type alone: clear Account Type on the account |
 
 ### C. Payments
 
@@ -138,3 +144,13 @@ On 4 Dec 2026, on the laptop, in containers of their own on the image the PIM si
 
 - **A fresh site**: set-up wizard for CETECH Ghana (abbreviation CETECH, GHS, Ghana, time zone Etc/UTC), then `laptop_fixture.py`. Dry run: 64 changes would be made, 11 already right, 9 held, 1 skipped (E4), 1 note (F1). `--apply`: 64 made. `--apply` again: 0. Then `--apply --include-held --purchase-approver Administrator`: 10 more; again: 0. Checked afterwards, writing nothing: a new return invoice is named `ACC-SRET-2026-00001` and a sale `ACC-SINV-2026-00001`; the tax rules pick the zero-rated and exempt templates; the default sales template is the tax-added one; "WHT Goods 3%" gives 3% from GHS 2,000 on 4 Dec 2026 and is on no supplier; the till takes Cash, Mobile Money and Credit Card with refunds; no Item, price, stock or ledger entry exists.
 - **A throwaway copy of the real site** (the database of the backup of `pim.cetechbpa.com` taken on 4 Dec 2026 at 13:01, before the 0.20.1 upgrade), restored with the scheduler paused and email muted first: dry run only. The same 64, 11, 9, 1, 1 as the fresh site, line for line, apart from the count of administrators (4). Nothing was written. The copy was dropped afterwards.
+
+On 6 Dec 2026, on the laptop, after the list became "B2B Users" and Delivery Income became Chargeable, each time on a fresh site with the set-up wizard for CETECH Ghana and `laptop_fixture.py`, together with the store app's set-up from its branch `cb/wholesale-names`:
+
+- **The PIM's set-up first** (Frappe 16.52.0, ERPNext 16.51.1): the same numbers as on 4 Dec. Dry run 64, 11, 9, 1, 1; `--apply` 64 made; again 0; `--include-held` 10 more; again 0. Then the store app's set-up made 17 and found the price list B2B Users and Delivery Income already there; its second run made nothing. A dry run of this script afterwards: 0 changes.
+- **The store app's set-up first** (Frappe 16.60.2, ERPNext 16.60.0): it made 19. Then this script: 62 would be made, B3 and Delivery Income already right; `--apply` 62 made; again 0. The store app's dry run afterwards: nothing to make, exit code 0. Delivery Income was Chargeable, Sales Zero-rated and Sales Exempt had no Account Type.
+- **Delivery Income with no Account Type** (set so by hand on the 16.52 site): dry run "would change", `--apply` "changed", again "already right".
+- **Delivery Income with another Account Type** (Income Account): dry run and `--apply` both "held", nothing changed, the type stayed; the store app's set-up shows it as differs, exit code 2.
+- **A price list "Wholesale" on the site**: B3 says "held" on the dry run and on each `--apply`, and changes nothing; the store app's set-up shows it as differs, exit code 2. The list stayed as it was, and no Item, price, stock or ledger entry was made by either script.
+
+The outputs are kept outside the repository, in `Claude outputs/lanes_2026-12-06/evidence_names/`.
