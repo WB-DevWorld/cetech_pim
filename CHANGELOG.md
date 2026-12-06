@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.20.4 — 2026-12-06
+
+Small faults and older wording left after the live looks of 4 and 5 December 2026, and the ERPNext set-up scripts made to agree with the store app's go-live set-up. Released under the standing go-ahead for releases of the 28 November brief; nothing in it changes what staff may do or what is sent anywhere.
+
+Upgrading from 0.20.3: `bench migrate` as usual; it clears the cache, so the new page scripts are served (the style sheet has no version in its address, so a browser may need one reload for the wider Status column). One patch, `v0_20.run_started_by_name`, gives the write-up runs made before the name of the person who started them; it changes no date and does nothing a second time. One new box, PIM AI Run's Started By name. No new record type, no contract change: nothing prepared or captured before needs preparing again. Going back to 0.20.3 needs no restore: the new box is simply not shown.
+
+Not in this release (question for Frank): whether a product's items, offers and listings lock while it waits for review, as its files have since 0.20.3. Tried on the laptop on 6 December 2026: every change is accepted at every stage; a new or changed item puts the approval out of date, so Approve is then refused, but switching an item off, offers and listings leave it as it was.
 
 ### Small faults left after the live looks
 
