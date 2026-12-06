@@ -8,6 +8,7 @@
   "naming_series",
   "status",
   "started_by",
+  "started_by_name",
   "started_on",
   "finished_on",
   "product_count",
@@ -50,8 +51,15 @@
   {
    "fieldname": "started_by",
    "fieldtype": "Link",
-   "label": "Started By",
+   "label": "Started By (Login)",
    "options": "User",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "started_by_name",
+   "fieldtype": "Data",
+   "label": "Started By",
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
@@ -166,7 +174,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-04 12:00:00.000000",
+ "modified": "2026-12-06 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Run",
