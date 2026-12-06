@@ -28,6 +28,11 @@ class TestTheTextSaysWebPath(PIMTestCase):
 			product,
 			"The product this text belongs to. The product keeps its own name; this title is what customers read.",
 		)
+		# One word for one thing (rule 12): a place to sell is a sales surface, not a "channel".
+		self.assertEqual(
+			meta.get_field("locale").description,
+			"The language of this text, such as en-GH or fr. It says nothing about where the product is sold.",
+		)
 
 	def test_a_web_path_that_is_taken_is_called_a_web_path(self):
 		family = make_family("ow_family", "Older Wording", [])

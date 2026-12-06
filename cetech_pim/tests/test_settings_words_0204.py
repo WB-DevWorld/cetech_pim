@@ -29,6 +29,8 @@ class TestSettingsSayLanguage(PIMTestCase):
 				for text in (field.label or "", field.description or ""):
 					self.assertNotIn("locale", text.lower(), f"{doctype}.{field.fieldname}")
 					self.assertNotIn("Content completeness", text, f"{doctype}.{field.fieldname}")
+					# One word for one thing: places to sell are sales surfaces (rule 12).
+					self.assertNotIn("channel", text.lower(), f"{doctype}.{field.fieldname}")
 
 	def test_the_messages_say_language_and_what_to_do(self):
 		ensure_language("fr", "French")

@@ -38,7 +38,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "The language of this text, such as en-GH or fr. A language is not a sales channel."
+   "description": "The language of this text, such as en-GH or fr. It says nothing about where the product is sold."
   },
   {
    "fieldname": "title",
