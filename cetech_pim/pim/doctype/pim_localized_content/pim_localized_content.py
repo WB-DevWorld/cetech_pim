@@ -20,9 +20,9 @@ class PIMLocalizedContent(Document):
 		except frappe.DuplicateEntryError as exc:
 			if "slug_key" in str(exc):
 				frappe.throw(
-					_("Slug {0} is already used in the language {1}. Give this text another slug.").format(
-						self.slug, self.locale
-					),
+					_(
+						"The web path {0} is already used in the language {1}. Give this text another web path."
+					).format(self.slug, self.locale),
 					frappe.ValidationError,
 				)
 			raise
