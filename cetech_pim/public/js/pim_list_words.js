@@ -6,7 +6,8 @@
 // put in staff words. Only the words change: the button still does what Frappe's does, and the
 // line under the title is still the record type's description, or Frappe's "Clear the filters".
 //
-// 0.20.4: the page title over these lists in staff words too (B2, readiness note of 5 Dec 2026).
+// 0.20.4: the product list's empty list and Add button too, and the page title over these lists
+// in staff words (B2, readiness note of 5 Dec 2026).
 // Frappe titles a list with the record type's name ("PIM Product Model") and keeps it in the list's
 // `page_title`, which it writes as the title (the last crumb) and the browser tab (`base_list.js`,
 // `set_breadcrumbs` and `set_title`, the same in Frappe 16.52 and 16.60.2). The record types keep
@@ -29,6 +30,12 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var RUNS = "PIM AI Run";
 	var WORDS = {
+		// 0.20.4: the product list (readiness note of 5 Dec 2026, item 10).
+		"PIM Product Model": {
+			created: "No product yet",
+			found: "No product found",
+			add: "Add a product",
+		},
 		"PIM AI Run": {
 			created: "No write-up run yet",
 			found: "No write-up run found",
