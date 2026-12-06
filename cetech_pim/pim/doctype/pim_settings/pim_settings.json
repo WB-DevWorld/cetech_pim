@@ -21,17 +21,17 @@
   {
    "fieldname": "primary_locale",
    "fieldtype": "Link",
-   "label": "Primary Locale",
+   "label": "Main Language",
    "options": "Language",
    "reqd": 1,
-   "description": "The main language of the catalogue, en-GH to start with. A language is not a sales channel."
+   "description": "The main language of the catalogue, en-GH to start with. It is also one of the Required Languages. It says nothing about where products are sold."
   },
   {
    "fieldname": "required_locales",
    "fieldtype": "Table",
-   "label": "Required Locales",
+   "label": "Required Languages",
    "options": "PIM Required Locale",
-   "description": "Locales that affect Content completeness. Other translations stay optional."
+   "description": "Every product needs its text in each language here; without it the product shows as incomplete. Text in other languages is optional."
   },
   {
    "fieldname": "required_media_roles",
@@ -104,7 +104,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-19 18:00:00.000000",
+ "modified": "2026-12-06 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",
@@ -164,5 +164,5 @@
  "sort_order": "DESC",
  "states": [],
  "track_changes": 1,
- "description": "Catalogue locale policy. Languages are not WooCommerce, POS, or B2B channels."
+ "description": "Settings of the catalogue: its languages, the pictures and documents every product needs, the review rule and ERPNext Items."
 }

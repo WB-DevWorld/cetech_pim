@@ -148,9 +148,9 @@ def _reject_duplicate_slug(doc):
 	)
 	if existing and existing != doc.name:
 		frappe.throw(
-			_("Slug {0} is already used in the language {1}. Give this text another slug.").format(
-				doc.slug, doc.locale
-			),
+			_(
+				"The web path {0} is already used in the language {1}. Give this text another web path."
+			).format(doc.slug, doc.locale),
 			frappe.ValidationError,
 		)
 

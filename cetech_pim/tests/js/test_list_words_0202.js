@@ -108,9 +108,10 @@ test("the names list: empty line and Add button in staff words, dressed once", (
 });
 
 test("another list is left as Frappe has it", () => {
-	const list = listview("PIM Product Model", false);
+	// 0.20.4 dresses the product list too (test_list_titles_0204.js); the item list is not dressed.
+	const list = listview("PIM SKU", false);
 	assert.equal(words.dress(list), false);
-	assert.match(list.get_no_result_message(), />No PIM Product Model created</);
+	assert.match(list.get_no_result_message(), />No PIM SKU created</);
 	assert.equal(words.retitle(42, "PIM AI Run"), 42);
 });
 

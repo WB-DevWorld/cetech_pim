@@ -28,7 +28,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "The catalogue product. Identity remains the Product Model, not this title."
+   "description": "The product this text belongs to. The product keeps its own name; this title is what customers read."
   },
   {
    "fieldname": "locale",
@@ -38,7 +38,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "The language of this text, such as en-GH or fr. A language is not a sales channel."
+   "description": "The language of this text, such as en-GH or fr. It says nothing about where the product is sold."
   },
   {
    "fieldname": "title",
@@ -51,8 +51,8 @@
   {
    "fieldname": "slug",
    "fieldtype": "Data",
-   "label": "Slug",
-   "description": "The web path for this product in this language: small letters and digits joined by hyphens, such as silverine-surface-pump. No two products can have the same one in a language. Leave empty until it is chosen. It is not a WooCommerce id."
+   "label": "Web Path",
+   "description": "The web path for this product in this language: small letters and digits joined by hyphens, such as silverine-surface-pump. No two products can have the same one in a language. Leave empty until it is chosen. It is not a store's id."
   },
   {
    "fieldname": "slug_key",
@@ -114,7 +114,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-01 10:00:00.000000",
+ "modified": "2026-12-06 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Localized Content",

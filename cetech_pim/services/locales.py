@@ -173,41 +173,54 @@ def primary_locale():
 
 def validate_settings(doc):
 	if not doc.primary_locale:
-		frappe.throw(_("Primary Locale is required."), frappe.ValidationError)
+		frappe.throw(_("Choose the main language of the catalogue."), frappe.ValidationError)
 	_assert_language(doc.primary_locale, newly_assigned=True)
 	seen = set()
 	for row in doc.required_locales or []:
 		if not row.locale:
-			frappe.throw(_("Required Locale is required on each row."), frappe.ValidationError)
+			frappe.throw(
+				_("Choose a language on each row of Required Languages, or remove the empty row."),
+				frappe.ValidationError,
+			)
 		if row.locale in seen:
 			frappe.throw(
-				_("Locale {0} is already required.").format(row.locale),
+				_("{0} is in Required Languages twice. Remove one of the two rows.").format(row.locale),
 				frappe.ValidationError,
 			)
 		seen.add(row.locale)
 		_assert_language(row.locale, newly_assigned=True)
 	if not seen:
-		frappe.throw(_("At least one required locale is needed."), frappe.ValidationError)
+		frappe.throw(_("Add at least one language to Required Languages."), frappe.ValidationError)
 	if doc.primary_locale not in seen:
 		frappe.throw(
-			_("Primary Locale {0} must also be a required locale.").format(doc.primary_locale),
+			_(
+				"The main language, {0}, must also be in Required Languages. Add it there, or choose another main language."
+			).format(doc.primary_locale),
 			frappe.ValidationError,
 		)
 
 
 def assert_assignable_locale(locale, *, newly_assigned):
 	if not locale or not frappe.db.exists("Language", locale):
-		frappe.throw(_("Locale {0} is not a Frappe Language.").format(locale), frappe.ValidationError)
+		frappe.throw(
+			_("{0} is not a language this site knows. Choose one from the list.").format(locale),
+			frappe.ValidationError,
+		)
 	_assert_language(locale, newly_assigned=newly_assigned)
 
 
 def _assert_language(locale, *, newly_assigned):
 	enabled = frappe.db.get_value("Language", locale, "enabled", cache=False)
 	if enabled is None:
-		frappe.throw(_("Locale {0} is not a Frappe Language.").format(locale), frappe.ValidationError)
+		frappe.throw(
+			_("{0} is not a language this site knows. Choose one from the list.").format(locale),
+			frappe.ValidationError,
+		)
 	if newly_assigned and not int(enabled or 0):
 		frappe.throw(
-			_("Language {0} is disabled and cannot be selected.").format(locale),
+			_(
+				"The language {0} is switched off on this site, so it cannot be chosen. Choose another, or ask a System Manager to switch it on."
+			).format(locale),
 			frappe.ValidationError,
 		)
 

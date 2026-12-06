@@ -15,14 +15,14 @@
    "options": "Language",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "A language required for Content completeness. Not a channel."
+   "description": "Every product needs its text in this language."
   }
  ],
  "index_web_pages_for_search": 0,
  "istable": 1,
  "editable_grid": 1,
  "links": [],
- "modified": "2026-11-25 19:00:00.000000",
+ "modified": "2026-12-06 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Required Locale",
@@ -32,5 +32,5 @@
  "sort_order": "DESC",
  "states": [],
  "track_changes": 0,
- "description": "One locale whose primary copy is part of base catalogue completeness."
+ "description": "One language every product needs its text in."
 }

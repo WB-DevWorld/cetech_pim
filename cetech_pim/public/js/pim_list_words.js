@@ -5,7 +5,13 @@
 // `get_no_result_message` and `set_primary_action`). For the lists named here, those words are
 // put in staff words. Only the words change: the button still does what Frappe's does, and the
 // line under the title is still the record type's description, or Frappe's "Clear the filters".
-// The page title over the list stays the record type's name; that is Frappe's (B2).
+//
+// 0.20.4: the product list's empty list and Add button too, and the page title over these lists
+// in staff words (B2, readiness note of 5 Dec 2026).
+// Frappe titles a list with the record type's name ("PIM Product Model") and keeps it in the list's
+// `page_title`, which it writes as the title (the last crumb) and the browser tab (`base_list.js`,
+// `set_breadcrumbs` and `set_title`, the same in Frappe 16.52 and 16.60.2). The record types keep
+// their names: only the words over the list change. A form's crumb and "New ..." title stay Frappe's.
 
 (function (root, factory) {
 	var api = factory(root);
@@ -24,6 +30,12 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var RUNS = "PIM AI Run";
 	var WORDS = {
+		// 0.20.4: the product list (readiness note of 5 Dec 2026, item 10).
+		"PIM Product Model": {
+			created: "No product yet",
+			found: "No product found",
+			add: "Add a product",
+		},
 		"PIM AI Run": {
 			created: "No write-up run yet",
 			found: "No write-up run found",
@@ -33,6 +45,12 @@
 			found: "No name in another language yet",
 			add: "Add a name in another language",
 		},
+	};
+	// The title over the list, in the words staff use for what it lists.
+	var TITLES = {
+		"PIM Product Model": "Products",
+		"PIM AI Run": "Write-up Runs",
+		"PIM Name Translation": "Names in Another Language",
 	};
 
 	function translate(text, args, context) {
@@ -94,11 +112,25 @@
 		return changed;
 	}
 
+	// The title over the list and in the browser tab. Frappe writes both from `page_title` once, when
+	// the list is set up, and again only through these two methods; so they are called here, once.
+	function retitlePage(listview) {
+		var title = TITLES[listview && listview.doctype];
+		if (!title) return false;
+		title = translate(title);
+		if (listview.page_title === title) return true;
+		listview.page_title = title;
+		if (typeof listview.set_breadcrumbs === "function") listview.set_breadcrumbs();
+		if (typeof listview.set_title === "function") listview.set_title();
+		return true;
+	}
+
 	// Once per list: Frappe draws the empty list again after every refresh, and the Add button
 	// again when a selection is cleared, each time through these two methods of the list.
 	function dress(listview) {
 		var doctype = listview && listview.doctype;
-		if (!WORDS[doctype]) return false;
+		var titled = retitlePage(listview);
+		if (!WORDS[doctype]) return titled;
 		if (!listview.__pim_words) {
 			listview.__pim_words = true;
 			if (typeof listview.get_no_result_message === "function") {
@@ -123,7 +155,9 @@
 	return {
 		runs: RUNS,
 		words: WORDS,
+		titles: TITLES,
 		retitle: retitle,
+		retitlePage: retitlePage,
 		relabelAdd: relabelAdd,
 		dress: dress,
 	};
