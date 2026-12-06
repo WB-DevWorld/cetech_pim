@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Small faults left after the live looks of 4 and 5 December 2026 (readiness note of 5 December, section 4), for a 0.20.4.
+
+- Wording (P36): **PIM Settings says language, as the text form does.** Its two boxes are **Main Language** and **Required Languages** (they said Primary Locale and Required Locales), with plain lines under them, and the messages a Manager meets when saving the settings say what is wrong and what to do: "The main language, fr, must also be in Required Languages. Add it there, or choose another main language.", "en-GH is in Required Languages twice. Remove one of the two rows.", "Add at least one language to Required Languages.", "Choose a language on each row of Required Languages, or remove the empty row.". A language the site does not have reads "... is not a language this site knows. Choose one from the list." (it said "is not a Frappe Language"), and one that is switched off "The language ... is switched off on this site, so it cannot be chosen. Choose another, or ask a System Manager to switch it on."; those two also show on the text, listing and name forms. The record type's description no longer names a store. Only words change: the fields keep their names, nothing is converted. `bench migrate` reloads PIM Settings and PIM Required Locale (their dates moved). New: `test_settings_words_0204` (3 tests). The staff guide says Required Languages and what Main Language does.
+
 ## 0.20.3 — 2026-12-05
 
 Released on Frank's word of 5 December 2026 ("Yes, lock them"), because it changes what staff can do while a product waits for review: no file can be added to it, and no cleaned copy of a picture made. With it, the checker's look at the live site on 4 and 5 December 2026 (three display faults, none of which stopped staff, and wording rows W52 and W53).
