@@ -56,6 +56,9 @@ class TestRunsShowNames(PIMTestCase):
 		self.editor.first_name = "Ama"
 		self.editor.last_name = "Mensah"
 		self.editor.save(ignore_permissions=True)
+		# Frappe keeps each full name it has read for the rest of the request (frappe.utils.get_fullname);
+		# in a test run that is the whole run, so the name it read before the rename is dropped.
+		getattr(frappe.local, "fullnames", {}).pop(self.editor.name, None)
 
 	def _run(self, **values):
 		run = frappe.get_doc(
