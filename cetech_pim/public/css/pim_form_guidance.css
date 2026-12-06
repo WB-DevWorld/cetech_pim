@@ -34,3 +34,11 @@
 .pim-guidance-requirements { margin: 4px 0 8px; padding-left: 20px; }
 .pim-specification-guidance { padding-bottom: 4px; overflow-wrap: anywhere; }
 @media (max-width: 575px) { .pim-working-guidance { padding: 10px 12px; } }
+/* The Status column of the listing list and the product list has room for its longest words,
+   "Approved, then changed" (0.20.4, readiness note of 5 Dec 2026, item 6). Frappe gives every column
+   the same width, which cut the status to "Listing checks ..." on a 1366 wide screen. The markers are
+   Frappe's own, the same in 16.52 and 16.60.2; a width a person sets by dragging a column still wins. */
+.page-container[data-page-route="List/PIM Listing/List"] .list-row-col[data-fieldname="status_field"],
+.page-container[data-page-route="List/PIM Product Model/List"] .list-row-col[data-fieldname="status_field"] {
+	flex: 0 0 160px;
+}
