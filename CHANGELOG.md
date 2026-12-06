@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+ERPNext set-up scripts (`dev/erpnext_setup/`), before they run on the new site. No change to the app; upgrading needs nothing.
+
+- **Delivery Income gets ERPNext's Account Type Chargeable** (step B9; Frank's answer 43, 5 December 2026), so ERPNext offers it when staff add a delivery charge by hand to a Sales Order's taxes and charges. It changes no figure. Made with that type when missing; given it, in a change line written only with `--apply`, when it exists with no type; left as it is, in a held line for a person, when it has another type. Sales Zero-rated and Sales Exempt keep no type.
+- **The general wholesale selling list is called B2B Users** (step B3; the plan of 5 December 2026, section 7, "Names"), as its customer group, where it was called Wholesale: each wholesale group's list carries its group's exact name, and "Wholesale" stays only as the heading of the customer group tree. A list still called Wholesale on a site is never renamed or removed: a held line says so and counts its prices. The name B2B Users is the plan's recommendation; Frank has not confirmed it. The store app's go-live set-up makes and expects the same names (its branch `cb/wholesale-names`), so whichever runs first, the second finds both as already right.
+- A dry run, `--apply` and a second `--apply` (nothing changed) as before; tried on fresh laptop sites on Frappe 16.52.0 with ERPNext 16.51.1 and on Frappe 16.60.2 with ERPNext 16.60.0 (README, "Tried").
+
 ## 0.20.3 — 2026-12-05
 
 Released on Frank's word of 5 December 2026 ("Yes, lock them"), because it changes what staff can do while a product waits for review: no file can be added to it, and no cleaned copy of a picture made. With it, the checker's look at the live site on 4 and 5 December 2026 (three display faults, none of which stopped staff, and wording rows W52 and W53).

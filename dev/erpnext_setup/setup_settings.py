@@ -58,6 +58,16 @@ WHT_CATEGORIES = (
 	("WHT Directors fees 20%", 20.0, 0.0, "WHT Payable - Other"),
 )
 TWO_FACTOR_ROLES = ("System Manager", "Accounts Manager", "Sales Manager")
+# The general wholesale selling list (B3) carries the name of its customer group, B2B Users, as each
+# wholesale group's list does; "Wholesale" stays only as the heading of the customer group tree (plan of
+# 5 Dec 2026, section 7, "Names"). The store app's go-live set-up (dev/go_live/ghana_setup.py) makes and
+# expects the same list. Up to 6 Dec 2026 this script called it "Wholesale".
+GENERAL_LIST = "B2B Users"
+EARLIER_LIST = "Wholesale"
+# Frank's answer 43 (5 Dec 2026): Delivery Income has ERPNext's Account Type "Chargeable", so that ERPNext
+# offers it when a delivery charge is added by hand to a Sales Order's taxes and charges.
+DELIVERY_INCOME = "Delivery Income"
+CHARGEABLE = "Chargeable"
 
 CHANGED, WOULD, RIGHT, HELD, SKIPPED, NOTE = (
 	"changed",
@@ -185,22 +195,42 @@ def group_account(run, *candidates):
 	return None
 
 
-def ensure_account(run, account_name, parents, account_type=""):
+def ensure_account(run, account_name, parents, account_type="", set_type=False):
 	"""Make a ledger account under the first parent group found. Returns its name (made, found, or
-	to be made in a dry run), or None when there is nowhere to put it."""
+	to be made in a dry run), or None when there is nowhere to put it.
+
+	With set_type, an account that exists also gets account_type when its Account Type is empty; one
+	with another type is left as it is, in a held line for a person."""
 	import frappe
 
 	found = frappe.db.get_value(
 		"Account",
 		{"company": COMPANY, "account_name": account_name, "is_group": 0},
-		["name", "parent_account", "disabled"],
+		["name", "parent_account", "disabled", "account_type"],
 		as_dict=True,
 	)
 	if found:
 		if found.disabled:
 			run.line(f"account {show(found.name)}", SKIPPED, "it exists but is disabled; left for a person")
 			return None
-		run.line(f"account {show(found.name)} (under {show(found.parent_account)})", RIGHT)
+		where = f"account {show(found.name)} (under {show(found.parent_account)})"
+		if not set_type:
+			run.line(where, RIGHT)
+		elif found.account_type == account_type:
+			run.line(f"{where}, Account Type: {account_type}", RIGHT)
+		elif not found.account_type:
+			run.change(f"{where}, Account Type: (empty) -> {account_type}")
+			if run.writes():
+				doc = frappe.get_doc("Account", found.name)
+				doc.account_type = account_type
+				doc.save()
+		else:
+			run.line(
+				f"{where}, Account Type: {show(found.account_type)}",
+				HELD,
+				f"the set-up wants {account_type}; another type is set, so it is left as it is for a person "
+				"to change on the account, if Frank agrees",
+			)
 		return found.name
 	parent = group_account(run, *parents)
 	if not parent:
@@ -556,32 +586,43 @@ def b2_till_inclusive(run):
 	set_fields(run, "POS Profile", POS_PROFILE, {"taxes_and_charges": name}, f"till profile {POS_PROFILE}")
 
 
-@step("B3", "Q13", 'A "Wholesale" selling price list (no prices in it)')
+@step("B3", "Q13, plan 7.1", f'The general wholesale selling price list "{GENERAL_LIST}" (no prices in it)')
 def b3_wholesale_list(run):
 	import frappe
 
 	currency = frappe.get_cached_value("Company", COMPANY, "default_currency")
-	if exists("Price List", "Wholesale"):
+	if exists("Price List", GENERAL_LIST):
 		set_fields(
 			run,
 			"Price List",
-			"Wholesale",
+			GENERAL_LIST,
 			{"selling": 1, "enabled": 1, "currency": currency},
-			"price list Wholesale",
+			f"price list {GENERAL_LIST}",
 		)
-		return
-	run.change(f"price list Wholesale: missing -> made, for selling, in {currency}, with no prices")
-	if run.writes():
-		frappe.get_doc(
-			{
-				"doctype": "Price List",
-				"price_list_name": "Wholesale",
-				"selling": 1,
-				"buying": 0,
-				"currency": currency,
-				"enabled": 1,
-			}
-		).insert()
+	else:
+		run.change(f"price list {GENERAL_LIST}: missing -> made, for selling, in {currency}, with no prices")
+		if run.writes():
+			frappe.get_doc(
+				{
+					"doctype": "Price List",
+					"price_list_name": GENERAL_LIST,
+					"selling": 1,
+					"buying": 0,
+					"currency": currency,
+					"enabled": 1,
+				}
+			).insert()
+	# The list made under its earlier name is never renamed or removed here: it may hold prices.
+	earlier = frappe.db.get_value("Price List", EARLIER_LIST, ["name", "enabled"], as_dict=True)
+	if earlier:
+		prices = frappe.db.count("Item Price", {"price_list": earlier.name})
+		run.line(
+			f"price list {show(earlier.name)}, the earlier name of the general wholesale list "
+			f"({'on' if earlier.enabled else 'off'}, {prices} price{'' if prices == 1 else 's'} in it)",
+			HELD,
+			f"left as it is: not renamed, not removed. Ask Frank whether its prices move to {GENERAL_LIST} "
+			"and whether it is then switched off",
+		)
 
 
 @step("B4", "item 25", 'Customer "Walk in" is an Individual and the till\'s default customer')
@@ -655,10 +696,16 @@ def b8_till_no_discount(run):
 		)
 
 
-@step("B9", "Q18, item 16", "Income accounts: Delivery Income, Sales Zero-rated, Sales Exempt")
+@step(
+	"B9",
+	"Q18, item 16, answer 43",
+	f"Income accounts: {DELIVERY_INCOME} (Account Type {CHARGEABLE}), Sales Zero-rated, Sales Exempt",
+)
 def b9_income_accounts(run):
-	for name in ("Delivery Income", "Sales Zero-rated", "Sales Exempt"):
-		ensure_account(run, name, [("field", "default_income_account"), ("group", "Direct Income")])
+	parents = [("field", "default_income_account"), ("group", "Direct Income")]
+	ensure_account(run, DELIVERY_INCOME, parents, CHARGEABLE, set_type=True)
+	for name in ("Sales Zero-rated", "Sales Exempt"):
+		ensure_account(run, name, parents)
 
 
 # ---------------------------------------------------------------- C. Payments
