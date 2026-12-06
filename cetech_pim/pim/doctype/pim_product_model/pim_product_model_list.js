@@ -1,5 +1,7 @@
 frappe.listview_settings["PIM Product Model"] = {
 	onload(listview) {
+		// The title, the empty list and its Add button in staff words (public/js/pim_list_words.js).
+		if (window.pimListWords) window.pimListWords.dress(listview);
 		// Says why no action is offered when the ticked rows are in different stages.
 		if (window.pimFormGuidance) window.pimFormGuidance.watchSelection(listview);
 		// Keeps a step out of the Actions menu until the server has said the person may take it.

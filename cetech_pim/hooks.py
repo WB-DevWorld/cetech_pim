@@ -70,18 +70,20 @@ doctype_js = {
 }
 doctype_list_js = {
 	"PIM Listing": "public/js/pim_listing_prepare.js",
-	# Actions > Confirm Google categories and its menu entry; Actions > Write proposals.
+	# Actions > Confirm Google categories and its menu entry; Actions > Write proposals. The title
+	# over the list in staff words (public/js/pim_list_words.js; the list's own script calls it).
 	"PIM Product Model": [
 		"public/js/pim_product_import.js",
 		"public/js/pim_google_category.js",
 		"public/js/pim_ai_writeup_list.js",
+		"public/js/pim_list_words.js",
 	],
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
 	# Staff words in the Name Of column and filter (public/js/pim_name_translations.js), and for
 	# the empty list and its Add button (public/js/pim_list_words.js, loaded first).
 	"PIM Name Translation": ["public/js/pim_list_words.js", "public/js/pim_name_translations.js"],
-	# The empty runs list in staff words (W47).
+	# The empty runs list and the title over it in staff words (W47, B2).
 	"PIM AI Run": "public/js/pim_list_words.js",
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
