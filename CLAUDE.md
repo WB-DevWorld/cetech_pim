@@ -1,5 +1,7 @@
 # CETECH PIM — working rules and progress log
 
+> **15 Dec 2026, Frank:** "Get it to be able to work, implement and merge on its own as much as possible. Only important things for me to decide or approve." From now on `AGENTS.md` holds the working rules: agent pull requests merge themselves when every check is green (`.github/workflows/auto-merge.yml`); production, keys, shop switches, gated files and business decisions stay with Frank. Only the WB-DevWorld remote is used; the janelove-tech copies are retired. Where this file says otherwise about merging or remotes, `AGENTS.md` wins.
+
 One file for every session, in Claude Code or Cowork. Read it first, update the progress log last.
 Owner and sole approver: Frank. Background: `../CETECH_Project_Understanding_2026-11-10.md` and `../CETECH_PIM_KICKOFF_PROMPT.md` (one folder up from this repo). Do not re-read the source package unless you need exact wording.
 
