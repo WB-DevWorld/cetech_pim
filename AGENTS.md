@@ -1,0 +1,29 @@
+# AGENTS.md: CETECH-ERPNext-Pim (Frappe app `cetech_pim`)
+
+Read this, then `docs/ARCHITECTURE.md` in CETECH-ERPNext (being added there; until it is merged, the rules below and this repository's CLAUDE.md apply). Owner and only approver: Frank.
+
+## This app owns
+Product knowledge: families, attributes, products, items and CT codes, offers, listings, pictures, documents, videos, text and translations, review and approval, the sealed publication snapshot and its contract, AI write-ups, ERPNext Item identity (only through `services/items.py`, off by default), PIM roles. Product decisions D1 to D30 are in the decision table of `CLAUDE.md` (to move into `docs/DECISIONS.md`).
+
+## Never here
+- Anything that names a store. The PIM never imports the Commerce Bridge.
+- Prices, stock, orders, customers, ledger records. Item price, cost or stock (rule 1, `cetech_pim/tests/test_safety_boundary.py`).
+- Dockerfiles, images, Compose, server scripts, ERPNext set-up. They live in CETECH-ERPNext.
+- Credentials of any kind.
+
+## Public surface
+`cetech_pim/api.py` and `cetech_pim/testing.py` (planned, ADR-0005: the functions and test factories other apps may use), the hooks `pim_publication_adapters` and `pim_store_systems`, and the snapshot contract (`publication/__init__.py`, `CONTRACT_VERSION`). Changing any of these needs a changelog line under "Public surface"; a breaking change needs an issue in CETECH-ERPNext first (ARCHITECTURE.md §9), and the old snapshot version stays readable for one release.
+
+## Rules
+1. Smallest change; tests, changelog line and guide line with every slice.
+2. On-screen text follows the wording rules (rule 12 of today's CLAUDE.md, to move into `docs/WORDING.md`).
+3. Branch `pim/<topic>`, draft pull request, CI green. Merged automatically when every check is green and no gated path is touched (ARCHITECTURE.md §12); tags follow the changelog. Production and the gates of §12.3 stay with Frank.
+4. A release is a tag. The image is built in CETECH-ERPNext.
+
+## Tests
+`bench --site <site> run-tests --app cetech_pim`, `node --test cetech_pim/tests/js/*.js`, `ruff check`. A screen change is also looked at as an Editor, Reviewer and Manager, never only as Administrator.
+
+Reports to Frank in plain English: done, next, left.
+
+## Merging
+Pull requests from `claude/*`, `pim/*`, `bridge/*` or `suite/*` branches are merged by `.github/workflows/auto-merge.yml` once every check on the last commit has passed, unless they are drafts, carry the label `needs-frank`, or change a gated file listed in that workflow. Gated files, production, keys, shop switches and business decisions stay with Frank.
