@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A public surface for other apps** (ADR-0005 in CETECH-ERPNext): `cetech_pim/api.py` re-exports the 35 names the Commerce Bridge uses, and nothing else may be counted on. It only re-exports; no rule moves. New: `test_public_api` (4 tests). Nothing changes on a site.
+
 ## 0.20.4 — 2026-12-06
 
 Small faults and older wording left after the live looks of 4 and 5 December 2026, and the ERPNext set-up scripts made to agree with the store app's go-live set-up. Released under the standing go-ahead for releases of the 28 November brief; nothing in it changes what staff may do or what is sent anywhere.
