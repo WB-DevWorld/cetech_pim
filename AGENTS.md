@@ -3,7 +3,7 @@
 Read this, then `docs/ARCHITECTURE.md` in CETECH-ERPNext (being added there; until it is merged, the rules below and this repository's CLAUDE.md apply). Owner and only approver: Frank.
 
 ## This app owns
-Product knowledge: families, attributes, products, items and CT codes, offers, listings, pictures, documents, videos, text and translations, review and approval, the sealed publication snapshot and its contract, AI write-ups, ERPNext Item identity (only through `services/items.py`, off by default), PIM roles. Product decisions D1 to D30 are in the decision table of `CLAUDE.md` (to move into `docs/DECISIONS.md`).
+Product knowledge: families, attributes, products, items and CT codes, offers, listings, pictures, documents, videos, text and translations, review and approval, the sealed publication snapshot and its contract, AI write-ups, ERPNext Item identity (only through `services/items.py`, off by default), PIM roles. Product decisions D1 to D30 and the standing rules are in `docs/DECISIONS.md`; new decisions are D31 and up. The old progress log is kept as it was in `docs/history/`.
 
 ## Never here
 - Anything that names a store. The PIM never imports the Commerce Bridge.
@@ -12,11 +12,11 @@ Product knowledge: families, attributes, products, items and CT codes, offers, l
 - Credentials of any kind.
 
 ## Public surface
-`cetech_pim/api.py` and `cetech_pim/testing.py` (planned, ADR-0005: the functions and test factories other apps may use), the hooks `pim_publication_adapters` and `pim_store_systems`, and the snapshot contract (`publication/__init__.py`, `CONTRACT_VERSION`). Changing any of these needs a changelog line under "Public surface"; a breaking change needs an issue in CETECH-ERPNext first (ARCHITECTURE.md §9), and the old snapshot version stays readable for one release.
+`cetech_pim/api.py` (the functions other apps may import) and `cetech_pim/testing.py` (planned; ADR-0005: the functions and test factories other apps may use), the hooks `pim_publication_adapters` and `pim_store_systems`, and the snapshot contract (`publication/__init__.py`, `CONTRACT_VERSION`). Changing any of these needs a changelog line under "Public surface"; a breaking change needs an issue in CETECH-ERPNext first (ARCHITECTURE.md §9), and the old snapshot version stays readable for one release.
 
 ## Rules
 1. Smallest change; tests, changelog line and guide line with every slice.
-2. On-screen text follows the wording rules (rule 12 of today's CLAUDE.md, to move into `docs/WORDING.md`).
+2. On-screen text follows the wording rules (`docs/WORDING.md`).
 3. Branch `pim/<topic>`, draft pull request, CI green. Merged automatically when every check is green and no gated path is touched (ARCHITECTURE.md §12); tags follow the changelog. Production and the gates of §12.3 stay with Frank.
 4. A release is a tag. The image is built in CETECH-ERPNext.
 
