@@ -54,6 +54,7 @@ CONTENT_FIELDS = (
 	"applications_text",
 	"seo_title",
 	"meta_description",
+	"search_keyword",
 	"slug",
 	"locale",
 	"product_model",

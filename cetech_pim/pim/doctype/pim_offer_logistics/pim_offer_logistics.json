@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-17 01:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Offer Logistics",
@@ -86,6 +86,8 @@
   "weight_uom",
   "handling_section",
   "fragile",
+  "contains_battery",
+  "flammable",
   "fulfillment_class",
   "special_handling",
   "special_handling_notes"
@@ -151,6 +153,20 @@
    "fieldtype": "Check",
    "label": "Fragile",
    "default": "0"
+  },
+  {
+   "fieldname": "contains_battery",
+   "fieldtype": "Check",
+   "label": "Contains a Lithium Battery",
+   "default": "0",
+   "description": "Set by a PIM Reviewer or Manager. Ticked on the product's family, it is ticked for every pack of the family whatever this box says."
+  },
+  {
+   "fieldname": "flammable",
+   "fieldtype": "Check",
+   "label": "Flammable",
+   "default": "0",
+   "description": "Set by a PIM Reviewer or Manager. Ticked on the product's family, it is ticked for every pack of the family whatever this box says."
   },
   {
    "fieldname": "fulfillment_class",

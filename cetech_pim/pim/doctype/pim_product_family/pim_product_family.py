@@ -13,6 +13,9 @@ class PIMProductFamily(Document):
 		from cetech_pim.services.items import validate_leaf_item_group
 
 		validate_leaf_item_group(self.get("erp_item_group"), _("ERPNext Item Group"))
+		from cetech_pim.services.logistics import validate_family_handling
+
+		validate_family_handling(self)
 
 	def on_update(self):
 		if not family_health_inputs_changed(self):

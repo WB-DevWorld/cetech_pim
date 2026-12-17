@@ -17,7 +17,8 @@
   "applications_text",
   "seo_section",
   "seo_title",
-  "meta_description"
+  "meta_description",
+  "search_keyword"
  ],
  "fields": [
   {
@@ -110,11 +111,18 @@
    "fieldtype": "Small Text",
    "label": "Search Description",
    "description": "The line or two a search engine shows under that title. Plain text."
+  },
+  {
+   "fieldname": "search_keyword",
+   "fieldtype": "Data",
+   "label": "Search Keyword",
+   "length": 100,
+   "description": "The words a customer would type to find this product, in this language, such as \"cordless drill 18V\". Plain text, at most 100 characters. Search plugins at the shop use it to check the text."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-06 13:00:00.000000",
+ "modified": "2026-12-17 01:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Localized Content",

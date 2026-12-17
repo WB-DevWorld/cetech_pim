@@ -23,4 +23,11 @@ CONTRACT_NAME = "cetech_pim_publication"
 # "Quincaillerie"}`, and null while there is none or it is only proposed. Nothing was removed or
 # renamed, so a reader of 1.0 to 1.3 payloads keeps working; an older payload simply has no
 # `google_product_category` and is read as having none (`contract.google_product_category`).
-CONTRACT_VERSION = "1.4"
+# 1.5 (17 Dec 2026, not released): delivery handling (decision 6 of the integration plan of 4 Dec
+# 2026). `logistics.handling` gives the family's `logistics_profile` and the `fragile`,
+# `contains_battery` and `flammable` flags ticked on the family or on the pack;
+# `logistics.offer` carries the pack's own `contains_battery` and `flammable`, and
+# `logistics.sku` its `measurement_source`. `content.search_keyword` is the text's search keyword
+# (Frank's answers of 5 Dec 2026, section 2). Nothing was removed or renamed, so a reader of 1.0 to
+# 1.4 payloads keeps working; an older payload has no `handling` and is read as handling unknown.
+CONTRACT_VERSION = "1.5"
