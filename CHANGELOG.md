@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **A public surface for other apps** (ADR-0005 in CETECH-ERPNext): `cetech_pim/api.py` re-exports the 35 names the Commerce Bridge uses, and nothing else may be counted on. It only re-exports; no rule moves. New: `test_public_api` (4 tests). Nothing changes on a site.
+- **The code of an Item the PIM holds is kept** (audit item E10, "the PIM wins"). ERPNext lets a System Manager rename an Item or merge it into another; for an Item a PIM SKU holds, that now stops with "Item CT-000123 is the item of the PIM's ..., so its code cannot be changed or merged in ERPNext." An Item no PIM SKU holds is renamed as before. A hook on the Item's `before_rename` (`services/items.refuse_rename_of_linked_item`); nothing else of the Item is guarded, and nothing is written. Upgrading: nothing beyond `bench migrate`. New: `test_item_code_kept` (4 tests).
 
 ## 0.20.4 — 2026-12-06
 

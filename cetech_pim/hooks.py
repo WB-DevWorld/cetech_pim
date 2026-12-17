@@ -187,6 +187,8 @@ doc_events = {
 	"User": {"validate": "cetech_pim.permissions.pim_home_for_catalogue_staff"},
 	# A unit deleted in ERPNext takes its names in other languages (PIM Name Translation) with it.
 	"UOM": {"on_trash": "cetech_pim.services.name_translations.delete_unit_translations"},
+	# The code of an Item a PIM SKU holds is not renamed or merged in ERPNext (audit item E10).
+	"Item": {"before_rename": "cetech_pim.services.items.refuse_rename_of_linked_item"},
 }
 
 # doc_events = {

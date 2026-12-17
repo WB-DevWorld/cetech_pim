@@ -401,3 +401,26 @@ def check_item_can_go(item_code):
 			).format(item_code, _(" and ").join(in_use)),
 			frappe.LinkExistsError,
 		)
+
+
+def refuse_rename_of_linked_item(doc, method=None, old=None, new=None, merge=False):
+	"""Keep the Item code of an Item a PIM SKU holds (audit item E10, "the PIM wins").
+
+	An ERPNext Item's code is the CETECH identity of a PIM SKU: the PIM code (``CT-000123``) for
+	an Item the PIM made (D21), or the code a PIM Editor picked. ERPNext lets a System Manager
+	rename an Item, or merge it into another, and the PIM SKU would follow without a word, so the
+	store's ids, the catalogue snapshot and the shop's SKU would no longer agree. Hooked to the
+	Item's ``before_rename``. An Item no PIM SKU holds is renamed as ERPNext allows.
+	"""
+	old = old or doc.name
+	if not old or frappe.flags.get("pim_may_rename_item"):
+		return
+	skus = frappe.get_all("PIM SKU", filters={"erp_item": old}, pluck="name", limit=3)
+	if not skus:
+		return
+	frappe.throw(
+		_(
+			"Item {0} is the item of the PIM's {1}, so its code cannot be changed or merged in ERPNext. The PIM keeps the code: the store and the catalogue know the item by it. Ask a PIM Manager first."
+		).format(old, ", ".join(skus)),
+		frappe.ValidationError,
+	)
