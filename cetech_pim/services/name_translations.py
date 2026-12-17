@@ -87,6 +87,8 @@ def translated_name(record_type, record_name, language, english=None):
 	with ``fell_back`` True.
 	"""
 	english = english if english is not None else english_name(record_type, record_name)
+	if record_type == "UOM":
+		english = unit_word(record_name) or english
 	if not language or language == primary_locale():
 		return english, False
 	name = find_translation(record_type, record_name, language)
@@ -100,6 +102,22 @@ def translated_name(record_type, record_name, language, english=None):
 def name_in(record_type, record_name, language, english=None):
 	"""Only the text of `translated_name`."""
 	return translated_name(record_type, record_name, language, english=english)[0]
+
+
+def unit_word(uom):
+	"""The word customers read for a unit in the catalogue's main language (D23), or None.
+
+	Some ERPNext unit names are not customer words (``Nos``) or use another spelling
+	(``Millimeter``). A PIM Manager writes the customer's word as a PIM Name Translation of the
+	unit in the main language; the unit itself, its ERPNext name, is never changed. Only units
+	may have such a word: a specification, a choice or an offer is renamed on the record itself.
+	"""
+	if not uom:
+		return None
+	name = find_translation("UOM", uom, primary_locale())
+	if not name:
+		return None
+	return (frappe.db.get_value(DOCTYPE, name, "translated_name") or "").strip() or None
 
 
 def validate_name_translation(doc):
@@ -118,7 +136,7 @@ def validate_name_translation(doc):
 	previous = doc.get_doc_before_save()
 	language_changed = not previous or previous.language != doc.language
 	assert_assignable_locale(doc.language, newly_assigned=doc.is_new() or language_changed)
-	if doc.language == primary_locale():
+	if doc.language == primary_locale() and doc.record_type != "UOM":
 		frappe.throw(
 			_(
 				"The English name is the one on the {0} itself; change it there. Here choose another language, such as fr for French."
@@ -324,9 +342,18 @@ class NameBook:
 		)
 
 	def unit(self, uom):
+		"""The unit's name in the listing's language; in the main language the customer's word (D23)."""
 		if not uom:
 			return None
-		return self._name("UOM", uom, uom, {"kind": "unit", "code": uom})
+		english = self._unit_word(uom) or uom
+		return self._name("UOM", uom, english, {"kind": "unit", "code": uom})
+
+	def _unit_word(self, uom):
+		name = find_translation("UOM", uom, self.primary)
+		if not name:
+			return None
+		row = self.read(DOCTYPE, name) if self.read else frappe.get_doc(DOCTYPE, name)
+		return ((row.translated_name if row else "") or "").strip() or None
 
 	def offer(self, offer):
 		return self._name(
