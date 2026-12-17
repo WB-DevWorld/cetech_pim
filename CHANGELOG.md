@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.21.0 — 2026-12-17
+
+Needed by cetech_commerce_bridge 0.14.2, which takes the PIM only through `cetech_pim.api`. Publication contract 1.5 (additive). Upgrading: `bench migrate`. Released for staging (Bridge 0.14.2's site update stopped on the missing `cetech_pim.api` with PIM 0.20.4).
+
 - **A public surface for other apps** (ADR-0005 in CETECH-ERPNext): `cetech_pim/api.py` re-exports the 35 names the Commerce Bridge uses, and nothing else may be counted on. It only re-exports; no rule moves. New: `test_public_api` (4 tests). Nothing changes on a site.
 - **The code of an Item the PIM holds is kept** (audit item E10, "the PIM wins"). ERPNext lets a System Manager rename an Item or merge it into another; for an Item a PIM SKU holds, that now stops with "Item CT-000123 is the item of the PIM's ..., so its code cannot be changed or merged in ERPNext." An Item no PIM SKU holds is renamed as before. A hook on the Item's `before_rename` (`services/items.refuse_rename_of_linked_item`); nothing else of the Item is guarded, and nothing is written. Upgrading: nothing beyond `bench migrate`. New: `test_item_code_kept` (4 tests).
 - **The customer's word for a unit** (D23, its open point). Some ERPNext unit names are not customer words (`Nos`) or use another spelling (`Millimeter`). A PIM Manager may now write a unit's name in the catalogue's main language as a PIM Name Translation (Name Of: unit, Language: the main language), such as "Piece" for `Nos`; only a unit may have one, and the unit itself is never renamed. The catalogue snapshot's `unit_name` carries that word, `unit` still the ERPNext unit; a language with no name of its own falls back to the word. Public surface: no field added or removed; `unit_name` may now differ from `unit` in the main language (contract stays 1.4). New: `services/name_translations.unit_word`, `test_unit_words` (5 tests).
