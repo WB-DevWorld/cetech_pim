@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-17 01:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM SKU Logistics",
@@ -82,6 +82,7 @@
   "width",
   "height",
   "dimension_uom",
+  "measurement_source",
   "erp_section",
   "erp_weight_per_unit",
   "erp_weight_uom"
@@ -122,6 +123,13 @@
    "label": "Dimension UOM",
    "options": "UOM",
    "description": "Required when any dimension is set. Must be in the Length UOM Category."
+  },
+  {
+   "fieldname": "measurement_source",
+   "fieldtype": "Select",
+   "label": "Where the Sizes Come From",
+   "options": "\nFrom Supplier\nMeasured\nEstimated",
+   "description": "From the supplier's sheet or label, measured by stores staff when the item first passes through receiving, or estimated. Stores staff measure an item whose sizes are missing or estimated."
   },
   {
    "fieldname": "erp_section",

@@ -562,7 +562,7 @@ class TestVariantsReachTheSnapshot(PIMTestCase):
 			prepare_publication_snapshot(listing.name)
 
 		payload = build_publication_contract(listings[0].name)
-		self.assertEqual(payload["contract"]["contract_version"], "1.4")
+		self.assertEqual(payload["contract"]["contract_version"], "1.5")
 		# The label inside the PIM keeps the short form of the unit.
 		self.assertEqual(payload["variant"]["label"], "4 L / Cream")
 		by_code = {row["attribute_code"]: row for row in payload["variant"]["values"]}

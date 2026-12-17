@@ -76,7 +76,7 @@ class TestPublicationContract(PIMTestCase):
 		payload = build_publication_contract(built["listing"].name)
 		text = canonical_json(payload)
 		self.assertEqual(payload["contract"]["contract_name"], CONTRACT_NAME)
-		self.assertEqual(payload["contract"]["contract_version"], "1.4")
+		self.assertEqual(payload["contract"]["contract_version"], "1.5")
 		self.assertNotEqual(CONTRACT_VERSION, cetech_pim.__version__)
 		self.assertEqual(
 			set(payload),
@@ -436,7 +436,7 @@ class TestPublicationContract(PIMTestCase):
 		file_private = frappe.db.get_value("File", built["primary_file"], "is_private")
 		mappings = frappe.db.count("PIM External Entity Mapping")
 		result = self._without_network(lambda: dry_run_publication(listing))
-		self.assertEqual(result.contract_version, "1.4")
+		self.assertEqual(result.contract_version, "1.5")
 		self.assertEqual(result.environment, "Staging")
 		self.assertEqual(result.target, built["instance"].name)
 		self.assertEqual(result.remote_identity_state, "Unmapped")
@@ -520,12 +520,12 @@ class TestPublicationContract(PIMTestCase):
 		model.save()
 		built["listing"] = self._approve_pair(built)
 		payload = build_publication_contract(built["listing"].name)
-		self.assertEqual(payload["contract"]["contract_version"], "1.4")
+		self.assertEqual(payload["contract"]["contract_version"], "1.5")
 		expected = {"id": 1167, "path": "Hardware > Tools", "path_fr": "Quincaillerie > Outils"}
 		self.assertEqual(payload["product"]["google_product_category"], expected)
 		self.assertIs(type(payload["product"]["google_product_category"]["id"]), int)
 		snapshot = prepare_publication_snapshot(built["listing"].name)
-		self.assertEqual(snapshot.contract_version, "1.4")
+		self.assertEqual(snapshot.contract_version, "1.5")
 		self.assertEqual(google_product_category(snapshot.canonical_payload), expected)
 		self.assertIn('"google_product_category":{"id":1167,', snapshot.canonical_payload)
 
@@ -603,7 +603,7 @@ class TestPublicationContract(PIMTestCase):
 		self.assertEqual(latest_snapshot(listing).name, old_names[-1])
 		self.assertTrue(publication_changed(listing))
 		fresh = prepare_publication_snapshot(listing)
-		self.assertEqual(fresh.contract_version, "1.4")
+		self.assertEqual(fresh.contract_version, "1.5")
 		self.assertTrue(snapshot_is_current(fresh))
 		self.assertEqual(google_product_category(fresh.canonical_payload)["id"], 632)
 		self.assertEqual(latest_snapshot(listing).name, fresh.name)
@@ -911,6 +911,11 @@ def _older_payload(current, version):
 	payload["contract"]["contract_version"] = version
 	payload["product"].pop("google_product_category", None)
 	payload.pop("names", None)
+	logistics = payload.get("logistics") or {}
+	logistics.pop("handling", None)
+	for part, fields in (("offer", ("contains_battery", "flammable")), ("sku", ("measurement_source",))):
+		for field in fields:
+			(logistics.get(part) or {}).pop(field, None)
 	for entry in payload["attributes"] + payload["variant"]["values"]:
 		entry.pop("unit_name", None)
 	if version in ("1.0", "1.1", "1.2"):

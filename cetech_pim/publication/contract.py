@@ -73,7 +73,7 @@ def _walk(listing_name, require_content):
 	identity = _identity(sku, offer)
 	offer_part = _offer(offer, names)
 	media = _media(product.name)
-	logistics = _logistics(sku.name, offer.name)
+	logistics = _logistics(sku.name, offer.name, family)
 	erp_reference = _erp_reference(offer)
 	if content is None:
 		if require_content:
@@ -545,13 +545,33 @@ def _media(product_model):
 	return entries
 
 
-def _logistics(sku, offer):
-	"""PIM dimensions and package weight only.
+def _logistics(sku, offer, family=None):
+	"""PIM dimensions and package weight, and how the pack is handled on delivery (1.5).
 
 	ERPNext Item weight is operational reference data. It is not part of the
 	catalogue hash, so an Item weight edit does not look like a catalogue change.
 	"""
-	return {"sku": _sku_logistics(sku), "offer": _offer_logistics(offer)}
+	offer_part = _offer_logistics(offer)
+	return {
+		"sku": _sku_logistics(sku),
+		"offer": offer_part,
+		"handling": handling(family, offer_part),
+	}
+
+
+def handling(family, offer_part):
+	"""The family's logistics profile, and each flag ticked on the family or on the pack (1.5)."""
+	offer_part = offer_part or {}
+
+	def flag(fieldname):
+		return bool(int((family.get(fieldname) if family else 0) or 0)) or bool(offer_part.get(fieldname))
+
+	return {
+		"logistics_profile": (family.get("logistics_profile") if family else None) or None,
+		"fragile": flag("fragile"),
+		"contains_battery": flag("contains_battery"),
+		"flammable": flag("flammable"),
+	}
 
 
 def _sku_logistics(sku):
@@ -565,6 +585,7 @@ def _sku_logistics(sku):
 		"width": as_decimal(row.width),
 		"height": as_decimal(row.height),
 		"dimension_uom": row.dimension_uom or None,
+		"measurement_source": row.get("measurement_source") or None,
 	}
 
 
@@ -582,6 +603,8 @@ def _offer_logistics(offer):
 		"gross_weight": as_decimal(row.gross_weight),
 		"weight_uom": row.weight_uom or None,
 		"fragile": bool(int(row.fragile or 0)),
+		"contains_battery": bool(int(row.get("contains_battery") or 0)),
+		"flammable": bool(int(row.get("flammable") or 0)),
 		"fulfillment_class": row.fulfillment_class or None,
 		"special_handling": bool(int(row.special_handling or 0)),
 		"special_handling_notes": row.special_handling_notes or None,

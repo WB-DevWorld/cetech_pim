@@ -12,7 +12,13 @@
   "enabled",
   "erp_item_group",
   "family_attributes",
-  "media_requirements"
+  "media_requirements",
+  "delivery_section",
+  "logistics_profile",
+  "column_break_delivery",
+  "fragile",
+  "contains_battery",
+  "flammable"
  ],
  "fields": [
   {
@@ -64,11 +70,50 @@
    "label": "Media Requirements",
    "options": "PIM Family Media Requirement",
    "description": "Extra media roles for this family. They extend the global requirements. The same role uses the higher minimum."
+  },
+  {
+   "fieldname": "delivery_section",
+   "fieldtype": "Section Break",
+   "label": "Delivery",
+   "collapsible": 1,
+   "description": "How the family's products are handled on delivery, set once for the family by a PIM Manager (decision 6 of the integration plan, 5 Dec 2026). A product's own pack may add a flag; it never takes one away."
+  },
+  {
+   "fieldname": "logistics_profile",
+   "fieldtype": "Select",
+   "label": "Logistics Profile",
+   "options": "\nMotorbike Parcel\nCar\nBulky Truck Load",
+   "description": "How the family's products travel: a motorbike parcel (small hardware), a car, or a bulky truck load (cement, rods, roofing sheets)."
+  },
+  {
+   "fieldname": "column_break_delivery",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fragile",
+   "fieldtype": "Check",
+   "label": "Fragile",
+   "default": "0",
+   "description": "Tiles, glass, WCs."
+  },
+  {
+   "fieldname": "contains_battery",
+   "fieldtype": "Check",
+   "label": "Contains a Lithium Battery",
+   "default": "0",
+   "description": "Inverters, solar batteries, cordless tools."
+  },
+  {
+   "fieldname": "flammable",
+   "fieldtype": "Check",
+   "label": "Flammable",
+   "default": "0",
+   "description": "Paint, solvents, gas."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-19 18:00:00.000000",
+ "modified": "2026-12-17 01:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Family",

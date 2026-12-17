@@ -18,6 +18,12 @@ MEASURE_SCALE = Decimal("0.001")
 LENGTH_CATEGORY = "Length"
 WEIGHT_CATEGORY = "Weight"
 FULFILLMENT_CLASSES = ("", "Standard", "Courier", "Freight", "Pickup Only")
+MEASUREMENT_SOURCES = ("", "From Supplier", "Measured", "Estimated")
+LOGISTICS_PROFILES = ("", "Motorbike Parcel", "Car", "Bulky Truck Load")
+# Decision 6 of the integration plan (5 Dec 2026): the Reviewer sets every battery and flammable
+# flag, checked by the PIM Manager. An Editor enters sizes and weights, never these two.
+HANDLING_FLAGS = ("contains_battery", "flammable")
+FLAG_SETTERS = frozenset({"PIM Reviewer", "PIM Manager", "System Manager"})
 
 
 def validate_sku_logistics(doc):
@@ -31,6 +37,11 @@ def validate_sku_logistics(doc):
 		("height", "Height"),
 	)
 	_copy_item_weight(doc, sku.erp_item)
+	if (doc.get("measurement_source") or "") not in MEASUREMENT_SOURCES:
+		frappe.throw(
+			_("Where the Sizes Come From is not one of the choices. Pick one from the list."),
+			frappe.ValidationError,
+		)
 
 
 def validate_offer_logistics(doc):
@@ -63,6 +74,59 @@ def validate_offer_logistics(doc):
 			frappe.ValidationError,
 		)
 	doc.special_handling_notes = notes or None
+	_check_flag_setter(doc)
+
+
+def _check_flag_setter(doc):
+	"""Only a PIM Reviewer or Manager ticks or unticks the battery and flammable flags."""
+	before = None if doc.is_new() else doc.get_doc_before_save()
+	changed = [
+		fieldname
+		for fieldname in HANDLING_FLAGS
+		if int(doc.get(fieldname) or 0) != int((before.get(fieldname) if before else 0) or 0)
+	]
+	if not changed or may_set_handling_flags():
+		return
+	frappe.throw(
+		_(
+			"A PIM Reviewer or PIM Manager sets Contains a Lithium Battery and Flammable. Leave them as they are and ask a Reviewer."
+		),
+		frappe.PermissionError,
+	)
+
+
+def may_set_handling_flags(user=None):
+	user = user or frappe.session.user
+	return user == "Administrator" or bool(FLAG_SETTERS.intersection(frappe.get_roles(user)))
+
+
+@frappe.whitelist()
+def set_handling_flags(sellable_offer, contains_battery=0, flammable=0):
+	"""For a PIM Reviewer, who may not change the rest of a pack's logistics: tick or untick the
+	battery and flammable flags of one pack. Makes its logistics record when it has none."""
+	if not may_set_handling_flags():
+		frappe.throw(
+			_("A PIM Reviewer or PIM Manager sets these flags. Ask a Reviewer."), frappe.PermissionError
+		)
+	if not sellable_offer or not frappe.db.exists("PIM Sellable Offer", sellable_offer):
+		frappe.throw(_("Sellable Offer is required."), frappe.ValidationError)
+	if frappe.db.exists("PIM Offer Logistics", sellable_offer):
+		doc = frappe.get_doc("PIM Offer Logistics", sellable_offer)
+	else:
+		doc = frappe.get_doc({"doctype": "PIM Offer Logistics", "sellable_offer": sellable_offer})
+	doc.contains_battery = 1 if int(contains_battery or 0) else 0
+	doc.flammable = 1 if int(flammable or 0) else 0
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return {"contains_battery": doc.contains_battery, "flammable": doc.flammable}
+
+
+def validate_family_handling(doc):
+	"""Hooked from PIM Product Family's validate: the profile is one of the list."""
+	if (doc.get("logistics_profile") or "") not in LOGISTICS_PROFILES:
+		frappe.throw(
+			_("Logistics Profile is not one of the choices. Pick one from the list."), frappe.ValidationError
+		)
 
 
 def _read_sku(sku_name):
