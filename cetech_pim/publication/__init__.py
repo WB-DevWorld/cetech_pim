@@ -27,6 +27,7 @@ CONTRACT_NAME = "cetech_pim_publication"
 # 2026). `logistics.handling` gives the family's `logistics_profile` and the `fragile`,
 # `contains_battery` and `flammable` flags ticked on the family or on the pack;
 # `logistics.offer` carries the pack's own `contains_battery` and `flammable`, and
-# `logistics.sku` its `measurement_source`. Nothing was removed or renamed, so a reader of 1.0 to
+# `logistics.sku` its `measurement_source`. `content.search_keyword` is the text's search keyword
+# (Frank's answers of 5 Dec 2026, section 2). Nothing was removed or renamed, so a reader of 1.0 to
 # 1.4 payloads keeps working; an older payload has no `handling` and is read as handling unknown.
 CONTRACT_VERSION = "1.5"

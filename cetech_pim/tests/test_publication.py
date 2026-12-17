@@ -911,6 +911,7 @@ def _older_payload(current, version):
 	payload["contract"]["contract_version"] = version
 	payload["product"].pop("google_product_category", None)
 	payload.pop("names", None)
+	(payload.get("content") or {}).pop("search_keyword", None)
 	logistics = payload.get("logistics") or {}
 	logistics.pop("handling", None)
 	for part, fields in (("offer", ("contains_battery", "flammable")), ("sku", ("measurement_source",))):

@@ -101,3 +101,45 @@ class TestDeliveryHandling(PIMTestCase):
 		self.assertEqual((pack.contains_battery, pack.flammable, pack.fragile), (1, 0, 0))
 		with self.assertRaises(frappe.PermissionError):
 			self.as_user(self.editor, set_handling_flags, self.offer.name, 0, 1)
+
+
+class TestSearchKeyword(PIMTestCase):
+	"""A text's search keyword (Frank's answers of 5 Dec 2026, section 2; contract 1.5)."""
+
+	def setUp(self):
+		super().setUp()
+		group = make_group("kw_group", "Search keyword")
+		note = make_attribute("kw_note", "Note", group.name, "Text")
+		family = make_family("kw_family", "Search Keyword", [{"attribute": note.name}])
+		self.model = make_model(
+			"kw_model", "Search Keyword", family.name, [{"attribute": note.name, "value_text": "x"}]
+		)
+
+	def test_kept_as_one_line_of_plain_words(self):
+		from cetech_pim.tests.factories import make_localized_content
+
+		text = make_localized_content(self.model.name, search_keyword="  cordless\n drill   18V ")
+		self.assertEqual(text.search_keyword, "cordless drill 18V")
+
+	def test_longer_than_a_hundred_characters_is_refused(self):
+		from cetech_pim.tests.factories import make_localized_content
+
+		with self.assertRaises(frappe.ValidationError):
+			make_localized_content(self.model.name, search_keyword="drill " * 20)
+
+	def test_the_contract_carries_it(self):
+		from cetech_pim.publication.contract import _content
+
+		doc = frappe._dict(
+			locale="en-GH",
+			title="T",
+			short_description=None,
+			long_description=None,
+			benefits=[],
+			applications_text=None,
+			seo_title=None,
+			meta_description=None,
+			search_keyword="cordless drill",
+			slug="t",
+		)
+		self.assertEqual(_content(doc)["search_keyword"], "cordless drill")

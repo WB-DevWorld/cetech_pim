@@ -263,6 +263,7 @@ def _content(content):
 		"applications_text": content.applications_text or None,
 		"seo_title": content.seo_title or None,
 		"meta_description": content.meta_description or None,
+		"search_keyword": content.get("search_keyword") or None,
 		"slug": content.slug or None,
 	}
 

@@ -43,6 +43,23 @@ def validate_localized_content(doc):
 	doc.slug_key = slug_key_for(doc.locale, doc.slug)
 	_reject_duplicate_slug(doc)
 	_validate_benefits(doc)
+	_clean_search_keyword(doc)
+
+
+SEARCH_KEYWORD_LENGTH = 100
+
+
+def _clean_search_keyword(doc):
+	"""One line of plain words (Frank's answers of 5 Dec 2026, section 2: a search keyword)."""
+	text = " ".join(str(doc.get("search_keyword") or "").split())
+	if len(text) > SEARCH_KEYWORD_LENGTH:
+		frappe.throw(
+			_(
+				"The Search Keyword is {0} characters long. Keep it to {1}: the words a customer types."
+			).format(len(text), SEARCH_KEYWORD_LENGTH),
+			frappe.ValidationError,
+		)
+	doc.search_keyword = text or None
 
 
 # The two stages in which someone is reading a product to pass it on.
