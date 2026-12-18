@@ -39,7 +39,8 @@ def _company():
 			"is_group": 1,
 		}
 	)
-	root.flags.ignore_links = True
+	# ERPNext makes a company's root cost centre the same way: it has no parent.
+	root.flags.ignore_mandatory = True
 	root.insert(ignore_permissions=True)
 	main = _cost_centre(name, "Main", parent=root.name)
 	frappe.db.set_value("Company", name, "cost_center", main, update_modified=False)
@@ -76,11 +77,16 @@ def _cost_centre(company, name, is_group=0, parent=None):
 class TestItemCostCentre(PIMTestCase):
 	def setUp(self):
 		super().setUp()
-		self.company = _company()
-		self.shop = _cost_centre(self.company, "PIM Test Paint Shop")
-		self.group = _cost_centre(self.company, "PIM Test Shops", is_group=1)
-		self.default = frappe.get_cached_value("Company", self.company, "cost_center")
-		frappe.db.set_single_value("PIM Settings", item_cost_centre.SWITCH, 1)
+		try:
+			self.company = _company()
+			self.shop = _cost_centre(self.company, "PIM Test Paint Shop")
+			self.group = _cost_centre(self.company, "PIM Test Shops", is_group=1)
+			self.default = frappe.get_cached_value("Company", self.company, "cost_center")
+			frappe.db.set_single_value("PIM Settings", item_cost_centre.SWITCH, 1)
+		except Exception:
+			# tearDown does not run when setUp fails; leave no open transaction for the next test.
+			frappe.db.rollback()
+			raise
 
 	def _defaults(self, centre):
 		return [{"company": self.company, "selling_cost_center": centre}]
