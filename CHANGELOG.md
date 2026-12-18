@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Every Item needs its shop's or business's cost centre** (Frank, 18 Dec 2026). PIM Settings gains **Every Item Needs a Shop or Business Cost Centre** under ERPNext Items, off by default. When ticked, ERPNext saves no Item, new or changed, unless one of its Item Defaults rows names, as Selling Cost Center, a cost centre of that row's company that is not a group and not the company's own default. A switched-off Item still saves. It only refuses a save and writes nothing (`services/item_cost_centre.py`, an Item `validate` hook). Known: while ticked, the PIM cannot make an Item yet, since an Item it makes carries no cost centre (rule 1); that comes in a later slice. Upgrading: `bench migrate`. New: `test_item_cost_centre` (8 tests).
+
 ## 0.21.0 — 2026-12-17
 
 Needed by cetech_commerce_bridge 0.14.2, which takes the PIM only through `cetech_pim.api`. Publication contract 1.5 (additive). Upgrading: `bench migrate`. Released for staging (Bridge 0.14.2's site update stopped on the missing `cetech_pim.api` with PIM 0.20.4).

@@ -188,7 +188,11 @@ doc_events = {
 	# A unit deleted in ERPNext takes its names in other languages (PIM Name Translation) with it.
 	"UOM": {"on_trash": "cetech_pim.services.name_translations.delete_unit_translations"},
 	# The code of an Item a PIM SKU holds is not renamed or merged in ERPNext (audit item E10).
-	"Item": {"before_rename": "cetech_pim.services.items.refuse_rename_of_linked_item"},
+	"Item": {
+		"before_rename": "cetech_pim.services.items.refuse_rename_of_linked_item",
+		# Every Item needs its shop's or business's cost centre, when PIM Settings asks (18 Dec 2026).
+		"validate": "cetech_pim.services.item_cost_centre.check_item_cost_centre",
+	},
 }
 
 # doc_events = {
