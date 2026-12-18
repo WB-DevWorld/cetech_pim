@@ -11,22 +11,40 @@ from cetech_pim.tests.factories import make_item
 
 
 def _company():
+	"""A company to hang cost centres on.
+
+	A bare test site (CI) has no company and no setup wizard fixtures, so a full
+	Company insert fails on its default warehouses. A plain row plus a root cost
+	centre is all the rule reads."""
 	name = frappe.db.get_value("Company", {}, "name")
 	if name:
 		return name
-	return (
-		frappe.get_doc(
-			{
-				"doctype": "Company",
-				"company_name": "PIM Cost Centre Test Co",
-				"abbr": "PCCT",
-				"default_currency": "GHS",
-				"country": "Ghana",
-			}
-		)
-		.insert()
-		.name
+	name = "PIM Cost Centre Test Co"
+	company = frappe.new_doc("Company")
+	company.update(
+		{
+			"name": name,
+			"company_name": name,
+			"abbr": "PCCT",
+			"default_currency": "GHS",
+			"country": "Ghana",
+		}
 	)
+	company.db_insert()
+	root = frappe.get_doc(
+		{
+			"doctype": "Cost Center",
+			"cost_center_name": name,
+			"company": name,
+			"is_group": 1,
+		}
+	)
+	root.flags.ignore_links = True
+	root.insert(ignore_permissions=True)
+	main = _cost_centre(name, "Main", parent=root.name)
+	frappe.db.set_value("Company", name, "cost_center", main, update_modified=False)
+	frappe.clear_document_cache("Company", name)
+	return name
 
 
 def _cost_centre(company, name, is_group=0, parent=None):
