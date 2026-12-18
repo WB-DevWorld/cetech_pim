@@ -1,0 +1,76 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Every Item needs the cost centre of its shop or business (Frank, 18 Dec 2026).
+
+CETECH Ghana's shops and the businesses inside Consolidated Businesses are cost centres. A sale
+line takes its cost centre from the Item's default for that company (Item Defaults, Selling Cost
+Center), so an Item without one puts its sales on no shop or business, and the monthly split of
+Consolidated Businesses (CETECH-ERPNext `erpnext/consolidated/`) cannot give them to anyone.
+
+When PIM Settings has "Every Item Needs a Shop or Business Cost Centre" ticked (off by default),
+ERPNext saves no Item, new or changed, unless at least one of its Item Defaults rows names, as
+Selling Cost Center:
+
+- a cost centre that is not a group,
+- of the company of that row,
+- other than that company's own default cost centre (the one ERPNext makes, such as "Main"),
+  which belongs to no shop or business.
+
+A switched-off (disabled) Item is let through, so an Item can always be switched off.
+
+This only refuses a save. It writes nothing on the Item or anywhere else.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import cint
+
+SWITCH = "items_need_cost_centre"
+
+
+def required():
+	"""True when PIM Settings asks for a cost centre on every Item."""
+	if not frappe.get_meta("PIM Settings").has_field(SWITCH):
+		return False
+	return bool(cint(frappe.db.get_single_value("PIM Settings", SWITCH)))
+
+
+def shop_cost_centres(doc):
+	"""The Item's Selling Cost Centers that count as a shop or business, and the reasons the others don't."""
+	good, reasons = [], []
+	for row in doc.get("item_defaults") or []:
+		centre = row.get("selling_cost_center")
+		if not centre:
+			continue
+		found = frappe.db.get_value("Cost Center", centre, ["company", "is_group"], as_dict=True)
+		if not found:
+			reasons.append(_("{0} is not a cost centre").format(centre))
+		elif found.is_group:
+			reasons.append(_("{0} is a group of cost centres, not one shop or business").format(centre))
+		elif found.company != row.company:
+			reasons.append(_("{0} belongs to {1}, not to {2}").format(centre, found.company, row.company))
+		elif centre == frappe.get_cached_value("Company", row.company, "cost_center"):
+			reasons.append(
+				_(
+					"{0} is the company's own default cost centre, which belongs to no shop or business"
+				).format(centre)
+			)
+		else:
+			good.append(centre)
+	return good, reasons
+
+
+def check_item_cost_centre(doc, method=None):
+	"""Item validate: refuse an Item with no shop or business cost centre, when PIM Settings asks for one."""
+	if not required() or cint(doc.get("disabled")):
+		return
+	good, reasons = shop_cost_centres(doc)
+	if good:
+		return
+	message = _(
+		"Item {0} needs the cost centre of its shop or business. Under Item Defaults, add a row for its company and choose the shop or business as Selling Cost Center."
+	).format(doc.get("item_code") or doc.name)
+	if reasons:
+		message += " " + _("Not counted: {0}.").format("; ".join(reasons))
+	frappe.throw(message, frappe.ValidationError, title=_("Cost centre needed"))

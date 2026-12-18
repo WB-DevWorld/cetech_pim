@@ -15,7 +15,8 @@
   "make_erp_items",
   "new_item_group",
   "new_item_stock_uom",
-  "new_items_are_stock_items"
+  "new_items_are_stock_items",
+  "items_need_cost_centre"
  ],
  "fields": [
   {
@@ -99,12 +100,19 @@
    "default": "1",
    "depends_on": "eval:doc.make_erp_items",
    "description": "When ticked, an Item made by the PIM keeps stock in ERPNext. Untick for services and other things that are not counted. The PIM never enters any stock itself."
+  },
+  {
+   "fieldname": "items_need_cost_centre",
+   "fieldtype": "Check",
+   "label": "Every Item Needs a Shop or Business Cost Centre",
+   "default": "0",
+   "description": "When ticked, ERPNext saves no Item, new or changed, unless one of its Item Defaults rows has a shop or business as Selling Cost Center: a cost centre of that row's company that is not a group and not the company's own default. A switched-off Item can still be saved. Fill in the cost centres of the existing Items before ticking it, and note that the PIM cannot make an Item while it is ticked until it can give the Item a cost centre."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-06 13:00:00.000000",
+ "modified": "2026-12-18 19:00:08.067902",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",
