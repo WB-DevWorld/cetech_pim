@@ -50,7 +50,13 @@ ITEM_FIELDS_WRITTEN = (
 	"is_stock_item",
 	"brand",
 	"description",
+	# Which company owns the goods (ADR-0011 in CETECH-ERPNext; Frank, 20 Dec 2026: "PIM asks for the
+	# owner"). Written only where the site's set-up made the field (CETECH-ERPNext
+	# erpnext/receipts/receipt_templates.py). A label: no cost, price or stock.
+	"owning_company",
 )
+
+OWNER_FIELD = "owning_company"
 
 # Cost, price and stock fields of an Item. They are never set here, and the safety test checks
 # that an Item made by the PIM has each of them empty.
@@ -78,6 +84,7 @@ def settings():
 		item_group=value("new_item_group") or None,
 		stock_uom=value("new_item_stock_uom") or None,
 		is_stock_item=1 if stock is None else cint(stock),
+		owning_business=value("default_owning_business") or None,
 	)
 
 
@@ -213,7 +220,7 @@ def make_item_for_sku(doc):
 			frappe.ValidationError,
 		)
 	product = frappe.db.get_value(
-		"PIM Product Model", doc.product_model, ["product_name", "brand"], as_dict=True
+		"PIM Product Model", doc.product_model, ["product_name", "brand", "owning_business"], as_dict=True
 	)
 
 	# The Item code is the item's own PIM code (D21), so the code is given now, before the Item.
@@ -233,6 +240,9 @@ def make_item_for_sku(doc):
 	}
 	if product.brand:
 		values["brand"] = product.brand
+	owner = product.owning_business or current.owning_business
+	if owner and frappe.get_meta("Item").has_field(OWNER_FIELD):
+		values[OWNER_FIELD] = owner
 	# A guard against a later edit here: nothing but the agreed fields reaches the Item.
 	if set(values) - {"doctype", *ITEM_FIELDS_WRITTEN}:
 		raise AssertionError("services/items.py may only write ITEM_FIELDS_WRITTEN on an Item.")

@@ -393,7 +393,17 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		"""`services/items.py` names no cost, price or stock field among what it writes."""
 		self.assertEqual(
 			set(items.ITEM_FIELDS_WRITTEN),
-			{"item_code", "item_name", "item_group", "stock_uom", "is_stock_item", "brand", "description"},
+			{
+				"item_code",
+				"item_name",
+				"item_group",
+				"stock_uom",
+				"is_stock_item",
+				"brand",
+				"description",
+				# Frank, 20 Dec 2026 ("PIM asks for the owner"): which company owns the goods. A label.
+				"owning_company",
+			},
 		)
 		self.assertFalse(set(items.ITEM_FIELDS_WRITTEN).intersection(items.COST_FIELDS))
 		self.assertFalse(set(items.ITEM_FIELDS_WRITTEN).intersection(OPERATIONAL_FIELDS[5:]))

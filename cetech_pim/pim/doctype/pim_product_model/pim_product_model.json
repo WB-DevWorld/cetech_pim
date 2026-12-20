@@ -10,6 +10,7 @@
   "product_name",
   "product_family",
   "brand",
+  "owning_business",
   "manufacturer_model",
   "no_manufacturer_model",
   "lifecycle_status",
@@ -101,6 +102,13 @@
    "label": "Brand",
    "options": "Brand",
    "description": "ERPNext Brand master. CETECH PIM does not keep a separate brand list. If the brand is not offered, ask whoever looks after ERPNext to add it."
+  },
+  {
+   "fieldname": "owning_business",
+   "fieldtype": "Link",
+   "label": "Owning Business",
+   "options": "Company",
+   "description": "The company that owns this product's goods and supplies them to the shop. Empty: the Owning Business of New Items in PIM Settings (CETECH Ghana to start). Given to each ERPNext Item the PIM makes for this product; an Item already made keeps its own, changed on the Item in ERPNext."
   },
   {
    "fieldname": "manufacturer_model",
@@ -480,7 +488,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-06 13:00:00.000000",
+ "modified": "2026-12-20 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

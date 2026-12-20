@@ -60,26 +60,29 @@ def _person(email, role):
 	return make_user(email, role).name
 
 
+def _set_up(case):
+	"""The product, family and people both test classes use."""
+	case.group = leaf_item_group()
+	case.uom = default_uom()
+	_switch(0)
+	case.manager = _person("items016.manager@example.com", "PIM Manager")
+	case.editor = _person("items016.editor@example.com", "PIM Editor")
+	attr_group = make_group("items016", "Items 016")
+	case.colour = make_attribute("items016_colour", "Colour", attr_group.name, "Select")
+	case.cream = make_option(case.colour.name, "items016_cream", "Cream")
+	case.grey = make_option(case.colour.name, "items016_grey", "Grey")
+	family = make_family(
+		"items016_paint",
+		"Items 016 Paint",
+		[{"attribute": case.colour.name, "variant_dimension": 1, "sort_order": 1}],
+	)
+	case.model = make_model("items016_azartex", "Azartex Paint", family.name, brand=_brand("Items016 Brand"))
+
+
 class TestPIMMakesERPItems(PIMTestCase):
 	def setUp(self):
 		super().setUp()
-		self.group = leaf_item_group()
-		self.uom = default_uom()
-		_switch(0)
-		self.manager = _person("items016.manager@example.com", "PIM Manager")
-		self.editor = _person("items016.editor@example.com", "PIM Editor")
-		attr_group = make_group("items016", "Items 016")
-		self.colour = make_attribute("items016_colour", "Colour", attr_group.name, "Select")
-		self.cream = make_option(self.colour.name, "items016_cream", "Cream")
-		self.grey = make_option(self.colour.name, "items016_grey", "Grey")
-		family = make_family(
-			"items016_paint",
-			"Items 016 Paint",
-			[{"attribute": self.colour.name, "variant_dimension": 1, "sort_order": 1}],
-		)
-		self.model = make_model(
-			"items016_azartex", "Azartex Paint", family.name, brand=_brand("Items016 Brand")
-		)
+		_set_up(self)
 
 	def tearDown(self):
 		_switch(0)
@@ -323,3 +326,71 @@ class TestPIMMakesERPItems(PIMTestCase):
 		_switch(0)
 		frappe.set_user(self.manager)
 		self.assertFalse(items.read_item_making()["may_make"])
+
+
+def _owner_field():
+	"""The Item's "Owning business", as the site's set-up makes it (CETECH-ERPNext receipts script). Kept."""
+	if not frappe.get_meta("Item").has_field(items.OWNER_FIELD):
+		from frappe.custom.doctype.custom_field.custom_field import create_custom_field
+
+		create_custom_field(
+			"Item",
+			{
+				"fieldname": items.OWNER_FIELD,
+				"label": "Owning business",
+				"fieldtype": "Link",
+				"options": "Company",
+			},
+		)
+		frappe.db.commit()
+
+
+class TestOwningBusiness(PIMTestCase):
+	"""Frank, 20 Dec 2026 ("PIM asks for the owner"): each new product names the company that owns its
+	goods, PIM Settings names the one for products that name none, and the PIM writes it on the Item."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		_owner_field()
+
+	def setUp(self):
+		super().setUp()
+		_set_up(self)
+
+	_new_sku = TestPIMMakesERPItems._new_sku
+
+	def _companies(self):
+		names = frappe.get_all("Company", pluck="name", order_by="name", limit=2)
+		if len(names) < 2:
+			self.skipTest("needs two companies on the test site")
+		return names
+
+	def _made(self):
+		frappe.set_user(self.manager)
+		sku = self._new_sku().insert()
+		frappe.set_user("Administrator")
+		return frappe.db.get_value("Item", sku.erp_item, items.OWNER_FIELD)
+
+	def test_the_product_s_owning_business_goes_on_the_item(self):
+		first, second = self._companies()
+		_switch(1, self.group, self.uom)
+		frappe.db.set_single_value("PIM Settings", "default_owning_business", first)
+		frappe.db.set_value("PIM Product Model", self.model.name, "owning_business", second)
+		self.assertEqual(self._made(), second)
+
+	def test_a_product_with_none_takes_the_settings_one(self):
+		first, _ = self._companies()
+		_switch(1, self.group, self.uom)
+		frappe.db.set_single_value("PIM Settings", "default_owning_business", first)
+		self.assertEqual(self._made(), first)
+
+	def test_with_neither_the_item_has_no_owner(self):
+		_switch(1, self.group, self.uom)
+		frappe.db.set_single_value("PIM Settings", "default_owning_business", None)
+		self.assertIsNone(self._made())
+
+	def tearDown(self):
+		frappe.db.set_single_value("PIM Settings", "default_owning_business", None)
+		_switch(0)
+		super().tearDown()
