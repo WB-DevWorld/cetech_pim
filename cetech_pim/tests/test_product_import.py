@@ -257,7 +257,7 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(offers[skus[0].name].store_sku, skus[0].sku_code)
 		self.assertEqual(offers[skus[0].name].display_label, "1 bucket")
 		box = offers[skus[2].name]
-		self.assertRegex(box.store_sku, r"^CT-\d{6}$")
+		self.assertRegex(box.store_sku, r"^PIM-\d{6}$")
 		self.assertNotIn(box.store_sku, [sku.sku_code for sku in skus])
 		self.assertEqual(box.pack_unit, "Box")
 		self.assertRegex(box.offer_code, r"^PIM-OFFER-\d{5}$")
@@ -298,7 +298,7 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(codes[0], sku.sku_code)
 		self.assertEqual(len(set(codes)), 3)
 		for code in codes:
-			self.assertRegex(code, r"^CT-\d{6}$")
+			self.assertRegex(code, r"^PIM-\d{6}$")
 		# The same sheet again finds each pack by its quantity and unit, and adds nothing.
 		again = self._run(rows, save=True, family=self.other_family.name)
 		self.assertTrue(again["ok"], again)

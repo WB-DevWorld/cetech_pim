@@ -15,6 +15,7 @@ import frappe
 from cetech_pim.services import product_import
 from cetech_pim.services.bulk_items import create_items, read_item_table
 from cetech_pim.services.product_import import import_template
+from cetech_pim.services.sku_codes import code_number
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	default_uom,
@@ -146,7 +147,7 @@ class TestItemsMadeInBulk(PIMTestCase):
 		# The refused line's code went back with it: the next item gets the very next code.
 		again = self._as(self.manager, create_items, self.model.name, [self._row("", self.grey)])
 		first, third = outcome["rows"][0]["sku_code"], again["rows"][0]["sku_code"]
-		self.assertEqual(int(third[3:]), int(first[3:]) + 1)
+		self.assertEqual(code_number(third), code_number(first) + 1)
 
 	def test_an_editor_and_a_site_with_the_switch_off_are_as_before(self):
 		rows = [self._row("", self.cream)]

@@ -486,9 +486,9 @@ test("a refused line without an Item is named by its place in the table as it no
 		created: 2,
 		failed: 2,
 		rows: [
-			{ row: 1, ok: true, label: "CT-000016" },
+			{ row: 1, ok: true, label: "PIM-000016" },
 			{ row: 2, ok: false, label: "P-4-GREY", message: "ERPNext Item P-4-GREY does not exist." },
-			{ row: 3, ok: true, label: "CT-000017" },
+			{ row: 3, ok: true, label: "PIM-000017" },
 			{ row: 4, ok: false, label: "Line 4", message: "Another item of this product already has Cream." },
 		],
 	};
@@ -497,7 +497,7 @@ test("a refused line without an Item is named by its place in the table as it no
 	const shown = api.relabelled(outcome, kept);
 	assert.deepEqual(
 		shown.rows.map((row) => row.label),
-		["CT-000016", "P-4-GREY", "CT-000017", "Line 2"]
+		["PIM-000016", "P-4-GREY", "PIM-000017", "Line 2"]
 	);
 	assert.match(api.resultHtml(shown, "items"), /<strong>Line 2:<\/strong> Another item of this product already has Cream\./);
 	// What the server sent is left as it was.

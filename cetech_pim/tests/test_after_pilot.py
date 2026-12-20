@@ -60,7 +60,7 @@ class TestAfterPilot(PIMTestCase):
 		box_listing = make_listing(box.name, surface.name, audiences=["retail"], store_sku="MY-OWN")
 		self.assertEqual(piece_listing.store_sku, sku.sku_code)
 		self.assertEqual(box_listing.store_sku, box.store_sku)
-		self.assertRegex(box.store_sku, r"^CT-\d{6}$")
+		self.assertRegex(box.store_sku, r"^PIM-\d{6}$")
 		self.assertNotEqual(box.store_sku, sku.sku_code)
 
 		# Not approved yet, so the pack may still change. Its code says nothing about the pack,

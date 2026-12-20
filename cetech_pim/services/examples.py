@@ -15,7 +15,7 @@ What keeps this safe to use on a site with real work in it:
   products afterwards (listings, snapshots, plans, findings). A real record
   that uses an example family, attribute or category stops the removal with
   its name; nothing is then removed.
-- Example items take their codes from a range of their own, CT-990001 and
+- Example items take their codes from a range of their own, PIM-990001 and
   up. Loading and removing examples leaves no gap in the real codes.
 - The PIM does not create ERPNext Items, here as everywhere. The four example
   Items are loaded once into ERPNext by someone who may do that, from a small

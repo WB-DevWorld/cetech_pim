@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""Every PIM SKU has one permanent code, CT-000001 and up.
+"""Every PIM SKU has one permanent code, PIM-000001 and up.
 
 The code is given by the PIM, never typed, never changed and never given to a
 second SKU. The last class saves SKUs from several database connections at
@@ -26,6 +26,7 @@ from cetech_pim.services.sku_codes import (
 	HIGHEST_NUMBER,
 	SERIES_KEY,
 	allocate_sku_code,
+	code_number,
 	ensure_code_counter,
 	format_sku_code,
 	store_sku_for,
@@ -74,13 +75,34 @@ class TestSKUCodes(PIMTestCase):
 		item = make_item(item_code, stock_uom=default_uom())
 		return make_sku(self.model.name, item.name, **kwargs)
 
-	def test_the_format_is_ct_and_six_digits(self):
-		self.assertEqual(format_sku_code(1), "CT-000001")
-		self.assertEqual(format_sku_code(123), "CT-000123")
-		self.assertEqual(format_sku_code(999999), "CT-999999")
-		self.assertTrue(CODE_PATTERN.match("CT-000001"))
-		for wrong in ("CT-1", "CT-0000001", "ct-000001", "CT-00000A", " CT-000001"):
+	def test_the_format_is_pim_and_six_digits(self):
+		self.assertEqual(format_sku_code(1), "PIM-000001")
+		self.assertEqual(format_sku_code(123), "PIM-000123")
+		self.assertEqual(format_sku_code(999999), "PIM-999999")
+		self.assertTrue(CODE_PATTERN.match("PIM-000001"))
+		for wrong in ("PIM-1", "PIM-0000001", "ct-000001", "PIM-00000A", " PIM-000001"):
 			self.assertIsNone(CODE_PATTERN.match(wrong), wrong)
+
+	def test_codes_given_with_ct_before_d32_stay_valid(self):
+		# D32 (20 Dec 2026): one prefix for every company and product, PIM- instead of CT-.
+		self.assertTrue(CODE_PATTERN.match("CT-000001"))
+		self.assertEqual(code_number("CT-000123"), 123)
+		self.assertEqual(code_number("PIM-000123"), 123)
+		for wrong in ("PIM-PM-00001", "PIM-SKU-00001", "KS-000001", "pim-000001"):
+			self.assertIsNone(CODE_PATTERN.match(wrong), wrong)
+
+	def test_a_number_given_with_ct_is_never_given_again_with_pim(self):
+		before = _counter()
+		old = self._sku("PIM-CODE-090")
+		old_code = f"CT-{before + 1:06d}"
+		frappe.db.set_value("PIM SKU", old.name, "sku_code", old_code)
+		_set_counter(0)
+		ensure_code_counter()
+		self.assertGreaterEqual(_counter(), before + 1)
+		_set_counter(before)
+		new = self._sku("PIM-CODE-091")
+		self.assertEqual(new.sku_code, format_sku_code(before + 2))
+		self.assertEqual(frappe.db.get_value("PIM SKU", old.name, "sku_code"), old_code)
 
 	def test_a_new_sku_receives_the_next_code(self):
 		before = _counter()
@@ -95,7 +117,7 @@ class TestSKUCodes(PIMTestCase):
 
 	def test_a_code_sent_with_a_new_sku_is_ignored(self):
 		before = _counter()
-		sku = self._sku("PIM-CODE-010", sku_code="CT-999999")
+		sku = self._sku("PIM-CODE-010", sku_code="PIM-999999")
 		self.assertEqual(sku.sku_code, format_sku_code(before + 1))
 		other = self._sku("PIM-CODE-011", sku_code="MY-OWN-CODE")
 		self.assertEqual(other.sku_code, format_sku_code(before + 2))
@@ -104,7 +126,7 @@ class TestSKUCodes(PIMTestCase):
 		sku = self._sku("PIM-CODE-020")
 		code = sku.sku_code
 		before = _counter()
-		sku.sku_code = "CT-000001" if code != "CT-000001" else "CT-000002"
+		sku.sku_code = "PIM-000001" if code != "PIM-000001" else "PIM-000002"
 		sku.variant_label = "Renamed"
 		sku.save()
 		self.assertEqual(sku.sku_code, code)
@@ -205,10 +227,10 @@ class TestSKUCodes(PIMTestCase):
 
 	def test_the_last_code_is_the_end_and_says_so(self):
 		_set_counter(HIGHEST_NUMBER - 1)
-		self.assertEqual(allocate_sku_code(), "CT-999999")
+		self.assertEqual(allocate_sku_code(), "PIM-999999")
 		with self.assertRaises(frappe.ValidationError) as caught:
 			allocate_sku_code()
-		self.assertIn("CT-999999", str(caught.exception))
+		self.assertIn("PIM-999999", str(caught.exception))
 		self.assertEqual(_counter(), HIGHEST_NUMBER)
 
 	def test_existing_skus_are_given_codes_oldest_first(self):
@@ -258,8 +280,8 @@ class TestSKUCodes(PIMTestCase):
 		self.assertEqual([row["value"] for row in found], [sku.name])
 
 	def test_the_store_sku_is_the_code(self):
-		self.assertEqual(store_sku_for("CT-000123"), "CT-000123")
-		self.assertEqual(store_sku_for("CT-000123", offer={"quantity": 1}), "CT-000123")
+		self.assertEqual(store_sku_for("PIM-000123"), "PIM-000123")
+		self.assertEqual(store_sku_for("PIM-000123", offer={"quantity": 1}), "PIM-000123")
 		self.assertIsNone(store_sku_for(None))
 		self.assertIsNone(store_sku_for(""))
 

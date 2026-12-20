@@ -4,8 +4,8 @@
 """Each offer has its own Store SKU, and no Store SKU says what is in the pack.
 
 One stock unit of an item carries the item's PIM code. A pack of it is given a
-plain code of its own from the same counter: a box of 50 of CT-000123 may be
-CT-000124. The PIM writes it, and the item and quantity behind it stay as they
+plain code of its own from the same counter: a box of 50 of PIM-000123 may be
+PIM-000124. The PIM writes it, and the item and quantity behind it stay as they
 are once a listing of the offer has been approved.
 """
 
@@ -20,6 +20,7 @@ from frappe.model.workflow import apply_workflow
 from cetech_pim.services.sku_codes import (
 	CODE_PATTERN,
 	PACK_UNITS,
+	code_number,
 	is_example_code,
 	is_plain_code,
 	is_single_unit,
@@ -50,12 +51,12 @@ class TestStoreSkuRule(unittest.TestCase):
 	"""The rule itself needs no site data."""
 
 	def test_one_unit_carries_the_item_code_and_a_pack_is_not_worked_out(self):
-		self.assertEqual(store_sku_for("CT-000123", {"quantity": 1}), "CT-000123")
-		self.assertEqual(store_sku_for("CT-000123", {"quantity": 1, "pack_unit": "Set"}), "CT-000123")
-		self.assertEqual(store_sku_for("CT-000123"), "CT-000123")
+		self.assertEqual(store_sku_for("PIM-000123", {"quantity": 1}), "PIM-000123")
+		self.assertEqual(store_sku_for("PIM-000123", {"quantity": 1, "pack_unit": "Set"}), "PIM-000123")
+		self.assertEqual(store_sku_for("PIM-000123"), "PIM-000123")
 		# A pack's code is given, never built from the pack.
-		self.assertIsNone(store_sku_for("CT-000123", {"quantity": 50, "pack_unit": "Box"}))
-		self.assertIsNone(store_sku_for("CT-000123", {"quantity": 10}))
+		self.assertIsNone(store_sku_for("PIM-000123", {"quantity": 50, "pack_unit": "Box"}))
+		self.assertIsNone(store_sku_for("PIM-000123", {"quantity": 10}))
 		self.assertIsNone(store_sku_for(None, {"quantity": 1}))
 
 	def test_one_stock_unit_is_the_item_itself_whatever_it_is_called(self):
@@ -80,13 +81,15 @@ class TestStoreSkuRule(unittest.TestCase):
 		self.assertEqual(pack_key({"quantity": 1}), pack_key({"quantity": 1, "pack_unit": "Pair"}))
 		self.assertEqual(pack_key(None), ("1", ""))
 
-	def test_a_plain_code_is_ct_and_six_digits_and_nothing_else(self):
+	def test_a_plain_code_is_pim_and_six_digits_and_nothing_else(self):
+		self.assertTrue(is_plain_code("PIM-000123"))
 		self.assertTrue(is_plain_code("CT-000123"))
-		for value in ("CT-000123-BX50", "CT-123", "ct-000123", "", None, "CT-0001234"):
-			self.assertFalse(is_plain_code(value), value)
 		self.assertTrue(is_example_code("CT-990001"))
-		self.assertFalse(is_example_code("CT-000123"))
-		self.assertFalse(is_example_code("CT-990001-BX12"))
+		for value in ("PIM-000123-BX50", "PIM-123", "ct-000123", "", None, "PIM-0001234"):
+			self.assertFalse(is_plain_code(value), value)
+		self.assertTrue(is_example_code("PIM-990001"))
+		self.assertFalse(is_example_code("PIM-000123"))
+		self.assertFalse(is_example_code("PIM-990001-BX12"))
 
 	def test_pack_units_are_words_and_carry_no_letters_for_a_code(self):
 		self.assertIsInstance(PACK_UNITS, tuple)
@@ -132,14 +135,14 @@ class TestOfferStoreSku(PIMTestCase):
 
 	def _number(self, code):
 		self.assertRegex(code, CODE_PATTERN)
-		return int(code[3:])
+		return code_number(code)
 
 	def test_piece_box_and_carton_of_one_item_each_get_their_own_plain_code(self):
 		piece = make_offer("PACK-EACH", self.sku.name, "1 piece", quantity=1)
 		box = make_offer("PACK-BOX", self.sku.name, "Box of 50", quantity=50, pack_unit="Box")
 		carton = make_offer("PACK-CARTON", self.sku.name, "Carton of 500", quantity=500, pack_unit="Carton")
 		loose = make_offer("PACK-TEN", self.sku.name, "Pack of 10", quantity=10)
-		self.assertRegex(self.code, r"^CT-\d{6}$")
+		self.assertRegex(self.code, r"^PIM-\d{6}$")
 		self.assertEqual(piece.store_sku, self.code)
 		item_number = self._number(self.code)
 		# Each pack has the next code from the same counter as the items: no letters, no quantity.
