@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.22.0 — 2026-12-20
+
+Works with cetech_commerce_bridge 0.16.0 (its `cetech_pim.api` is unchanged). Upgrading: `bench migrate` (three new fields: Owning Business on PIM Product Model, Owning Business of New Items and Every Item Needs a Shop or Business Cost Centre in PIM Settings); no patch. New codes begin with PIM-; codes already given with CT- stay as they are.
+
 - **New PIM codes begin with PIM- instead of CT-** (D32; Frank, 20 Dec 2026: "keep the prefix constant for all company and product but change it from CT to PIM"). One prefix for every company and product, same counter, six digits: the next code after CT-000041 is PIM-000042. Codes already given with CT- stay valid everywhere and are never changed; a number already given under either prefix is stepped over. Example products now start at PIM-990001. Upgrading: nothing beyond the release; no patch, no record changes. Tests: `test_sku_codes` (two new), `test_offer_store_sku`, and the tests that read codes.
 
 - **Each new product names the business that owns its goods** (D31; Frank, 20 Dec 2026, "PIM asks for the owner"; ADR-0011 in CETECH-ERPNext). PIM Product Model gains **Owning Business** (a Company), after Brand; PIM Settings gains **Owning Business of New Items** under ERPNext Items, for products that name none (CETECH Ghana to start). An Item the PIM makes gets it as its Owning business (`owning_company`), where the site's set-up made that field; otherwise nothing is written. `ITEM_FIELDS_WRITTEN` gains `owning_company`, and the safety test (gated) says so. Items already made keep theirs. Upgrading: `bench migrate` (two new fields); no patch. Tests: `test_erp_items_016` (three new).
