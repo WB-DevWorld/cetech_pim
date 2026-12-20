@@ -197,7 +197,7 @@ class TestItemsOfImportedProducts(ImportedCase):
 		sku = frappe.get_doc("PIM SKU", result["sku"])
 		self.assertEqual(sku.erp_item, "4711")
 		self.assertEqual(sku.item_made_by_pim, 0)
-		self.assertTrue(sku.sku_code.startswith("CT-"))
+		self.assertTrue(sku.sku_code.startswith("PIM-"))
 		self.assertEqual(frappe.db.count("Item"), items_before)
 		self.assertEqual(
 			frappe.db.get_value("Item", item.name, ["modified", "item_name", "stock_uom"], as_dict=True),

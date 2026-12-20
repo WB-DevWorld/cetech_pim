@@ -3,8 +3,11 @@
 
 """The PIM's own permanent code for each SKU, and the store SKU built from it.
 
-Every PIM SKU receives one code of the form ``CT-000001`` when it is first
-saved. The code never changes and is never given to another SKU, also after
+Every PIM SKU receives one code of the form ``PIM-000001`` when it is first
+saved. The prefix is one and the same for every company and every product
+(D32): the code says nothing, not even who owns the item. Codes given before
+20 Dec 2026 began with ``CT-``; they stay valid and are never changed, and
+numbers are counted across both prefixes, so no number is given twice. The code never changes and is never given to another SKU, also after
 the first one is disabled or deleted. An ERPNext Item made in ERPNext keeps
 its own code. An Item the PIM makes (`services/items.py`, when PIM Settings allows it) takes this
 code as its Item code.
@@ -37,10 +40,13 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-CODE_PREFIX = "CT-"
+CODE_PREFIX = "PIM-"
+# Codes given before D32 (20 Dec 2026). Still valid, never given again.
+OLD_PREFIXES = ("CT-",)
+ALL_PREFIXES = (CODE_PREFIX, *OLD_PREFIXES)
 CODE_DIGITS = 6
-CODE_PATTERN = re.compile(r"^CT-\d{6}$")
-# Not "CT-": a naming series with that prefix would share the row.
+CODE_PATTERN = re.compile(r"^(?:PIM|CT)-\d{6}$")
+# Not "PIM-" or "CT-": a naming series with that prefix would share the row.
 SERIES_KEY = "CETECH-PIM-SKU-CODE"
 HIGHEST_NUMBER = 10**CODE_DIGITS - 1
 # Example products (services/examples.py) take their codes from the top of the range, with a
@@ -87,10 +93,11 @@ def ensure_code_counter():
 		if not frappe.db.table_exists(doctype) or not frappe.db.has_column(doctype, column):
 			continue
 		for code in frappe.db.sql_list(
-			f"select `{column}` from `tab{doctype}` where `{column}` like %s", (f"{CODE_PREFIX}%",)
+			f"select `{column}` from `tab{doctype}` where `{column}` like %s or `{column}` like %s",
+			tuple(f"{prefix}%" for prefix in ALL_PREFIXES),
 		):
 			if code and CODE_PATTERN.match(code):
-				number = int(code[len(CODE_PREFIX) :])
+				number = code_number(code)
 				if number >= EXAMPLE_FIRST_NUMBER:
 					highest_example = max(highest_example, number)
 				else:
@@ -109,7 +116,7 @@ def ensure_code_counter():
 def allocate_sku_code(example=False):
 	"""Take the next code. The counter row stays locked until this save commits or rolls back.
 
-	``example`` takes it from the example range, CT-990001 and up, and leaves the real counter alone.
+	``example`` takes it from the example range, PIM-990001 and up, and leaves the real counter alone.
 	"""
 	key = EXAMPLE_SERIES_KEY if example else SERIES_KEY
 	lock = "select `current` from `tabSeries` where `name` = %s for update"
@@ -121,12 +128,12 @@ def allocate_sku_code(example=False):
 	number = cint(current[0][0]) + 1
 	# Normally the first number is free. This only steps when the counter was set back by hand
 	# or by a partial restore, so that a code already on a SKU or a pack is never offered again.
-	while number <= HIGHEST_NUMBER and _code_in_use(format_sku_code(number)):
+	while number <= HIGHEST_NUMBER and _number_in_use(number):
 		number += 1
 	if number > HIGHEST_NUMBER:
 		frappe.throw(
 			_(
-				"Every code from CT-000001 to CT-999999 has been given out. The code format has to be extended."
+				"Every code from PIM-000001 to PIM-999999 has been given out. The code format has to be extended."
 			),
 			frappe.ValidationError,
 		)
@@ -134,20 +141,30 @@ def allocate_sku_code(example=False):
 	return format_sku_code(number)
 
 
-def _code_in_use(code):
+def code_number(code):
+	"""The number in a code, whichever prefix it was given with: PIM-000012 and CT-000012 give 12."""
+	return int(code.rsplit("-", 1)[1])
+
+
+def _number_in_use(number):
+	"""True when this number is on a SKU or a pack under any prefix, old or new."""
+	codes = tuple(f"{prefix}{int(number):0{CODE_DIGITS}d}" for prefix in ALL_PREFIXES)
 	for doctype, column in _CODE_COLUMNS:
 		if not frappe.db.has_column(doctype, column):
 			continue
-		if frappe.db.sql(f"select 1 from `tab{doctype}` where `{column}` = %s limit 1", (code,)):
+		if frappe.db.sql(
+			f"select 1 from `tab{doctype}` where `{column}` in %s limit 1",
+			(codes,),
+		):
 			return True
 	return False
 
 
 def is_example_code(code):
-	"""True for a code from the example range, CT-990001 and up."""
+	"""True for a code from the example range, PIM-990001 and up (CT-990001 and up before D32)."""
 	if not code or not CODE_PATTERN.match(code):
 		return False
-	return int(code[len(CODE_PREFIX) :]) >= EXAMPLE_FIRST_NUMBER
+	return code_number(code) >= EXAMPLE_FIRST_NUMBER
 
 
 def assign_sku_code(doc):
@@ -194,7 +211,7 @@ def allocate_pack_code(sku_code=None):
 
 
 def is_plain_code(value):
-	"""True for a code as the PIM gives it: CT- and six digits, nothing after."""
+	"""True for a code as the PIM gives it: PIM- (or, given before D32, CT-) and six digits, nothing after."""
 	return bool(value and CODE_PATTERN.match(value))
 
 

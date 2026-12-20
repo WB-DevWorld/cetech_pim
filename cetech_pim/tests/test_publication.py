@@ -152,7 +152,7 @@ class TestPublicationContract(PIMTestCase):
 		self.assertEqual(payload["erp_reference"]["item_code"], built["item"].item_code)
 		self.assertEqual(payload["erp_reference"]["stock_uom"], built["offer"].base_uom)
 		sku_code = frappe.db.get_value("PIM SKU", built["sku"].name, "sku_code")
-		self.assertRegex(sku_code, r"^CT-\d{6}$")
+		self.assertRegex(sku_code, r"^PIM-\d{6}$")
 		self.assertEqual(
 			payload["identity"],
 			{"sku_code": sku_code, "store_sku": sku_code, "pack_unit": None, "single_unit": True},

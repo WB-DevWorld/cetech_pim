@@ -12,9 +12,9 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 | --- | --- | --- |
 | Product | What the customer sees as one thing | Azar Vinyl Matt Emulsion Paint |
 | Item (SKU) | One thing on the shelf, linked to an ERPNext Item | the 4 litre bucket in Cream |
-| PIM code | The item's permanent code, given by the PIM | CT-000012 |
+| PIM code | The item's permanent code, given by the PIM | PIM-000012 |
 | Offer | One way an item is sold | 1 piece, Box of 200 |
-| Store SKU | The code the store will use for an offer. One unit has the item's PIM code. A pack has a code of its own. | CT-000012 for one piece, CT-000013 for the box of 200 |
+| Store SKU | The code the store will use for an offer. One unit has the item's PIM code. A pack has a code of its own. | PIM-000012 for one piece, PIM-000013 for the box of 200 |
 | Listing | An offer shown on a sales surface, in one language | Box of 200 on the web store |
 | Sales surface | A place where offers are sold | the web store, the shop counter |
 
@@ -82,7 +82,7 @@ An approved product or listing cannot be deleted, so who sent, reviewed and appr
 
 For a PIM Manager, in the Product Model list, menu (three dots): **Example products**.
 
-- **Load example products** puts in two small draft products (work gloves in three sizes; heavy duty gloves sold by the pair and by the box). Their codes start at CT-990001, so real codes are not touched. Use them to show the PIM or to try a step.
+- **Load example products** puts in two small draft products (work gloves in three sizes; heavy duty gloves sold by the pair and by the box). Their codes start at PIM-990001, so real codes are not touched. Use them to show the PIM or to try a step.
 - **Remove example products** takes them out again, with everything made from them: listings, snapshots, and the store profiles and captured plans made on them in the store app. If a real product was put in the example family or category, the removal says so and removes nothing; move that product first.
 - The first time, the dialog asks for four example Items in ERPNext and gives the file for them. Whoever looks after ERPNext loads it once.
 - In the import dialog, every family's sheet also comes with two made-up lines that show how a filled sheet looks.

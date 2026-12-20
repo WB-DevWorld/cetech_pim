@@ -9,7 +9,7 @@ PIM can be taken in as new, and so that the Item code is the item's own PIM code
 
 What this module writes, and nothing more:
 
-- one ERPNext Item for one PIM SKU, with the SKU's PIM code (``CT-000123``) as its Item code;
+- one ERPNext Item for one PIM SKU, with the SKU's PIM code (``PIM-000123``) as its Item code;
 - its name, item group, stock unit, whether it is a stock item, and its brand when the product
   has one. The item group is the one of the product's family (`PIM Product Family.erp_item_group`),
   or PIM Settings' group for a family that has none (`item_group_for`);
@@ -50,7 +50,13 @@ ITEM_FIELDS_WRITTEN = (
 	"is_stock_item",
 	"brand",
 	"description",
+	# Which company owns the goods (ADR-0011 in CETECH-ERPNext; Frank, 20 Dec 2026: "PIM asks for the
+	# owner"). Written only where the site's set-up made the field (CETECH-ERPNext
+	# erpnext/receipts/receipt_templates.py). A label: no cost, price or stock.
+	"owning_company",
 )
+
+OWNER_FIELD = "owning_company"
 
 # Cost, price and stock fields of an Item. They are never set here, and the safety test checks
 # that an Item made by the PIM has each of them empty.
@@ -78,6 +84,7 @@ def settings():
 		item_group=value("new_item_group") or None,
 		stock_uom=value("new_item_stock_uom") or None,
 		is_stock_item=1 if stock is None else cint(stock),
+		owning_business=value("default_owning_business") or None,
 	)
 
 
@@ -213,7 +220,7 @@ def make_item_for_sku(doc):
 			frappe.ValidationError,
 		)
 	product = frappe.db.get_value(
-		"PIM Product Model", doc.product_model, ["product_name", "brand"], as_dict=True
+		"PIM Product Model", doc.product_model, ["product_name", "brand", "owning_business"], as_dict=True
 	)
 
 	# The Item code is the item's own PIM code (D21), so the code is given now, before the Item.
@@ -233,6 +240,9 @@ def make_item_for_sku(doc):
 	}
 	if product.brand:
 		values["brand"] = product.brand
+	owner = product.owning_business or current.owning_business
+	if owner and frappe.get_meta("Item").has_field(OWNER_FIELD):
+		values[OWNER_FIELD] = owner
 	# A guard against a later edit here: nothing but the agreed fields reaches the Item.
 	if set(values) - {"doctype", *ITEM_FIELDS_WRITTEN}:
 		raise AssertionError("services/items.py may only write ITEM_FIELDS_WRITTEN on an Item.")
@@ -250,7 +260,7 @@ def make_item_for_sku(doc):
 def _free_code():
 	"""The next PIM code that no ERPNext Item is named after yet.
 
-	Someone may have made an Item called CT-000123 in ERPNext by hand. The PIM never takes over
+	Someone may have made an Item called PIM-000123 in ERPNext by hand. The PIM never takes over
 	an Item it did not make, so that code is stepped over: the counter moves past it and it is
 	not given to any SKU. A code stepped over is not reused, as with every PIM code.
 	"""
@@ -263,7 +273,7 @@ def _free_code():
 			return code
 	frappe.throw(
 		_(
-			"The next {0} PIM codes are all already used as ERPNext Item codes, so the PIM cannot make the Item. Ask whoever looks after ERPNext Items why Items with CT- codes were made there."
+			"The next {0} PIM codes are all already used as ERPNext Item codes, so the PIM cannot make the Item. Ask whoever looks after ERPNext Items why Items with PIM codes were made there."
 		).format(MAX_CODES_STEPPED_OVER),
 		frappe.ValidationError,
 	)
@@ -302,7 +312,7 @@ def create_sku_with_item(
 
 	Runs under the signed-in person's own permissions: they need create on PIM SKU and must be
 	allowed to have the PIM make Items (`may_make_items`). Returns
-	``{"sku": name, "sku_code": "CT-000123", "erp_item": "CT-000123"}``. On any refusal nothing
+	``{"sku": name, "sku_code": "PIM-000123", "erp_item": "PIM-000123"}``. On any refusal nothing
 	is left behind, neither the SKU nor the Item nor the code, and the error is raised.
 	"""
 	if not settings().enabled:
@@ -406,7 +416,7 @@ def check_item_can_go(item_code):
 def refuse_rename_of_linked_item(doc, method=None, old=None, new=None, merge=False):
 	"""Keep the Item code of an Item a PIM SKU holds (audit item E10, "the PIM wins").
 
-	An ERPNext Item's code is the CETECH identity of a PIM SKU: the PIM code (``CT-000123``) for
+	An ERPNext Item's code is the CETECH identity of a PIM SKU: the PIM code (``PIM-000123``) for
 	an Item the PIM made (D21), or the code a PIM Editor picked. ERPNext lets a System Manager
 	rename an Item, or merge it into another, and the PIM SKU would follow without a word, so the
 	store's ids, the catalogue snapshot and the shop's SKU would no longer agree. Hooked to the

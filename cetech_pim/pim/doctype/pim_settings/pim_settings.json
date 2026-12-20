@@ -16,6 +16,7 @@
   "new_item_group",
   "new_item_stock_uom",
   "new_items_are_stock_items",
+  "default_owning_business",
   "items_need_cost_centre"
  ],
  "fields": [
@@ -73,7 +74,7 @@
    "fieldtype": "Check",
    "label": "The PIM Makes ERPNext Items",
    "default": "0",
-   "description": "When ticked, a PIM Manager can save a new item without choosing an ERPNext Item, and the PIM makes the Item. Its Item code is the item's PIM code, for example CT-000123. It goes in the item group of its product's family. Only the name, item group, stock unit and brand are filled in. No price, cost or stock is written. When unticked, every item needs an ERPNext Item made in ERPNext first, as before."
+   "description": "When ticked, a PIM Manager can save a new item without choosing an ERPNext Item, and the PIM makes the Item. Its Item code is the item's PIM code, for example PIM-000123. It goes in the item group of its product's family. Only the name, item group, stock unit and brand are filled in. No price, cost or stock is written. When unticked, every item needs an ERPNext Item made in ERPNext first, as before."
   },
   {
    "fieldname": "new_item_group",
@@ -102,6 +103,14 @@
    "description": "When ticked, an Item made by the PIM keeps stock in ERPNext. Untick for services and other things that are not counted. The PIM never enters any stock itself."
   },
   {
+   "fieldname": "default_owning_business",
+   "fieldtype": "Link",
+   "label": "Owning Business of New Items",
+   "options": "Company",
+   "depends_on": "eval:doc.make_erp_items",
+   "description": "The company an Item made by the PIM belongs to when its product names no Owning Business (Frank, 20 Dec 2026: CETECH Ghana to start). Empty: the Item is made with no Owning Business."
+  },
+  {
    "fieldname": "items_need_cost_centre",
    "fieldtype": "Check",
    "label": "Every Item Needs a Shop or Business Cost Centre",
@@ -112,7 +121,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-18 19:00:08.067902",
+ "modified": "2026-12-20 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

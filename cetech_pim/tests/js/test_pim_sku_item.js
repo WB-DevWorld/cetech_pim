@@ -247,7 +247,7 @@ test("the Item stays required when the switch is off, for an Editor, or on a sav
 		assert.equal(frm.reqd.erp_item, true);
 		assert.equal(frm.properties["erp_item.description"], "Pick the Item.");
 	}
-	const saved = makingForm({ name: "PIM-SKU-00001", erp_item: "CT-000001" });
+	const saved = makingForm({ name: "PIM-SKU-00001", erp_item: "PIM-000001" });
 	api.applyItemMaking(saved, MAKING);
 	assert.equal(saved.reqd.erp_item, true);
 	const picked = makingForm({ __islocal: 1, erp_item: "SKU001" });
@@ -256,7 +256,7 @@ test("the Item stays required when the switch is off, for an Editor, or on a sav
 
 test("a saved SKU does not ask the server whether the Item may be made", () => {
 	let calls = 0;
-	const frm = makingForm({ name: "PIM-SKU-00001", erp_item: "CT-000001" });
+	const frm = makingForm({ name: "PIM-SKU-00001", erp_item: "PIM-000001" });
 	api.showItemMaking(frm, { call: () => (calls += 1) });
 	assert.equal(calls, 0);
 	assert.equal(frm.reqd.erp_item, true);
@@ -303,7 +303,7 @@ test("after the save the Item box gets its own help back", () => {
 	const frm = makingForm({ __islocal: 1 });
 	api.applyItemMaking(frm, MAKING);
 	assert.match(frm.properties["erp_item.description"], /Leave this empty/);
-	frm.doc = { name: "PIM-SKU-00001", erp_item: "CT-000001" };
+	frm.doc = { name: "PIM-SKU-00001", erp_item: "PIM-000001" };
 	api.showItemMaking(frm, { call: () => assert.fail("no call for a saved SKU") });
 	assert.equal(frm.properties["erp_item.description"], "Pick the Item.");
 	assert.equal(frm.reqd.erp_item, true);

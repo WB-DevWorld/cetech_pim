@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **New PIM codes begin with PIM- instead of CT-** (D32; Frank, 20 Dec 2026: "keep the prefix constant for all company and product but change it from CT to PIM"). One prefix for every company and product, same counter, six digits: the next code after CT-000041 is PIM-000042. Codes already given with CT- stay valid everywhere and are never changed; a number already given under either prefix is stepped over. Example products now start at PIM-990001. Upgrading: nothing beyond the release; no patch, no record changes. Tests: `test_sku_codes` (two new), `test_offer_store_sku`, and the tests that read codes.
+
+- **Each new product names the business that owns its goods** (D31; Frank, 20 Dec 2026, "PIM asks for the owner"; ADR-0011 in CETECH-ERPNext). PIM Product Model gains **Owning Business** (a Company), after Brand; PIM Settings gains **Owning Business of New Items** under ERPNext Items, for products that name none (CETECH Ghana to start). An Item the PIM makes gets it as its Owning business (`owning_company`), where the site's set-up made that field; otherwise nothing is written. `ITEM_FIELDS_WRITTEN` gains `owning_company`, and the safety test (gated) says so. Items already made keep theirs. Upgrading: `bench migrate` (two new fields); no patch. Tests: `test_erp_items_016` (three new).
+
 - **Every Item needs its shop's or business's cost centre** (Frank, 18 Dec 2026). PIM Settings gains **Every Item Needs a Shop or Business Cost Centre** under ERPNext Items, off by default. When ticked, ERPNext saves no Item, new or changed, unless one of its Item Defaults rows names, as Selling Cost Center, a cost centre of that row's company that is not a group and not the company's own default. A switched-off Item still saves. It only refuses a save and writes nothing (`services/item_cost_centre.py`, an Item `validate` hook). Known: while ticked, the PIM cannot make an Item yet, since an Item it makes carries no cost centre (rule 1); that comes in a later slice. Upgrading: `bench migrate`. New: `test_item_cost_centre` (8 tests).
 
 ## 0.21.0 — 2026-12-17

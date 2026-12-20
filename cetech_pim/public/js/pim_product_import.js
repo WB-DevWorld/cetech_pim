@@ -650,7 +650,7 @@
 				"</b> " +
 				escapeHtml(
 					translate(
-						"They are drafts with codes from CT-990001 up, so real codes are not touched. Open them from the list, try any step, and remove them when you are done."
+						"They are drafts with codes from PIM-990001 up, so real codes are not touched. Open them from the list, try any step, and remove them when you are done."
 					)
 				) +
 				"</p><ul class='small' style='padding-left:18px'>";

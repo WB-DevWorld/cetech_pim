@@ -143,7 +143,7 @@ class TestBulkItems(PIMTestCase):
 			["4 BI Litre / Cream", "4 BI Litre / Grey", "10 BI Litre / Cream", "10 BI Litre / Grey"],
 		)
 		codes = [row["sku_code"] for row in outcome["rows"]]
-		self.assertEqual(codes, [f"CT-{before + n:06d}" for n in range(1, 5)])
+		self.assertEqual(codes, [f"PIM-{before + n:06d}" for n in range(1, 5)])
 		self.assertEqual([row["store_sku"] for row in outcome["rows"]], codes)
 		first = frappe.get_doc("PIM SKU", outcome["rows"][0]["sku"])
 		self.assertEqual(first.owner, self.editor.name)
@@ -182,14 +182,14 @@ class TestBulkItems(PIMTestCase):
 		self.assertIn("already has", by_row[3]["message"])
 		self.assertIn("is not one of these units", by_row[4]["message"])
 		# The item is named by its own code and its product, not by a record number.
-		self.assertRegex(by_row[6]["message"], r"is already item CT-\d{6} of the product .+\. Use that item")
+		self.assertRegex(by_row[6]["message"], r"is already item PIM-\d{6} of the product .+\. Use that item")
 		# What failed left nothing behind: no item, no offer, and no gap in the codes.
 		self.assertEqual(frappe.db.count("PIM SKU", {"product_model": self.model.name}), 2)
 		self.assertEqual(
 			frappe.db.count("PIM Sellable Offer", {"sku": ["in", [by_row[1]["sku"], by_row[5]["sku"]]]}), 2
 		)
 		self.assertEqual(
-			[by_row[1]["sku_code"], by_row[5]["sku_code"]], [f"CT-{before + 1:06d}", f"CT-{before + 2:06d}"]
+			[by_row[1]["sku_code"], by_row[5]["sku_code"]], [f"PIM-{before + 1:06d}", f"PIM-{before + 2:06d}"]
 		)
 		self.assertEqual(_counter(), before + 2)
 		# The corrected lines go in on a second try.
@@ -223,7 +223,7 @@ class TestBulkItems(PIMTestCase):
 			self.editor, create_items, self.model.name, [self._row("BI-4-CREAM", 4, self.cream)]
 		)
 		self.assertEqual(outcome["failed"], 1)
-		self.assertRegex(outcome["rows"][0]["message"], r"is already item CT-\d{6} of the product ")
+		self.assertRegex(outcome["rows"][0]["message"], r"is already item PIM-\d{6} of the product ")
 
 	def test_only_someone_who_may_add_items_can_use_it(self):
 		rows = [self._row("BI-4-CREAM", 4, self.cream)]

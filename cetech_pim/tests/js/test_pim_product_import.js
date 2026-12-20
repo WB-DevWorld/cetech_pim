@@ -115,7 +115,7 @@ const CHECKED = {
 	problems: [],
 	counts: { lines: 4, products: 2, products_in_order: 1, products_with_problems: 1, new_products: 1, items: 2, offers: 2 },
 	products: [
-		{ product_code: "matt_paint", product_name: "Matt <b>Paint</b>", ok: true, existing: false, message: "", lines: [{ line: 2, ok: true, item: "P-1", message: "" }, { line: 3, ok: true, item: "P-2", message: "This pack is already offered (CT-000002)." }] },
+		{ product_code: "matt_paint", product_name: "Matt <b>Paint</b>", ok: true, existing: false, message: "", lines: [{ line: 2, ok: true, item: "P-1", message: "" }, { line: 3, ok: true, item: "P-2", message: "This pack is already offered (PIM-000002)." }] },
 		{ product_code: "gloss_paint", product_name: "Gloss Paint", ok: false, message: "Left out. Correct the lines marked below, then check the sheet again.", lines: [{ line: 4, ok: true, item: "P-3", message: "This line has no problem. It waits for the other lines of this product." }, { line: 5, ok: false, item: "P-4", message: "Colour: Purple is not one of the choices (Cream, Grey)." }] },
 	],
 };
@@ -281,7 +281,7 @@ test("one click loads the examples, and removing asks first", () => {
 	assert.equal(list.refreshes, 1);
 	assert.match(body.content, /The example products are loaded\./);
 	assert.match(body.content, /<li>example_work_gloves<\/li>/);
-	assert.match(body.content, /CT-990001/);
+	assert.match(body.content, /PIM-990001/);
 
 	body.handlers[".pim-examples-remove"]();
 	assert.match(desk.log.confirms[0], /Remove the example products/);
@@ -574,7 +574,7 @@ test("a long report lists only the products there is something to say about", ()
 	const products = [];
 	for (let n = 1; n <= 30; n++) products.push(quiet(n));
 	products.push({ product_name: "Wrong", ok: false, message: "Left out.", lines: [{ line: 40, ok: false, message: "Colour: Purple is not one of the choices." }] });
-	products.push({ product_name: "Remarked", ok: true, message: "", lines: [{ line: 41, ok: true, message: "This pack is already offered (CT-000002)." }] });
+	products.push({ product_name: "Remarked", ok: true, message: "", lines: [{ line: 41, ok: true, message: "This pack is already offered (PIM-000002)." }] });
 	const counts = { products: 32, products_in_order: 31, products_with_problems: 1, new_products: 31, items: 31, offers: 31 };
 	const checked = api.reportHtml({ saved: false, counts, products });
 	assert.match(checked, /30 products are ready without a remark and are not listed\./);
