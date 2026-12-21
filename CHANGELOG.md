@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.23.0 — 2026-12-21
+
+Needed by cetech_commerce_bridge 0.17.0 (it uses `sale_bar` and `item_owner`). Publication contract stays 1.5. Upgrading: `bench migrate` (two new child record types, three new fields, one new built-in quality rule); no patch, nothing filled in, so nothing changes until someone adds a bar.
+
 - **Where a product may not be sold** (D33; Frank, 21 Dec 2026, with the Matlao team: "only upstream can say yes; either side can say no"). PIM Product Model gains a **Where It Is Sold** section: **Not Sold Online** (kept off every sales surface except the shop till and the internal catalogue) and **Not Sold On** (sales surfaces, each with a reason). PIM Sales Surface gains **Businesses Whose Goods Are Not Sold Here** (owning businesses, each with a reason), so "this owner's goods are not on Matlao" is one row. A listing on a surface its product is kept off is Not Ready, with the new built-in rule **Product Not Sold Here** (`listing_not_sold_here`), so it cannot be prepared and its sealed copy is out of date; no approval changes, and taking the bar away makes it Ready again. Two new child record types (PIM Product Not Sold On, PIM Surface Business Not Sold). Upgrading: `bench migrate`; nothing is filled in, so nothing changes until someone adds a bar. New: `test_where_sold` (6 tests).
 
 ### Public surface
