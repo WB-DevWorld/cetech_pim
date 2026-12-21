@@ -124,6 +124,14 @@ The rule: evidence, then what was read from it, then a proposal, then a person's
 - **Write-up > Cleaned copies of the pictures:** **Make cleaned copies** sets each picture on a white square of 1200 pixels (the size is in AI Settings). The background itself is not removed, and the window says so. **Accept the copy** puts it in the original's place; the original is kept. Like the pictures themselves, copies are made and accepted only while the product is in Draft or Enrichment. Making copies sends nothing out.
 - The prompt follows the reviews of 7 and 8 November: no fixed word counts, no blog post, no logo on a picture, Ghana English spelling, units in full where they matter for buying. Frank can change these.
 
+## Lowest selling prices (ItemProduct Pricing)
+
+This part is for buying, pricing and accounts staff, not catalogue staff. It lives in ERPNext's Item screen.
+
+- **Administrator, once per business:** open Pricing Policy, choose the company, and set the minimum margins (any sale, wholesale, retail), how a margin is counted (added on top of cost: 30% on 100 gives 130; or a share of the selling price: 100 gives 142.86), any extra cost, the rounding, and the price lists with "Prices Include VAT" ticked for the till's list. A policy for an item group comes before the company's general one. The Example box shows what a cost of 100 becomes.
+- **Buying staff:** on the Item, enter the **Landed Cost** of one stock unit (price paid plus freight, duty and clearing) and save. Under Lowest Selling Prices you see the floor of each price list, with VAT where the list includes it, and how it was worked out. Press **Use as the price** to make the floor the price, or enter a higher price on the Item Price.
+- **Below the floor:** ItemProduct Pricing Settings says what happens: Do nothing, Warn, or Refuse. With Refuse, a price, quotation, order, invoice or till sale below the floor is not saved. To sell lower, save a **Price Floor Exception** (Item, price list or every list, lowest price before VAT, until when, why) and ask a **Pricing Approver** to submit it.
+
 ## When something stops you
 
 | What you see | What it means and what to do |
@@ -144,6 +152,7 @@ The rule: evidence, then what was read from it, then a proposal, then a person's
 | The plan will not capture | The message names the listings. Prepare each one again, then capture. |
 | "Another transaction is blocking this one" | Two people saved at the same moment. Save again. |
 | Several rows ticked in a list, but no review step offered | The ticked rows are in different stages; a notice names them. The review steps (Submit for Review, Mark Reviewed, Approve) work only on rows of one stage. Other actions, such as Prepare catalogue snapshots, work on rows of any stage. |
+| "... is below its floor of ..." | The price is under the lowest price its pricing policy allows. Use a price at or above the floor, or ask a Pricing Approver to approve a lower price (Price Floor Exception). |
 | A yellow warning says the manufacturer model is missing | Enter it, or tick Has No Manufacturer Model if the maker gives none (loose screws, hose by the yard). |
 
 ## Who to ask

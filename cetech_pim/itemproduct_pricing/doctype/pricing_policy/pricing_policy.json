@@ -1,0 +1,216 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 18:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "item_group",
+  "enabled",
+  "margin_section",
+  "margin_basis",
+  "minimum_margin",
+  "wholesale_margin",
+  "retail_margin",
+  "column_break_costs",
+  "extra_percent",
+  "extra_amount",
+  "rounding",
+  "tax_section",
+  "tax_template",
+  "price_lists",
+  "example_section",
+  "example"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "Company",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "The business that owns the goods. The policy applies to Items whose Owning business is this company."
+  },
+  {
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "options": "Item Group",
+   "label": "Item Group",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Leave empty for the company's general policy. A policy for an item group applies to that group and the groups under it, and comes before the general one."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "In Use",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "margin_section",
+   "fieldtype": "Section Break",
+   "label": "Margins"
+  },
+  {
+   "fieldname": "margin_basis",
+   "fieldtype": "Select",
+   "label": "How a Margin Is Counted",
+   "options": "Added on top of cost\nShare of the selling price",
+   "default": "Added on top of cost",
+   "reqd": 1,
+   "description": "Added on top of cost: 30% on a cost of 100 gives 130. Share of the selling price: 30% of the price is profit, so a cost of 100 gives 142.86."
+  },
+  {
+   "fieldname": "minimum_margin",
+   "fieldtype": "Percent",
+   "label": "Minimum Margin, Any Sale",
+   "reqd": 1,
+   "default": "0",
+   "description": "The least margin on any sale, whatever the price list. A sale from a price list not named below is checked against this."
+  },
+  {
+   "fieldname": "wholesale_margin",
+   "fieldtype": "Percent",
+   "label": "Minimum Wholesale Margin",
+   "reqd": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "retail_margin",
+   "fieldtype": "Percent",
+   "label": "Minimum Retail Margin",
+   "reqd": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_costs",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "extra_percent",
+   "fieldtype": "Percent",
+   "label": "Extra Cost, Percent of Landed Cost",
+   "default": "0",
+   "description": "Added to the landed cost before the margin, for example 2 for handling and shrinkage."
+  },
+  {
+   "fieldname": "extra_amount",
+   "fieldtype": "Currency",
+   "label": "Extra Cost per Unit",
+   "default": "0",
+   "description": "A fixed amount added to the landed cost of each unit before the margin, for example packaging."
+  },
+  {
+   "fieldname": "rounding",
+   "fieldtype": "Select",
+   "label": "Round the Floor Up To",
+   "options": "Nearest pesewa\n0.10\n0.50\n1.00\n5.00\n10.00",
+   "default": "Nearest pesewa",
+   "description": "The floor is rounded up, never down, so it stays at or above the margin."
+  },
+  {
+   "fieldname": "tax_section",
+   "fieldtype": "Section Break",
+   "label": "VAT and Price Lists"
+  },
+  {
+   "fieldname": "tax_template",
+   "fieldtype": "Link",
+   "options": "Sales Taxes and Charges Template",
+   "label": "Tax Template for VAT",
+   "description": "Left empty, the company's default sales tax template. Its VAT, NHIL and GETFund rates are added for price lists that include VAT. A company with VAT switched off adds nothing."
+  },
+  {
+   "fieldname": "price_lists",
+   "fieldtype": "Table",
+   "options": "Pricing Policy Price List",
+   "label": "Price Lists",
+   "description": "The price lists to work out a floor for, each as retail or wholesale."
+  },
+  {
+   "fieldname": "example_section",
+   "fieldtype": "Section Break",
+   "label": "Example"
+  },
+  {
+   "fieldname": "example",
+   "fieldtype": "Small Text",
+   "label": "On a Landed Cost of 100",
+   "read_only": 1,
+   "description": "Worked out when the policy is saved."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 18:30:00",
+ "modified_by": "Administrator",
+ "module": "ItemProduct Pricing",
+ "name": "Pricing Policy",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Sales Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Item Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Stock Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Pricing Approver",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "hash",
+ "title_field": "company",
+ "search_fields": "company,item_group",
+ "description": "The margins a business needs on its goods. Staff enter only the landed cost on an Item; the floors come from this."
+}

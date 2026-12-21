@@ -1,0 +1,78 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 18:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enforcement",
+  "default_company",
+  "refuse_without_floor"
+ ],
+ "fields": [
+  {
+   "fieldname": "enforcement",
+   "fieldtype": "Select",
+   "label": "When a Price Is Below Its Floor",
+   "options": "Do nothing\nWarn\nRefuse",
+   "default": "Do nothing",
+   "reqd": 1,
+   "description": "Do nothing: floors are worked out and shown, nothing is checked. Warn: the person sees the floor and can still save. Refuse: a price, quotation, order, invoice or till sale below its floor is not saved unless a Pricing Approver has allowed a lower price. Start with Warn for a week, then choose Refuse."
+  },
+  {
+   "fieldname": "default_company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "Company for Items With No Owner",
+   "description": "Whose pricing policy applies to an Item that names no Owning business. Left empty, the site's default company."
+  },
+  {
+   "fieldname": "refuse_without_floor",
+   "fieldtype": "Check",
+   "label": "Refuse a Sale of an Item With No Floor",
+   "default": "0",
+   "description": "Only when the setting above is Refuse. Ticked, an Item with no landed cost or no policy cannot be sold at all until it has a floor. Left unticked, such an Item is sold as before."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 18:30:00",
+ "modified_by": "Administrator",
+ "module": "ItemProduct Pricing",
+ "name": "ItemProduct Pricing Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Pricing Approver",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1,
+ "track_changes": 1,
+ "description": "How the price floors of ItemProduct Pricing are used."
+}

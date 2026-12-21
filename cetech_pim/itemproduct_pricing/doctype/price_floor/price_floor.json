@@ -1,0 +1,205 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 18:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item_code",
+  "price_list",
+  "kind",
+  "floor_price",
+  "floor_before_vat",
+  "prices_include_vat",
+  "column_break_working",
+  "company",
+  "pricing_policy",
+  "landed_cost",
+  "margin",
+  "vat_rate",
+  "working"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "options": "Item",
+   "label": "Item",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "price_list",
+   "fieldtype": "Link",
+   "options": "Price List",
+   "label": "Price List",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Empty for the floor of any sale (the minimum margin)."
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "options": "Any sale\nRetail\nWholesale",
+   "label": "Kind",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "floor_price",
+   "fieldtype": "Currency",
+   "label": "Floor Price",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "The lowest price for this price list, written the way the list writes its prices (with VAT when the list includes VAT)."
+  },
+  {
+   "fieldname": "floor_before_vat",
+   "fieldtype": "Currency",
+   "label": "Floor Before VAT",
+   "read_only": 1,
+   "description": "What quotations, orders, invoices and the till are checked against, per stock unit."
+  },
+  {
+   "fieldname": "prices_include_vat",
+   "fieldtype": "Check",
+   "label": "Prices Include VAT",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_working",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "Owning Business",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "pricing_policy",
+   "fieldtype": "Link",
+   "options": "Pricing Policy",
+   "label": "Pricing Policy",
+   "read_only": 1
+  },
+  {
+   "fieldname": "landed_cost",
+   "fieldtype": "Currency",
+   "label": "Landed Cost",
+   "read_only": 1
+  },
+  {
+   "fieldname": "margin",
+   "fieldtype": "Percent",
+   "label": "Margin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vat_rate",
+   "fieldtype": "Percent",
+   "label": "VAT, NHIL and GETFund",
+   "read_only": 1
+  },
+  {
+   "fieldname": "working",
+   "fieldtype": "Small Text",
+   "label": "How It Was Worked Out",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 18:30:00",
+ "modified_by": "Administrator",
+ "module": "ItemProduct Pricing",
+ "name": "Price Floor",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Sales Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Sales User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Item Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Stock Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Stock User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Pricing Approver",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "autoname": "hash",
+ "title_field": "item_code",
+ "search_fields": "item_code,price_list",
+ "description": "The lowest price of an Item on a price list, worked out from its landed cost and its pricing policy. Made and changed only by ItemProduct Pricing."
+}
