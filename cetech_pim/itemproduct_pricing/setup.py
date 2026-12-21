@@ -6,7 +6,10 @@
 - the role Pricing Approver;
 - two fields on Item, in their own section: Landed Cost, and the table of floors (shown by
   public/js/itemproduct_pricing_item.js);
-- the settings record, starting at "Do nothing".
+- the settings record, starting at "Do nothing";
+- who may see them: the section is on its own permission level (COST_LEVEL), which only
+  COST_ROLES may read and change. A cashier or an ordinary Item editor does not see the cost
+  and cannot lower it (staging check, 21 Dec 2026: the till role could edit Items).
 
 Fields are Custom Fields made through Frappe, never edits to ERPNext's Item, so an ERPNext
 upgrade keeps them.
@@ -16,6 +19,13 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 ROLE = "Pricing Approver"
+
+# Permission level of the Pricing section on Item. ERPNext uses level 1 on Item for its company
+# restrictions, so the section has a level of its own.
+COST_LEVEL = 2
+
+# Roles that may read and change Landed Cost and see the lowest selling prices on the Item.
+COST_ROLES = (ROLE, "Accounts Manager", "Purchase Manager", "System Manager")
 
 # The first of these that the Item has is where the section goes.
 PLACES = ("valuation_rate", "standard_rate", "description")
@@ -29,6 +39,7 @@ def item_fields():
 		"fieldtype": "Section Break",
 		"label": "Pricing",
 		"collapsible": 0,
+		"permlevel": COST_LEVEL,
 	}
 	if after:
 		section["insert_after"] = after
@@ -43,17 +54,20 @@ def item_fields():
 				"description": "What one stock unit costs to bring in: price paid, freight, duty and clearing. The lowest selling prices are worked out from this and the pricing policy of the Item's business.",
 				"no_copy": 1,
 				"non_negative": 1,
+				"permlevel": COST_LEVEL,
 			},
 			{
 				"fieldname": "itemproduct_floor_column",
 				"fieldtype": "Column Break",
 				"insert_after": "itemproduct_landed_cost",
+				"permlevel": COST_LEVEL,
 			},
 			{
 				"fieldname": "itemproduct_price_floors",
 				"fieldtype": "HTML",
 				"label": "Lowest Selling Prices",
 				"insert_after": "itemproduct_floor_column",
+				"permlevel": COST_LEVEL,
 			},
 		]
 	}
@@ -66,11 +80,41 @@ def ensure_role():
 		)
 
 
+def ensure_cost_permissions():
+	"""Give COST_ROLES read and write on Item at COST_LEVEL, and nobody else.
+
+	``add_permission`` copies ERPNext's standard Item rules into Custom DocPerm the first time
+	(production and staging already have Custom DocPerm rows on Item), then adds the row. A row
+	at COST_LEVEL for any other role is not touched: a site may choose to widen it.
+	"""
+	from frappe.permissions import add_permission, update_permission_property
+
+	for role in COST_ROLES:
+		if not frappe.db.exists("Role", role):
+			continue
+		exists = frappe.db.get_value(
+			"Custom DocPerm",
+			{"parent": "Item", "role": role, "permlevel": COST_LEVEL, "if_owner": 0},
+			"name",
+		)
+		if not exists:
+			add_permission("Item", role, COST_LEVEL, "read")
+		update_permission_property("Item", role, COST_LEVEL, "read", 1, validate=False)
+		update_permission_property("Item", role, COST_LEVEL, "write", 1, validate=False)
+	frappe.clear_cache(doctype="Item")
+
+
+def may_see_cost(user=None):
+	"""Whether the person may see Landed Cost and the lowest selling prices on the Item."""
+	return COST_LEVEL in frappe.get_meta("Item").get_permlevel_access("read", user=user)
+
+
 def ensure_pricing_setup():
 	if not frappe.db.exists("DocType", "Item"):
 		return
 	ensure_role()
 	create_custom_fields(item_fields(), ignore_validate=True, update=True)
+	ensure_cost_permissions()
 
 
 def after_install():
