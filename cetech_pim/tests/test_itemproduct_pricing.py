@@ -1,0 +1,400 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""ItemProduct Pricing (D34): floors from landed cost, warnings, refusals and approvals."""
+
+import ast
+import os
+from unittest.mock import patch
+
+import frappe
+from frappe.utils import add_days, nowdate
+
+from cetech_pim.itemproduct_pricing import engine
+from cetech_pim.tests.base import PIMTestCase
+from cetech_pim.tests.factories import leaf_item_group, make_item, make_user
+
+APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODULE_ROOT = os.path.join(APP_ROOT, "itemproduct_pricing")
+
+
+def _company(name="Pricing Test Co", abbr="PRTC"):
+	"""A plain company row: a bare test site has no setup wizard, and the engine reads only the name."""
+	if frappe.db.exists("Company", name):
+		return name
+	company = frappe.new_doc("Company")
+	company.update(
+		{"name": name, "company_name": name, "abbr": abbr, "default_currency": "GHS", "country": "Ghana"}
+	)
+	company.db_insert()
+	return name
+
+
+def _price_list(name, selling=1):
+	if frappe.db.exists("Price List", name):
+		return name
+	frappe.get_doc(
+		{
+			"doctype": "Price List",
+			"price_list_name": name,
+			"currency": "GHS",
+			"selling": selling,
+			"enabled": 1,
+		}
+	).insert(ignore_permissions=True)
+	return name
+
+
+def _policy(company, **kwargs):
+	doc = frappe.new_doc("Pricing Policy")
+	doc.update(
+		{
+			"company": company,
+			"minimum_margin": 10,
+			"wholesale_margin": 15,
+			"retail_margin": 30,
+			**kwargs,
+		}
+	)
+	return doc.insert(ignore_permissions=True)
+
+
+def _set_mode(mode, refuse_without_floor=0):
+	frappe.db.set_single_value("ItemProduct Pricing Settings", "enforcement", mode)
+	frappe.db.set_single_value("ItemProduct Pricing Settings", "refuse_without_floor", refuse_without_floor)
+	frappe.clear_document_cache("ItemProduct Pricing Settings", "ItemProduct Pricing Settings")
+
+
+class TestFormula(PIMTestCase):
+	def policy(self, **kwargs):
+		return frappe._dict(
+			{
+				"margin_basis": engine.ON_TOP,
+				"extra_percent": 0,
+				"extra_amount": 0,
+				"rounding": "Nearest pesewa",
+				**kwargs,
+			}
+		)
+
+	def test_on_top_of_cost_is_the_default_reading(self):
+		self.assertEqual(engine.work_out(100, 30, self.policy()).floor_price, 130.0)
+
+	def test_share_of_the_selling_price(self):
+		result = engine.work_out(100, 30, self.policy(margin_basis=engine.SHARE))
+		self.assertEqual(result.floor_price, 142.86)
+		self.assertIn("142.86", result.working)
+
+	def test_extra_costs_come_before_the_margin(self):
+		result = engine.work_out(100, 30, self.policy(extra_percent=2, extra_amount=5))
+		# (100 + 2 + 5) * 1.3 = 139.10
+		self.assertEqual(result.floor_price, 139.1)
+		self.assertIn("2% extra cost", result.working)
+
+	def test_vat_is_added_for_a_list_that_includes_it(self):
+		result = engine.work_out(100, 30, self.policy(), vat_rate=20, include_vat=True)
+		self.assertEqual(result.floor_price, 156.0)
+		self.assertAlmostEqual(result.floor_before_vat, 130.0, places=4)
+		self.assertIn("20% VAT, NHIL and GETFund", result.working)
+
+	def test_rounding_goes_up_never_down(self):
+		self.assertEqual(engine.work_out(100, 30, self.policy(rounding="5.00")).floor_price, 130.0)
+		self.assertEqual(engine.work_out(101, 30, self.policy(rounding="5.00")).floor_price, 135.0)
+		self.assertEqual(engine.work_out(101, 30, self.policy(rounding="0.50")).floor_price, 131.5)
+
+	def test_a_share_of_100_percent_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			engine.work_out(100, 100, self.policy(margin_basis=engine.SHARE))
+
+
+class TestFloors(PIMTestCase):
+	def setUp(self):
+		super().setUp()
+		self.company = _company()
+		frappe.db.set_single_value("ItemProduct Pricing Settings", "default_company", self.company)
+		frappe.clear_document_cache("ItemProduct Pricing Settings", "ItemProduct Pricing Settings")
+		self.retail = _price_list("Pricing Test Retail (incl. VAT)")
+		self.wholesale = _price_list("Pricing Test Wholesale (before VAT)")
+		_set_mode(engine.DO_NOTHING)
+
+	def tearDown(self):
+		_set_mode(engine.DO_NOTHING)
+		super().tearDown()
+
+	def make_policy(self, **kwargs):
+		return _policy(
+			self.company,
+			price_lists=[
+				{"price_list": self.retail, "kind": "Retail", "prices_include_vat": 1},
+				{"price_list": self.wholesale, "kind": "Wholesale", "prices_include_vat": 0},
+			],
+			**kwargs,
+		)
+
+	def floors(self, item_code):
+		return {
+			(row.price_list or "any"): row
+			for row in frappe.get_all("Price Floor", filters={"item_code": item_code}, fields=["*"])
+		}
+
+	def test_item_fields_and_role_are_set_up(self):
+		self.assertTrue(frappe.get_meta("Item").has_field(engine.LANDED_COST))
+		self.assertTrue(frappe.db.exists("Role", "Pricing Approver"))
+
+	def test_saving_a_landed_cost_works_out_every_floor(self):
+		with patch.object(engine, "vat_rate", return_value=20.0):
+			self.make_policy()
+			item = make_item("PRICING-001", itemproduct_landed_cost=100)
+			floors = self.floors(item.name)
+		self.assertEqual(set(floors), {"any", self.retail, self.wholesale})
+		self.assertEqual(floors["any"].floor_price, 110.0)
+		self.assertEqual(floors[self.wholesale].floor_price, 115.0)
+		self.assertEqual(floors[self.retail].floor_price, 156.0)
+		self.assertAlmostEqual(floors[self.retail].floor_before_vat, 130.0, places=2)
+		self.assertIn("Landed cost 100.00", floors[self.retail].working)
+
+	def test_a_new_cost_changes_the_floors_and_no_cost_takes_them_away(self):
+		self.make_policy()
+		item = make_item("PRICING-002", itemproduct_landed_cost=100)
+		item.itemproduct_landed_cost = 200
+		item.save()
+		self.assertEqual(self.floors(item.name)[self.wholesale].floor_price, 230.0)
+		item.itemproduct_landed_cost = 0
+		item.save()
+		self.assertEqual(self.floors(item.name), {})
+
+	def test_changing_the_policy_works_the_floors_out_again(self):
+		policy = self.make_policy()
+		item = make_item("PRICING-003", itemproduct_landed_cost=100)
+		policy.margin_basis = engine.SHARE
+		policy.save()
+		self.assertEqual(self.floors(item.name)[self.wholesale].floor_price, 117.65)
+
+	def test_an_item_group_policy_comes_before_the_general_one(self):
+		self.make_policy()
+		group = leaf_item_group()
+		_policy(self.company, item_group=group, minimum_margin=50, wholesale_margin=50, retail_margin=50)
+		item = make_item("PRICING-004", itemproduct_landed_cost=100, item_group=group)
+		self.assertEqual(self.floors(item.name)["any"].floor_price, 150.0)
+
+	def test_only_one_policy_in_use_per_company_and_group(self):
+		self.make_policy()
+		with self.assertRaises(frappe.ValidationError):
+			_policy(self.company)
+
+	def test_policy_shows_a_worked_example(self):
+		policy = self.make_policy(margin_basis=engine.SHARE)
+		self.assertIn("142.86", policy.example)
+
+	def test_vat_rate_reads_the_on_net_total_rows_of_the_template(self):
+		template = frappe.new_doc("Sales Taxes and Charges Template")
+		template.update(
+			{"name": "Pricing Test Inclusive", "title": "Pricing Test Inclusive", "company": self.company}
+		)
+		template.db_insert()
+		for idx, rate in enumerate((15, 2.5, 2.5), start=1):
+			row = frappe.new_doc("Sales Taxes and Charges")
+			row.update(
+				{
+					"parent": template.name,
+					"parenttype": "Sales Taxes and Charges Template",
+					"parentfield": "taxes",
+					"idx": idx,
+					"charge_type": "On Net Total",
+					"rate": rate,
+					"description": "tax",
+				}
+			)
+			row.db_insert()
+		policy = frappe._dict(company=self.company, tax_template=template.name)
+		self.assertEqual(engine.vat_rate(policy), 20.0)
+
+	# ---- Checks
+
+	def item_price(self, item_code, price_list, rate):
+		return frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item_code,
+				"price_list": price_list,
+				"price_list_rate": rate,
+				"selling": 1,
+			}
+		)
+
+	def test_do_nothing_checks_nothing(self):
+		self.make_policy()
+		make_item("PRICING-010", itemproduct_landed_cost=100)
+		self.item_price("PRICING-010", self.wholesale, 50).insert()
+
+	def test_warn_lets_the_price_through_with_a_message(self):
+		self.make_policy()
+		make_item("PRICING-011", itemproduct_landed_cost=100)
+		_set_mode(engine.WARN)
+		frappe.clear_messages()
+		self.item_price("PRICING-011", self.wholesale, 50).insert()
+		self.assertTrue(any("below its floor" in str(m) for m in frappe.get_message_log()))
+
+	def test_refuse_stops_a_price_below_the_floor_and_lets_one_at_it(self):
+		self.make_policy()
+		make_item("PRICING-012", itemproduct_landed_cost=100)
+		_set_mode(engine.REFUSE)
+		with self.assertRaises(frappe.ValidationError):
+			self.item_price("PRICING-012", self.wholesale, 114.99).insert()
+		self.item_price("PRICING-012", self.wholesale, 115).insert()
+
+	def test_an_approved_exception_allows_a_lower_price_until_its_date(self):
+		self.make_policy()
+		make_item("PRICING-013", itemproduct_landed_cost=100)
+		exception = frappe.get_doc(
+			{
+				"doctype": "Price Floor Exception",
+				"item_code": "PRICING-013",
+				"price_list": self.wholesale,
+				"lowest_price": 105,
+				"valid_from": nowdate(),
+				"valid_until": add_days(nowdate(), 7),
+				"reason": "End of line",
+			}
+		).insert()
+		self.assertEqual(exception.floor_at_request, 115.0)
+		_set_mode(engine.REFUSE)
+		# Saved but not approved: still refused.
+		with self.assertRaises(frappe.ValidationError):
+			self.item_price("PRICING-013", self.wholesale, 106).insert()
+		frappe.get_doc("User", "Administrator").add_roles("Pricing Approver")
+		exception.submit()
+		self.assertEqual(exception.approved_by, "Administrator")
+		self.item_price("PRICING-013", self.wholesale, 106).insert()
+		self.assertFalse(engine.allowed_by_exception("PRICING-013", self.wholesale, 104))
+		self.assertFalse(
+			engine.allowed_by_exception("PRICING-013", self.wholesale, 106, add_days(nowdate(), 8))
+		)
+
+	def test_only_a_pricing_approver_approves(self):
+		self.make_policy()
+		make_item("PRICING-014", itemproduct_landed_cost=100)
+		exception = frappe.get_doc(
+			{
+				"doctype": "Price Floor Exception",
+				"item_code": "PRICING-014",
+				"lowest_price": 100,
+				"valid_from": nowdate(),
+				"valid_until": nowdate(),
+				"reason": "Test",
+			}
+		).insert()
+		asker = make_user("pricing-asker@example.com", "Sales Manager")
+		frappe.set_user(asker.name)
+		with self.assertRaises((frappe.ValidationError, frappe.PermissionError)):
+			frappe.get_doc("Price Floor Exception", exception.name).submit()
+		frappe.set_user("Administrator")
+		approver = make_user("pricing-approver@example.com", "Pricing Approver")
+		frappe.set_user(approver.name)
+		approved = frappe.get_doc("Price Floor Exception", exception.name)
+		approved.submit()
+		self.assertEqual(approved.approved_by, approver.name)
+
+	def sale(self, rate, **kwargs):
+		values = {
+			"doctype": "Sales Invoice",
+			"selling_price_list": self.retail,
+			"posting_date": nowdate(),
+			"items": [frappe._dict(idx=1, item_code="PRICING-020", base_net_rate=rate, conversion_factor=1)],
+		}
+		values.update(kwargs)
+		return frappe._dict(values)
+
+	def test_a_sale_is_checked_before_vat_after_discounts(self):
+		with patch.object(engine, "vat_rate", return_value=20.0):
+			self.make_policy()
+			make_item("PRICING-020", itemproduct_landed_cost=100)
+		_set_mode(engine.REFUSE)
+		# Retail floor 156.00 with VAT is 130.00 before VAT.
+		engine.check_sales_document(self.sale(130))
+		with self.assertRaises(frappe.ValidationError):
+			engine.check_sales_document(self.sale(129.5))
+
+	def test_returns_are_not_checked(self):
+		self.make_policy()
+		make_item("PRICING-020", itemproduct_landed_cost=100)
+		_set_mode(engine.REFUSE)
+		engine.check_sales_document(self.sale(1, is_return=1))
+
+	def test_a_price_list_with_no_floor_uses_the_floor_of_any_sale(self):
+		self.make_policy()
+		make_item("PRICING-020", itemproduct_landed_cost=100)
+		_set_mode(engine.REFUSE)
+		sale = self.sale(109, selling_price_list=None)
+		with self.assertRaises(frappe.ValidationError):
+			engine.check_sales_document(sale)
+		engine.check_sales_document(self.sale(110, selling_price_list=None))
+
+	def test_an_item_with_no_floor_is_refused_only_when_asked(self):
+		make_item("PRICING-020")
+		_set_mode(engine.REFUSE)
+		engine.check_sales_document(self.sale(1))
+		_set_mode(engine.REFUSE, refuse_without_floor=1)
+		with self.assertRaises(frappe.ValidationError):
+			engine.check_sales_document(self.sale(1))
+
+	def test_use_as_the_price_writes_the_floor_on_the_price_list(self):
+		self.make_policy()
+		make_item("PRICING-030", itemproduct_landed_cost=100)
+		floor = frappe.db.get_value(
+			"Price Floor", {"item_code": "PRICING-030", "price_list": self.wholesale}, "name"
+		)
+		name = engine.use_floor_as_price(floor)
+		self.assertEqual(frappe.db.get_value("Item Price", name, "price_list_rate"), 115.0)
+		# Again: the same Item Price is changed, not a second one made.
+		self.assertEqual(engine.use_floor_as_price(floor), name)
+
+
+class TestModuleStaysApart(PIMTestCase):
+	"""D34: the pricing module can move to an app of its own after launch."""
+
+	def imports(self, path):
+		with open(path, encoding="utf-8") as handle:
+			tree = ast.parse(handle.read())
+		names = []
+		for node in ast.walk(tree):
+			if isinstance(node, ast.Import):
+				names += [alias.name for alias in node.names]
+			elif isinstance(node, ast.ImportFrom) and node.module:
+				names.append(node.module)
+		return names
+
+	def python_files(self, root, inside):
+		for folder, subfolders, files in os.walk(root):
+			subfolders[:] = [s for s in subfolders if s not in ("__pycache__", "node_modules")]
+			if (os.path.commonpath([folder, MODULE_ROOT]) == MODULE_ROOT) != inside:
+				continue
+			for name in files:
+				if name.endswith(".py"):
+					yield os.path.join(folder, name)
+
+	def test_the_module_imports_nothing_else_of_the_pim(self):
+		for path in self.python_files(MODULE_ROOT, inside=True):
+			for name in self.imports(path):
+				if name.startswith("cetech_pim"):
+					self.assertTrue(
+						name.startswith("cetech_pim.itemproduct_pricing"), f"{path} imports {name}"
+					)
+
+	def test_the_rest_of_the_pim_imports_nothing_of_the_module(self):
+		for path in self.python_files(APP_ROOT, inside=False):
+			if os.path.basename(path) == "test_itemproduct_pricing.py":
+				continue
+			for name in self.imports(path):
+				self.assertFalse(name.startswith("cetech_pim.itemproduct_pricing"), f"{path} imports {name}")
+
+	def test_the_module_writes_no_stock_ledger_item_or_pricing_rule(self):
+		from cetech_pim.tests.test_safety_boundary import NEVER_WRITTEN, _write_pattern
+
+		allowed = {"Item Price"}
+		pattern = _write_pattern(("Item", *[d for d in NEVER_WRITTEN if d not in allowed]))
+		found = []
+		for path in self.python_files(MODULE_ROOT, inside=True):
+			with open(path, encoding="utf-8") as handle:
+				found += [f"{path}: {m.group(0)}" for m in pattern.finditer(handle.read())]
+		self.assertEqual(found, [])

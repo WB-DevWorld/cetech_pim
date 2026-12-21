@@ -53,6 +53,8 @@ app_include_js = [
 
 # include js in doctype views
 doctype_js = {
+	# ItemProduct Pricing (D34): the Item's lowest selling prices, with "Use as the price".
+	"Item": "itemproduct_pricing/public/itemproduct_pricing_item.js",
 	"PIM Listing": "public/js/pim_listing_snapshot.js",
 	# The button Confirm Google category (public/js/pim_google_category.js) and the Write-up menu (public/js/pim_ai_writeup.js).
 	"PIM Product Model": [
@@ -125,7 +127,11 @@ doctype_list_js = {
 # Installation
 # ------------
 
-after_install = "cetech_pim.install.after_install"
+after_install = [
+	"cetech_pim.install.after_install",
+	# ItemProduct Pricing (D34): its role and Item fields.
+	"cetech_pim.itemproduct_pricing.setup.after_install",
+]
 
 # Uninstallation
 # ------------
@@ -192,7 +198,17 @@ doc_events = {
 		"before_rename": "cetech_pim.services.items.refuse_rename_of_linked_item",
 		# Every Item needs its shop's or business's cost centre, when PIM Settings asks (18 Dec 2026).
 		"validate": "cetech_pim.services.item_cost_centre.check_item_cost_centre",
+		# ItemProduct Pricing (D34): floors worked out again when the landed cost, group or owner changes.
+		"on_update": "cetech_pim.itemproduct_pricing.engine.item_changed",
+		"on_trash": "cetech_pim.itemproduct_pricing.engine.item_trashed",
 	},
+	# ItemProduct Pricing (D34): a selling price or sale below its floor is warned about or
+	# refused, as ItemProduct Pricing Settings says (off, "Do nothing", to start).
+	"Item Price": {"validate": "cetech_pim.itemproduct_pricing.engine.check_item_price"},
+	"Quotation": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
+	"Sales Order": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
+	"Sales Invoice": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
+	"POS Invoice": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
 }
 
 # doc_events = {
@@ -297,7 +313,11 @@ override_whitelisted_methods = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
-after_migrate = ["cetech_pim.install.after_migrate"]
+after_migrate = [
+	"cetech_pim.install.after_migrate",
+	# ItemProduct Pricing (D34): its role and Item fields, made again on every migrate.
+	"cetech_pim.itemproduct_pricing.setup.after_migrate",
+]
 
 # Where a long sheet stands (services/long_sheets.py) is kept in the cache, and stays there
 # when the cache is cleared: a migrate must not lose the report of an import that is running.

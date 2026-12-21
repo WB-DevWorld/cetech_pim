@@ -13,6 +13,11 @@ it. This file was changed on purpose for that, and holds the PIM to exactly it:
   marked on the SKU, with every cost field empty, and still no price, stock or ledger record;
 - nowhere in the app's code, other than `services/items.py`, is an Item written, and nowhere at
   all is a price, stock or ledger record written.
+
+On 21 Dec 2026 Frank moved the line once more for pricing only (D34): the module ItemProduct
+Pricing (`itemproduct_pricing/`) may write an Item Price when a person asks it to. That folder is
+left out of the scan below and held by `test_itemproduct_pricing` to Item Price and its own
+records; everything else stays as above.
 """
 
 import os
@@ -86,6 +91,8 @@ NEVER_WRITTEN = (
 )
 
 APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The pricing module (D34), which this scan leaves to its own test.
+PRICING_MODULE = "itemproduct_pricing"
 # The one module that may write an Item.
 ITEM_WRITER = os.path.join("services", "items.py")
 
@@ -116,6 +123,11 @@ def writes_outside_the_item_writer(root=APP_ROOT):
 	found = []
 	for folder, subfolders, files in os.walk(root):
 		subfolders[:] = [name for name in subfolders if name not in ("tests", "node_modules", "__pycache__")]
+		# D34 (Frank, 21 Dec 2026): the pricing module, ItemProduct Pricing, may write an Item
+		# Price when a person presses "Use as the price". It is held to that, and to nothing else,
+		# by test_itemproduct_pricing; the rest of the PIM stays under rule 1 here.
+		if folder == root:
+			subfolders[:] = [name for name in subfolders if name != PRICING_MODULE]
 		for filename in files:
 			if not filename.endswith(".py"):
 				continue

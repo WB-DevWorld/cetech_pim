@@ -1,0 +1,51 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 18:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "price_list",
+  "kind",
+  "prices_include_vat"
+ ],
+ "fields": [
+  {
+   "fieldname": "price_list",
+   "fieldtype": "Link",
+   "options": "Price List",
+   "label": "Price List",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "options": "Retail\nWholesale",
+   "label": "Kind",
+   "reqd": 1,
+   "default": "Retail",
+   "in_list_view": 1,
+   "description": "Retail uses the policy's minimum retail margin, Wholesale its minimum wholesale margin."
+  },
+  {
+   "fieldname": "prices_include_vat",
+   "fieldtype": "Check",
+   "label": "Prices Include VAT",
+   "in_list_view": 1,
+   "description": "Tick when the prices in this list are written with VAT, NHIL and GETFund in them, as on the till."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 18:30:00",
+ "modified_by": "Administrator",
+ "module": "ItemProduct Pricing",
+ "name": "Pricing Policy Price List",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "description": "One price list a pricing policy works out floors for."
+}
