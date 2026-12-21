@@ -19,7 +19,10 @@ frappe.ui.form.on("Item", {
 
 function itemproduct_pricing_show(frm) {
 	const field = frm.get_field("itemproduct_price_floors");
-	if (!field || frm.is_new()) return;
+	// The Pricing section is on its own permission level (setup.COST_LEVEL): a person without
+	// it neither sees the section nor asks for the floors.
+	const level = (frm.perm || [])[2];
+	if (!field || frm.is_new() || !(level && level.read)) return;
 	frappe
 		.call("cetech_pim.itemproduct_pricing.engine.item_floors", { item_code: frm.doc.name })
 		.then((r) => {

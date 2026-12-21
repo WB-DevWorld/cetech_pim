@@ -141,6 +141,27 @@ class TestFloors(PIMTestCase):
 		self.assertTrue(frappe.get_meta("Item").has_field(engine.LANDED_COST))
 		self.assertTrue(frappe.db.exists("Role", "Pricing Approver"))
 
+	def test_only_cost_roles_see_the_landed_cost_and_the_floors(self):
+		from cetech_pim.itemproduct_pricing import setup
+
+		meta = frappe.get_meta("Item")
+		self.assertEqual(meta.get_field(engine.LANDED_COST).permlevel, setup.COST_LEVEL)
+		self.assertEqual(meta.get_field("itemproduct_price_floors").permlevel, setup.COST_LEVEL)
+		self.make_policy()
+		make_item("PRICING-005", itemproduct_landed_cost=100)
+		editor = make_user("pricing-item-editor@example.com", "Item Manager")
+		frappe.set_user(editor.name)
+		self.assertFalse(setup.may_see_cost())
+		self.assertNotIn(engine.LANDED_COST, meta.get_permitted_fieldnames(user=editor.name))
+		with self.assertRaises(frappe.PermissionError):
+			engine.item_floors("PRICING-005")
+		frappe.set_user("Administrator")
+		approver = make_user("pricing-cost-approver@example.com", "Pricing Approver")
+		approver.add_roles("Item Manager")
+		frappe.set_user(approver.name)
+		self.assertTrue(setup.may_see_cost())
+		self.assertTrue(engine.item_floors("PRICING-005")["floors"])
+
 	def test_saving_a_landed_cost_works_out_every_floor(self):
 		with patch.object(engine, "vat_rate", return_value=20.0):
 			self.make_policy()

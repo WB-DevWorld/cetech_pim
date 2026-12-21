@@ -36,6 +36,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, nowdate
 
+from cetech_pim.itemproduct_pricing.setup import may_see_cost
+
 SETTINGS = "ItemProduct Pricing Settings"
 POLICY = "Pricing Policy"
 FLOOR = "Price Floor"
@@ -385,6 +387,13 @@ def recalculate_all():
 def item_floors(item_code):
 	"""The Item form's table: its floors, and whether the person may use one as the price."""
 	frappe.has_permission("Item", "read", item_code, throw=True)
+	if not may_see_cost():
+		frappe.throw(
+			_(
+				"Only a Pricing Approver, Accounts Manager or Purchase Manager may see an Item's lowest selling prices."
+			),
+			frappe.PermissionError,
+		)
 	rows = frappe.get_all(
 		FLOOR,
 		filters={"item_code": item_code},
@@ -419,6 +428,13 @@ def item_floors(item_code):
 @frappe.whitelist()
 def use_floor_as_price(floor):
 	"""The Item form's "Use as the price": the floor becomes the Item Price of its price list."""
+	if not may_see_cost():
+		frappe.throw(
+			_(
+				"Only a Pricing Approver, Accounts Manager or Purchase Manager may use a lowest selling price."
+			),
+			frappe.PermissionError,
+		)
 	row = frappe.get_doc(FLOOR, floor)
 	if not row.price_list:
 		frappe.throw(_("The floor for any sale belongs to no price list, so it cannot be used as a price."))
