@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Product experience and quality standard** (Chameleon; Frank, 21 Dec 2026: "go"). New `docs/quality/`: `STANDARD.md` (the CETECH standard, the same in both apps), `QUALITY-GATE.md` (ten questions, each verified, failed, unverified or n/a), `EXPERIENCE-AUDIT.md` (living record, first findings EA-001 to EA-007 and reference journeys J1 to J5). Pull requests get a template with a Quality gate section; the new `Quality gate` workflow reports the answers and never fails. No app code changes.
+
 ## 0.23.0 — 2026-12-21
 
 Needed by cetech_commerce_bridge 0.17.0 (it uses `sale_bar` and `item_owner`). Publication contract stays 1.5. Upgrading: `bench migrate` (two new child record types, three new fields, one new built-in quality rule); no patch, nothing filled in, so nothing changes until someone adds a bar.
