@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Release tags made automatically** (Frank, 21 Dec 2026: "yes"). New workflow `release-tag.yml`: after CI passes on main, it tags the commit `v<__version__>` when that version has a CHANGELOG heading and no tag yet. It never moves or remakes a tag. The quality check stays report-only for a month (Frank, 21 Dec), as `docs/quality/STANDARD.md` now says.
+
 ## 0.24.0 — 2026-12-21
 
 Works with cetech_commerce_bridge 0.17.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (five new record types, role Pricing Approver, four Custom Fields on Item made by the pricing module's set-up); no patch. Nothing is checked until someone sets ItemProduct Pricing Settings to Warn or Refuse.
