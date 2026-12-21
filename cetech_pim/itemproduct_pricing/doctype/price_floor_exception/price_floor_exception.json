@@ -1,0 +1,183 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 18:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item_code",
+  "price_list",
+  "lowest_price",
+  "column_break_dates",
+  "valid_from",
+  "valid_until",
+  "reason_section",
+  "reason",
+  "floor_at_request",
+  "approved_by",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "options": "Item",
+   "label": "Item",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "price_list",
+   "fieldtype": "Link",
+   "options": "Price List",
+   "label": "Price List",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Left empty, the lower price is allowed on every price list."
+  },
+  {
+   "fieldname": "lowest_price",
+   "fieldtype": "Currency",
+   "label": "Lowest Price Allowed, Before VAT",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Per stock unit, before VAT. Prices at or above this are allowed while the approval lasts."
+  },
+  {
+   "fieldname": "column_break_dates",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "label": "From",
+   "reqd": 1,
+   "default": "Today"
+  },
+  {
+   "fieldname": "valid_until",
+   "fieldtype": "Date",
+   "label": "Until",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The last day the lower price may be used."
+  },
+  {
+   "fieldname": "reason_section",
+   "fieldtype": "Section Break",
+   "label": "Why"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "reqd": 1,
+   "description": "In plain words, for example: end of line, damaged packaging, matching a competitor for one customer."
+  },
+  {
+   "fieldname": "floor_at_request",
+   "fieldtype": "Currency",
+   "label": "Floor Before VAT When Asked",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Approved By",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "options": "Price Floor Exception",
+   "label": "Amended From",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 18:30:00",
+ "modified_by": "Administrator",
+ "module": "ItemProduct Pricing",
+ "name": "Price Floor Exception",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Sales Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Item Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Pricing Approver",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Sales User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "is_submittable": 1,
+ "track_changes": 1,
+ "autoname": "format:PFE-{#####}",
+ "title_field": "item_code",
+ "description": "A Pricing Approver's permission to sell an Item below its floor, down to a price, until a date. Saved by anyone who may ask; it counts only once a Pricing Approver submits it."
+}
