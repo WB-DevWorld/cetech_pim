@@ -22,6 +22,9 @@ class PIMProductModel(Document):
 		# First, so that the review below sees a confirmed Google category as the change it is.
 		apply_google_category(self)
 		validate_product_model(self)
+		from cetech_pim.services.where_sold import validate_not_sold_on
+
+		validate_not_sold_on(self)
 		apply_product_health(self)
 		from cetech_pim.services.review import apply_product_review
 

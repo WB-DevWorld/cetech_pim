@@ -154,6 +154,14 @@ def listing_defects(doc):
 				)
 			)
 
+	if surface and product_name:
+		from cetech_pim.services.where_sold import item_owner, sale_bar
+
+		owner = item_owner(doc.item_code or (sku.erp_item if sku else None))
+		bar = sale_bar(product_name, surface.name, owners=(owner,) if owner else ())
+		if bar:
+			defects.append(("listing_not_sold_here", "not_sold_here", bar))
+
 	if surface and int(surface.requires_erp_uom_mapping or 0):
 		mapping = offer.offer_mapping if offer else None
 		if mapping != MAPPING_ERP:

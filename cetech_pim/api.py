@@ -43,6 +43,7 @@ from cetech_pim.services.media import (
 )
 from cetech_pim.services.review import evaluate_publication_eligibility
 from cetech_pim.services.variants import family_variant_dimensions
+from cetech_pim.services.where_sold import item_owner, may_be_sold_on, sale_bar
 
 __all__ = [
 	"CONTRACT_VERSION",
@@ -64,9 +65,11 @@ __all__ = [
 	"imported",
 	"index_exists",
 	"is_not_yet_refined",
+	"item_owner",
 	"item_settings",
 	"latest_snapshot",
 	"mark_imported",
+	"may_be_sold_on",
 	"normalize_slug",
 	"payload_hash",
 	"plain_text",
@@ -74,6 +77,7 @@ __all__ = [
 	"record_external_identity",
 	"remove_item_made_by_pim",
 	"safe_error_message",
+	"sale_bar",
 	"snapshot_is_current",
 	"snapshot_metadata_readable",
 	"snapshot_permission_row",

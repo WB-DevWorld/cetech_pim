@@ -176,6 +176,9 @@ def validate_sales_surface(doc):
 			frappe.ValidationError,
 		)
 	_reject_newly_enabled_on_disabled_instance(doc)
+	from cetech_pim.services.where_sold import validate_businesses_not_sold
+
+	validate_businesses_not_sold(doc)
 
 
 def validate_mapping(doc):
