@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.24.1 — 2026-12-21
+
+Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (the pricing set-up adds Item permission rows at level 2); no patch.
+
 - **ItemProduct Pricing: cost hidden from till staff.** The Pricing section of the Item (Landed Cost and Lowest Selling Prices) is on its own permission level (2), which only Pricing Approver, Accounts Manager, Purchase Manager and System Manager may read and change. Before, anyone who could edit an Item, the till role included, could see the cost and lower it, and with it the floor (staging check, 21 Dec 2026). The floors table and "Use as the price" refuse anyone else. Made by the module's set-up on `bench migrate`.
 
 - **Release tags also after an automatic merge.** A merge made by the Auto-merge workflow starts CI on main with the workflow's own token, and GitHub then starts no follow-on workflow, so `release-tag.yml` never ran (0.24.0 was left untagged). It now also runs when Auto-merge finishes and tags main's newest commit if that commit is a merged pull request, and it can be run by hand. The rules are unchanged: the version must have a CHANGELOG heading, and a tag is never moved.
