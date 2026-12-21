@@ -1,0 +1,135 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Where a product may not be sold (D33).
+
+Frank, 21 Dec 2026, with the Matlao team: only the PIM, the store app and the store can make a
+product sellable; the PIM, and a storefront's own staff, can each stop one. "Upstream can say no,
+the storefront can say no, and only upstream can say yes." The PIM's no is kept here, in three
+places, and says nothing about any store:
+
+- **Not Sold Online** on the product: kept off every sales surface except the shop till (POS) and
+  the internal catalogue.
+- **Not Sold On** on the product: sales surfaces it may not be sold on, each with a reason.
+- **Businesses Whose Goods Are Not Sold Here** on a sales surface: owning businesses (D31) whose
+  goods are kept off it, each with a reason.
+
+A listing on a sales surface its product is kept off is Not Ready (``services/listings.py``), so it
+cannot be prepared and its sealed copy is out of date: no store app sends it. A store app that
+publishes by some other path asks ``sale_bar`` itself (``cetech_pim.api``). None of this changes an
+approval: taking a bar away makes the listing Ready again with the approval it had.
+"""
+
+import frappe
+from frappe import _
+
+# Sales surface kinds where goods are sold in person, or not sold at all.
+IN_PERSON_KINDS = ("POS", "Internal Catalogue")
+PRODUCT = "PIM Product Model"
+SURFACE = "PIM Sales Surface"
+NOT_SOLD_ON = "PIM Product Not Sold On"
+BUSINESS_NOT_SOLD = "PIM Surface Business Not Sold"
+ITEM_OWNER_FIELD = "owning_company"
+
+
+def sale_bar(product_model, sales_surface, owners=()):
+	"""Why this product may not be sold on this sales surface, in words for staff; None when it may.
+
+	``owners`` are more owning businesses to check against the surface's list, beside the
+	product's own Owning Business: a store app passes the owners of the ERPNext Items it sends,
+	since an Item made before D31 keeps the owner ERPNext gives it. Whether the surface is switched
+	on is not asked here: a listing says that itself, and so does a store app.
+	"""
+	if not product_model or not sales_surface:
+		return _("A product and a sales surface are both needed.")
+	product = frappe.db.get_value(
+		PRODUCT, product_model, ["name", "not_sold_online", "owning_business"], as_dict=True
+	)
+	surface = frappe.db.get_value(
+		SURFACE, sales_surface, ["name", "surface_name", "surface_kind"], as_dict=True
+	)
+	if not product or not surface:
+		return _("The product or the sales surface no longer exists.")
+	place = surface.surface_name or surface.name
+	if int(product.not_sold_online or 0) and surface.surface_kind not in IN_PERSON_KINDS:
+		return _(
+			"This product is marked Not Sold Online, so it is not sold on {0}. Untick Not Sold Online on the product to sell it there."
+		).format(place)
+	reason = frappe.db.get_value(
+		NOT_SOLD_ON,
+		{"parent": product.name, "parenttype": PRODUCT, "sales_surface": surface.name},
+		"reason",
+	)
+	if reason is not None:
+		return _(
+			"This product is not sold on {0} ({1}). Take {0} off the product's Not Sold On list to sell it there."
+		).format(place, reason or _("no reason given"))
+	businesses = {business for business in (product.owning_business, *owners) if business}
+	if businesses:
+		for row in frappe.get_all(
+			BUSINESS_NOT_SOLD,
+			filters={
+				"parent": surface.name,
+				"parenttype": SURFACE,
+				"owning_business": ("in", sorted(businesses)),
+			},
+			fields=["owning_business", "reason"],
+			order_by="idx asc",
+			limit=1,
+		):
+			return _(
+				"Goods of {0} are not sold on {1} ({2}). A PIM Manager takes {0} off the sales surface's list of businesses to sell them there."
+			).format(row.owning_business, place, row.reason or _("no reason given"))
+	return None
+
+
+def may_be_sold_on(product_model, sales_surface, owners=()):
+	"""True when the PIM has no bar on this product for this sales surface."""
+	return sale_bar(product_model, sales_surface, owners) is None
+
+
+def item_owner(item_code):
+	"""The Owning business of an ERPNext Item, where the site's set-up made that field; else None."""
+	if not item_code or not frappe.db.has_column("Item", ITEM_OWNER_FIELD):
+		return None
+	return frappe.db.get_value("Item", item_code, ITEM_OWNER_FIELD) or None
+
+
+def validate_not_sold_on(doc):
+	"""PIM Product Model: one row for each sales surface, each with a reason."""
+	seen = set()
+	for row in doc.get("not_sold_on") or []:
+		row.reason = (row.reason or "").strip()
+		if not row.reason:
+			frappe.throw(
+				_("Row {0} of Not Sold On needs a reason, so the next person knows why.").format(row.idx),
+				frappe.ValidationError,
+			)
+		if row.sales_surface in seen:
+			frappe.throw(
+				_("{0} is twice on Not Sold On. Remove one of the rows.").format(row.sales_surface),
+				frappe.ValidationError,
+			)
+		seen.add(row.sales_surface)
+
+
+def validate_businesses_not_sold(doc):
+	"""PIM Sales Surface: one row for each business, each with a reason."""
+	seen = set()
+	for row in doc.get("businesses_not_sold_here") or []:
+		row.reason = (row.reason or "").strip()
+		if not row.reason:
+			frappe.throw(
+				_(
+					"Row {0} of Businesses Whose Goods Are Not Sold Here needs a reason, so the next person knows why."
+				).format(row.idx),
+				frappe.ValidationError,
+			)
+		if row.owning_business in seen:
+			frappe.throw(
+				_("{0} is twice on Businesses Whose Goods Are Not Sold Here. Remove one of the rows.").format(
+					row.owning_business
+				),
+				frappe.ValidationError,
+			)
+		seen.add(row.owning_business)

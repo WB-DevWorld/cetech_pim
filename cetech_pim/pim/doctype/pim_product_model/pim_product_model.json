@@ -38,6 +38,9 @@
   "primary_category",
   "additional_categories",
   "applications",
+  "where_sold_section",
+  "not_sold_online",
+  "not_sold_on",
   "google_category_section",
   "google_category",
   "google_category_state",
@@ -326,6 +329,27 @@
    "description": "What this product is used for. Not a category and not customer-facing narrative."
   },
   {
+   "fieldname": "where_sold_section",
+   "fieldtype": "Section Break",
+   "label": "Where It Is Sold",
+   "collapsible": 1,
+   "description": "Leave empty to sell this product wherever it has a listing. These say only where it may not be sold; nothing here puts it anywhere."
+  },
+  {
+   "fieldname": "not_sold_online",
+   "fieldtype": "Check",
+   "label": "Not Sold Online",
+   "default": "0",
+   "description": "Tick for goods that may be sold only in person. The product is then kept off every sales surface except the shop till (POS) and the internal catalogue. It does not need a new approval."
+  },
+  {
+   "fieldname": "not_sold_on",
+   "fieldtype": "Table",
+   "label": "Not Sold On",
+   "options": "PIM Product Not Sold On",
+   "description": "Sales surfaces this product may not be sold on, each with the reason, for example the Matlao app. Its listings there are Not Ready and the store app stops sending it there. It does not need a new approval."
+  },
+  {
    "fieldname": "google_category_section",
    "fieldtype": "Section Break",
    "label": "Google Category"
@@ -488,7 +512,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-20 20:00:00.000000",
+ "modified": "2026-12-21 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

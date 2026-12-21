@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Where a product may not be sold** (D33; Frank, 21 Dec 2026, with the Matlao team: "only upstream can say yes; either side can say no"). PIM Product Model gains a **Where It Is Sold** section: **Not Sold Online** (kept off every sales surface except the shop till and the internal catalogue) and **Not Sold On** (sales surfaces, each with a reason). PIM Sales Surface gains **Businesses Whose Goods Are Not Sold Here** (owning businesses, each with a reason), so "this owner's goods are not on Matlao" is one row. A listing on a surface its product is kept off is Not Ready, with the new built-in rule **Product Not Sold Here** (`listing_not_sold_here`), so it cannot be prepared and its sealed copy is out of date; no approval changes, and taking the bar away makes it Ready again. Two new child record types (PIM Product Not Sold On, PIM Surface Business Not Sold). Upgrading: `bench migrate`; nothing is filled in, so nothing changes until someone adds a bar. New: `test_where_sold` (6 tests).
+
+### Public surface
+
+- `cetech_pim.api` gains `sale_bar(product_model, sales_surface, owners=())` (why the product may not be sold there, in words for staff, or None), `may_be_sold_on` (the same as True or False) and `item_owner(item_code)` (an Item's Owning business, where that field exists). Additive; the snapshot contract is unchanged (1.5).
+
 ## 0.22.0 — 2026-12-20
 
 Works with cetech_commerce_bridge 0.16.0 (its `cetech_pim.api` is unchanged). Upgrading: `bench migrate` (three new fields: Owning Business on PIM Product Model, Owning Business of New Items and Every Item Needs a Shop or Business Cost Centre in PIM Settings); no patch. New codes begin with PIM-; codes already given with CT- stay as they are.

@@ -1,0 +1,43 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 00:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "owning_business",
+  "reason"
+ ],
+ "fields": [
+  {
+   "fieldname": "owning_business",
+   "fieldtype": "Link",
+   "label": "Owning Business",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The company that owns the goods."
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Data",
+   "label": "Why",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "In plain words, for the next person, for example: this business sells only in its own shop."
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-21 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Surface Business Not Sold",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "description": "One business whose goods are not sold on a sales surface, and why."
+}

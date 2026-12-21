@@ -45,6 +45,7 @@ BUILT_IN_RULES = (
 	"listing_no_audience",
 	"listing_dependency_disabled",
 	"listing_erp_uom_mapping_missing",
+	"listing_not_sold_here",
 )
 
 
@@ -436,6 +437,16 @@ def default_quality_rules():
 			"sort_order": 200,
 			"description": "This sales surface needs an offer that matches a unit on the ERPNext Item. The PIM does not create that conversion: ask whoever looks after ERPNext.",
 		},
+		{
+			"rule_code": "listing_not_sold_here",
+			"rule_name": "Product Not Sold Here",
+			"scope": SCOPE_LISTING,
+			"evaluator_key": "listing_not_sold_here",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 210,
+			"description": "The product is kept off this sales surface: it is Not Sold Online, the surface is on its Not Sold On list, or its owning business is on the surface's list of businesses whose goods are not sold there.",
+		},
 	)
 
 
@@ -792,3 +803,4 @@ register_evaluator("listing_locale_content_missing", evaluate_listing_rule)
 register_evaluator("listing_no_audience", evaluate_listing_rule)
 register_evaluator("listing_dependency_disabled", evaluate_listing_rule)
 register_evaluator("listing_erp_uom_mapping_missing", evaluate_listing_rule)
+register_evaluator("listing_not_sold_here", evaluate_listing_rule)
