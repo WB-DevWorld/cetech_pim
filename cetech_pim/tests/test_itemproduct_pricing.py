@@ -10,7 +10,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, nowdate
 
-from cetech_pim.itemproduct_pricing import engine
+from cetech_pim.itemproduct_pricing import engine, simple_price
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import leaf_item_group, make_item, make_user
 
@@ -369,6 +369,51 @@ class TestFloors(PIMTestCase):
 		self.assertEqual(frappe.db.get_value("Item Price", name, "price_list_rate"), 115.0)
 		# Again: the same Item Price is changed, not a second one made.
 		self.assertEqual(engine.use_floor_as_price(floor), name)
+
+
+class TestSellingPriceOnTheSimplePage(PIMTestCase):
+	"""D36: a price typed on the product's simple page, with the person's own Item Price rights."""
+
+	def setUp(self):
+		super().setUp()
+		self.item = make_item("SP-PRICE").name
+		self.asked = frappe.as_json([{"item_code": self.item, "label": "Hammer"}])
+
+	def test_who_may_not_read_prices_is_told_nothing_and_changes_nothing(self):
+		editor = make_user("sp.price.editor@example.com", "PIM Editor")
+		frappe.set_user(editor.name)
+		self.assertIsNone(simple_price.selling_prices(self.asked))
+		with self.assertRaises(frappe.PermissionError):
+			simple_price.set_selling_price(self.item, 45)
+
+	def test_a_price_is_saved_once_and_then_changed(self):
+		seller = make_user("sp.price.seller@example.com", "Sales Master Manager")
+		frappe.set_user(seller.name)
+		self.assertIsNone(simple_price.selling_prices(self.asked)["rows"][0]["price"])
+		simple_price.set_selling_price(self.item, "45.50")
+		simple_price.set_selling_price(self.item, "47")
+		answer = simple_price.selling_prices(self.asked)
+		self.assertTrue(answer["may_set"])
+		self.assertEqual(answer["rows"][0]["price"], 47)
+		self.assertEqual(frappe.db.count("Item Price", {"item_code": self.item, "selling": 1}), 1)
+		with self.assertRaises(frappe.ValidationError):
+			simple_price.set_selling_price(self.item, 0)
+
+	def test_a_price_that_has_ended_is_not_shown_or_changed(self):
+		price_list = simple_price.usual_price_list()
+		own = frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": self.item,
+				"price_list": price_list,
+				"price_list_rate": 30,
+				"valid_from": "2020-01-01",
+				"valid_upto": "2020-02-01",
+			}
+		).insert()
+		self.assertIsNone(simple_price.selling_prices(self.asked)["rows"][0]["price"])
+		simple_price.set_selling_price(self.item, 45)
+		self.assertEqual(frappe.db.get_value("Item Price", own.name, "price_list_rate"), 30)
 
 
 class TestModuleStaysApart(PIMTestCase):

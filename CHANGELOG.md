@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **One simple page for a product, and a home that shows your own work** (D36; Frank, 22 Dec 2026: "Research this deeply and solve the problem"). New page **My Work** (`/desk/pim-home`), where catalogue staff now land: what was given to you, sent back to you, started by you, or waits for your check or approval, with **Add a product** and a search. A product starts with two answers, its name and its kind; pictures can go on at once. Everything else is on one page in parts (pictures, name and description, category and brand, details, sizes, colours and stock, where it is sold), saved as you go, with what is left and one **Next** button. **Send for checking**, **Looks right**, **Approve** and **Send back** each take the product and its listings together. The records, their rules, the workflow and the four-eyes rule are unchanged; the full forms stay, with **Open the simple page** on the product. The menu opens with My Work and All Products; the other groups start closed, and the seven record types are under **Full Records** in staff words. **Selling price** on the same page for whoever may change Item Prices in ERPNext (`itemproduct_pricing/simple_price.py`, floors checked as on the Item Price form). Upgrading: `bench migrate` (a new page and the menu); no patch. New: `test_simple_pages`, `test_pim_home.js`, three price tests.
+
 ## 0.24.1 — 2026-12-21
 
 Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (the pricing set-up adds Item permission rows at level 2); no patch.

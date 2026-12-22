@@ -10,7 +10,7 @@ The first entries (21 Dec 2026) come from the Chameleon review records on Frank'
 
 | ID | Journey | Roles | Where tested |
 | --- | --- | --- | --- |
-| J1 | New product, from draft to approved to visible in the shop (with the Bridge) | Editor, Reviewer, Manager | not yet |
+| J1 | New product, from draft to approved to visible in the shop (with the Bridge) | Editor, Reviewer, Manager | PIM part to approved and sealed: test site, 22 Dec 2026 (scripted). Shop part: not yet |
 | J2 | Bulk import of a sheet, interrupted halfway, then finished by a second person | Manager | not yet |
 | J3 | Correcting a published product, and seeing the correction in the store | Editor, Reviewer | not yet |
 | J4 | Why a listing is "Not ready", and what to do about it | Editor | not yet |
@@ -27,3 +27,12 @@ The first entries (21 Dec 2026) come from the Chameleon review records on Frank'
 | EA-005 | S2 | J1 | Keyboard-only use of the variant and attribute editor (`pim_value_row.js`) not checked; focus after saves (`pim_save_waits.js`) not checked. | Audit row APP10; code reading | open |
 | EA-006 | S2 | all | No manual accessibility check (keyboard, focus, screen reader, contrast) has been done on PIM forms. Automated tools alone do not count. | Constitution rule 6 | open |
 | EA-007 | S4 | all | About 47 KB of PIM script and style load on every Desk page (`app_include_js`/`app_include_css`), including the till and invoices. The handlers act only on PIM forms, so the cost is likely small, but it has not been measured. | `hooks.py`; file sizes at a3d352a | open |
+| EA-008 | S1 | J1 | Home had no way to add a product and spoke in counters: one draft showed as "Open Blocking Quality Issues 36". | `pim-home`; D36 | fixed (tested) |
+| EA-009 | S1 | J1 | One product was spread over six record types and forms. A simple product took 39 presses, 7 typed boxes and 6 forms; now 15 to 16 presses, 4 typed boxes and one page. | Scripted walk, 22 Dec, test site | fixed (tested) |
+| EA-010 | S1 | J1 | Each listing was sent, reviewed and approved on its own: a paint in 4 versions and 2 places took 36 workflow steps. Now one press for each person. | `test_simple_pages` | fixed (tested) |
+| EA-011 | S2 | all | The menu listed the database: 33 links, 15 or more open for an Editor, in terms such as Sellable Offer and Localized Content. | `pim.json`; staff words under Full Records | fixed (tested) |
+| EA-012 | S2 | J1 | On a phone the saved product was 5.2 screens long with 45 or more controls under 32 pixels high. The simple page has none under 32. | Playwright, 390 x 844 | fixed (tested) |
+| EA-013 | S2 | J1 | A product cannot be sold without an ERPNext Item, and an Editor cannot make one. The page says who to ask. | Owner decision asked 22 Dec | open |
+| EA-014 | S2 | J1 | Prices needed a second visit to ERPNext. Now on the page for whoever ERPNext lets change Item Prices; catalogue-only staff still cannot set them. | `simple_price.py` | fixed (tested) |
+| EA-015 | S2 | J1 | The simple page has not been used by a real staff member or a first-time teenager. Watch five tasks, unaided. | No person tested yet | open |
+| EA-016 | S3 | all | The full product form is still long (4 to 5 phone screens). Its rare sections should start closed. | After pull request 65, which changes the same form | open |

@@ -18,13 +18,29 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 | Listing | An offer shown on a sales surface, in one language | Box of 200 on the web store |
 | Sales surface | A place where offers are sold | the web store, the shop counter |
 
+## The short way: one page for a product
+
+Sign in and you are on **My Work**. It shows what needs you, first things first.
+
+1. **Add a product.** Write its name, choose what kind of product it is, add pictures if you have them, then **Save and continue**.
+2. The product's page opens at the first part that is not done. Fill it in. It saves by itself; the top of the page says **Saved**. On a phone the black button at the foot takes you to the next thing. A green tick means the part is done. You can stop at any time and find the product again on My Work.
+3. **Sizes, colours and stock:** tap every size and colour you sell, then choose the stock item for each. **Also sell in packs** adds a pack, such as a Box of 12, to every version. A product with only one version asks for its stock item and nothing else.
+4. **Where it is sold:** tick the places.
+5. **Send for checking.** The product and its places go together.
+
+**Reviewer:** open a product from My Work, read it as a customer would, then **Looks right** or **Send back**. Send back asks what has to change. The next product is offered straight away. **Manager:** the same, with **Approve**, and then **Make it ready for the shops**. Under **More**, a Manager can **Give it to someone**; it then stands first on that person's My Work. To change an approved product: **Make changes**; it is checked and approved again.
+
+**Selling price** shows only if ERPNext lets you change prices. The price goes on ERPNext's usual selling price list. How many are in stock stays in ERPNext.
+
+If it says **Not saved**, your words are still on the page: check the connection and press **Try again**. Everything below is the long way, in the full forms: use it for sheets of many products, a second language, and the boxes the short page does not have (**More > Open the full form**).
+
 ## Before anyone starts
 
 The Items, brands and units must already be in ERPNext, and the families, attributes and categories in the PIM. They are loaded once from the import files. If something you need is not offered in a box (an Item, a brand, a unit, a family), you cannot add it yourself: ask the Manager, who asks whoever looks after ERPNext.
 
 ## Editor: enter one product
 
-Use the menu on the left, under Daily.
+This is the long way. Use the menu on the left, under **Full Records**: Products (Product Model), Items (SKU), Ways It Is Sold (Offer), Places It Is Listed (Listing), Names and Descriptions (Localized Content).
 
 1. **Product Model > Add a product.** The list is titled **Products**. Give the name, the family, the brand if there is one, and the category. Save. You do not type a code for the product: the PIM gives it one, and you find the product by its name.
 2. **Specifications.** In the table on the product, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
@@ -56,13 +72,13 @@ The same menu has **Download products as a sheet**, for everyone who may read pr
 
 ## Reviewer: check and pass it on
 
-Home shows how many products and listings are ready for review. Click a number to open the list. Open each record and read it as a customer would. Then use **Actions > Mark Reviewed**, or **Actions > Request Changes** to send it back to the Editor. Request Changes asks what has to change: write what is wrong and what you expect, then **Send back**. The Editor reads it at the top of the record. A listing is reviewed on its own, apart from its product: when you have marked a product reviewed, its page tells you if listings of it are still waiting for review, with a link to them.
+**Catalogue Numbers**, in the menu under Review, shows how many products and listings are ready for review. Click a number to open the list. Open each record and read it as a customer would. Then use **Actions > Mark Reviewed**, or **Actions > Request Changes** to send it back to the Editor. Request Changes asks what has to change: write what is wrong and what you expect, then **Send back**. The Editor reads it at the top of the record. A listing is reviewed on its own, apart from its product: when you have marked a product reviewed, its page tells you if listings of it are still waiting for review, with a link to them.
 
 ## Manager: approve and look at the plan
 
 Once, before the first listing can be made: in the menu on the left, under Channels, fill in three short forms in this order. **External System** (the kind of store, such as WooCommerce), then **External Instance** (the store itself), then **Sales Surface** (the place where offers are sold, with at least one audience). On External System, choose the kind of store under System Code; the list holds the kinds the store app works with. The other two ask only for a name: the PIM gives each its code. Saving them connects to nothing.
 
-1. Home shows what is waiting for approval. Approve the product first, then its listings: **Actions > Approve**.
+1. **Catalogue Numbers** shows what is waiting for approval. Approve the product first, then its listings: **Actions > Approve**.
 2. Prepare the sealed copy of each approved listing. Several at once: in the **Listing** list, tick the approved listings and choose **Actions > Prepare catalogue snapshots**. The answer says how many sealed copies were prepared and names any listing that was left out, with the reason. One at a time: on the listing, in the menu (three dots, top right), **Local preparation > Prepare catalogue snapshot**; the page that opens is the sealed copy of what was approved. A store plan needs the sealed copy of every listing in it.
 3. On the apps screen, open **CETECH Commerce Bridge**. This is the store app; plans for a store are made there, not in the PIM. It opens on an overview. In the menu, **Store plans > Store Profiles**, then **Add PIM WooCommerce Publication Profile**. Choose the External Instance (the store), the Sales Surface and the product. The Language box starts at the catalogue's language. In the Topology box choose Simple for one listing, Variable for several. Then **Add row** once for each listing; only this product's listings are offered. Save. The profile is then called after its product and its sales surface.
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero. On the plan a unit is written out in full, such as 4 Litre, because customers choose from it. Inside the PIM, titles keep the short form, 4 L.

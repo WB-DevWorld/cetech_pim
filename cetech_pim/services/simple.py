@@ -1,0 +1,1330 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""What the simple product pages ask for and do (page ``pim-home``; D36, Frank, 22 Dec 2026).
+
+The PIM keeps a product as several records: the product, its text, its pictures, one record for
+each item, one for each way an item is sold and one for each place it is listed. That is right for
+the data and hard on the person, who thinks of one thing: the product. These functions let staff
+work on that one thing. Each reads or writes the ordinary records, with the services the full forms
+use, under the signed-in person's own permissions and with every rule those forms apply. Nothing
+here decides who may do what, and nothing here lifts a check.
+
+What one press does:
+
+- `send_for_check`: Begin Enrichment and Submit for Review, on the product and then on its listings.
+- `pass_product`: the steps forward the person may take (Mark Reviewed, Approve), product first.
+- `send_back`: Request Changes on the product and on its listings, with one reason.
+- `make_changes`: Reopen on the product, and on listings whose own approval is out of date.
+
+Nothing here writes an ERPNext Item, a price or stock. An Item for a version is made, where PIM
+Settings allows it, by `services/items.py`, as on the SKU form. Prices on the page are read and
+saved by the pricing module, which this module does not import.
+"""
+
+import re
+from html import unescape
+
+import frappe
+from frappe import _, _lt
+from frappe.model.workflow import apply_workflow, get_transitions
+from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
+
+from cetech_pim.services import bulk_items
+from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.items import create_sku_with_item, may_make_items
+from cetech_pim.services.locales import primary_locale
+from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
+from cetech_pim.services.variants import product_variant_dimensions
+
+PRODUCT = "PIM Product Model"
+LISTING = "PIM Listing"
+CONTENT = "PIM Localized Content"
+OTHER_PICTURE_ROLE = "alternate_image"
+FORWARD = ("Mark Reviewed", "Approve")
+ROWS_ON_HOME = 6
+ROWS_IN_LIST = 24
+CHOICES_SHOWN = 30
+MAX_VERSIONS_SHOWN = 200
+# The product's own boxes the page may change, one at a time, as they are left.
+PRODUCT_BOXES = (
+	"product_name",
+	"product_family",
+	"brand",
+	"primary_category",
+	"manufacturer_model",
+	"no_manufacturer_model",
+	"owning_business",
+)
+TEXT_BOXES = ("title", "short_description", "long_description")
+# Kinds of value the page has a box for. Any other kind is entered on the full form.
+BOX_KINDS = (
+	"Text",
+	"Long Text",
+	"Integer",
+	"Decimal",
+	"Boolean",
+	"Date",
+	"Select",
+	"Multi Select",
+	"Measurement",
+	"URL",
+)
+# Tags a plain text box can hold without losing anything the shopper sees.
+PLAIN_TAGS = frozenset({"p", "br", "div", "span"})
+ROW_ERRORS = (
+	frappe.ValidationError,
+	frappe.DuplicateEntryError,
+	frappe.DoesNotExistError,
+	frappe.PermissionError,
+)
+
+
+# ---------------------------------------------------------------- the staff home
+
+
+@frappe.whitelist()
+def home():
+	"""The person's own work, in the order to do it, and what they may start."""
+	_require_reader()
+	user = frappe.session.user
+	roles = _roles()
+	edits = bool(roles & {"PIM Editor", "System Manager"}) and _can_add()
+	groups = []
+
+	given = frappe.get_all(
+		"ToDo",
+		filters={"reference_type": PRODUCT, "allocated_to": user, "status": "Open"},
+		pluck="reference_name",
+		limit=100,
+	)
+	if given:
+		groups.append(
+			_group("given", _("Given to you"), {"name": ["in", given], "editorial_state": ["!=", "Approved"]})
+		)
+	if edits:
+		groups.append(
+			_group(
+				"sent_back",
+				_("Sent back to you"),
+				{"editorial_state": "Enrichment", "changes_requested_by": ["is", "set"]},
+				or_filters={"owner": user, "submitted_by": user},
+			)
+		)
+		groups.append(
+			_group(
+				"mine",
+				_("Finish what you started"),
+				{
+					"editorial_state": ["in", ["Draft", "Enrichment"]],
+					"changes_requested_by": ["is", "not set"],
+					"owner": user,
+				},
+			)
+		)
+	if roles & {"PIM Reviewer", "System Manager"}:
+		groups.append(_group("check", _("Waiting for you to check"), {"editorial_state": "Ready for Review"}))
+	if roles & {"PIM Manager", "System Manager"}:
+		groups.append(_group("approve", _("Waiting for you to approve"), {"editorial_state": "Reviewed"}))
+		groups.append(
+			_group(
+				"changed",
+				_("Changed after approval"),
+				{"editorial_state": "Approved", "approval_current": 0},
+			)
+		)
+	groups = [group for group in groups if group["count"]]
+	counts = {
+		"drafts": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Draft", "Enrichment"]]}),
+		"waiting": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Ready for Review", "Reviewed"]]}),
+		"approved": frappe.db.count(PRODUCT, {"editorial_state": "Approved"}),
+	}
+	return {
+		"first_name": frappe.db.get_value("User", user, "first_name") or "",
+		"can_add": _can_add(),
+		"groups": groups,
+		"counts": counts,
+	}
+
+
+def _group(key, title, filters, or_filters=None):
+	rows = frappe.get_list(
+		PRODUCT,
+		filters=filters,
+		or_filters=or_filters,
+		fields=ROW_FIELDS,
+		order_by="modified desc",
+		limit=ROWS_ON_HOME + 1,
+	)
+	more = len(rows) > ROWS_ON_HOME
+	count = len(rows)
+	if more:
+		count = len(
+			frappe.get_list(PRODUCT, filters=filters, or_filters=or_filters, pluck="name", limit=1000)
+		)
+	return {"key": key, "title": title, "count": count, "rows": _product_rows(rows[:ROWS_ON_HOME])}
+
+
+ROW_FIELDS = (
+	"name",
+	"product_name",
+	"brand",
+	"product_family",
+	"editorial_state",
+	"approval_current",
+	"changes_requested_by",
+	"blocking_quality_issue_count",
+	"modified",
+)
+
+
+def _product_rows(rows):
+	"""Rows as the page shows them: a picture, the name, the stage in plain words, what is left."""
+	names = [row.name for row in rows]
+	pictures = _main_pictures(names)
+	families = _titles("PIM Product Family", "family_name", {row.product_family for row in rows})
+	return [
+		{
+			"name": row.name,
+			"product_name": row.product_name,
+			"brand": row.brand or "",
+			"kind": families.get(row.product_family, ""),
+			"picture": pictures.get(row.name, ""),
+			"stage": stage_of(row),
+			"left": cint(row.blocking_quality_issue_count) if _is_open(row.editorial_state) else 0,
+		}
+		for row in rows
+	]
+
+
+def _main_pictures(names):
+	if not names or not frappe.has_permission("PIM Product Media", "read"):
+		return {}
+	placed = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": ["in", names], "media_role": PRIMARY_IMAGE_ROLE, "enabled": 1},
+		fields=["product_model", "media_asset"],
+	)
+	assets = {
+		row.name: row.file_url or row.external_url
+		for row in frappe.get_all(
+			"PIM Media Asset",
+			filters={"name": ["in", [row.media_asset for row in placed] or [""]], "enabled": 1},
+			fields=["name", "file_url", "external_url"],
+		)
+	}
+	return {row.product_model: assets.get(row.media_asset) or "" for row in placed}
+
+
+def _titles(doctype, field, names):
+	names = [name for name in names if name]
+	if not names:
+		return {}
+	return {
+		row.name: row.get(field) or row.name
+		for row in frappe.get_all(doctype, filters={"name": ["in", names]}, fields=["name", field])
+	}
+
+
+def stage_of(row):
+	"""Where a product stands, in the words the page uses. One word for one thing."""
+	state = row.get("editorial_state") or "Draft"
+	if state == "Enrichment" and row.get("changes_requested_by"):
+		return {"key": "sent_back", "label": _("Sent back"), "tone": "orange"}
+	if _is_open(state):
+		return {"key": "draft", "label": _("Draft"), "tone": "gray"}
+	if state == "Ready for Review":
+		return {"key": "check", "label": _("Being checked"), "tone": "blue"}
+	if state == "Reviewed":
+		return {"key": "approve", "label": _("Waiting for approval"), "tone": "blue"}
+	if not cint(row.get("approval_current")):
+		return {"key": "changed", "label": _("Changed after approval"), "tone": "orange"}
+	return {"key": "approved", "label": _("Approved"), "tone": "green"}
+
+
+# The stages a person can filter the product list by.
+STAGE_FILTERS = {
+	"draft": {"editorial_state": ["in", ["Draft", "Enrichment"]]},
+	"waiting": {"editorial_state": ["in", ["Ready for Review", "Reviewed"]]},
+	"approved": {"editorial_state": "Approved"},
+}
+
+
+@frappe.whitelist()
+def products(search=None, stage=None, start=0):
+	"""The product list: found by name, brand, maker's model or an item's code."""
+	_require_reader()
+	text = cstr(search).strip()[:140]
+	filters = dict(STAGE_FILTERS.get(cstr(stage), {}))
+	or_filters = None
+	if text:
+		like = f"%{text}%"
+		or_filters = [
+			[PRODUCT, "product_name", "like", like],
+			[PRODUCT, "brand", "like", like],
+			[PRODUCT, "manufacturer_model", "like", like],
+		]
+		by_code = frappe.get_list(
+			"PIM SKU",
+			or_filters=[["sku_code", "like", like], ["erp_item", "like", like]],
+			pluck="product_model",
+			limit=50,
+		)
+		if by_code:
+			or_filters.append([PRODUCT, "name", "in", by_code])
+	rows = frappe.get_list(
+		PRODUCT,
+		filters=filters,
+		or_filters=or_filters,
+		fields=ROW_FIELDS,
+		order_by="modified desc",
+		start=max(cint(start), 0),
+		limit=ROWS_IN_LIST + 1,
+	)
+	return {"rows": _product_rows(rows[:ROWS_IN_LIST]), "more": len(rows) > ROWS_IN_LIST}
+
+
+# ---------------------------------------------------------------- choices for the boxes
+
+
+@frappe.whitelist()
+def choices(kind, search=None, attribute=None):
+	"""What a pick box offers, as ``[{"value", "label", "hint"}]``. Read with the person's own rights."""
+	_require_reader()
+	text = cstr(search).strip()[:140]
+	like = f"%{text}%"
+	if kind == "family":
+		rows = frappe.get_list(
+			"PIM Product Family",
+			filters={"enabled": 1, **({"family_name": ["like", like]} if text else {})},
+			fields=["name", "family_name", "description"],
+			order_by="family_name asc",
+			limit=200,
+		)
+		return [_choice(row.name, row.family_name, row.description) for row in rows]
+	if kind == "category":
+		rows = frappe.get_list(
+			"PIM Category",
+			filters={"enabled": 1, "is_group": 0, **({"category_name": ["like", like]} if text else {})},
+			fields=["name", "category_name", "parent_pim_category"],
+			order_by="category_name asc",
+			limit=CHOICES_SHOWN,
+		)
+		parents = _titles("PIM Category", "category_name", {row.parent_pim_category for row in rows})
+		return [_choice(row.name, row.category_name, parents.get(row.parent_pim_category)) for row in rows]
+	if kind == "brand":
+		return [
+			_choice(name, name)
+			for name in frappe.get_list(
+				"Brand",
+				filters={"name": ["like", like]} if text else {},
+				pluck="name",
+				order_by="name asc",
+				limit=CHOICES_SHOWN,
+			)
+		]
+	if kind == "item":
+		from cetech_pim.services.sku import item_link_query
+
+		free, taken = [], []
+		# Most items end up in a product, so the free ones may lie well down the list.
+		for start in range(0, 2000, 200):
+			rows = item_link_query("Item", text, "name", start, 200, {})
+			codes = [row[0] for row in rows] or [""]
+			used = set(
+				frappe.get_all("PIM SKU", filters={"erp_item": ["in", codes], "enabled": 1}, pluck="erp_item")
+			)
+			for code, name in rows:
+				(taken if code in used else free).append((code, name))
+			if len(rows) < 200 or len(free) >= CHOICES_SHOWN:
+				break
+		choices = [_choice(code, name or code, code) | {"disabled": False} for code, name in free]
+		if text:
+			# Someone looking for one item is told why it cannot be chosen.
+			note = _("Already used by another product")
+			choices += [_choice(code, name or code, note) | {"disabled": True} for code, name in taken]
+		return choices[:CHOICES_SHOWN]
+	if kind == "unit":
+		from cetech_pim.services.attributes import unit_query
+
+		rows = unit_query("UOM", text, "name", 0, CHOICES_SHOWN, {"attribute": attribute})
+		return [_choice(row[0], row[0]) for row in rows]
+	frappe.throw(_("There is nothing to choose from here. Reload the page."), frappe.ValidationError)
+
+
+def _choice(value, label, hint=None):
+	return {"value": value, "label": label or value, "hint": strip_html(cstr(hint))[:120]}
+
+
+# ---------------------------------------------------------------- adding a product
+
+
+@frappe.whitelist(methods=["POST"])
+def add_product(product_name, product_family):
+	"""Start a product from the two things that cannot be guessed. Everything else can wait.
+
+	The shop title starts as the name, and the category as the one most products of this kind have.
+	"""
+	name = " ".join(cstr(product_name).split())
+	if not name:
+		frappe.throw(_("Write the product's name first."), frappe.ValidationError)
+	if not product_family or not frappe.db.exists("PIM Product Family", product_family):
+		frappe.throw(_("Choose what kind of product it is."), frappe.ValidationError)
+	if not _can_add():
+		frappe.throw(
+			_("Your login may not add products. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+	doc = frappe.get_doc(
+		{
+			"doctype": PRODUCT,
+			"product_name": name,
+			"product_family": product_family,
+			"primary_category": usual_category(product_family),
+		}
+	).insert()
+	frappe.get_doc(
+		{"doctype": CONTENT, "product_model": doc.name, "locale": primary_locale(), "title": name}
+	).insert()
+	return {"name": doc.name}
+
+
+def usual_category(product_family):
+	"""The category most products of this family are in, when it can still be given; else None."""
+	rows = frappe.get_all(
+		PRODUCT,
+		filters={"product_family": product_family, "primary_category": ["is", "set"]},
+		fields=["primary_category"],
+		order_by="modified desc",
+		limit=200,
+	)
+	count = {}
+	for row in rows:
+		count[row.primary_category] = count.get(row.primary_category, 0) + 1
+	for category in sorted(count, key=count.get, reverse=True):
+		if cint(frappe.db.get_value("PIM Category", category, "enabled")):
+			return category
+	return None
+
+
+# ---------------------------------------------------------------- one product
+
+
+@frappe.whitelist()
+def product(name):
+	"""Everything the product page shows, from every record the product is kept in."""
+	doc = _readable(name)
+	actions = _actions(doc)
+	is_open = _is_open(doc.editorial_state)
+	can_edit = is_open and bool(doc.has_permission("write")) and bool(_roles() & EDITING_ROLES)
+	versions = _versions(doc.name)
+	places = _places(doc)
+	left, later = _still_needed(doc, versions, places)
+	return {
+		"name": doc.name,
+		"product_name": doc.product_name,
+		"product_family": doc.product_family,
+		"family_name": _title("PIM Product Family", "family_name", doc.product_family),
+		"primary_category": doc.primary_category or "",
+		"category_name": _title("PIM Category", "category_name", doc.primary_category),
+		"brand": doc.brand or "",
+		"manufacturer_model": doc.manufacturer_model or "",
+		"no_manufacturer_model": cint(doc.no_manufacturer_model),
+		"stage": stage_of(doc),
+		"sent_back": _sent_back(doc),
+		"text": _text(doc.name),
+		"details": _details(doc),
+		"pictures": product_pictures(doc.name)["pictures"],
+		"documents": product_documents(doc.name)["documents"],
+		"versions": versions,
+		"differs_by": _dimensions(doc.name),
+		"places": places,
+		"left": left,
+		"later": later,
+		"can_edit": can_edit,
+		"can_add_items": can_edit and bool(frappe.has_permission("PIM SKU", "create")),
+		"makes_items": may_make_items(),
+		"can_send": is_open and bool(set(actions) & {"Begin Enrichment", "Submit for Review"}),
+		"can_pass": bool(set(actions) & set(FORWARD)),
+		"passes_to": "Approved" if _approves(actions) else "Reviewed",
+		"can_send_back": "Request Changes" in actions,
+		"can_reopen": "Reopen" in actions,
+		"can_give": bool(_roles() & {"PIM Manager", "System Manager"}) and is_open,
+		"given_to": _given_to(doc.name),
+		"own_submission": _own_submission(doc),
+		"shop_copies": _shop_copies(doc),
+	}
+
+
+EDITING_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
+
+
+def _approves(actions):
+	return "Approve" in actions or bool(_roles() & {"PIM Manager", "System Manager"})
+
+
+def _actions(doc):
+	"""The review steps the person may take on this record now, as Frappe's own menu offers them."""
+	return [row.action for row in get_transitions(doc)]
+
+
+def _own_submission(doc):
+	from cetech_pim.services.review import submitted_by_current_user
+
+	return doc.editorial_state in ("Ready for Review", "Reviewed") and submitted_by_current_user(doc)
+
+
+def _sent_back(doc):
+	if doc.editorial_state != "Enrichment" or not doc.get("changes_requested_by"):
+		return None
+	return {
+		"by": frappe.utils.get_fullname(doc.changes_requested_by),
+		"reason": doc.get("changes_requested_reason") or "",
+	}
+
+
+def _given_to(name):
+	users = frappe.get_all(
+		"ToDo",
+		filters={"reference_type": PRODUCT, "reference_name": name, "status": "Open"},
+		pluck="allocated_to",
+	)
+	return [frappe.utils.get_fullname(user) for user in dict.fromkeys(users) if user]
+
+
+def _text(name):
+	row = (
+		frappe.db.get_value(
+			CONTENT,
+			{"product_model": name, "locale": primary_locale()},
+			["title", "short_description", "long_description"],
+			as_dict=True,
+		)
+		or frappe._dict()
+	)
+	html = row.long_description or ""
+	return {
+		"title": row.title or "",
+		"short_description": row.short_description or "",
+		"long_description": to_plain(html),
+		# Drawn as it is on the page, so it is cleaned here and not only when it was saved.
+		"long_html": sanitize_html(html, always_sanitize=True) if html else "",
+		# Lists, headings and bold would be lost in a plain box, so the page opens a text editor.
+		"formatted": is_formatted(html),
+	}
+
+
+def is_formatted(html):
+	return bool({tag.lower() for tag in re.findall(r"<\s*([a-zA-Z0-9]+)", cstr(html))} - PLAIN_TAGS)
+
+
+def to_plain(html):
+	text = re.sub(r"<\s*br\s*/?>", "\n", cstr(html), flags=re.IGNORECASE)
+	text = re.sub(r"</\s*(p|div)\s*>", "\n", text, flags=re.IGNORECASE)
+	return unescape(strip_html(text)).strip()
+
+
+def to_html(text):
+	"""Typed text as the description is kept: one paragraph for each line."""
+	lines = [line.strip() for line in cstr(text).replace("\r\n", "\n").split("\n")]
+	return "".join(f"<p>{escape_html(line)}</p>" for line in lines if line)
+
+
+def _details(doc):
+	"""The specifications of this kind of product that are the same for every version."""
+	family = frappe.get_cached_doc("PIM Product Family", doc.product_family)
+	rows = sorted(family.family_attributes or [], key=lambda row: (cint(row.sort_order), cint(row.idx)))
+	names = [row.attribute for row in rows if row.attribute]
+	attributes = {
+		row.name: row
+		for row in frappe.get_all(
+			"PIM Attribute",
+			filters={"name": ["in", names or [""]]},
+			fields=["name", "attribute_name", "data_type", "enabled", "description"],
+		)
+	}
+	held = {}
+	for value in doc.attribute_values or []:
+		held.setdefault(value.attribute, []).append(value)
+	details = []
+	for row in rows:
+		attribute = attributes.get(row.attribute)
+		if not attribute or not cint(attribute.enabled) or cint(row.variant_dimension):
+			continue
+		values = held.get(row.attribute, [])
+		detail = {
+			"attribute": attribute.name,
+			"label": attribute.attribute_name,
+			"help": strip_html(cstr(attribute.description)),
+			"kind": attribute.data_type,
+			"required": cint(row.required),
+			"has_box": attribute.data_type in BOX_KINDS,
+			"value": _held(attribute.data_type, values),
+			"shown": ", ".join(value.display_value or "" for value in values),
+		}
+		if attribute.data_type in ("Select", "Multi Select"):
+			detail["options"] = _options(attribute.name)
+		if attribute.data_type == "Measurement":
+			detail["units"] = allowed_units(attribute.name)
+			detail["unit"] = (values[0].measurement_uom if values else "") or ""
+		details.append(detail)
+	return details
+
+
+def _held(kind, values):
+	if kind == "Multi Select":
+		return [value.value_option for value in values if value.value_option]
+	if not values:
+		return None
+	field = VALUE_FIELD.get(kind)
+	return values[0].get(field) if field else None
+
+
+VALUE_FIELD = {
+	"Text": "value_text",
+	"Long Text": "value_long_text",
+	"Integer": "value_integer",
+	"Decimal": "value_decimal",
+	"Boolean": "value_boolean",
+	"Date": "value_date",
+	"Select": "value_option",
+	"Measurement": "measurement_value",
+	"URL": "value_url",
+}
+
+
+def _options(attribute):
+	return [
+		{"value": row.name, "label": row.option_label}
+		for row in frappe.get_all(
+			"PIM Attribute Option",
+			filters={"attribute": attribute, "enabled": 1},
+			fields=["name", "option_label"],
+			order_by="sort_order asc, creation asc",
+		)
+	]
+
+
+def _dimensions(name):
+	"""What the versions of this kind of product differ by, such as Size and Colour."""
+	dimensions = []
+	for dimension in product_variant_dimensions(name):
+		if not dimension.enabled:
+			continue
+		dimensions.append(
+			{
+				"attribute": dimension.attribute,
+				"label": dimension.attribute_name,
+				"kind": dimension.data_type,
+				"required": dimension.required,
+				"has_box": dimension.data_type in bulk_items.TABLE_TYPES,
+				"options": _options(dimension.attribute) if dimension.data_type == "Select" else [],
+				"units": allowed_units(dimension.attribute) if dimension.data_type == "Measurement" else [],
+			}
+		)
+	return dimensions
+
+
+def _versions(name):
+	"""Each item of the product with the ways it is sold."""
+	if not frappe.has_permission("PIM SKU", "read"):
+		return []
+	skus = frappe.get_all(
+		"PIM SKU",
+		filters={"product_model": name, "enabled": 1},
+		fields=["name", "sku_code", "variant_label", "erp_item", "item_name"],
+		order_by="creation asc",
+		limit=MAX_VERSIONS_SHOWN,
+	)
+	sold = {}
+	for offer in frappe.get_all(
+		"PIM Sellable Offer",
+		filters={"sku": ["in", [sku.name for sku in skus] or [""]], "enabled": 1},
+		fields=["name", "sku", "display_label", "quantity", "pack_unit"],
+		order_by="quantity asc, creation asc",
+	):
+		sold.setdefault(offer.sku, []).append({"offer": offer.name, "label": offer.display_label})
+	return [
+		{
+			"sku": sku.name,
+			"code": sku.sku_code,
+			"label": sku.variant_label or "",
+			"item": sku.erp_item,
+			"item_name": sku.item_name or "",
+			"sold_as": sold.get(sku.name, []),
+		}
+		for sku in skus
+	]
+
+
+def _places(doc):
+	"""Every place goods are sold, and whether this product is offered there."""
+	from cetech_pim.services.where_sold import sale_bar
+
+	if not frappe.has_permission("PIM Sales Surface", "read"):
+		return []
+	locale = primary_locale()
+	listed = {}
+	for row in frappe.get_all(
+		LISTING,
+		filters={"product_model": doc.name, "locale": locale, "enabled": 1},
+		fields=["sales_surface", "editorial_state"],
+	):
+		listed.setdefault(row.sales_surface, []).append(row.editorial_state)
+	places = []
+	for surface in frappe.get_all(
+		"PIM Sales Surface",
+		filters={"enabled": 1},
+		fields=["name", "surface_name"],
+		order_by="surface_name asc",
+	):
+		states = listed.get(surface.name, [])
+		places.append(
+			{
+				"surface": surface.name,
+				"label": surface.surface_name,
+				"hint": "",
+				"on": bool(states),
+				# Someone has passed it on, so it is not taken off from here.
+				"fixed": any(not _is_open(state) for state in states),
+				"not_here": sale_bar(doc.name, surface.name) or "",
+			}
+		)
+	return places
+
+
+# ---------------------------------------------------------------- what is still needed
+
+# Which part of the page answers each quality rule, and the words for it.
+NEEDS = {
+	"missing_primary_category": ("basics", _lt("Choose a category")),
+	"missing_localized_title": ("words", _lt("Write the shop title")),
+	"missing_short_description": ("words", _lt("Write a short description")),
+	"missing_long_description": ("words", _lt("Write the full description")),
+}
+
+
+def _still_needed(doc, versions, places):
+	"""What stops the product from being sent, and what stops it from being sold, in plain words.
+
+	The first list is exactly what the review step itself refuses (`services/readiness.py`), so
+	the page never says "ready" where the step says no. The second does not hold the product up.
+	"""
+	from cetech_pim.services.health import assess_product
+
+	assessment = assess_product(doc)
+	left, seen = [], set()
+
+	def add(rows, part, text):
+		if (part, text) not in seen:
+			seen.add((part, text))
+			rows.append({"part": part, "text": text})
+
+	differs = {dimension.attribute for dimension in product_variant_dimensions(doc.name)}
+	for finding in assessment.findings:
+		if not cint(finding.blocks_readiness):
+			continue
+		if finding.rule in NEEDS:
+			part, text = NEEDS[finding.rule]
+			add(left, part, str(text))
+		elif finding.rule == "missing_required_media":
+			add(
+				left,
+				"pictures",
+				_("Add a main picture") if not _has_main(doc.name) else strip_html(finding.message),
+			)
+		elif finding.rule == "required_family_attribute_missing" and finding.attribute:
+			label = frappe.db.get_value("PIM Attribute", finding.attribute, "attribute_name")
+			if finding.attribute in differs:
+				text = (
+					_("Give every version its {0}") if versions else _("Add the versions you sell, with {0}")
+				)
+				add(left, "versions", text.format(label))
+			else:
+				add(left, "details", _("Fill in {0}").format(label))
+		else:
+			add(left, "more", strip_html(finding.message))
+	if not assessment.readiness.ready and not left:
+		for reason in assessment.readiness.reasons:
+			add(left, "more", strip_html(reason))
+
+	later = []
+	if not versions and not any(row["part"] == "versions" for row in left):
+		add(later, "versions", _("Link it to a stock item"))
+	elif versions and any(not version["sold_as"] for version in versions):
+		add(later, "versions", _("Say how each version is sold"))
+	if places and not any(place["on"] for place in places):
+		add(later, "places", _("Choose where it is sold"))
+	return left, later
+
+
+def _has_main(name):
+	from cetech_pim.services.media import has_main_picture
+
+	return has_main_picture(name)
+
+
+# ---------------------------------------------------------------- saving, a box at a time
+
+
+@frappe.whitelist(methods=["POST"])
+def save(name, changes):
+	"""Save the boxes the person changed, and give the whole page back as it now stands.
+
+	``changes``: ``{"product": {box: value}, "text": {box: value}, "details": {attribute: value}}``.
+	A detail's value is the option's name for a Select, a list of them for a Multi Select,
+	``{"value", "uom"}`` for a Measurement and the plain value otherwise; empty takes it away.
+	"""
+	doc = _readable(name)
+	changes = frappe.parse_json(changes) or {}
+	if not _is_open(doc.editorial_state):
+		frappe.throw(
+			_(
+				"This product is no longer a draft, so it cannot be changed. Reload the page to see where it is."
+			),
+			frappe.ValidationError,
+		)
+	boxes = changes.get("product") or {}
+	details = changes.get("details") or {}
+	if boxes or details:
+		doc.check_permission("write")
+		for box, value in boxes.items():
+			if box not in PRODUCT_BOXES:
+				frappe.throw(_("This box cannot be changed here. Use the full form."), frappe.ValidationError)
+			doc.set(box, value.strip() if isinstance(value, str) else value)
+		if cstr(boxes.get("manufacturer_model")).strip():
+			doc.no_manufacturer_model = 0
+		elif cint(boxes.get("no_manufacturer_model")):
+			doc.manufacturer_model = ""
+		if details:
+			_set_details(doc, details)
+		doc.save()
+	if changes.get("text"):
+		_save_text(doc, changes["text"])
+	return product(doc.name)
+
+
+def _set_details(doc, details):
+	kinds = {
+		row.name: row.data_type
+		for row in frappe.get_all(
+			"PIM Attribute", filters={"name": ["in", list(details)]}, fields=["name", "data_type"]
+		)
+	}
+	for attribute, value in details.items():
+		kind = kinds.get(attribute)
+		if kind not in BOX_KINDS:
+			frappe.throw(_("This detail cannot be changed here. Use the full form."), frappe.ValidationError)
+		rows = _detail_rows(attribute, kind, value)
+		for row in [row for row in doc.attribute_values or [] if row.attribute == attribute]:
+			doc.remove(row)
+		for row in rows:
+			doc.append("attribute_values", row)
+
+
+def _detail_rows(attribute, kind, value):
+	if kind == "Multi Select":
+		return [{"attribute": attribute, "value_option": option} for option in value or [] if option]
+	if kind == "Measurement":
+		value = value if isinstance(value, dict) else {"value": value}
+		if value.get("value") in (None, ""):
+			return []
+		return [
+			{
+				"attribute": attribute,
+				"measurement_value": _number(value.get("value")),
+				"measurement_uom": value.get("uom"),
+			}
+		]
+	if value in (None, ""):
+		return []
+	if kind == "Integer":
+		number = _number(value)
+		if number != int(number):
+			frappe.throw(_("Write a whole number, without a point."), frappe.ValidationError)
+		value = int(number)
+	elif kind == "Decimal":
+		value = _number(value)
+	elif kind == "Boolean":
+		value = cint(value)
+	elif isinstance(value, str):
+		value = value.strip()
+		if not value:
+			return []
+	return [{"attribute": attribute, VALUE_FIELD[kind]: value}]
+
+
+def _number(value):
+	try:
+		return float(cstr(value).replace(",", "").strip())
+	except ValueError:
+		frappe.throw(_("{0} is not a number. Write figures only, such as 2.5.").format(value))
+
+
+def _save_text(doc, boxes):
+	for box in boxes:
+		if box not in (*TEXT_BOXES, "long_html"):
+			frappe.throw(_("This box cannot be changed here. Use the full form."), frappe.ValidationError)
+	values = {box: cstr(boxes[box]).strip() for box in TEXT_BOXES if box in boxes}
+	if "long_description" in values:
+		values["long_description"] = to_html(values["long_description"])
+	if "long_html" in boxes:
+		values["long_description"] = cstr(boxes["long_html"])
+	key = {"product_model": doc.name, "locale": primary_locale()}
+	existing = frappe.db.get_value(CONTENT, key, "name")
+	if existing:
+		text = frappe.get_doc(CONTENT, existing)
+		text.update(values)
+		text.save()
+	else:
+		frappe.get_doc({"doctype": CONTENT, **key, "title": doc.product_name, **values}).insert()
+
+
+@frappe.whitelist(methods=["POST"])
+def make_main_picture(product_media):
+	"""Make another picture of the product its main one. The old main picture stays, beside the others."""
+	chosen = frappe.get_doc("PIM Product Media", product_media)
+	doc = _readable(chosen.product_model)
+	if not _is_open(doc.editorial_state):
+		frappe.throw(
+			_("This product is no longer a draft, so its pictures cannot be changed."), frappe.ValidationError
+		)
+	if chosen.media_role != PRIMARY_IMAGE_ROLE:
+		for name in frappe.get_all(
+			"PIM Product Media",
+			filters={"product_model": doc.name, "media_role": PRIMARY_IMAGE_ROLE, "enabled": 1},
+			pluck="name",
+		):
+			old = frappe.get_doc("PIM Product Media", name)
+			old.media_role = OTHER_PICTURE_ROLE
+			old.save()
+		chosen.media_role = PRIMARY_IMAGE_ROLE
+		chosen.save()
+	return product(doc.name)
+
+
+# ---------------------------------------------------------------- versions and places
+
+
+@frappe.whitelist(methods=["POST"])
+def add_versions(name, versions, sold_as=None):
+	"""Add the versions of a product, each sold by the one, and offer them where the product already is.
+
+	``versions``: ``[{"values": {attribute: value}, "erp_item": code or ""}]``. A version without a
+	stock item is one the PIM makes the Item for, where PIM Settings lets it and only for someone it
+	does that for. A version that breaks a rule is not saved and comes back with the reason.
+	"""
+	doc = _readable(name)
+	rows = frappe.parse_json(versions) or []
+	label = cstr(sold_as).strip() or _("1 piece")
+	places = [place["surface"] for place in _places(doc) if place["on"]]
+	failed = []
+	linked = [row for row in rows if cstr(row.get("erp_item")).strip()]
+	unlinked = [row for row in rows if not cstr(row.get("erp_item")).strip()]
+	if not rows:
+		frappe.throw(_("Choose at least one version to add."), frappe.ValidationError)
+	if len(rows) > bulk_items.MAX_ROWS:
+		frappe.throw(
+			_("That is {0} versions. Add at most {1} at a time.").format(len(rows), bulk_items.MAX_ROWS),
+			frappe.ValidationError,
+		)
+	if unlinked and not may_make_items():
+		frappe.throw(
+			_(
+				"Pick the stock item for each version. If it is not in ERPNext yet, ask a PIM Manager to add it."
+			),
+			frappe.ValidationError,
+		)
+	added = 0
+	if linked:
+		result = bulk_items.create_items(doc.name, linked, label)
+		added += result["created"]
+		failed += [
+			{"label": row["label"], "message": row["message"]} for row in result["rows"] if not row["ok"]
+		]
+	for index, row in enumerate(unlinked, start=1):
+		point = f"pim_simple_version_{index}"
+		frappe.db.savepoint(point)
+		try:
+			made = create_sku_with_item(doc.name, row.get("values") or {})
+			frappe.get_doc(
+				{
+					"doctype": "PIM Sellable Offer",
+					"display_label": label,
+					"sku": made["sku"],
+					"quantity": 1,
+					"enabled": 1,
+				}
+			).insert()
+			added += 1
+		except ROW_ERRORS as exc:
+			frappe.db.rollback(save_point=point)
+			frappe.clear_messages()
+			failed.append(
+				{"label": row.get("label") or _("Version {0}").format(index), "message": _plain(exc)}
+			)
+	if places and added:
+		bulk_items.create_listings(doc.name, sales_surfaces=places)
+	return {"added": added, "failed": failed, "product": product(doc.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def add_pack(name, label, quantity, pack_unit=None):
+	"""Also sell every version of the product in a pack, such as a Box of 12."""
+	doc = _readable(name)
+	label = cstr(label).strip()
+	if not label or cint(quantity) < 2:
+		frappe.throw(
+			_("Say how many are in the pack, and what the pack is called, such as Box of 12."),
+			frappe.ValidationError,
+		)
+	failed, added = [], 0
+	for index, version in enumerate(_versions(doc.name), start=1):
+		point = f"pim_simple_pack_{index}"
+		frappe.db.savepoint(point)
+		try:
+			frappe.get_doc(
+				{
+					"doctype": "PIM Sellable Offer",
+					"display_label": label,
+					"sku": version["sku"],
+					"quantity": cint(quantity),
+					"pack_unit": pack_unit or None,
+					"enabled": 1,
+				}
+			).insert()
+			added += 1
+		except ROW_ERRORS as exc:
+			frappe.db.rollback(save_point=point)
+			frappe.clear_messages()
+			failed.append({"label": version["label"] or version["code"], "message": _plain(exc)})
+	places = [place["surface"] for place in _places(doc) if place["on"]]
+	if places and added:
+		bulk_items.create_listings(doc.name, sales_surfaces=places)
+	return {"added": added, "failed": failed, "product": product(doc.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_place(name, surface, on):
+	"""Offer the product in a place, or stop offering it there while it is still a draft there."""
+	doc = _readable(name)
+	filters = {"product_model": doc.name, "sales_surface": surface, "locale": primary_locale()}
+	if cint(on):
+		for listing in frappe.get_all(LISTING, filters={**filters, "enabled": 0}, pluck="name"):
+			_switch_listing(listing, 1)
+		result = bulk_items.create_listings(doc.name, sales_surfaces=[surface])
+		problems = [row["message"] for row in result["rows"] if not row["ok"]]
+		if problems:
+			frappe.throw("<br>".join(escape_html(problem) for problem in problems), frappe.ValidationError)
+	else:
+		for listing in frappe.get_all(
+			LISTING, filters={**filters, "enabled": 1}, fields=["name", "editorial_state"]
+		):
+			if not _is_open(listing.editorial_state):
+				frappe.throw(
+					_(
+						"This was already sent for checking or approved there, so it cannot be taken off here. Ask a PIM Manager."
+					),
+					frappe.ValidationError,
+				)
+			_switch_listing(listing.name, 0)
+	return product(doc.name)
+
+
+def _switch_listing(name, enabled):
+	listing = frappe.get_doc(LISTING, name)
+	listing.enabled = enabled
+	listing.save()
+
+
+# ---------------------------------------------------------------- passing it on
+
+
+@frappe.whitelist(methods=["POST"])
+def send_for_check(name):
+	"""One press: the product and its listings go to the person who checks them."""
+	doc = _readable(name)
+	left, _later = _still_needed(doc, _versions(doc.name), [])
+	if left:
+		frappe.throw(
+			_("Not sent yet. Still needed:")
+			+ "<ul>"
+			+ "".join(f"<li>{escape_html(row['text'])}</li>" for row in left)
+			+ "</ul>",
+			frappe.ValidationError,
+		)
+	doc = _step_on(doc, ("Begin Enrichment", "Submit for Review"))
+	if doc.editorial_state != "Ready for Review":
+		frappe.throw(
+			_("Your login may not send products for checking. Ask a PIM Editor to send it."),
+			frappe.PermissionError,
+		)
+	problems = _listings_on(doc.name, ("Begin Enrichment", "Submit for Review"))
+	_close_todos(doc.name)
+	return {"problems": problems, "product": product(doc.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def pass_product(name):
+	"""One press by the person who checks or approves: every step forward they may take, product first."""
+	doc = _readable(name)
+	before = doc.editorial_state
+	doc = _step_on(doc, FORWARD)
+	if doc.editorial_state == before:
+		frappe.throw(
+			_("You cannot pass this product on now. Reload the page to see where it is."),
+			frappe.ValidationError,
+		)
+	problems = _listings_on(doc.name, FORWARD)
+	if doc.editorial_state == "Approved":
+		_tell(doc, _("{0} is approved").format(frappe.bold(escape_html(doc.product_name))))
+	return {"problems": problems, "product": product(doc.name), "next": _next_waiting(doc.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def send_back(name, reason):
+	"""Send the product and its listings back, saying once what has to change."""
+	from cetech_pim.services.review import note_change_reason
+
+	doc = _readable(name)
+	if "Request Changes" not in _actions(doc):
+		frappe.throw(
+			_("You cannot send this product back now. Reload the page to see where it is."),
+			frappe.ValidationError,
+		)
+	note_change_reason(PRODUCT, doc.name, reason)
+	doc = apply_workflow(doc, "Request Changes")
+	for listing in _listings(doc.name):
+		if "Request Changes" in _actions(listing):
+			note_change_reason(LISTING, listing.name, reason)
+			apply_workflow(listing, "Request Changes")
+	_tell(
+		doc,
+		_("{0} was sent back to you: {1}").format(
+			frappe.bold(escape_html(doc.product_name)), escape_html(cstr(reason).strip()[:140])
+		),
+	)
+	return {"product": product(doc.name), "next": _next_waiting(doc.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def make_changes(name):
+	"""Open an approved product for changes. It is checked and approved again afterwards."""
+	doc = _readable(name)
+	doc = _step_on(doc, ("Reopen",))
+	for listing in _listings(doc.name):
+		if listing.editorial_state == "Approved" and not cint(listing.approval_current):
+			_step_on(listing, ("Reopen",))
+	return product(doc.name)
+
+
+@frappe.whitelist(methods=["POST"])
+def make_ready_for_shops(name):
+	"""Seal the approved listings, which is what the store app takes. It sends nothing itself."""
+	from cetech_pim.publication.snapshots import prepare_listing_snapshots
+
+	doc = _readable(name)
+	approved = [listing.name for listing in _listings(doc.name) if listing.editorial_state == "Approved"]
+	if not approved:
+		frappe.throw(
+			_("This product is not approved in any place yet. Approve it first."), frappe.ValidationError
+		)
+	result = prepare_listing_snapshots(approved)
+	problems = [f"{row['title']}: {row['message']}" for row in result["rows"] if not row["ok"]]
+	return {"problems": problems, "product": product(doc.name)}
+
+
+def _shop_copies(doc):
+	"""How many approved listings there are, and how many of them the store app can take as they are."""
+	from cetech_pim.publication.snapshots import latest_snapshot, snapshot_is_current
+
+	if doc.editorial_state != "Approved" or not frappe.has_permission("PIM Publication Snapshot", "create"):
+		return None
+	approved = [row for row in _listings(doc.name) if row.editorial_state == "Approved"]
+	ready = 0
+	for listing in approved:
+		snapshot = latest_snapshot(listing.name)
+		if snapshot and snapshot_is_current(snapshot):
+			ready += 1
+	return {"approved": len(approved), "ready": ready}
+
+
+def _listings(name):
+	return [
+		frappe.get_doc(LISTING, listing)
+		for listing in frappe.get_list(
+			LISTING,
+			filters={"product_model": name, "enabled": 1},
+			pluck="name",
+			order_by="creation asc",
+			limit=0,
+		)
+	]
+
+
+def _listings_on(name, steps):
+	"""Take each listing the same steps. One that is refused is left where it is, with the reason."""
+	problems = []
+	for index, listing in enumerate(_listings(name)):
+		point = f"pim_simple_listing_{index}"
+		frappe.db.savepoint(point)
+		try:
+			_step_on(listing, steps)
+		except ROW_ERRORS as exc:
+			frappe.db.rollback(save_point=point)
+			frappe.clear_messages()
+			problems.append(f"{listing.listing_title or listing.name}: {_plain(exc)}")
+	return problems
+
+
+def _step_on(doc, steps):
+	"""Take the steps the person may take, in order, each through Frappe's own workflow."""
+	for step in steps:
+		if step in _actions(doc):
+			apply_workflow(doc, step)
+			doc = frappe.get_doc(doc.doctype, doc.name)
+	return doc
+
+
+def _next_waiting(done):
+	"""The next product waiting for this person, so that checking goes from one to the next."""
+	states = []
+	if _roles() & {"PIM Reviewer", "System Manager"}:
+		states.append("Ready for Review")
+	if _roles() & {"PIM Manager", "System Manager"}:
+		states.append("Reviewed")
+	if not states:
+		return None
+	rows = frappe.get_list(
+		PRODUCT,
+		filters={"editorial_state": ["in", states], "name": ["!=", done]},
+		fields=["name", "product_name"],
+		order_by="submitted_on asc",
+		limit=1,
+	)
+	return rows[0] if rows else None
+
+
+# ---------------------------------------------------------------- giving work to someone
+
+
+@frappe.whitelist()
+def people():
+	"""Who a product can be given to: everyone who may enter products."""
+	_require_manager()
+	users = frappe.get_all(
+		"Has Role", filters={"role": "PIM Editor", "parenttype": "User"}, pluck="parent", distinct=True
+	)
+	return [
+		{"value": row.name, "label": row.full_name or row.name}
+		for row in frappe.get_all(
+			"User",
+			filters={"name": ["in", users or [""]], "enabled": 1},
+			fields=["name", "full_name"],
+			order_by="full_name asc",
+		)
+	]
+
+
+@frappe.whitelist(methods=["POST"])
+def give_to(name, user, note=None):
+	"""Give a product to someone. It then stands first on their page, and they are told."""
+	from frappe.desk.form.assign_to import add
+
+	_require_manager()
+	doc = _readable(name)
+	if user not in {row["value"] for row in people()}:
+		frappe.throw(_("Choose someone from the list."), frappe.ValidationError)
+	add(
+		{
+			"assign_to": [user],
+			"doctype": PRODUCT,
+			"name": doc.name,
+			"description": cstr(note).strip() or _("Finish {0}").format(doc.product_name),
+		}
+	)
+	return product(doc.name)
+
+
+def _close_todos(name):
+	"""The work is handed in, so the reminder that it was given out goes."""
+	for todo in frappe.get_all(
+		"ToDo",
+		filters={
+			"reference_type": PRODUCT,
+			"reference_name": name,
+			"status": "Open",
+			"allocated_to": frappe.session.user,
+		},
+		pluck="name",
+	):
+		row = frappe.get_doc("ToDo", todo)
+		row.status = "Closed"
+		row.save(ignore_permissions=True)
+
+
+def _tell(doc, subject):
+	"""A note under the bell for the person who sent the product."""
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	user = doc.submitted_by or doc.owner
+	if not user or user == frappe.session.user:
+		return
+	enqueue_create_notification(
+		[user],
+		{
+			"type": "Alert",
+			"document_type": PRODUCT,
+			"document_name": doc.name,
+			"subject": subject,
+			"from_user": frappe.session.user,
+			"link": f"/desk/pim-home/product/{doc.name}",
+		},
+	)
+
+
+# ---------------------------------------------------------------- small helpers
+
+
+def _roles():
+	roles = set(frappe.get_roles())
+	if frappe.session.user == "Administrator":
+		roles |= {"System Manager"}
+	return roles
+
+
+def _is_open(state):
+	return (state or "Draft") in ("Draft", "Enrichment")
+
+
+def _can_add():
+	return bool(frappe.has_permission(PRODUCT, "create")) and bool(frappe.has_permission(CONTENT, "create"))
+
+
+def _title(doctype, field, name):
+	return (frappe.db.get_value(doctype, name, field) or name) if name else ""
+
+
+def _plain(exc):
+	return " ".join(strip_html(str(exc)).split())
+
+
+def _require_reader():
+	if not frappe.has_permission(PRODUCT, "read"):
+		frappe.throw(
+			_("Your login may not open the products. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+
+
+def _require_manager():
+	if not _roles() & {"PIM Manager", "System Manager"}:
+		frappe.throw(_("Only a PIM Manager can give a product to someone."), frappe.PermissionError)
+
+
+def _readable(name):
+	if not isinstance(name, str) or not name or not frappe.db.exists(PRODUCT, name):
+		frappe.throw(
+			_("This product does not exist any more. Go back to your products."), frappe.DoesNotExistError
+		)
+	doc = frappe.get_doc(PRODUCT, name)
+	doc.check_permission("read")
+	return doc
