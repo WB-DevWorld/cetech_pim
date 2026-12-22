@@ -66,6 +66,21 @@
 		return typeof root.__ === "function" ? root.__(text) : text;
 	}
 
+	// Send each picture as it is. Frappe's uploader marks every picture over 200 KB to be shrunk to
+	// at most 1024 by 768 (FileUploader.vue, `optimize`), and the site then keeps only the small
+	// file: a 3000 by 4000 photo was kept as 576 by 768, too small for a shop or for Google.
+	// The uploader has no option for this, so the mark is taken off as the upload starts.
+	function keepOriginals(uploader) {
+		var send = uploader.upload_files;
+		uploader.upload_files = function () {
+			((uploader.uploader && uploader.uploader.files) || []).forEach(function (file) {
+				file.optimize = false;
+			});
+			return send.apply(uploader, arguments);
+		};
+		return uploader;
+	}
+
 	function desk(scope) {
 		var frappe = scope.frappe;
 		return {
@@ -76,7 +91,7 @@
 				return frappe.db.count(doctype, { filters: filters });
 			},
 			upload: function (options) {
-				return new frappe.ui.FileUploader(options);
+				return keepOriginals(new frappe.ui.FileUploader(options));
 			},
 			call: function (options) {
 				return frappe.call(options);
@@ -796,6 +811,8 @@
 			doctype: frm.doctype,
 			docname: product,
 			allow_multiple: !!several,
+			// No "Optimize" box: a picture is kept as it was given (keepOriginals).
+			allow_toggle_optimize: false,
 			restrictions: { allowed_file_types: ["image/*"] },
 			on_success: function (file) {
 				if (!file || !file.name) return;

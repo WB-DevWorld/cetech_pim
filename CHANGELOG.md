@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Product pictures keep their full size** (media review, 22 Dec 2026). The Pictures menu used Frappe's uploader as it comes, which shrinks every picture over 200 KB to at most 1024 by 768 (and to at most 80% of its own size) and keeps only the small file: a 3000 by 4000 photo was kept as 576 by 768. Google asks for about 1500 by 1500, and a cleaned copy was then enlarged back to 1200. The file is now sent as it is, up to the site's largest file size, and the uploader's Optimize box is not shown. Pictures added before stay as they are; add them again where a larger original exists. Upgrading: nothing beyond the release. Tests: `test_pim_product_picture.js`.
+
 ## 0.24.1 — 2026-12-21
 
 Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (the pricing set-up adds Item permission rows at level 2); no patch.
