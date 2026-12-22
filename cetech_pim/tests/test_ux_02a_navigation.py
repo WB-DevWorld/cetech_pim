@@ -15,7 +15,7 @@ from cetech_pim.services.quality_presentation import destination_for, present_fi
 
 ROOT = Path(__file__).resolve().parents[1]
 # See test_a_change_to_the_menu_or_the_home_page_moves_its_date.
-SIDEBAR_FINGERPRINT = "8cbdf14f47507d75"
+SIDEBAR_FINGERPRINT = "30de5892819c9f7f"
 WORKSPACE_FINGERPRINT = "19770a43589d8171"
 
 
@@ -169,16 +169,25 @@ class TestNavigationMetadata(unittest.TestCase):
 			[label for label in labels if label in ("Daily", "Review", "Setup", "Channels", "History")],
 			["Daily", "Review", "Setup", "Channels", "History"],
 		)
-		self.assertEqual(sidebar["items"][1]["link_to"], "Product Information Management")
-		self.assertEqual(sidebar["items"][1]["link_type"], "Workspace")
+		# The person's own work comes first, and only that group starts open (D36).
+		self.assertEqual(sidebar["items"][1]["link_to"], "pim-home")
+		self.assertEqual(sidebar["items"][1]["link_type"], "Page")
+		self.assertEqual(sidebar["items"][2]["url"], "/desk/pim-home/products")
+		groups = [item for item in sidebar["items"] if item["type"] == "Section Break"]
+		self.assertEqual([item["label"] for item in groups if not item.get("keep_closed")], ["Daily"])
 		for item in sidebar["items"]:
 			self.assertEqual(item["hidden"], 0)
 			self.assertNotIn("roles", item)
 		linked = {item.get("link_to") for item in sidebar["items"]}
 		for name in (
+			"Product Information Management",
 			"PIM Product Model",
+			"PIM SKU",
+			"PIM Sellable Offer",
 			"PIM Listing",
+			"PIM Localized Content",
 			"PIM Product Media",
+			"PIM Media Asset",
 			"PIM Attribute Option",
 			"PIM Publication Snapshot",
 			"PIM Sync Log",
@@ -232,7 +241,7 @@ class TestNavigationMetadata(unittest.TestCase):
 
 		self.assertEqual(
 			fingerprint("pim/sidebar/pim/pim.json"),
-			("2026-12-01 10:00:00.000000", SIDEBAR_FINGERPRINT),
+			("2026-12-22 22:00:00.000000", SIDEBAR_FINGERPRINT),
 		)
 		self.assertEqual(
 			fingerprint("pim/workspace/product_information_management/product_information_management.json"),
@@ -382,6 +391,16 @@ class TestNavigationMetadata(unittest.TestCase):
 		html = next(row for row in product["fields"] if row["fieldname"] == "open_quality_findings")
 		self.assertEqual(html["fieldtype"], "HTML")
 		self.assertIn("open_quality_findings", product["field_order"])
+
+	def test_the_long_product_form_opens_a_rare_section_only_when_it_needs_someone(self):
+		product = load("pim/doctype/pim_product_model/pim_product_model.json")
+		fields = {row["fieldname"]: row for row in product["fields"]}
+		for name, opens_on in (
+			("google_category_section", "google_category_state"),
+			("health_section", "blocking_quality_issue_count"),
+		):
+			self.assertEqual(fields[name]["collapsible"], 1)
+			self.assertIn(opens_on, fields[name]["collapsible_depends_on"])
 
 	def test_reader_is_scoped_and_does_not_write(self):
 		source = (ROOT / "services/quality_findings.py").read_text(encoding="utf-8")

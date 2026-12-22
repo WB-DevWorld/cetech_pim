@@ -13,6 +13,7 @@
   "media_requirements_seeded",
   "items_section",
   "make_erp_items",
+  "editors_make_erp_items",
   "new_item_group",
   "new_item_stock_uom",
   "new_items_are_stock_items",
@@ -77,6 +78,14 @@
    "description": "When ticked, a PIM Manager can save a new item without choosing an ERPNext Item, and the PIM makes the Item. Its Item code is the item's PIM code, for example PIM-000123. It goes in the item group of its product's family. The name, item group, stock unit, brand, owning business and shop or business cost centre are filled in. No price, cost or stock is written. When unticked, every item needs an ERPNext Item made in ERPNext first, as before."
   },
   {
+   "fieldname": "editors_make_erp_items",
+   "fieldtype": "Check",
+   "label": "Editors Too",
+   "default": "0",
+   "depends_on": "eval:doc.make_erp_items",
+   "description": "When ticked, a PIM Editor can have the PIM make the ERPNext Item as well, on the product's page and from a sheet, and need not wait for a PIM Manager. The product is still checked and approved by someone else. When unticked, only a PIM Manager can."
+  },
+  {
    "fieldname": "new_item_group",
    "fieldtype": "Link",
    "label": "Item Group When the Family Has None",
@@ -121,7 +130,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-22 22:00:00.000000",
+ "modified": "2026-12-22 22:45:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

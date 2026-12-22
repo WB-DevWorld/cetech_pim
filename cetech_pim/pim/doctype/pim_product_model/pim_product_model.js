@@ -27,6 +27,12 @@
 				api.mountDocuments(frm, api.desk(root));
 				api.mountItems(frm, api.desk(root));
 				api.lockAttachments(frm);
+				// The same product on one page, in fewer and plainer boxes (D36).
+				if (!frm.is_new()) {
+					frm.add_custom_button(root.__("Open the simple page"), function () {
+						root.frappe.set_route("pim-home", "product", frm.doc.name);
+					});
+				}
 			},
 		});
 	}

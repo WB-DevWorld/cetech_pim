@@ -118,6 +118,26 @@ class TestPIMMakesERPItems(PIMTestCase):
 		self.assertFalse(items.settings().enabled)
 		self.assertFalse(items.may_make_items("Administrator"))
 
+	def test_editors_make_items_only_where_their_own_switch_is_on(self):
+		editor = make_user("erp016.switch@example.com", "PIM Editor").name
+		reviewer = make_user("erp016.switch.r@example.com", "PIM Reviewer").name
+		self.assertEqual(frappe.get_meta("PIM Settings").get_field(items.EDITORS_FIELD).default, "0")
+		_switch(1, self.group, self.uom)
+		frappe.db.set_single_value("PIM Settings", items.EDITORS_FIELD, 0)
+		self.assertFalse(items.may_make_items(editor))
+		frappe.db.set_single_value("PIM Settings", items.EDITORS_FIELD, 1)
+		self.assertTrue(items.may_make_items(editor))
+		self.assertFalse(items.may_make_items(reviewer))
+		frappe.set_user(editor)
+		sku = self._new_sku().insert()
+		self.assertEqual(sku.erp_item, sku.sku_code)
+		# Taking an Item away again stays with a Manager, and the main switch still rules.
+		with self.assertRaises(frappe.PermissionError):
+			items.check_item_can_go(sku.erp_item)
+		frappe.set_user("Administrator")
+		_switch(0)
+		self.assertFalse(items.may_make_items(editor))
+
 	def test_new_items_are_stock_items_is_stored_ticked_where_never_stored(self):
 		"""On an upgraded site the first save of PIM Settings must not untick it by itself."""
 		delete = "delete from `tabSingles` where `doctype` = 'PIM Settings' and `field` = %s"
