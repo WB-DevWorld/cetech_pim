@@ -12,3 +12,4 @@ Read `AGENTS.md` first: it holds the working rules, and where anything here or i
 One short entry per session, newest last: date, who, what was done, what is next. Long accounts go in a file under `docs/history/` or the project files, and the entry points to it.
 
 - 2026-12-16 (Claude, architecture thread): this file was 373 KB. Split into `docs/DECISIONS.md`, `docs/WORDING.md` and `docs/history/`, word for word; nothing was dropped.
+- 2026-12-22 (Claude, "Make the PIM easy to use"): D36, the simple staff pages (`pim/page/pim_home`, `services/simple.py`), shorter menu, price on the page. Editors may have the PIM make the stock item where Editors Too is ticked. Next: watch real staff use the page (EA-015).

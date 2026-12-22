@@ -209,7 +209,7 @@ class TestCatalogueStaffLandOnThePim(PIMTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		from frappe.apps import get_default_path
 
-		self.assertEqual(get_default_path(), "/desk/product-information-management")
+		self.assertEqual(get_default_path(), "/desk/pim-home")
 
 	def test_a_user_with_a_role_from_another_app_is_left_alone(self):
 		mixed = make_user("home.mixed@example.com", "PIM Editor")
