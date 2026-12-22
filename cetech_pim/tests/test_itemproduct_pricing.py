@@ -377,6 +377,12 @@ class TestSellingPriceOnTheSimplePage(PIMTestCase):
 	def setUp(self):
 		super().setUp()
 		self.item = make_item("SP-PRICE").name
+		# A bare test site has no price list.
+		name = "Simple Page Prices"
+		frappe.get_doc(
+			{"doctype": "Price List", "price_list_name": name, "currency": "GHS", "selling": 1, "enabled": 1}
+		).insert()
+		frappe.db.set_single_value("Selling Settings", "selling_price_list", name)
 		self.asked = frappe.as_json([{"item_code": self.item, "label": "Hammer"}])
 
 	def test_who_may_not_read_prices_is_told_nothing_and_changes_nothing(self):

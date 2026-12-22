@@ -273,9 +273,9 @@ class TestSimplePages(PIMTestCase):
 		self.assertEqual(simple.product(name)["given_to"], [])
 
 	def test_the_list_finds_by_name_and_by_stage(self):
-		first, second = self.on_sale("Simple hammer"), self.filled("Simple mallet")
+		first, second = self.on_sale("Simple hammer"), self.filled("Simple zzmallet")
 		simple.send_for_check(first)
-		names = [row["name"] for row in simple.products("mallet")["rows"]]
+		names = [row["name"] for row in simple.products("zzmallet")["rows"]]
 		self.assertEqual(names, [second])
 		self.assertIn(first, [row["name"] for row in simple.products(stage="waiting")["rows"]])
 		self.assertNotIn(second, [row["name"] for row in simple.products(stage="waiting")["rows"]])
