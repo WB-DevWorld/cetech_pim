@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The simple page asks what a new stock item is counted in.** It never showed the stock unit, so cable or rope sold by the metre got the default unit without a word. The page now shows the unit, filled from **Stock Unit for New Items** or else ERPNext's own default, and it can be changed before the item is made. Upgrading: nothing beyond the new version.
+
 - **Product pictures keep their full size** (media review, 22 Dec 2026). The Pictures menu used Frappe's uploader as it comes, which shrinks every picture over 200 KB to at most 1024 by 768 (and to at most 80% of its own size) and keeps only the small file: a 3000 by 4000 photo was kept as 576 by 768. Google asks for about 1500 by 1500, and a cleaned copy was then enlarged back to 1200. The file is now sent as it is, up to the site's largest file size, and the uploader's Optimize box is not shown. Pictures added before stay as they are; add them again where a larger original exists. Upgrading: nothing beyond the release. Tests: `test_pim_product_picture.js`.
 
 - **Start a product from photos** (D37; Frank, 22 Dec 2026). **Add a product** gains **Start from photos** (`/desk/pim-home/photos`): guided photos of the closed pack and then of the product, kept as a **PIM Check In** until someone finishes them (**Photos waiting to become products** on My Work). Goods the PIM or ERPNext already has, by barcode, model number or name, are shown before a second product is made. Photos of the product become its pictures; photos of the pack and the words printed on them are kept as evidence. Where the AI is switched on in AI Settings it reads the photos (new prompt `photo_reading`), within the same limits and logged as a run; where it is off, everything else works the same.

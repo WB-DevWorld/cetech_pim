@@ -36,7 +36,7 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 
 **Reviewer:** open a product from My Work, read it as a customer would, then **Looks right** or **Send back**. Send back asks what has to change. The next product is offered straight away. **Manager:** the same, with **Approve**, and then **Make it ready for the shops**. Under **More**, a Manager can **Give it to someone**; it then stands first on that person's My Work. To change an approved product: **Make changes**; it is checked and approved again.
 
-**A stock item that is not in ERPNext yet:** where a PIM Manager has ticked **The PIM Makes ERPNext Items** and **Editors Too** in PIM Settings, leave the stock item as "New stock item, made for you" and the PIM makes it. If the page asks which shop or business sells it, choose that first.
+**A stock item that is not in ERPNext yet:** where a PIM Manager has ticked **The PIM Makes ERPNext Items** and **Editors Too** in PIM Settings, leave the stock item as "New stock item, made for you" and the PIM makes it. Check **What is it counted in?** first (Nos for single pieces, Meter for cable or rope), because the unit is hard to change later. If the page asks which shop or business sells it, choose that first.
 
 **Selling price** shows only if ERPNext lets you change prices. The price goes on ERPNext's usual selling price list. How many are in stock stays in ERPNext.
 
