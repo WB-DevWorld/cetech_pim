@@ -4,10 +4,19 @@
 """Every Item needs its shop's or business's cost centre, when PIM Settings asks (18 Dec 2026)."""
 
 import frappe
+from frappe.desk.search import search_link
 
-from cetech_pim.services import item_cost_centre
+from cetech_pim.install import ensure_catalogue_read_permissions
+from cetech_pim.services import item_cost_centre, items
 from cetech_pim.tests.base import PIMTestCase
-from cetech_pim.tests.factories import make_item
+from cetech_pim.tests.factories import (
+	default_uom,
+	leaf_item_group,
+	make_family,
+	make_item,
+	make_model,
+	make_user,
+)
 
 
 def _company():
@@ -137,3 +146,124 @@ class TestItemCostCentre(PIMTestCase):
 		self.assertIn(
 			"cetech_pim.services.item_cost_centre.check_item_cost_centre", hooks.get("validate", [])
 		)
+
+
+class TestThePIMGivesTheCostCentre(PIMTestCase):
+	"""D35 (Frank, 22 Dec 2026, "yes do that"): an Item the PIM makes gets its shop's cost centre."""
+
+	def setUp(self):
+		super().setUp()
+		try:
+			self.company = _company()
+			self.shop = _cost_centre(self.company, "PIM Test Paint Shop")
+			self.other_shop = _cost_centre(self.company, "PIM Test Tool Shop")
+			self.group = _cost_centre(self.company, "PIM Test Shops", is_group=1)
+			self.default = frappe.get_cached_value("Company", self.company, "cost_center")
+			self.item_group = leaf_item_group()
+			settings = {
+				"make_erp_items": 1,
+				"new_item_group": self.item_group,
+				"new_item_stock_uom": default_uom(),
+				"default_owning_business": None,
+				item_cost_centre.SWITCH: 1,
+			}
+			for fieldname, value in settings.items():
+				frappe.db.set_single_value("PIM Settings", fieldname, value)
+			self.family = make_family("cc_family", "CC Family", [])
+			self.model = make_model("cc_model", "CC Paint", self.family.name)
+			self.manager = "cc.manager@example.com"
+			if not frappe.db.exists("User", self.manager):
+				make_user(self.manager, "PIM Manager")
+		except Exception:
+			frappe.db.rollback()
+			raise
+
+	def _choose(self, family=None, product=None):
+		frappe.db.set_value("PIM Product Family", self.family.name, item_cost_centre.CHOICE, family)
+		frappe.db.set_value("PIM Product Model", self.model.name, item_cost_centre.CHOICE, product)
+
+	def _make(self):
+		"""The new item's Item Defaults rows, made as a PIM Manager."""
+		frappe.set_user(self.manager)
+		try:
+			made = items.create_sku_with_item(self.model.name)
+		finally:
+			frappe.set_user("Administrator")
+		return frappe.get_doc("Item", made["erp_item"]).item_defaults
+
+	def _asked(self):
+		return items.read_item_making(self.model.name)
+
+	def test_the_family_s_shop_goes_on_the_item(self):
+		self._choose(family=self.shop)
+		self.assertEqual(self._asked()["cost_centre"], self.shop)
+		rows = [row for row in self._make() if row.selling_cost_center]
+		self.assertEqual(
+			[(row.company, row.selling_cost_center) for row in rows], [(self.company, self.shop)]
+		)
+		for fieldname in ("default_price_list", "buying_cost_center", "expense_account", "income_account"):
+			self.assertFalse(rows[0].get(fieldname), fieldname)
+
+	def test_the_product_s_own_shop_comes_before_the_family_s(self):
+		self._choose(family=self.shop, product=self.other_shop)
+		self.assertIn(self.other_shop, [row.selling_cost_center for row in self._make()])
+
+	def test_without_one_nothing_is_made_while_every_item_needs_it(self):
+		self._choose()
+		self.assertTrue(self._asked()["cost_centre_missing"])
+		before = (frappe.db.count("Item"), frappe.db.count("PIM SKU"))
+		with self.assertRaises(frappe.ValidationError) as caught:
+			self._make()
+		self.assertIn("Choose Shop or Business Cost Centre on the product", str(caught.exception))
+		self.assertEqual((frappe.db.count("Item"), frappe.db.count("PIM SKU")), before)
+
+	def test_without_one_the_item_is_made_as_before_when_the_rule_is_off(self):
+		frappe.db.set_single_value("PIM Settings", item_cost_centre.SWITCH, 0)
+		self._choose()
+		self.assertFalse(self._asked()["cost_centre_missing"])
+		self.assertFalse([row for row in self._make() if row.selling_cost_center])
+
+	def test_the_family_s_shop_is_not_used_for_another_company_s_goods(self):
+		self._choose(family=self.shop)
+		centre = item_cost_centre.cost_centre_for
+		self.assertEqual(centre(self.model.name, self.company), self.shop)
+		self.assertIsNone(centre(self.model.name, "Another Company"))
+		# What a person chose on the product itself stands, whoever owns the goods.
+		self._choose(family=self.shop, product=self.other_shop)
+		self.assertEqual(centre(self.model.name, "Another Company"), self.other_shop)
+
+	def test_the_item_group_s_own_defaults_are_kept(self):
+		"""ERPNext copies a group's defaults only to an Item without any, so the PIM asks for them first."""
+		group = frappe.get_doc("Item Group", self.item_group)
+		group.set("item_group_defaults", [])
+		group.append("item_group_defaults", {"company": self.company, "buying_cost_center": self.other_shop})
+		group.save()
+		self._choose(family=self.shop)
+		rows = self._make()
+		self.assertEqual(len(rows), 1)
+		self.assertEqual(rows[0].buying_cost_center, self.other_shop)
+		self.assertEqual(rows[0].selling_cost_center, self.shop)
+
+	def test_a_group_or_the_company_s_default_cannot_be_chosen(self):
+		for record in (self.family, self.model):
+			for centre in filter(None, (self.group, self.default)):
+				with self.subTest(record=record.doctype, centre=centre):
+					doc = frappe.get_doc(record.doctype, record.name)
+					doc.set(item_cost_centre.CHOICE, centre)
+					with self.assertRaises(frappe.ValidationError) as caught:
+						doc.save()
+					self.assertIn("Choose another Shop or Business Cost Centre", str(caught.exception))
+
+	def test_a_manager_picks_a_cost_centre_and_opens_none(self):
+		ensure_catalogue_read_permissions()
+		frappe.set_user(self.manager)
+		try:
+			found = [row.get("value") for row in search_link("Cost Center", "PIM Test Paint")]
+			self.assertIn(self.shop, found)
+			family = frappe.get_doc("PIM Product Family", self.family.name)
+			family.set(item_cost_centre.CHOICE, self.shop)
+			family.save()
+			for ptype in ("read", "write", "create", "delete"):
+				self.assertFalse(frappe.has_permission("Cost Center", ptype), ptype)
+		finally:
+			frappe.set_user("Administrator")

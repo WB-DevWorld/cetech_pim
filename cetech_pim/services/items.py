@@ -13,6 +13,8 @@ What this module writes, and nothing more:
 - its name, item group, stock unit, whether it is a stock item, and its brand when the product
   has one. The item group is the one of the product's family (`PIM Product Family.erp_item_group`),
   or PIM Settings' group for a family that has none (`item_group_for`);
+- the shop or business that earns its sales, as Selling Cost Center in one Item Defaults row (D35,
+  Frank, 22 Dec 2026): the product's choice, or its family's (`item_cost_centre.cost_centre_for`);
 - for the undo of an import, the removal of an Item it made, once no SKU links it and nothing in
   ERPNext uses it: no price, no Bin, no variant, no other record (`remove_item_made_by_pim`).
 
@@ -36,6 +38,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from cetech_pim.services.item_cost_centre import cost_centre_for, required, shop_cost_centres
+
 # Catalogue roles cannot make Items in ERPNext's own screens (D8), and that stays so. The PIM
 # makes the Item on their behalf, so the PIM decides who may: a PIM Manager, as for every other
 # setting that reaches outside the catalogue. A PIM Editor still picks an Item, or asks.
@@ -54,6 +58,9 @@ ITEM_FIELDS_WRITTEN = (
 	# owner"). Written only where the site's set-up made the field (CETECH-ERPNext
 	# erpnext/receipts/receipt_templates.py). A label: no cost, price or stock.
 	"owning_company",
+	# One Item Defaults row, and of it only the company and its Selling Cost Center (D35; Frank, 22 Dec
+	# 2026). ERPNext itself adds the item group's defaults to a new Item, as it does for any Item.
+	"item_defaults",
 )
 
 OWNER_FIELD = "owning_company"
@@ -134,12 +141,40 @@ def read_item_making(product_model=None):
 			_("Your login may not open PIM SKUs. Ask a PIM Manager if it should."), frappe.PermissionError
 		)
 	current = settings()
+	item_group = item_group_for(product_model)
+	centre = cost_centre_for(product_model, owner_for(product_model))
+	probe = frappe.get_doc({"doctype": "Item", "item_group": item_group})
+	_give_defaults(probe, centre)
 	return {
 		"enabled": current.enabled,
 		"may_make": may_make_items(),
-		"item_group": item_group_for(product_model),
+		"item_group": item_group,
 		"stock_uom": current.stock_uom,
+		"cost_centre": centre,
+		"cost_centre_missing": bool(product_model) and required() and not shop_cost_centres(probe)[0],
 	}
+
+
+def owner_for(product_model):
+	"""The company that owns the product's goods: the product's, else PIM Settings' for new Items."""
+	owner = product_model and frappe.db.get_value("PIM Product Model", product_model, "owning_business")
+	return owner or settings().owning_business
+
+
+def _give_defaults(item, centre):
+	"""The new Item's defaults: ERPNext's from its item group, then its shop's Selling Cost Center.
+
+	ERPNext copies the item group's defaults only to an Item with no Item Defaults row, so they are
+	asked for first; otherwise the row added here would leave the Item without them.
+	"""
+	item.update_defaults_from_item_group()
+	if not centre:
+		return
+	company = frappe.db.get_value("Cost Center", centre, "company")
+	row = next((row for row in item.item_defaults if row.company == company), None)
+	if not row:
+		row = item.append("item_defaults", {"company": company})
+	row.selling_cost_center = centre
 
 
 def item_group_for(product_model=None, explicit=None):
@@ -220,7 +255,7 @@ def make_item_for_sku(doc):
 			frappe.ValidationError,
 		)
 	product = frappe.db.get_value(
-		"PIM Product Model", doc.product_model, ["product_name", "brand", "owning_business"], as_dict=True
+		"PIM Product Model", doc.product_model, ["product_name", "brand"], as_dict=True
 	)
 
 	# The Item code is the item's own PIM code (D21), so the code is given now, before the Item.
@@ -240,13 +275,22 @@ def make_item_for_sku(doc):
 	}
 	if product.brand:
 		values["brand"] = product.brand
-	owner = product.owning_business or current.owning_business
+	owner = owner_for(doc.product_model)
 	if owner and frappe.get_meta("Item").has_field(OWNER_FIELD):
 		values[OWNER_FIELD] = owner
 	# A guard against a later edit here: nothing but the agreed fields reaches the Item.
 	if set(values) - {"doctype", *ITEM_FIELDS_WRITTEN}:
 		raise AssertionError("services/items.py may only write ITEM_FIELDS_WRITTEN on an Item.")
 	item = frappe.get_doc(values)
+	_give_defaults(item, cost_centre_for(doc.product_model, owner))
+	if required() and not shop_cost_centres(item)[0]:
+		frappe.throw(
+			_(
+				"The PIM cannot make the ERPNext Item yet: every Item needs its shop or business. Choose Shop or Business Cost Centre on the product, or ask a PIM Manager to set it on the product's family."
+			),
+			frappe.ValidationError,
+			title=_("Cost centre needed"),
+		)
 	# Catalogue roles hold no create right on Item (D8). The PIM makes it on their behalf, and the
 	# check above has already decided who may.
 	item.flags.ignore_permissions = True
