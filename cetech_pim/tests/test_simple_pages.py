@@ -12,6 +12,8 @@ from cetech_pim.services import simple
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	ensure_language,
+	ensure_uom,
+	leaf_item_group,
 	make_attribute,
 	make_category,
 	make_family,
@@ -160,7 +162,9 @@ class TestSimplePages(PIMTestCase):
 		self.assertEqual(frappe.db.count("Item"), before)
 
 	def test_an_item_the_pim_makes_is_counted_in_the_unit_chosen_on_the_page(self):
-		group = frappe.db.get_value("Item Group", {"is_group": 0}, "name")
+		for unit in ("Nos", "Box", "Meter"):
+			ensure_uom(unit)
+		group = leaf_item_group()
 		for field, value in {
 			"make_erp_items": 1,
 			"new_item_group": group,
