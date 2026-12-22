@@ -2,10 +2,14 @@
 
 ## Unreleased
 
+## 0.26.0 — 2026-12-22
+
+Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (one new page and one new PIM Settings switch, **Editors Too**, off by default); no patch.
+
+- **An ERPNext template cannot be a product's item.** The ERPNext Item box offered templates (an Item that only groups its sizes or colours) beside their variants, and one could be saved, though it is never stocked or sold. The box now leaves them out, and a save or a sheet that names one is told to choose the variant. A link saved before stays.
+- **A business that is a company of its own can use its default cost centre** (D35). **Every Item Needs a Shop or Business Cost Centre** refused a company's own default cost centre always, so goods of KingSales and the other supplying companies, which have no shops under them, could not be saved. The default now counts for a company with no other cost centre in use, and an Item the PIM makes for such a company's goods gets it by itself. As soon as the company has a shop, its default no longer counts. The rule stays off by default. Upgrading: nothing beyond `bench migrate`.
 - **Editors may have the PIM make the stock item, where you switch it on** (D36; Frank, 22 Dec 2026: "Yes, as a switch you turn on"). PIM Settings gains **Editors Too** under The PIM Makes ERPNext Items, off by default. With it on, a PIM Editor can leave the stock item empty on the product's page, on the SKU form and in a sheet. Where every Item needs a shop, the product's page asks for it. Removing an Item the PIM made stays with a PIM Manager.
-
 - **A shorter full product form.** Google Category and Catalogue Health start closed, and open by themselves when a Google category is proposed or something blocking is missing.
-
 - **One simple page for a product, and a home that shows your own work** (D36; Frank, 22 Dec 2026: "Research this deeply and solve the problem"). New page **My Work** (`/desk/pim-home`), where catalogue staff now land: what was given to you, sent back to you, started by you, or waits for your check or approval, with **Add a product** and a search. A product starts with two answers, its name and its kind; pictures can go on at once. Everything else is on one page in parts (pictures, name and description, category and brand, details, sizes, colours and stock, where it is sold), saved as you go, with what is left and one **Next** button. **Send for checking**, **Looks right**, **Approve** and **Send back** each take the product and its listings together. The records, their rules, the workflow and the four-eyes rule are unchanged; the full forms stay, with **Open the simple page** on the product. The menu opens with My Work and All Products; the other groups start closed, and the seven record types are under **Full Records** in staff words. **Selling price** on the same page for whoever may change Item Prices in ERPNext (`itemproduct_pricing/simple_price.py`, floors checked as on the Item Price form). Upgrading: `bench migrate` (a new page and the menu); no patch. New: `test_simple_pages`, `test_pim_home.js`, three price tests.
 
 ## 0.25.0 — 2026-12-22
