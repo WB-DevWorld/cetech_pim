@@ -28,6 +28,12 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 4. **Where it is sold:** tick the places.
 5. **Send for checking.** The product and its places go together.
 
+**Start from photos.** On **Add a product**, press **Start from photos** when the goods are in front of you. Photograph the closed pack first, before it is opened or thrown away, then the product out of it. Take a clear photo of every side that has words or a barcode. You can stop there: the photos wait on My Work under **Photos waiting to become products**, and someone else can finish them. If the goods are already in the PIM or in ERPNext, the page shows them: choose the right one and do not make a second product.
+
+**Suggestions.** Where AI is switched on, a suggestion can stand beside a box, with the photo it was read from. Compare it with the pack, then press **Use** or **Leave out**. A suggestion is never filled in without you. Some values, such as electrical ones, are for a PIM Manager.
+
+**Different words for a place or a shop.** The main words are shown everywhere, so do this only when customers in one place need something different. In the words part, choose the place, shop or language under **Words for**. Fill in only what is different and leave the rest empty; under an empty box the page says what customers see instead. Then send it for checking. A PIM Manager other than you approves it. Writing the same text again with another town's name, or a list of areas, is refused, because Google treats both as spam. **Manager:** switch a place on, or add one, under **Setup > Places to Write For**.
+
 **Reviewer:** open a product from My Work, read it as a customer would, then **Looks right** or **Send back**. Send back asks what has to change. The next product is offered straight away. **Manager:** the same, with **Approve**, and then **Make it ready for the shops**. Under **More**, a Manager can **Give it to someone**; it then stands first on that person's My Work. To change an approved product: **Make changes**; it is checked and approved again.
 
 **A stock item that is not in ERPNext yet:** where a PIM Manager has ticked **The PIM Makes ERPNext Items** and **Editors Too** in PIM Settings, leave the stock item as "New stock item, made for you" and the PIM makes it. If the page asks which shop or business sells it, choose that first.

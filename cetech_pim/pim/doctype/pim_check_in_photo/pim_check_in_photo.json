@@ -1,0 +1,68 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 23:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "slot",
+  "file",
+  "file_url",
+  "read_text",
+  "take_again"
+ ],
+ "fields": [
+  {
+   "fieldname": "slot",
+   "fieldtype": "Select",
+   "label": "Photo Of",
+   "options": "carton\npack_front\npack_back\npack_label\npack_more\nitem_front\nitem_side\nitem_detail\nitem_measure\nitem_more",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Link",
+   "label": "File",
+   "options": "File",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "file_url",
+   "fieldtype": "Data",
+   "label": "Address",
+   "length": 500,
+   "read_only": 1
+  },
+  {
+   "fieldname": "read_text",
+   "fieldtype": "Long Text",
+   "label": "Text on It",
+   "read_only": 1,
+   "description": "Word for word, as the AI read it. [unclear] where it could not."
+  },
+  {
+   "fieldname": "take_again",
+   "fieldtype": "Small Text",
+   "label": "Take It Again",
+   "read_only": 1,
+   "description": "What could not be read, and how to take the photo so that it can."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Check In Photo",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "description": "One photo of goods being checked in.",
+ "istable": 1
+}

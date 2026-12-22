@@ -2,7 +2,8 @@
 // page, and checking it. Everything is read and saved through services/simple.py, which works on
 // the ordinary records with the person's own rights. The full forms stay where they are.
 //
-// Addresses: pim-home (my work), pim-home/add, pim-home/products, pim-home/product/<name>.
+// Addresses: pim-home (my work), pim-home/add, pim-home/photos, pim-home/photos/<check-in>,
+// pim-home/products, pim-home/product/<name>.
 
 (function (root, factory) {
 	var api = factory(root);
@@ -20,6 +21,12 @@
 	var METHOD = "cetech_pim.services.simple.";
 	var PRICES = "cetech_pim.itemproduct_pricing.simple_price.";
 	var PICTURES = "cetech_pim.services.media.";
+	var LOCAL = "cetech_pim.services.local_text.";
+	var CHECK_IN = "cetech_pim.services.check_in.";
+	var AI = "cetech_pim.services.ai.page.";
+	// How often the page asks whether the AI has finished, and when it stops asking.
+	var ASK_EVERY = 3000;
+	var ASK_TIMES = 60;
 	// A photo from a phone is made smaller before it is sent: staff often work on mobile data.
 	var LONGEST_SIDE = 2000;
 	var PACK_UNITS = ["Box", "Carton", "Pack", "Bag", "Roll", "Bundle", "Set", "Pair", "Dozen"];
@@ -39,6 +46,11 @@
 			.replace(/>/g, "&gt;")
 			.replace(/"/g, "&quot;")
 			.replace(/'/g, "&#39;");
+	}
+
+	// "Lome" finds "Lomé".
+	function plainLetters(text) {
+		return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 	}
 
 	function count(number, one, many) {
@@ -93,7 +105,7 @@
 
 	// ---- The parts of a product's page --------------------------------------------------------
 
-	function parts(product, prices) {
+	function parts(product, prices, ai) {
 		var list = [
 			{ key: "pictures", title: t("Pictures") },
 			{ key: "words", title: t("Name and description") },
@@ -107,6 +119,7 @@
 			part.left = needs(product.left, part.key);
 			part.later = needs(product.later, part.key);
 			if (part.key === "prices" && unpriced(prices)) part.later = [{ part: "prices" }];
+			part.tips = tipsIn({ ai: ai }, part.key).length;
 			part.summary = summary(product, part.key, prices);
 			return part;
 		});
@@ -243,7 +256,9 @@
 			encodeURIComponent(row.name) +
 			'" data-go="product" data-name="' +
 			esc(row.name) +
-			'">' +
+			'"' +
+			(row.words_for ? ' data-words="' + esc(JSON.stringify(row.words_for)) + '"' : "") +
+			">" +
 			thumb(row.picture) +
 			'<span class="pim-row-main"><span class="pim-row-name">' +
 			esc(row.product_name) +
@@ -260,7 +275,7 @@
 		var html = '<div class="pim-top"><div><h1>' + esc(data.first_name ? t("Hello {0}", [data.first_name]) : t("Hello")) + "</h1>";
 		html +=
 			'<p class="pim-muted">' +
-			esc(data.groups.length ? t("Here is what needs you, first things first.") : t("Nothing is waiting for you.")) +
+			esc(data.groups.length || (data.photos || []).length ? t("Here is what needs you, first things first.") : t("Nothing is waiting for you.")) +
 			"</p></div>";
 		if (data.can_add) {
 			html +=
@@ -275,6 +290,24 @@
 			}
 			html += "</section>";
 		});
+		if ((data.photos || []).length) {
+			html += '<section class="pim-card"><h2>' + esc(t("Photos waiting to become products")) + ' <span class="pim-count">' + data.photos.length + "</span></h2>";
+			data.photos.slice(0, 6).forEach(function (row) {
+				html +=
+					'<a class="pim-row" href="/desk/pim-home/photos/' +
+					encodeURIComponent(row.name) +
+					'" data-go="photos" data-name="' +
+					esc(row.name) +
+					'">' +
+					thumb(row.picture) +
+					'<span class="pim-row-main"><span class="pim-row-name">' +
+					esc(row.title) +
+					'</span><span class="pim-muted">' +
+					esc(count(row.count, "photo", "photos") + " · " + row.by) +
+					"</span></span></a>";
+			});
+			html += "</section>";
+		}
 		var stages = [
 			["draft", t("Drafts"), data.counts.drafts],
 			["waiting", t("Being checked"), data.counts.waiting],
@@ -349,7 +382,10 @@
 			esc(t("Add a product")) +
 			'</h1><p class="pim-muted">' +
 			esc(t("Two answers start it. You can add the rest now or come back later.")) +
-			'</p><form data-form="add" class="pim-card">';
+			'</p><button class="pim-btn wide pim-from-photos" data-go="photos">' +
+			icon("picture") +
+			esc(t("Goods in front of you? Start from photos")) +
+			'</button><form data-form="add" class="pim-card">';
 		html +=
 			'<div class="pim-field"><label for="pim-new-name">' +
 			esc(t("What is it called?")) +
@@ -391,6 +427,217 @@
 			'<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" type="submit">' +
 			esc(t("Save and continue")) +
 			"</button></form></div>"
+		);
+	}
+
+	// ---- Starting from photos (D37) -----------------------------------------------------------
+
+	function photosHtml(view) {
+		var page = view.page;
+		var html =
+			'<div class="pim-narrow pim-check-in"><div class="pim-bar-top"><button class="pim-btn link back" data-go="add">' +
+			esc(t("Back")) +
+			'</button><span class="pim-saved" role="status" aria-live="polite"></span></div><h1>' +
+			esc(t("Start from photos")) +
+			'</h1><p class="pim-muted">' +
+			esc(page.taken_by ? t("{0} took these photos.", [page.taken_by]) : t("Take the ones that apply. Good light, no flash on shiny labels, one product at a time.")) +
+			"</p>";
+		var photos = "";
+		[
+			["pack", t("1. In its pack, still closed")],
+			["item", t("2. The product, out of its pack")],
+		].forEach(function (group) {
+			photos += '<section class="pim-card"><h2>' + esc(group[1]) + '</h2><div class="pim-pictures">';
+			page.slots.forEach(function (slot) {
+				if (slot.group !== group[0]) return;
+				var taken = page.photos.filter(function (photo) {
+					return photo.slot === slot.slot;
+				});
+				taken.forEach(function (photo) {
+					photos += photoHtml(photo);
+				});
+				if (!taken.length || page.many.indexOf(slot.slot) !== -1) photos += slotHtml(slot);
+			});
+			photos += "</div></section>";
+		});
+		var step = '<div class="pim-photo-step">' + photoStepHtml(view) + "</div>";
+		// Once there is something to answer, it comes first and the photos follow.
+		return html + (asksWhat(view) ? step + photos : photos + step) + "</div>";
+	}
+
+	function slotHtml(slot) {
+		return (
+			'<label class="pim-picture add">' +
+			icon("plus") +
+			"<span>" +
+			esc(slot.label) +
+			'</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-act="photo" data-slot="' +
+			esc(slot.slot) +
+			'"></label>'
+		);
+	}
+
+	function photoHtml(photo) {
+		return (
+			'<span class="pim-picture' +
+			(photo.take_again ? " again" : "") +
+			'"><img alt="' +
+			esc(photo.label) +
+			'" src="' +
+			esc(photo.url) +
+			'"><span class="pim-photo-label">' +
+			esc(photo.label) +
+			'</span><button class="pim-btn small" data-act="remove-photo" data-photo="' +
+			esc(photo.photo) +
+			'">' +
+			esc(photo.take_again ? t("Take again") : t("Remove")) +
+			"</button>" +
+			(photo.take_again ? '<span class="pim-help">' + esc(photo.take_again) + "</span>" : "") +
+			"</span>"
+		);
+	}
+
+	function asksWhat(view) {
+		var page = view.page;
+		if (!page.photos.length || page.read_state === "Reading") return false;
+		return !page.reads || page.read_state !== "Not read" || !!view.typing;
+	}
+
+	// The step after the photos: read them, or say what it is. The next product can be photographed at any time.
+	function photoStepHtml(view) {
+		var page = view.page;
+		if (!page.photos.length) return '<p class="pim-muted">' + esc(t("The first photo starts it.")) + "</p>";
+		var next = '<button class="pim-btn wide" data-act="next-photos">' + esc(t("Photograph the next product")) + '</button><p class="pim-help">' + esc(t("These photos stay under My Work until someone finishes them.")) + "</p>";
+		if (page.read_state === "Reading") {
+			return '<div class="pim-card" role="status"><h2>' + esc(t("Reading the photos…")) + "</h2><p>" + esc(t("This takes about a minute. You need not wait for it.")) + "</p>" + next + '<button class="pim-btn link" data-act="type-it">' + esc(t("Type it yourself instead")) + "</button></div>";
+		}
+		if (!asksWhat(view)) {
+			return '<div class="pim-card"><button class="pim-btn primary big wide" data-act="read-photos">' + esc(t("Read the photos")) + '</button><p class="pim-help">' + esc(t("The AI reads the name, brand and details from them. You check what it read.")) + "</p>" + next + '<button class="pim-btn link" data-act="type-it">' + esc(t("Type it yourself instead")) + "</button></div>";
+		}
+		return makeHtml(view) + '<div class="pim-check-in-end">' + next + '<button class="pim-btn link" data-act="throw-away">' + esc(t("Remove these photos")) + "</button></div>";
+	}
+
+	function makeHtml(view) {
+		var page = view.page;
+		var form = view.form;
+		var read = page.read_state === "Read";
+		var html = '<form data-form="make" class="pim-card"><h2>' + esc(read ? t("Is this right?") : t("What is it?")) + "</h2>";
+		if (page.read_state === "Could not read") {
+			html += '<div class="pim-note"><strong>' + esc(t("The photos could not be read.")) + "</strong><p>" + esc(page.read_message) + "</p></div>";
+		}
+		if (page.same.length) {
+			html += '<div class="pim-note"><strong>' + esc(t("It may be here already:")) + '</strong><ul class="pim-lines">';
+			page.same.forEach(function (row) {
+				var why = row.product ? row.why : t("{0}. In stock, not in the PIM: go on, and choose it as the stock item.", [row.why]);
+				html += "<li><span><strong>" + esc(row.label) + '</strong><span class="pim-muted">' + esc(why) + "</span></span>";
+				if (row.product) html += '<button type="button" class="pim-btn small" data-act="same-goods" data-product="' + esc(row.product) + '">' + esc(t("It is this one")) + "</button>";
+				html += "</li>";
+			});
+			html += "</ul></div>";
+		}
+		html += field(t("What is it called?"), '<input id="pim-new-name" name="product_name" autocomplete="off" maxlength="140" value="' + esc(form.product_name) + '">', {
+			id: "pim-new-name",
+			needed: true,
+			help: t("Size first if it has one, then the brand and what it is, such as 20mm Total Drill Bit. No quantity."),
+		});
+		html += field(t("What kind of product is it?"), pickHtml("family", form.family, form.family_label, t("Choose the kind of product")), { needed: true });
+		html += field(t("Brand"), pickHtml("brand", form.brand, form.brand, t("Choose a brand, or leave empty")), {
+			help: page.read.brand_as_printed ? t("The pack says “{0}”, which is not in the list. Check the spelling, or ask a PIM Manager to add it.", [page.read.brand_as_printed]) : "",
+		});
+		html += field(t("Maker's model number"), '<input id="pim-new-model" name="manufacturer_model" value="' + esc(form.manufacturer_model) + '">', { id: "pim-new-model" });
+		if (page.read.quantity) html += '<p class="pim-help">' + esc(t("One pack holds {0}. This is kept with the product.", [page.read.quantity])) + "</p>";
+		if (page.read.versions.length) html += '<p class="pim-help">' + esc(t("Seen in the photos: {0}. You add these versions on the next page.", [page.read.versions.join(", ")])) + "</p>";
+		var printed = page.photos.filter(function (photo) {
+			return photo.text;
+		});
+		if (printed.length) {
+			html += '<details class="pim-more"><summary>' + esc(t("See every word that was read")) + "</summary>";
+			printed.forEach(function (photo) {
+				html += "<p><strong>" + esc(photo.label) + "</strong><br>" + esc(photo.text).replace(/\n/g, "<br>") + "</p>";
+			});
+			html += "</details>";
+		}
+		return html + '<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" type="submit">' + esc(t("Save and continue")) + "</button></form>";
+	}
+
+	// ---- What the AI suggests, beside the box it is for ---------------------------------------
+
+	function tipHtml(tip) {
+		var html = '<div class="pim-tip"><span class="pim-tip-head">' + esc(tip.head) + "</span>";
+		html += tip.html ? '<div class="pim-formatted">' + tip.html + "</div>" : "<p>" + esc(tip.value).replace(/\n/g, "<br>") + "</p>";
+		if (tip.risk) html += '<p class="pim-help">' + esc(tip.may_use ? t("Check this one with care: {0}. You will be asked where you read it.", [tip.risk]) : t("A PIM Manager decides on this one: {0}.", [tip.risk])) + "</p>";
+		(tip.read_from || []).forEach(function (source) {
+			html += source.picture
+				? '<a class="pim-from" href="' + esc(source.picture) + '" target="_blank" rel="noopener"><img alt="" src="' + esc(source.picture) + '">' + esc(source.label) + "</a>"
+				: '<span class="pim-from">' + esc(source.label) + "</span>";
+		});
+		html += '<div class="pim-actions">';
+		if (tip.may_use) html += '<button type="button" class="pim-btn small primary" ' + tip.data + ' data-use="1">' + esc(t("Use")) + "</button>";
+		return html + '<button type="button" class="pim-btn small" ' + tip.data + ' data-use="0">' + esc(t("Leave out")) + "</button></div></div>";
+	}
+
+	function tipsIn(view, part) {
+		return ((view.ai && view.ai.rows) || []).filter(function (row) {
+			return row.part === part;
+		});
+	}
+
+	function tipFor(view, box) {
+		return ((view.ai && view.ai.rows) || [])
+			.filter(function (row) {
+				return row.box === box;
+			})
+			.map(function (row) {
+				return aiTip(row, t("Suggested"));
+			})
+			.join("");
+	}
+
+	function aiTip(row, head) {
+		return tipHtml(Object.assign({}, row, { head: head, data: 'data-act="answer" data-row="' + esc(row.row) + '"' }));
+	}
+
+	// Suggestions this page has no box for: the search text, French, the Google category.
+	function otherTips(view, part) {
+		var rows = tipsIn(view, part).filter(function (row) {
+			return !row.box;
+		});
+		if (!rows.length) return "";
+		return (
+			'<details class="pim-more"><summary>' +
+			esc(t("{0} for search engines and other languages", [count(rows.length, "suggestion", "suggestions")])) +
+			"</summary>" +
+			rows
+				.map(function (row) {
+					return aiTip(row, row.label);
+				})
+				.join("") +
+			"</details>"
+		);
+	}
+
+	function aiBanner(view) {
+		var ai = view.ai;
+		if (!ai) return "";
+		if (ai.writing) return '<div class="pim-ai" role="status">' + esc(t("The AI is writing suggestions from the photos. You can go on meanwhile.")) + "</div>";
+		if (ai.rows.length) {
+			var html = '<div class="pim-ai">' + esc(t("{0} from the AI to look at, beside the boxes. Nothing is used until you press Use.", [count(ai.rows.length, "suggestion", "suggestions")]));
+			if (ai.questions.length) {
+				html += '<details class="pim-more"><summary>' + esc(t("{0} it could not answer", [count(ai.questions.length, "thing", "things")])) + "</summary><ul>";
+				ai.questions.forEach(function (question) {
+					html += "<li>" + esc(question) + "</li>";
+				});
+				html += "</ul></details>";
+			}
+			return html + "</div>";
+		}
+		if (!ai.can_ask || !(view.product.pictures.length || view.product.documents.length)) return "";
+		return (
+			'<div class="pim-ai">' +
+			(ai.message ? "<p>" + esc(ai.message) + "</p>" : "") +
+			'<button class="pim-btn small" data-act="ask-ai">' +
+			esc(t("Suggest words and details from the pictures")) +
+			"</button></div>"
 		);
 	}
 
@@ -785,6 +1032,141 @@
 		return html + "</div>";
 	}
 
+	// ---- Words for one language, place or shop (D37) ------------------------------------------
+
+	function wordsForHtml(view) {
+		var words = view.local;
+		return (
+			'<div class="pim-field pim-words-for"><span class="pim-label">' +
+			esc(t("Words for")) +
+			'</span><button type="button" class="pim-pick" data-act="words-for"><span>' +
+			esc(words ? words.label : t("Everywhere, main text")) +
+			"</span>" +
+			icon("down") +
+			"</button></div>"
+		);
+	}
+
+	// What an empty box shows, so nobody copies the same words into every place.
+	function insteadHtml(words, box) {
+		var row = words.instead[box];
+		if (!row || words.boxes[box]) return "";
+		if (!row.value) return words.place || words.shop ? t("Nothing is written in this language yet.") : "";
+		var short = row.value.length > 160 ? row.value.slice(0, 157) + "…" : row.value;
+		return t("Empty, so customers see {0}: “{1}”", [row.source, short]);
+	}
+
+	function localHtml(view) {
+		var words = view.local;
+		var html = "";
+		if (words.sent_back_reason) {
+			html += '<div class="pim-note"><strong>' + esc(t("Sent back:")) + "</strong><p>" + esc(words.sent_back_reason) + "</p></div>";
+		}
+		if (words.look_again) {
+			html += '<div class="pim-note">' + esc(t("The main text has changed since this was approved. Read it again and check that it is still right.")) + "</div>";
+		}
+		if (words.can_edit && words.place) {
+			html += '<p class="pim-help pim-top-help">' + esc(t("Write only what is different for customers in {0}. Leave the rest empty.", [words.place_name])) + "</p>";
+			if (words.areas.length || words.local_words.length) {
+				html += '<details class="pim-more"><summary>' + esc(t("What to know about {0}", [words.place_name])) + "</summary>";
+				if (words.areas.length) html += "<p><strong>" + esc(t("Popular areas")) + "</strong> " + esc(words.areas.join(", ")) + "</p>";
+				if (words.local_words.length) html += "<p><strong>" + esc(t("What customers say")) + "</strong> " + esc(words.local_words.join(", ")) + "</p>";
+				html += "</details>";
+			}
+		}
+		if (words.can_edit) html += localAskHtml(words);
+		html += words.can_edit ? localBoxes(words) : localRead(words);
+		return html + '<div class="pim-local-step">' + localStepHtml(words) + "</div>";
+	}
+
+	function localAskHtml(words) {
+		if (!words.suggest_state) return "";
+		if (words.suggest_state === "writing") return '<div class="pim-ai" role="status">' + esc(t("The AI is writing suggestions. You can go on meanwhile.")) + "</div>";
+		return (
+			'<div class="pim-ai">' +
+			(words.suggest_note ? "<p>" + esc(words.suggest_note) + "</p>" : "") +
+			'<button class="pim-btn small" data-act="local-suggest">' +
+			esc(words.suggest_state === "ask" ? t("Suggest words for {0}", [words.place_name]) : t("Suggest again")) +
+			"</button></div>"
+		);
+	}
+
+	function localTip(words, box) {
+		if (!words.suggested || !words.suggested[box]) return "";
+		return tipHtml({ head: t("Suggested"), value: words.suggested[box], may_use: true, data: 'data-act="local-answer" data-for="' + box + '"' });
+	}
+
+	function localBoxes(words) {
+		function area(id, box, rows) {
+			return '<textarea id="' + id + '" rows="' + rows + '" data-local="' + box + '">' + esc(words.boxes[box]) + "</textarea>";
+		}
+		return (
+			field(t("Title customers see"), '<input id="pim-l-title" type="text" maxlength="140" data-local="title" value="' + esc(words.boxes.title) + '">', {
+				id: "pim-l-title",
+				help: insteadHtml(words, "title"),
+			}) +
+			localTip(words, "title") +
+			field(t("Short description"), area("pim-l-short", "short_description", 2), {
+				id: "pim-l-short",
+				help: insteadHtml(words, "short_description"),
+			}) +
+			localTip(words, "short_description") +
+			field(
+				t("Full description"),
+				words.formatted
+					? '<div class="pim-formatted">' +
+							words.long_html +
+							"</div>" +
+							(words.name ? '<a class="pim-btn" href="/desk/pim-local-text/' + encodeURIComponent(words.name) + '">' + esc(t("Change it on the full form")) + "</a>" : "")
+					: area("pim-l-long", "long_description", 5),
+				{ id: "pim-l-long", help: insteadHtml(words, "long_description") }
+			) +
+			localTip(words, "long_description") +
+			(words.place || words.shop
+				? field(t("Words customers search for"), area("pim-l-search", "search_words", 2), {
+						id: "pim-l-search",
+						help: t("One on each line, from Ahrefs or heard in the shop. They help whoever writes; customers do not see them."),
+					})
+				: "")
+		);
+	}
+
+	function localRead(words) {
+		var html = "";
+		[
+			["title", t("Title customers see")],
+			["short_description", t("Short description")],
+			["long_description", t("Full description")],
+		].forEach(function (row) {
+			var own = row[0] === "long_description" ? words.long_html : esc(words.boxes[row[0]]);
+			html += '<div class="pim-field"><span class="pim-label">' + esc(row[1]) + "</span>";
+			html += own ? '<div class="pim-formatted">' + own + "</div>" : '<p class="pim-help">' + esc(insteadHtml(words, row[0]) || t("Nothing written")) + "</p>";
+			html += "</div>";
+		});
+		return html;
+	}
+
+	// Where this text stands and the one step to take with it.
+	function localStepHtml(words) {
+		if (!words.place && !words.shop) return '<p class="pim-help">' + esc(t("Checked together with the product.")) + "</p>";
+		var html = pill(words.stage);
+		if (words.live) html += ' <span class="pim-muted">' + esc(t("The shops keep the approved words until these are approved.")) + "</span>";
+		if (words.can_send) html += '<button class="pim-btn primary wide" data-act="local-send">' + esc(t("Send these words for checking")) + "</button>";
+		if (words.can_approve) {
+			html +=
+				'<p class="pim-help">' +
+				esc(t("Sent by {0}. Is every word true for customers there?", [words.sent_by])) +
+				'</p><div class="pim-pair"><button class="pim-btn primary" data-act="local-approve">' +
+				esc(t("Approve these words")) +
+				'</button><button class="pim-btn" data-act="local-back">' +
+				esc(t("Send back")) +
+				"</button></div>";
+		} else if (words.own) {
+			html += '<p class="pim-help">' + esc(t("A PIM Manager reads it next.")) + '</p><button class="pim-btn" data-act="local-back">' + esc(t("Take it back")) + "</button>";
+		}
+		return html;
+	}
+
 	function partBody(view, key) {
 		var p = view.product;
 		if (key === "pictures") {
@@ -793,25 +1175,31 @@
 				: "";
 			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see.")) + "</p>" : "") + extra;
 		}
+		if (key === "words" && view.local) return wordsForHtml(view) + localHtml(view);
 		if (key === "words") {
 			return (
+				wordsForHtml(view) +
 				field(t("Name staff see"), input("pim-name", "product.product_name", p.product_name, "text", 'maxlength="140"'), { id: "pim-name" }) +
 				field(t("Title customers see"), input("pim-title", "text.title", p.text.title, "text", 'maxlength="140"'), {
 					id: "pim-title",
 					needed: true,
 				}) +
+				tipFor(view, "text.title") +
 				field(
 					t("Short description"),
 					'<textarea id="pim-short" rows="2" data-box="text.short_description">' + esc(p.text.short_description) + "</textarea>",
 					{ id: "pim-short", needed: true, help: t("One or two sentences: what it is and what it is for.") }
 				) +
+				tipFor(view, "text.short_description") +
 				field(
 					t("Full description"),
 					p.text.formatted
 						? '<div class="pim-formatted">' + p.text.long_html + '</div><button class="pim-btn" data-act="format">' + esc(t("Change the description")) + "</button>"
 						: '<textarea id="pim-long" rows="6" data-box="text.long_description">' + esc(p.text.long_description) + "</textarea>",
 					{ id: "pim-long", needed: true, help: t("What a customer asks in the shop: how to use it, what it fits, what is in the box.") }
-				)
+				) +
+				tipFor(view, "text.long_description") +
+				otherTips(view, "words")
 			);
 		}
 		if (key === "basics") {
@@ -827,22 +1215,31 @@
 				field(t("Maker's model number"), input("pim-model", "product.manufacturer_model", p.manufacturer_model), {
 					id: "pim-model",
 					help: t("Printed on the product or its box. Leave empty if there is none."),
-				})
+				}) +
+				tipsIn(view, "basics")
+					.map(function (row) {
+						return aiTip(row, row.label);
+					})
+					.join("")
 			);
 		}
 		if (key === "details") {
-			var first = p.details.filter(function (detail) {
-				return detail.required || hasValue(detail);
-			});
+			var shown = function (detail) {
+				return detail.required || hasValue(detail) || !!tipFor(view, "details." + detail.attribute);
+			};
+			var withTip = function (detail) {
+				return detailHtml(detail) + tipFor(view, "details." + detail.attribute);
+			};
+			var first = p.details.filter(shown);
 			var rest = p.details.filter(function (detail) {
-				return !(detail.required || hasValue(detail));
+				return !shown(detail);
 			});
 			if (!first.length) {
 				first = rest;
 				rest = [];
 			}
 			return (
-				first.map(detailHtml).join("") +
+				first.map(withTip).join("") +
 				(rest.length
 					? '<details class="pim-more"' +
 						(view.moreOpen ? " open" : "") +
@@ -985,6 +1382,7 @@
 			'</strong><span class="pim-muted">' +
 			esc(part.summary) +
 			"</span></span>" +
+			(part.tips ? '<span class="pim-pill pim-blue">' + esc(t("{0} suggested", [part.tips])) + "</span>" : "") +
 			mark +
 			icon("down") +
 			"</button>"
@@ -1013,7 +1411,7 @@
 	}
 
 	function editHtml(view) {
-		return parts(view.product, view.prices)
+		return aiBanner(view) + parts(view.product, view.prices, view.ai)
 			.map(function (part) {
 				var open = view.open === part.key;
 				return (
@@ -1044,6 +1442,7 @@
 		var p = view.product;
 		var html = '<section class="pim-part pim-read">' + (p.pictures.length ? pictureStrip(p) : '<p class="pim-muted">' + esc(t("No pictures.")) + "</p>");
 		html += "<h2>" + esc(p.text.title || p.product_name) + '</h2><p class="pim-lead">' + esc(p.text.short_description) + '</p><div class="pim-formatted">' + p.text.long_html + "</div></section>";
+		html += '<section class="pim-part pim-read" data-key="words"><h2>' + esc(t("Words for other languages and places")) + "</h2>" + wordsForHtml(view) + (view.local ? localHtml(view) : "") + "</section>";
 		var facts = [
 			[t("Category"), p.category_name],
 			[t("Brand"), p.brand],
@@ -1153,6 +1552,13 @@
 					draw(addHtml(view));
 					focus("#pim-new-name");
 				});
+			} else if (where === "photos") {
+				view = { name: "photos", form: {}, typing: false };
+				open(call(CHECK_IN + "state", { check_in: route[2] || "" }), function (page) {
+					if (page.product) return go("product", page.product);
+					tookPhotos(page);
+					if (page.read_state === "Reading") waitForReading(0);
+				});
 			} else if (where === "products") {
 				var options = frappe.route_options || {};
 				frappe.route_options = null;
@@ -1164,12 +1570,23 @@
 				});
 			} else if (where === "product" && route[2]) {
 				view = blank(route[2]);
-				open(call("product", { name: route[2] }), function (product) {
-					view.product = product;
-					view.open = product.can_edit ? firstNeeded(product) || "pictures" : null;
-					draw(productHtml(view));
-					askPrices();
-				});
+				// Frappe puts route options in the address, so an object comes back as its text.
+				var wanted = (frappe.route_options || {}).pim_words;
+				if (typeof wanted === "string") wanted = wanted ? JSON.parse(wanted) : null;
+				frappe.route_options = null;
+				open(
+					Promise.all([call("product", { name: route[2] }), wanted ? call(LOCAL + "text", Object.assign({ product: route[2] }, wanted)) : null]),
+					function (answers) {
+						var product = answers[0];
+						view.product = product;
+						view.local = answers[1];
+						view.open = product.can_edit ? (wanted || route[3] === "words" ? "words" : firstNeeded(product) || "pictures") : null;
+						draw(productHtml(view));
+						if (wanted) lookAt("words");
+						askPrices();
+						if (product.can_edit) askSuggestions(0);
+					}
+				);
 			} else {
 				view = { name: "home" };
 				open(call("home"), function (data) {
@@ -1179,7 +1596,12 @@
 		}
 
 		function blank(id) {
-			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, saving: null, prices: null };
+			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, saving: null, prices: null, ai: null, local: null, local_saving: null };
+		}
+
+		function lookAt(key) {
+			var section = el.querySelector('.pim-part[data-key="' + key + '"]');
+			if (section) section.scrollIntoView({ block: "start" });
 		}
 
 		function took(answer, afresh) {
@@ -1278,7 +1700,7 @@
 			if (head) head.innerHTML = headHtml(product);
 			var next = el.querySelector(".pim-next");
 			if (next) next.innerHTML = nextHtml(view);
-			parts(product, view.prices).forEach(function (part) {
+			parts(product, view.prices, view.ai).forEach(function (part) {
 				var section = el.querySelector('.pim-part[data-key="' + part.key + '"]');
 				if (!section) return;
 				var old = section.querySelector(".pim-part-head");
@@ -1308,6 +1730,247 @@
 				section.scrollIntoView({ block: "start", behavior: "smooth" });
 				section.querySelector(".pim-part-head").focus({ preventScroll: true });
 			}
+		}
+
+		// ---- Starting from photos -------------------------------------------------------------
+
+		// What was read fills the form once; what the person typed since is kept.
+		function tookPhotos(page) {
+			var read = page.read || { versions: [] };
+			page.read = read;
+			page.same = page.same || [];
+			view.page = page;
+			["product_name", "manufacturer_model", "brand"].forEach(function (box) {
+				if (!view.form[box]) view.form[box] = read[box] || "";
+			});
+			if (!view.form.family) {
+				view.form.family = read.family || "";
+				view.form.family_label = read.family_label || "";
+			}
+			draw(photosHtml(view));
+		}
+
+		function sendPhoto(file, slot) {
+			var mine = view;
+			saved(t("Adding the photo…"));
+			mine.adding = (mine.adding || Promise.resolve())
+				.catch(function () {})
+				.then(function () {
+					return mine.page.name ? mine.page.name : call(CHECK_IN + "start").then(function (page) {
+						mine.page.name = page.name;
+						// The address now names these photos, so a reload finds them again.
+						scope.history.replaceState(scope.history.state, "", "/desk/pim-home/photos/" + encodeURIComponent(page.name));
+						return page.name;
+					});
+				})
+				.then(function (name) {
+					return upload(file, name, "PIM Check In").then(function (uploaded) {
+						return call(CHECK_IN + "add_photo", { check_in: name, slot: slot, file: uploaded });
+					});
+				});
+			mine.adding.then(
+				function (page) {
+					if (mine !== view) return;
+					tookPhotos(page);
+					saved(t("Saved"));
+				},
+				function () {
+					saved(t("The photo was not added. Check your connection and take it again."), "bad");
+				}
+			);
+		}
+
+		function waitForReading(times) {
+			var mine = view;
+			scope.setTimeout(function () {
+				if (mine !== view || times > ASK_TIMES) return;
+				call(CHECK_IN + "state", { check_in: mine.page.name }).then(function (page) {
+					if (mine !== view) return;
+					if (page.read_state === "Reading") return waitForReading(times + 1);
+					tookPhotos(page);
+					var form = el.querySelector('[data-form="make"]');
+					if (form) form.scrollIntoView({ block: "start" });
+				}, said);
+			}, ASK_EVERY);
+		}
+
+		// ---- What the AI suggests -------------------------------------------------------------
+
+		function askSuggestions(times) {
+			var mine = view;
+			call(AI + "suggestions", { product: mine.id }).then(function (ai) {
+				if (mine !== view || !ai) return;
+				tookSuggestions(ai, times);
+			}, said);
+		}
+
+		function tookSuggestions(ai, times) {
+			var mine = view;
+			mine.ai = ai;
+			drawWhenFree();
+			if (ai.writing && times < ASK_TIMES) {
+				scope.setTimeout(function () {
+					if (mine === view) askSuggestions(times + 1);
+				}, ASK_EVERY);
+			}
+		}
+
+		// Never while someone is typing: the page is drawn again when they leave the box.
+		function drawWhenFree() {
+			var at = scope.document.activeElement;
+			if (el.contains(at) && at.matches("input, textarea, select")) {
+				at.addEventListener("blur", function () {
+					scope.setTimeout(function () {
+						if (view.name === "product") flush().then(drawWhenFree, said);
+					}, 150);
+				}, { once: true });
+				return;
+			}
+			redraw();
+		}
+
+		function waitForWords(times) {
+			var mine = view.local;
+			scope.setTimeout(function () {
+				if (mine !== view.local || times > ASK_TIMES) return;
+				call(LOCAL + "text", wordsAt()).then(function (words) {
+					if (mine !== view.local) return;
+					if (words.suggest_state === "writing") return waitForWords(times + 1);
+					view.local = words;
+					drawWhenFree();
+				}, said);
+			}, ASK_EVERY);
+		}
+
+		// ---- Words for a language, a place or a shop ------------------------------------------
+
+		function wordsAt() {
+			return { product: view.id, locale: view.local.locale, place: view.local.place, shop: view.local.shop };
+		}
+
+		// One save after the other, each box as it is left. The boxes themselves are not drawn again.
+		function saveLocal(box, value) {
+			var mine = view.local;
+			var at = wordsAt();
+			var changes = {};
+			changes[box] = value;
+			mine.boxes[box] = value;
+			saved(t("Saving…"));
+			view.local_saving = (view.local_saving || Promise.resolve())
+				.catch(function () {})
+				.then(function () {
+					return call(LOCAL + "save", Object.assign({ changes: JSON.stringify(changes) }, at));
+				});
+			view.local_saving.then(
+				function (words) {
+					if (view.local !== mine) return;
+					["stage", "can_send", "live", "name", "look_again"].forEach(function (key) {
+						mine[key] = words[key];
+					});
+					var step = el.querySelector(".pim-local-step");
+					if (step) step.innerHTML = localStepHtml(mine);
+					saved(t("Saved"));
+				},
+				function () {
+					saved(t("Not saved"), "bad");
+				}
+			);
+		}
+
+		function stepLocal(method, button, args, done) {
+			busy(button, true);
+			return (view.local_saving || Promise.resolve())
+				.then(function () {
+					return call(LOCAL + method, Object.assign(wordsAt(), args || {}));
+				})
+				.then(
+					function (words) {
+						view.local = words;
+						redraw();
+						frappe.show_alert({ message: esc(done), indicator: "green" });
+						return words;
+					},
+					function (error) {
+						busy(button, false);
+						throw error;
+					}
+				);
+		}
+
+		// The one picker: every language and place, and the shops that need words of their own.
+		function pickWords(shop, shopName) {
+			call(LOCAL + "choices", { product: view.id, shop: shop || "" }).then(function (answer) {
+				var sheet = scope.document.createElement("dialog");
+				var heading = shop ? t("Only in {0}", [shopName]) : t("Words for");
+				sheet.className = "pim-sheet";
+				sheet.setAttribute("aria-label", heading);
+				sheet.innerHTML =
+					'<div class="pim-sheet-head"><h2>' +
+					esc(heading) +
+					'</h2><button class="pim-btn small" data-close aria-label="' +
+					esc(t("Close")) +
+					'">' +
+					icon("close") +
+					'</button></div><div class="pim-search">' +
+					icon("search") +
+					'<input type="search" aria-label="' +
+					esc(t("Search")) +
+					'" placeholder="' +
+					esc(t("Type a country, a city or a language")) +
+					'"></div><div class="pim-options"></div>';
+				el.appendChild(sheet);
+				var box = sheet.querySelector("input");
+				var list = sheet.querySelector(".pim-options");
+				function fill() {
+					var find = plainLetters(box.value);
+					function matches(label) {
+						return plainLetters(label).indexOf(find) !== -1;
+					}
+					var html = "";
+					if (!shop && matches(answer.main_label)) html += "<button data-main><strong>" + esc(answer.main_label) + "</strong></button>";
+					answer.rows.forEach(function (row, index) {
+						if (!matches(row.label)) return;
+						html += '<button data-index="' + index + '"><strong>' + esc(row.label) + "</strong>" + (row.stage.key === "none" ? '<span class="pim-muted">' + esc(row.stage.label) + "</span>" : pill(row.stage)) + "</button>";
+					});
+					var shops = shop ? [] : answer.shops.filter(function (row) { return matches(row.label); });
+					if (shops.length) {
+						html += '<p class="pim-options-head">' + esc(t("True in one shop only, such as its own branch?")) + "</p>";
+						shops.forEach(function (row) {
+							html += '<button data-shop="' + esc(row.value) + '" data-label="' + esc(row.label) + '"><strong>' + esc(t("Only in {0}", [row.label])) + "</strong>" + (row.written ? '<span class="pim-muted">' + esc(count(row.written, "text", "texts")) + "</span>" : "") + "</button>";
+						});
+					}
+					list.innerHTML = html || '<p class="pim-muted pim-none">' + esc(t("Nothing found. A PIM Manager adds a place under Places.")) + "</p>";
+				}
+				function finish() {
+					sheet.close();
+					sheet.remove();
+				}
+				box.addEventListener("input", fill);
+				sheet.addEventListener("cancel", function (event) {
+					event.preventDefault();
+					finish();
+				});
+				sheet.addEventListener("click", function (event) {
+					var hit = event.target.closest("button");
+					if (event.target === sheet || (hit && "close" in hit.dataset)) return finish();
+					if (!hit) return;
+					finish();
+					if (hit.dataset.shop) return pickWords(hit.dataset.shop, hit.dataset.label);
+					if ("main" in hit.dataset) {
+						view.local = null;
+						return redraw();
+					}
+					var row = answer.rows[Number(hit.dataset.index)];
+					call(LOCAL + "text", { product: view.id, locale: row.locale, place: row.place, shop: shop || "" }).then(function (words) {
+						view.local = words;
+						redraw();
+						var button = el.querySelector('[data-act="words-for"]');
+						if (button) button.focus();
+					}, said);
+				});
+				sheet.showModal();
+				fill();
+			}, said);
 		}
 
 		function askPrices() {
@@ -1353,12 +2016,12 @@
 			});
 		}
 
-		function upload(file, product) {
+		function upload(file, name, doctype) {
 			return smaller(file).then(function (ready) {
 				var form = new scope.FormData();
 				form.append("file", ready, ready.name);
-				form.append("doctype", "PIM Product Model");
-				form.append("docname", product);
+				form.append("doctype", doctype || "PIM Product Model");
+				form.append("docname", name);
 				form.append("is_private", "1");
 				return scope
 					.fetch("/api/method/upload_file", {
@@ -1508,6 +2171,38 @@
 			});
 		}
 
+		// Why something is sent back. The window stays open, with the words, when sending fails.
+		function askReason(send) {
+			askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send);
+		}
+
+		function askWords(title, label, press, send) {
+			var dialog = new frappe.ui.Dialog({
+				title: title,
+				fields: [
+					{
+						fieldtype: "Small Text",
+						fieldname: "reason",
+						label: label,
+						reqd: 1,
+					},
+				],
+				primary_action_label: press,
+				primary_action: function (values) {
+					dialog.disable_primary_action();
+					send(values.reason).then(
+						function () {
+							dialog.hide();
+						},
+						function () {
+							dialog.enable_primary_action();
+						}
+					);
+				},
+			});
+			dialog.show();
+		}
+
 		// ---- What each button does ------------------------------------------------------------
 
 		var acts = {
@@ -1542,6 +2237,11 @@
 					words.textContent = choice.value ? choice.label : t("Not chosen");
 					words.className = choice.value ? "" : "pim-muted";
 					if (button.dataset.unitOf) return measure(button.dataset.unitOf);
+					if (view.name === "photos") {
+						view.form[button.dataset.kind] = choice.value;
+						if (button.dataset.kind === "family") view.form.family_label = choice.label;
+						return;
+					}
 					if (view.name === "add") {
 						view.family = choice.value;
 						view.family_label = choice.label;
@@ -1707,6 +2407,121 @@
 				};
 				holder.after(save);
 			},
+			"next-photos": function () {
+				// Read while the next product is photographed, so nobody waits for it.
+				var page = view.page;
+				if (page.reads && page.read_state === "Not read") call(CHECK_IN + "read", { check_in: page.name }).catch(said);
+				frappe.show_alert({ message: esc(t("Kept under My Work")), indicator: "green" });
+				if (frappe.get_route()[2]) go("photos");
+				else show(["pim-home", "photos"]);
+				scope.history.replaceState(scope.history.state, "", "/desk/pim-home/photos");
+				el.scrollIntoView({ block: "start" });
+			},
+			"read-photos": function (button) {
+				busy(button, true);
+				call(CHECK_IN + "read", { check_in: view.page.name }).then(
+					function (page) {
+						tookPhotos(page);
+						if (page.read_state === "Reading") waitForReading(0);
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
+			"type-it": function () {
+				view.typing = true;
+				if (view.page.read_state === "Reading") view.page.read_state = "Not read";
+				draw(photosHtml(view));
+				focus("#pim-new-name");
+			},
+			"remove-photo": function (button) {
+				call(CHECK_IN + "remove_photo", { check_in: view.page.name, photo: button.dataset.photo }).then(tookPhotos, said);
+			},
+			"throw-away": function () {
+				frappe.confirm(t("Remove these photos? They cannot be brought back."), function () {
+					call(CHECK_IN + "throw_away", { check_in: view.page.name }).then(function () {
+						go();
+					}, said);
+				});
+			},
+			"same-goods": function (button) {
+				busy(button, true);
+				call(CHECK_IN + "use_known_product", { check_in: view.page.name, product: button.dataset.product }).then(
+					function (made) {
+						go("product", made.name);
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
+			"ask-ai": function (button) {
+				busy(button, true);
+				call(AI + "ask", { product: view.id }).then(
+					function (ai) {
+						tookSuggestions(ai, 0);
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
+			answer: function (button) {
+				var row = view.ai.rows.filter(function (tip) {
+					return tip.row === button.dataset.row;
+				})[0];
+				var use = button.dataset.use === "1";
+				function send(note) {
+					busy(button, true);
+					return flush()
+						.then(function () {
+							return call(AI + "answer", { product: view.id, proposal: view.ai.proposal, row: row.row, use: use ? 1 : 0, note: note || "" });
+						})
+						.then(
+							function (answer) {
+								view.ai = answer.suggestions;
+								took_product(answer.product);
+								saved(use ? t("Saved") : "");
+							},
+							function (error) {
+								busy(button, false);
+								throw error;
+							}
+						);
+				}
+				if (use && row.needs_note) {
+					return askWords(t("Where did you read it?"), t("For example: on the label, or in the manual on page 3"), t("Use"), send);
+				}
+				send().catch(said);
+			},
+			"local-suggest": function (button) {
+				busy(button, true);
+				stepLocal("suggest", button, null, t("The AI is writing")).then(function (words) {
+					if (words.suggest_state === "writing") waitForWords(0);
+				}, said);
+			},
+			"local-answer": function (button) {
+				var use = button.dataset.use === "1";
+				stepLocal("answer", button, { box: button.dataset.for, use: use ? 1 : 0 }, use ? t("Saved") : t("Left out")).catch(said);
+			},
+			"words-for": function () {
+				Promise.all([flush(), view.local_saving]).then(function () {
+					pickWords();
+				}, said);
+			},
+			"local-send": function (button) {
+				stepLocal("send", button, null, t("Sent for checking")).catch(said);
+			},
+			"local-approve": function (button) {
+				stepLocal("approve", button, null, t("Approved")).catch(said);
+			},
+			"local-back": function (button) {
+				if (view.local.own) return stepLocal("send_back", button, null, t("Taken back")).catch(said);
+				askReason(function (reason) {
+					return stepLocal("send_back", button, { reason: reason }, t("Sent back"));
+				});
+			},
 			menu: function (button) {
 				var list = button.nextElementSibling;
 				list.hidden = !list.hidden;
@@ -1757,34 +2572,14 @@
 				);
 			},
 			back: function () {
-				var dialog = new frappe.ui.Dialog({
-					title: t("What has to change?"),
-					fields: [
-						{
-							fieldtype: "Small Text",
-							fieldname: "reason",
-							label: t("Say what is wrong and what you expect"),
-							reqd: 1,
-						},
-					],
-					primary_action_label: t("Send back"),
-					primary_action: function (values) {
-						dialog.disable_primary_action();
-						call("send_back", { name: view.id, reason: values.reason }).then(
-							function (answer) {
-								dialog.hide();
-								frappe.show_alert({ message: esc(t("Sent back")), indicator: "green" });
-								view.after = answer.next || null;
-								took_product(answer.product);
-								el.scrollIntoView({ block: "start" });
-							},
-							function () {
-								dialog.enable_primary_action();
-							}
-						);
-					},
+				askReason(function (reason) {
+					return call("send_back", { name: view.id, reason: reason }).then(function (answer) {
+						frappe.show_alert({ message: esc(t("Sent back")), indicator: "green" });
+						view.after = answer.next || null;
+						took_product(answer.product);
+						el.scrollIntoView({ block: "start" });
+					});
 				});
-				dialog.show();
 			},
 			reopen: function () {
 				frappe.confirm(t("Open this product for changes? It is checked and approved again afterwards."), function () {
@@ -1894,6 +2689,30 @@
 					}
 				);
 			},
+			make: function (form) {
+				var name = form.elements.product_name.value.trim();
+				if (!name) {
+					complain(form, t("Write the product's name first."));
+					return form.elements.product_name.focus();
+				}
+				if (!view.form.family) return complain(form, t("Choose what kind of product it is."));
+				var button = form.querySelector('[type="submit"]');
+				busy(button, true);
+				call(CHECK_IN + "make_product", {
+					check_in: view.page.name,
+					product_name: name,
+					product_family: view.form.family,
+					brand: view.form.brand,
+					manufacturer_model: form.elements.manufacturer_model.value.trim(),
+				}).then(
+					function (made) {
+						go("product", made.name);
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
 			pack: function (form) {
 				var many = parseInt(form.elements.quantity.value, 10);
 				if (!(many > 1)) return complain(form, t("Write how many are in the pack, 2 or more."));
@@ -1912,7 +2731,11 @@
 				if (event.metaKey || event.ctrlKey || event.button) return;
 				event.preventDefault();
 				if (link.dataset.go === "home") return go();
-				if (link.dataset.go === "product") return go("product", link.dataset.name);
+				if (link.dataset.go === "product") {
+					if (link.dataset.words) frappe.route_options = { pim_words: link.dataset.words };
+					return go("product", link.dataset.name);
+				}
+				if (link.dataset.go === "photos" && link.dataset.name) return go("photos", link.dataset.name);
 				if (link.dataset.stage) frappe.route_options = { pim_stage: link.dataset.stage };
 				return go(link.dataset.go);
 			}
@@ -1932,6 +2755,25 @@
 
 		el.addEventListener("change", function (event) {
 			var box = event.target;
+			if (box.dataset.act === "photo") {
+				if (box.files && box.files[0]) sendPhoto(box.files[0], box.dataset.slot);
+				return;
+			}
+			if (view.name === "photos" && (box.name === "product_name" || box.name === "manufacturer_model")) {
+				view.form[box.name] = box.value.trim();
+				call(CHECK_IN + "same", {
+					product_name: view.form.product_name,
+					manufacturer_model: view.form.manufacturer_model,
+					barcode: view.page.read.barcode || "",
+				}).then(function (rows) {
+					if (view.name !== "photos" || JSON.stringify(rows) === JSON.stringify(view.page.same)) return;
+					view.page.same = rows;
+					keepPlace(function () {
+						draw(photosHtml(view));
+					});
+				}, said);
+				return;
+			}
 			if (box.dataset.act === "files") {
 				var files = [].slice.call(box.files || []);
 				if (!files.length) return;
@@ -1972,10 +2814,25 @@
 				measure(box.dataset.box.split(".")[1]);
 			} else if (box.dataset.unitOf) {
 				measure(box.dataset.unitOf);
+			} else if (box.dataset.local) {
+				saveLocal(box.dataset.local, box.value);
 			} else if (box.dataset.box) {
 				change(box.dataset.box, box.value).catch(said);
 			}
 		});
+
+		// Draw again without taking the person out of the box they are in.
+		function keepPlace(work) {
+			var at = scope.document.activeElement;
+			var id = el.contains(at) ? at.id : "";
+			var typed = id ? at.value : "";
+			work();
+			var box = id ? el.querySelector("#" + id) : null;
+			if (box) {
+				box.value = typed;
+				box.focus({ preventScroll: true });
+			}
+		}
 
 		function savePrice(box) {
 			var price = box.value.replace(/,/g, "").trim();
@@ -2032,5 +2889,8 @@
 		productHtml: productHtml,
 		nextHtml: nextHtml,
 		detailHtml: detailHtml,
+		localHtml: localHtml,
+		photosHtml: photosHtml,
+		plainLetters: plainLetters,
 	};
 });
