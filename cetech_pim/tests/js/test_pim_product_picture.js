@@ -499,3 +499,32 @@ test("listings for all offers asks for the surfaces and reports what was added",
 	assert.equal(dialog.hidden, true);
 	assert.equal(frm.reloads, 1);
 });
+
+test("a picture is sent as it is, not shrunk by the uploader", () => {
+	let sent = null;
+	class Uploader {
+		constructor(options) {
+			this.options = options;
+			// Frappe marks each picture over 200 KB when it is chosen.
+			this.uploader = { files: [{ name: "a.jpg", optimize: true }, { name: "b.jpg", optimize: true }] };
+		}
+		upload_files() {
+			sent = this.uploader.files.map((file) => file.optimize);
+			return "sending";
+		}
+	}
+	const made = api.desk({ frappe: { ui: { FileUploader: Uploader } } }).upload({ doctype: "X" });
+	assert.ok(made instanceof Uploader);
+	assert.equal(made.options.doctype, "X");
+	assert.equal(made.upload_files(), "sending");
+	assert.deepEqual(sent, [false, false]);
+});
+
+test("the picture window does not offer to shrink the picture", async () => {
+	const frm = form({ name: "drill" });
+	const desk = services();
+	api.mount(frm, desk);
+	await tick();
+	frm.buttons.find((button) => button.label === "Add more pictures").handler();
+	assert.equal(desk.log.uploads[0].allow_toggle_optimize, false);
+});
