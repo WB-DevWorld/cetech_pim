@@ -159,6 +159,28 @@ class TestSimplePages(PIMTestCase):
 			page.add_versions(name, [{"values": {}, "erp_item": "", "label": ""}])
 		self.assertEqual(frappe.db.count("Item"), before)
 
+	def test_an_item_the_pim_makes_is_counted_in_the_unit_chosen_on_the_page(self):
+		group = frappe.db.get_value("Item Group", {"is_group": 0}, "name")
+		for field, value in {
+			"make_erp_items": 1,
+			"new_item_group": group,
+			"new_item_stock_uom": "",
+			"items_need_cost_centre": 0,
+		}.items():
+			frappe.db.set_single_value("PIM Settings", field, value)
+		name = simple.add_product("Simple cable", "sp_tool")["name"]
+		# With none in PIM Settings, Frappe would put ERPNext's default on the item: the page says so.
+		frappe.db.set_default("stock_uom", "Nos")
+		self.assertEqual(simple.product(name)["item_unit"], "Nos")
+		row = [{"values": {}, "erp_item": "", "label": ""}]
+		answer = simple.add_versions(name, row, "1 metre", "Meter")
+		self.assertEqual((answer["added"], answer["failed"]), (1, []))
+		item = frappe.db.get_value("PIM SKU", {"product_model": name}, "erp_item")
+		self.assertEqual(frappe.db.get_value("Item", item, "stock_uom"), "Meter")
+		# The unit in PIM Settings fills the box, and the person may change it.
+		frappe.db.set_single_value("PIM Settings", "new_item_stock_uom", "Box")
+		self.assertEqual(simple.product(name)["item_unit"], "Box")
+
 	def test_a_place_is_switched_on_and_off_and_a_pack_follows(self):
 		name = self.on_sale()
 		self.assertEqual(self.listing_states(name), ["Draft"])

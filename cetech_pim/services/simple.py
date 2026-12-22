@@ -459,7 +459,7 @@ def product(name):
 		"can_edit": can_edit,
 		"can_add_items": can_edit and bool(frappe.has_permission("PIM SKU", "create")),
 		"makes_items": may_make_items(),
-		**_shop_needed(doc),
+		**_new_item_needs(doc),
 		"can_send": is_open and bool(set(actions) & {"Begin Enrichment", "Submit for Review"}),
 		"can_pass": bool(set(actions) & set(FORWARD)),
 		"passes_to": "Approved" if _approves(actions) else "Reviewed",
@@ -475,11 +475,12 @@ def product(name):
 EDITING_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
 
 
-def _shop_needed(doc):
-	"""Whether the PIM can make an Item only after someone says which shop or business it is for."""
+def _new_item_needs(doc):
+	"""What the page asks before the PIM makes an Item: its shop or business, and its stock unit."""
 	if not may_make_items():
-		return {"shop_needed": False}
-	return {"shop_needed": read_item_making(doc.name)["cost_centre_missing"]}
+		return {"shop_needed": False, "item_unit": ""}
+	making = read_item_making(doc.name)
+	return {"shop_needed": making["cost_centre_missing"], "item_unit": making["stock_uom"] or _erpnext_unit()}
 
 
 def _approves(actions):
@@ -489,6 +490,11 @@ def _approves(actions):
 def _actions(doc):
 	"""The review steps the person may take on this record now, as Frappe's own menu offers them."""
 	return [row.action for row in get_transitions(doc)]
+
+
+def _erpnext_unit():
+	"""ERPNext's own default unit: Frappe puts it on a new SKU where PIM Settings names none."""
+	return cstr(frappe.db.get_default("stock_uom"))
 
 
 def _own_submission(doc):
@@ -930,12 +936,13 @@ def make_main_picture(product_media):
 
 
 @frappe.whitelist(methods=["POST"])
-def add_versions(name, versions, sold_as=None):
+def add_versions(name, versions, sold_as=None, item_unit=None):
 	"""Add the versions of a product, each sold by the one, and offer them where the product already is.
 
 	``versions``: ``[{"values": {attribute: value}, "erp_item": code or ""}]``. A version without a
 	stock item is one the PIM makes the Item for, where PIM Settings lets it and only for someone it
-	does that for. A version that breaks a rule is not saved and comes back with the reason.
+	does that for; ``item_unit`` is the unit those Items are counted in, PIM Settings' unit when left
+	out. A version that breaks a rule is not saved and comes back with the reason.
 	"""
 	doc = _readable(name)
 	rows = frappe.parse_json(versions) or []
@@ -969,7 +976,9 @@ def add_versions(name, versions, sold_as=None):
 		point = f"pim_simple_version_{index}"
 		frappe.db.savepoint(point)
 		try:
-			made = create_sku_with_item(doc.name, row.get("values") or {})
+			made = create_sku_with_item(
+				doc.name, row.get("values") or {}, stock_uom=cstr(item_unit).strip() or None
+			)
 			frappe.get_doc(
 				{
 					"doctype": "PIM Sellable Offer",

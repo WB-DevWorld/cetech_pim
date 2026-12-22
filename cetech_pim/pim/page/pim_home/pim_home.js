@@ -655,7 +655,15 @@
 					"</li>";
 			});
 			html += "</ul>";
-			if (p.shop_needed && rows.some(function (row) { return !(view.items[row.label] || {}).value; })) {
+			var makes = p.makes_items && rows.some(function (row) { return !(view.items[row.label] || {}).value; });
+			if (makes) {
+				var unit = view.item_unit || p.item_unit;
+				html += field(t("What is it counted in?"), pickHtml("unit", unit, unit, t("Choose the unit"), "", " data-item-unit"), {
+					needed: true,
+					help: t("The unit for stock, such as Nos for single pieces or Meter for cable. It is hard to change later."),
+				});
+			}
+			if (makes && p.shop_needed) {
 				html += field(t("Which shop or business sells it?"), pickHtml("shop", "", "", t("Choose the shop"), "product.shop_cost_centre"), {
 					needed: true,
 					help: t("A new stock item needs this. You choose it once for the product."),
@@ -1537,6 +1545,10 @@
 						view.items[button.dataset.version] = choice.value ? choice : {};
 						return redraw();
 					}
+					if (button.dataset.itemUnit !== undefined) {
+						view.item_unit = choice.value;
+						return redraw();
+					}
 					button.dataset.value = choice.value;
 					var words = button.querySelector("span");
 					words.textContent = choice.value ? choice.label : t("Not chosen");
@@ -1653,11 +1665,13 @@
 				if (without.length && !p.makes_items) {
 					return complain(button, without[0].label ? t("Choose the stock item for {0}.", [without[0].label]) : t("Choose the stock item first."));
 				}
+				if (without.length && !(view.item_unit || p.item_unit)) return complain(button, t("Choose what it is counted in first."));
 				if (without.length && p.shop_needed) return complain(button, t("Choose the shop or business first."));
 				busy(button, true);
 				call("add_versions", {
 					name: view.id,
 					sold_as: view.sold_as,
+					item_unit: view.item_unit || view.product.item_unit || "",
 					versions: JSON.stringify(
 						rows.map(function (row) {
 							return { values: row.values, label: row.label, erp_item: (view.items[row.label] || {}).value || "" };
