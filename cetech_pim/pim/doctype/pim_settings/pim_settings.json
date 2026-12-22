@@ -115,13 +115,13 @@
    "fieldtype": "Check",
    "label": "Every Item Needs a Shop or Business Cost Centre",
    "default": "0",
-   "description": "When ticked, ERPNext saves no Item, new or changed, unless one of its Item Defaults rows has a shop or business as Selling Cost Center: a cost centre of that row's company that is not a group and not the company's own default. A switched-off Item can still be saved. Fill in the cost centres of the existing Items before ticking it. An Item the PIM makes gets the one chosen on its product, or on the product's family; without one, the PIM does not make it."
+   "description": "When ticked, ERPNext saves no Item, new or changed, unless one of its Item Defaults rows has a shop or business as Selling Cost Center: a cost centre of that row's company that is not a group and not the company's own default (which counts only for a company with no shops of its own). A switched-off Item can still be saved. Fill in the cost centres of the existing Items before ticking it. An Item the PIM makes gets the one chosen on its product, or on the product's family; without one, the PIM does not make it."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-22 21:30:00.000000",
+ "modified": "2026-12-22 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

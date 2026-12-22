@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A business that is a company of its own can use its default cost centre** (D35). **Every Item Needs a Shop or Business Cost Centre** refused a company's own default cost centre always, so goods of KingSales and the other supplying companies, which have no shops under them, could not be saved. The default now counts for a company with no other cost centre in use, and an Item the PIM makes for such a company's goods gets it by itself. As soon as the company has a shop, its default no longer counts. The rule stays off by default. Upgrading: nothing beyond `bench migrate`.
+
 ## 0.25.0 — 2026-12-22
 
 Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (one new field on PIM Product Model and one on PIM Product Family; the PIM roles may pick a Cost Center); no patch, and nothing changes until someone chooses a cost centre.
