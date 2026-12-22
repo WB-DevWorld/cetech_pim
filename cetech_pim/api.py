@@ -34,6 +34,7 @@ from cetech_pim.services.imported import (
 )
 from cetech_pim.services.items import create_sku_with_item, remove_item_made_by_pim
 from cetech_pim.services.items import settings as item_settings
+from cetech_pim.services.local_text import approved_local_texts
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import (
 	OTHER_PICTURE_ROLE,
@@ -56,6 +57,7 @@ __all__ = [
 	"add_product_picture",
 	"add_store_text_as_evidence",
 	"append_sync_log",
+	"approved_local_texts",
 	"assert_no_secrets",
 	"canonical_json",
 	"create_sku_with_item",

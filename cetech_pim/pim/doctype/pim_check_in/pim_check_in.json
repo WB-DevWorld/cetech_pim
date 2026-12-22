@@ -1,0 +1,233 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 23:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "check_in_state",
+  "product_model",
+  "col",
+  "read_state",
+  "read_message",
+  "run",
+  "photos_section",
+  "photos",
+  "read_section",
+  "read_name",
+  "read_family",
+  "read_brand",
+  "col2",
+  "read_model",
+  "read_barcode",
+  "read_quantity",
+  "read_versions"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-CHK-.#####",
+   "default": "PIM-CHK-.#####",
+   "reqd": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "check_in_state",
+   "fieldtype": "Select",
+   "label": "Stage",
+   "options": "Open\nProduct made\nAlready in the PIM",
+   "default": "Open",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "product_model",
+   "fieldtype": "Link",
+   "label": "Product",
+   "options": "PIM Product Model",
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "read_state",
+   "fieldtype": "Select",
+   "label": "Reading",
+   "options": "Not read\nReading\nRead\nCould not read",
+   "default": "Not read",
+   "in_list_view": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "read_message",
+   "fieldtype": "Small Text",
+   "label": "What Happened",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "run",
+   "fieldtype": "Link",
+   "label": "Run",
+   "options": "PIM AI Run",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "photos_section",
+   "fieldtype": "Section Break",
+   "label": "Photos"
+  },
+  {
+   "fieldname": "photos",
+   "fieldtype": "Table",
+   "label": "Photos",
+   "options": "PIM Check In Photo",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "read_section",
+   "fieldtype": "Section Break",
+   "label": "What the AI Read"
+  },
+  {
+   "fieldname": "read_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "in_list_view": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "read_family",
+   "fieldtype": "Link",
+   "label": "Kind of Product",
+   "options": "PIM Product Family",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "read_brand",
+   "fieldtype": "Data",
+   "label": "Brand",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "col2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "read_model",
+   "fieldtype": "Data",
+   "label": "Maker's Model Number",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "read_barcode",
+   "fieldtype": "Data",
+   "label": "Barcode",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "read_quantity",
+   "fieldtype": "Data",
+   "label": "In the Pack",
+   "description": "Such as 10 pieces.",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "read_versions",
+   "fieldtype": "Small Text",
+   "label": "Versions Seen",
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Check In",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Editor",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PIM Reviewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "PIM Viewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "description": "Photos of goods taken at check-in, before they are a product. Used on the page Start from photos.",
+ "track_changes": 0,
+ "title_field": "read_name",
+ "show_title_field_in_link": 1,
+ "search_fields": "read_name,read_brand,read_barcode",
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field"
+}

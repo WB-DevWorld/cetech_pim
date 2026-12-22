@@ -31,7 +31,7 @@ from frappe.utils import cint, cstr, flt, getdate, now_datetime
 
 from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 from cetech_pim.services import evidence as evidence_service
-from cetech_pim.services.ai import caller, prompts, risk
+from cetech_pim.services.ai import caller, local_words, photos, prompts, risk
 from cetech_pim.services.ai.settings import (
 	MAX_INPUT_TOKENS,
 	LimitReached,
@@ -268,15 +268,41 @@ def start_run(products):
 	for item in left_out:
 		if frappe.db.exists("PIM Product Model", item["product"]):
 			rows.append({"product_model": item["product"], "status": "Left out", "message": item["reason"]})
-	write_up = prompts.prompt(prompts.WRITE_UP)
+	run = _start(prompts.WRITE_UP, rows, settings)
+	waiting = sum(1 for row in rows if row["status"] == "Waiting")
+	return {"run": run, "products": waiting, "left_out": left_out}
+
+
+def start_photo_reading(check_in):
+	"""Read the photos of one check-in (`check_in.read`), as a run with its own cost and log."""
+	return _start_other(photos.READING, {"check_in": check_in})
+
+
+def start_local_words(text):
+	"""Suggest words for one place (`local_text.suggest`), as a run with its own cost and log."""
+	product = frappe.db.get_value("PIM Local Text", text, "product_model")
+	return _start_other(local_words.LOCAL_WORDS, {"local_text": text, "product_model": product})
+
+
+def _start_other(prompt_name, row):
+	require_may_start_runs()
+	settings = load_settings()
+	if not settings.enabled:
+		frappe.throw(switched_off_message(), frappe.ValidationError)
+	return _start(prompt_name, [{**row, "status": "Waiting"}], settings)
+
+
+def _start(prompt_name, rows, settings):
+	"""Log a run and hand it to the background worker. Returns its name."""
+	prompt = prompts.prompt(prompt_name)
 	run = frappe.get_doc(
 		{
 			"doctype": RUN,
 			"status": "Waiting",
 			"started_by": frappe.session.user,
 			"started_on": now_datetime(),
-			"prompt_name": write_up.name,
-			"prompt_version": write_up.version,
+			"prompt_name": prompt.name,
+			"prompt_version": prompt.version,
 			"provider": settings.provider,
 			"model": settings.model,
 			"product_count": len(rows),
@@ -295,8 +321,7 @@ def start_run(products):
 		enqueue_after_commit=not frappe.flags.in_test,
 		run=run.name,
 	)
-	waiting = sum(1 for row in rows if row["status"] == "Waiting")
-	return {"run": run.name, "products": waiting, "left_out": left_out}
+	return run.name
 
 
 # ---------------------------------------------------------------- the background job
@@ -341,6 +366,7 @@ def run_write_ups(run):
 			)
 			frappe.log_error(title="PIM write-up failed", reference_doctype=RUN, reference_name=doc.name)
 			_release(doc)
+		_tell_what_waits(row)
 		_save(doc)
 	if doc.status == "Running":
 		doc.status = "Finished"
@@ -360,8 +386,30 @@ def run_write_ups(run):
 	)
 
 
+def _tell_what_waits(row):
+	"""The page of the photos or of the place's words hears of a reading that came to nothing."""
+	if row.status in ("Photos read", "Words suggested"):
+		return
+	if row.check_in:
+		from cetech_pim.services.check_in import reading_failed
+
+		reading_failed(row.check_in, row.message)
+	elif row.local_text:
+		from cetech_pim.services.local_text import suggestion_failed
+
+		suggestion_failed(row.local_text, row.message)
+
+
+def _request_for(row, settings):
+	if row.check_in:
+		return photos.build_request(row.check_in, settings)
+	if row.local_text:
+		return local_words.build_request(row.local_text, settings)
+	return prompts.build_request(row.product_model, settings)
+
+
 def _write_one(doc, row, settings):
-	request = prompts.build_request(row.product_model, settings)
+	request = _request_for(row, settings)
 	row.evidence = ",".join(request.sent)
 	notes = [_("{0} was left out: {1}").format(name, _(why)) for name, why in request.left_out]
 	if request.amounts_removed:
@@ -407,6 +455,20 @@ def _write_one(doc, row, settings):
 		row.status = "Failed"
 		row.message = answer.message
 		return
+	if row.check_in:
+		from cetech_pim.services.check_in import keep_reading
+
+		keep_reading(row.check_in, doc.name, answer.data, request.offer.labels)
+		row.status = "Photos read"
+		row.message = " ".join(notes)
+		return
+	if row.local_text:
+		from cetech_pim.services.local_text import keep_suggestion
+
+		keep_suggestion(row.local_text, answer.data)
+		row.status = "Words suggested"
+		row.message = " ".join(notes)
+		return
 	# A proposal is kept whole or not at all; the cost above stays on the log either way.
 	frappe.db.savepoint("pim_write_up_proposal")
 	try:
@@ -432,6 +494,9 @@ def _release(doc):
 
 
 def _summary(doc, stop_reason):
+	if len(doc.products) == 1 and (doc.products[0].check_in or doc.products[0].local_text):
+		done = {"Photos read": _("The photos were read."), "Words suggested": _("Words were suggested.")}
+		return done.get(doc.products[0].status) or doc.products[0].message
 	made = sum(1 for row in doc.products if row.status == "Proposal made")
 	other = sum(1 for row in doc.products if row.status in ("Failed", "Refused by the provider"))
 	not_started = sum(1 for row in doc.products if row.status == "Not started")
