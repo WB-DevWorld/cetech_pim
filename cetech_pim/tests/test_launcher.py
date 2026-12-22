@@ -10,7 +10,7 @@ from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import make_user
 
 LOGO_URL = "/assets/cetech_pim/images/cetech-pim-logo.svg"
-WORKSPACE_ROUTE = "/desk/product-information-management"
+HOME_ROUTE = "/desk/pim-home"
 PIM_ROLES = ("PIM Viewer", "PIM Editor", "PIM Reviewer", "PIM Manager", "System Manager")
 
 
@@ -26,8 +26,8 @@ def _pim_rows():
 
 
 class TestPIMLauncher(PIMTestCase):
-	def test_one_entry_targets_the_existing_workspace(self):
-		self.assertEqual(frappe.get_hooks("app_home", app_name="cetech_pim"), [WORKSPACE_ROUTE])
+	def test_one_entry_targets_the_persons_own_work(self):
+		self.assertEqual(frappe.get_hooks("app_home", app_name="cetech_pim"), [HOME_ROUTE])
 		logo = Path(frappe.get_app_path("cetech_pim", "public", "images", "cetech-pim-logo.svg"))
 		self.assertTrue(logo.is_file())
 		self.assertNotIn(b"<script", logo.read_bytes().lower())
@@ -40,7 +40,7 @@ class TestPIMLauncher(PIMTestCase):
 		visible = [row for row in _pim_rows() if row.get("on_apps_screen")]
 		self.assertEqual(len(visible), 1)
 		self.assertEqual(visible[0]["app_title"], "CETECH PIM")
-		self.assertEqual(visible[0]["app_route"], WORKSPACE_ROUTE)
+		self.assertEqual(visible[0]["app_route"], HOME_ROUTE)
 		self.assertEqual(visible[0]["app_logo_url"], LOGO_URL)
 		self.assertEqual(visible[0]["desk_route"], "")
 
@@ -52,7 +52,7 @@ class TestPIMLauncher(PIMTestCase):
 			_as_user(user.name)
 			visible = [row for row in _pim_rows() if row.get("on_apps_screen")]
 			self.assertEqual(len(visible), 1, user.name)
-			self.assertEqual(visible[0]["app_route"], WORKSPACE_ROUTE)
+			self.assertEqual(visible[0]["app_route"], HOME_ROUTE)
 			self.assertEqual(visible[0]["app_logo_url"], LOGO_URL)
 			self.assertTrue(permissions.has_app_permission())
 

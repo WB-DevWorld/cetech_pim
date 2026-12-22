@@ -50,7 +50,7 @@ class TestSigningInLandsOnThePim(PIMTestCase):
 	def test_a_catalogue_login_is_sent_to_the_pim(self):
 		editor = make_user("landing.editor@example.com", "PIM Editor")
 		self.assertEqual(editor.default_app, APP_NAME)
-		self.assertEqual(self._sign_in(editor.name), "/desk/product-information-management")
+		self.assertEqual(self._sign_in(editor.name), "/desk/pim-home")
 
 	def test_the_address_is_the_one_on_the_pims_own_tile(self):
 		editor = make_user("landing.tile@example.com", "PIM Editor")

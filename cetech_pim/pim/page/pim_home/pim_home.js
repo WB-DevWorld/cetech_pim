@@ -1,0 +1,2036 @@
+// The simple product pages (D36): the person's own work, adding a product, one product on one
+// page, and checking it. Everything is read and saved through services/simple.py, which works on
+// the ordinary records with the person's own rights. The full forms stay where they are.
+//
+// Addresses: pim-home (my work), pim-home/add, pim-home/products, pim-home/product/<name>.
+
+(function (root, factory) {
+	var api = factory(root);
+	if (typeof module === "object" && module.exports) module.exports = api;
+	if (root.frappe && root.frappe.pages && root.frappe.pages["pim-home"]) {
+		root.frappe.pages["pim-home"].on_page_load = function (wrapper) {
+			root.frappe.ui.make_app_page({ parent: wrapper, title: root.__("Products"), single_column: true });
+			wrapper.pim_view = api.start(wrapper, root);
+		};
+		root.frappe.pages["pim-home"].on_page_show = function (wrapper) {
+			if (wrapper.pim_view) wrapper.pim_view.show(root.frappe.get_route());
+		};
+	}
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
+	var METHOD = "cetech_pim.services.simple.";
+	var PRICES = "cetech_pim.itemproduct_pricing.simple_price.";
+	var PICTURES = "cetech_pim.services.media.";
+	// A photo from a phone is made smaller before it is sent: staff often work on mobile data.
+	var LONGEST_SIDE = 2000;
+	var PACK_UNITS = ["Box", "Carton", "Pack", "Bag", "Roll", "Bundle", "Set", "Pair", "Dozen"];
+
+	function t(text, values) {
+		var out = typeof root.__ === "function" ? root.__(text) : text;
+		(values || []).forEach(function (value, index) {
+			out = out.split("{" + index + "}").join(value);
+		});
+		return out;
+	}
+
+	function esc(text) {
+		return String(text === undefined || text === null ? "" : text)
+			.replace(/&/g, "&amp;")
+			.replace(/</g, "&lt;")
+			.replace(/>/g, "&gt;")
+			.replace(/"/g, "&quot;")
+			.replace(/'/g, "&#39;");
+	}
+
+	function count(number, one, many) {
+		return number + " " + t(number === 1 ? one : many);
+	}
+
+	// ---- Versions: what the person ticked, as the versions it makes ---------------------------
+
+	// Every combination of the chosen values: two sizes and three colours are six versions.
+	function combinations(dimensions, chosen) {
+		var used = (dimensions || []).filter(function (dimension) {
+			return ((chosen || {})[dimension.attribute] || []).length;
+		});
+		if (!used.length) return [];
+		return used.reduce(
+			function (rows, dimension) {
+				var next = [];
+				rows.forEach(function (row) {
+					chosen[dimension.attribute].forEach(function (value) {
+						var values = Object.assign({}, row.values);
+						values[dimension.attribute] = value.value;
+						next.push({ values: values, label: row.label ? row.label + " / " + value.label : value.label });
+					});
+				});
+				return next;
+			},
+			[{ values: {}, label: "" }]
+		);
+	}
+
+	// The combinations the product does not have yet.
+	function newVersions(dimensions, chosen, versions) {
+		var have = {};
+		(versions || []).forEach(function (version) {
+			have[(version.label || "").toLowerCase()] = true;
+		});
+		return combinations(dimensions, chosen).filter(function (row) {
+			return !have[row.label.toLowerCase()];
+		});
+	}
+
+	// A required difference with nothing chosen: said before the server has to.
+	function missingDimensions(dimensions, chosen) {
+		return (dimensions || [])
+			.filter(function (dimension) {
+				return dimension.required && !((chosen || {})[dimension.attribute] || []).length;
+			})
+			.map(function (dimension) {
+				return dimension.label;
+			});
+	}
+
+	// ---- The parts of a product's page --------------------------------------------------------
+
+	function parts(product, prices) {
+		var list = [
+			{ key: "pictures", title: t("Pictures") },
+			{ key: "words", title: t("Name and description") },
+			{ key: "basics", title: t("Category and brand") },
+		];
+		if (product.details.length) list.push({ key: "details", title: t("Details") });
+		list.push({ key: "versions", title: product.differs_by.length ? t("Sizes, colours and stock") : t("Stock item") });
+		if (product.places.length) list.push({ key: "places", title: t("Where it is sold") });
+		if (prices && prices.rows.length) list.push({ key: "prices", title: t("Selling price") });
+		return list.map(function (part) {
+			part.left = needs(product.left, part.key);
+			part.later = needs(product.later, part.key);
+			if (part.key === "prices" && unpriced(prices)) part.later = [{ part: "prices" }];
+			part.summary = summary(product, part.key, prices);
+			return part;
+		});
+	}
+
+	// What is missing, in the order of the page, so that "Next" always goes down it.
+	function inOrder(product, rows) {
+		return parts(product, null)
+			.reduce(function (list, part) {
+				return list.concat(needs(rows, part.key));
+			}, [])
+			.concat(needs(rows, "more"));
+	}
+
+	function needs(rows, key) {
+		return (rows || []).filter(function (row) {
+			return row.part === key;
+		});
+	}
+
+	function summary(product, key, prices) {
+		if (key === "pictures") {
+			return product.pictures.length ? count(product.pictures.length, "picture", "pictures") : t("None yet");
+		}
+		if (key === "words") return product.text.short_description || product.text.title || t("Nothing written yet");
+		if (key === "basics") {
+			return [product.category_name, product.brand].filter(Boolean).join(" · ") || t("Not chosen yet");
+		}
+		if (key === "details") {
+			var filled = product.details.filter(function (detail) {
+				return hasValue(detail);
+			});
+			return filled.length
+				? filled
+						.slice(0, 3)
+						.map(function (detail) {
+							return detail.label + ": " + detail.shown;
+						})
+						.join(" · ")
+				: t("Nothing filled in yet");
+		}
+		if (key === "versions") {
+			if (!product.versions.length) return t("None yet");
+			return product.versions.length === 1 && !product.versions[0].label
+				? product.versions[0].item_name || product.versions[0].item
+				: count(product.versions.length, "version", "versions");
+		}
+		if (key === "places") {
+			var on = product.places
+				.filter(function (place) {
+					return place.on;
+				})
+				.map(function (place) {
+					return place.label;
+				});
+			return on.length ? on.join(" · ") : t("Nowhere yet");
+		}
+		if (key === "prices") {
+			var priced = prices.rows.filter(function (row) {
+				return row.price;
+			}).length;
+			return priced === prices.rows.length ? t("Set") : t("{0} of {1} set", [priced, prices.rows.length]);
+		}
+		return "";
+	}
+
+	function unpriced(prices) {
+		return prices.rows.filter(function (row) {
+			return !row.price;
+		}).length;
+	}
+
+	function hasValue(detail) {
+		var value = detail.value;
+		if (Array.isArray(value)) return value.length > 0;
+		return !(value === null || value === undefined || value === "");
+	}
+
+	// The part to open first: the first with something needed, else none.
+	function firstNeeded(product, after) {
+		var list = parts(product, null).filter(function (part) {
+			return part.left.length || part.later.length;
+		});
+		if (!list.length) return null;
+		if (after) {
+			var order = parts(product, null).map(function (part) {
+				return part.key;
+			});
+			var next = list.filter(function (part) {
+				return order.indexOf(part.key) > order.indexOf(after);
+			});
+			if (next.length) return next[0].key;
+			list = list.filter(function (part) {
+				return part.key !== after;
+			});
+		}
+		return list.length ? list[0].key : null;
+	}
+
+	// ---- Pieces of the page -------------------------------------------------------------------
+
+	function pill(stage) {
+		return '<span class="pim-pill pim-' + esc(stage.tone) + '">' + esc(stage.label) + "</span>";
+	}
+
+	function thumb(url, big) {
+		return url
+			? '<img class="pim-thumb' + (big ? " big" : "") + '" loading="lazy" alt="" src="' + esc(url) + '">'
+			: '<span class="pim-thumb empty' + (big ? " big" : "") + '" aria-hidden="true">' + icon("picture") + "</span>";
+	}
+
+	var ICONS = {
+		picture: '<path d="M4 5h16v14H4z"/><path d="m4 16 5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="9" r="1.2"/>',
+		plus: '<path d="M12 5v14M5 12h14"/>',
+		tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+		down: '<path d="m6 9 6 6 6-6"/>',
+		right: '<path d="m9 6 6 6-6 6"/>',
+		search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+		close: '<path d="M6 6l12 12M18 6 6 18"/>',
+	};
+
+	function icon(name) {
+		return (
+			'<svg class="pim-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+			ICONS[name] +
+			"</svg>"
+		);
+	}
+
+	function rowHtml(row) {
+		var hint = [row.brand, row.kind].filter(Boolean).join(" · ");
+		return (
+			'<a class="pim-row" href="/desk/pim-home/product/' +
+			encodeURIComponent(row.name) +
+			'" data-go="product" data-name="' +
+			esc(row.name) +
+			'">' +
+			thumb(row.picture) +
+			'<span class="pim-row-main"><span class="pim-row-name">' +
+			esc(row.product_name) +
+			'</span><span class="pim-muted">' +
+			esc(hint) +
+			'</span></span><span class="pim-row-end">' +
+			pill(row.stage) +
+			(row.left ? '<span class="pim-muted">' + esc(t("{0} left to do", [row.left])) + "</span>" : "") +
+			"</span></a>"
+		);
+	}
+
+	function homeHtml(data) {
+		var html = '<div class="pim-top"><div><h1>' + esc(data.first_name ? t("Hello {0}", [data.first_name]) : t("Hello")) + "</h1>";
+		html +=
+			'<p class="pim-muted">' +
+			esc(data.groups.length ? t("Here is what needs you, first things first.") : t("Nothing is waiting for you.")) +
+			"</p></div>";
+		if (data.can_add) {
+			html +=
+				'<button class="pim-btn primary big" data-go="add">' + icon("plus") + esc(t("Add a product")) + "</button>";
+		}
+		html += "</div>" + searchHtml("", t("Find a product by name, brand or code"));
+		data.groups.forEach(function (group) {
+			html += '<section class="pim-card"><h2>' + esc(group.title) + ' <span class="pim-count">' + group.count + "</span></h2>";
+			html += group.rows.map(rowHtml).join("");
+			if (group.count > group.rows.length) {
+				html += '<button class="pim-btn link" data-go="products">' + esc(t("See all products")) + "</button>";
+			}
+			html += "</section>";
+		});
+		var stages = [
+			["draft", t("Drafts"), data.counts.drafts],
+			["waiting", t("Being checked"), data.counts.waiting],
+			["approved", t("Approved"), data.counts.approved],
+		];
+		html += '<section class="pim-stages" aria-label="' + esc(t("All products by stage")) + '">';
+		stages.forEach(function (stage) {
+			html +=
+				'<button data-go="products" data-stage="' + stage[0] + '"><strong>' + stage[2] + "</strong>" + esc(stage[1]) + "</button>";
+		});
+		return html + "</section>";
+	}
+
+	function searchHtml(value, label) {
+		return (
+			'<form class="pim-search" data-form="search" role="search">' +
+			icon("search") +
+			'<input type="search" name="search" aria-label="' +
+			esc(label) +
+			'" placeholder="' +
+			esc(label) +
+			'" value="' +
+			esc(value) +
+			'"></form>'
+		);
+	}
+
+	function productsHtml(view) {
+		var chips = [
+			["", t("All")],
+			["draft", t("Drafts")],
+			["waiting", t("Being checked")],
+			["approved", t("Approved")],
+		];
+		var html = '<div class="pim-top"><h1>' + esc(t("Products")) + "</h1>";
+		if (view.can_add) {
+			html += '<button class="pim-btn primary" data-go="add">' + icon("plus") + esc(t("Add a product")) + "</button>";
+		}
+		html += "</div>" + searchHtml(view.search, t("Find a product by name, brand or code"));
+		html += '<div class="pim-chips">';
+		chips.forEach(function (chip) {
+			html +=
+				'<button class="pim-chip" aria-pressed="' +
+				(view.stage === chip[0]) +
+				'" data-act="stage" data-stage="' +
+				chip[0] +
+				'">' +
+				esc(chip[1]) +
+				"</button>";
+		});
+		html += '</div><section class="pim-card pim-list">';
+		if (view.rows.length) html += view.rows.map(rowHtml).join("");
+		else {
+			html += '<div class="pim-empty"><p>' + esc(view.search ? t("No product matches “{0}”.", [view.search]) : t("No products here yet.")) + "</p></div>";
+		}
+		html += "</section>";
+		if (view.more) html += '<button class="pim-btn wide" data-act="more">' + esc(t("Show more")) + "</button>";
+		return (
+			html +
+			'<p class="pim-foot"><a href="/desk/pim-product-model">' +
+			esc(t("Change many at once, import or download a sheet")) +
+			"</a></p>"
+		);
+	}
+
+	function addHtml(view) {
+		var few = view.families.length <= 12;
+		var html =
+			'<div class="pim-narrow"><button class="pim-btn link back" data-go="home">' +
+			esc(t("Back")) +
+			"</button><h1>" +
+			esc(t("Add a product")) +
+			'</h1><p class="pim-muted">' +
+			esc(t("Two answers start it. You can add the rest now or come back later.")) +
+			'</p><form data-form="add" class="pim-card">';
+		html +=
+			'<div class="pim-field"><label for="pim-new-name">' +
+			esc(t("What is it called?")) +
+			'</label><input id="pim-new-name" name="product_name" autocomplete="off" maxlength="140" placeholder="' +
+			esc(t("For example Claw Hammer 16oz")) +
+			'"></div>';
+		html += '<div class="pim-field"><span class="pim-label" id="pim-kind-label">' + esc(t("What kind of product is it?")) + "</span>";
+		if (!view.families.length) {
+			html += '<p class="pim-muted">' + esc(t("No kinds of product are set up yet. Ask a PIM Manager to add one.")) + "</p>";
+		} else if (few) {
+			html += '<div class="pim-chips" role="group" aria-labelledby="pim-kind-label">';
+			view.families.forEach(function (family) {
+				html +=
+					'<button type="button" class="pim-chip" data-act="family" data-value="' +
+					esc(family.value) +
+					'" aria-pressed="' +
+					(view.family === family.value) +
+					'">' +
+					esc(family.label) +
+					"</button>";
+			});
+			html += "</div>";
+		} else html += pickHtml("family", view.family, view.family_label, t("Choose the kind of product"));
+		html +=
+			'</div><div class="pim-field"><span class="pim-label">' +
+			esc(t("Pictures")) +
+			' <span class="pim-muted">' +
+			esc(t("you can add them later")) +
+			'</span></span><div class="pim-pictures">' +
+			view.files
+				.map(function (file) {
+					return '<span class="pim-picture"><img alt="" src="' + esc(file.preview) + '"></span>';
+				})
+				.join("") +
+			addPictureHtml() +
+			"</div></div>";
+		return (
+			html +
+			'<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" type="submit">' +
+			esc(t("Save and continue")) +
+			"</button></form></div>"
+		);
+	}
+
+	function addPictureHtml() {
+		return (
+			'<label class="pim-picture add">' +
+			icon("plus") +
+			"<span>" +
+			esc(t("Add pictures")) +
+			'</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-act="files"></label>'
+		);
+	}
+
+	function pickHtml(kind, value, label, empty, box, extra) {
+		return (
+			'<button type="button" class="pim-pick" data-act="pick" data-kind="' +
+			esc(kind) +
+			'" data-value="' +
+			esc(value || "") +
+			'"' +
+			(box ? ' data-box="' + esc(box) + '"' : "") +
+			(extra || "") +
+			"><span" +
+			(value ? "" : ' class="pim-muted"') +
+			">" +
+			esc(value ? label || value : empty) +
+			"</span>" +
+			icon("down") +
+			"</button>"
+		);
+	}
+
+	function field(label, control, options) {
+		var o = options || {};
+		return (
+			'<div class="pim-field"><label' +
+			(o.id ? ' for="' + esc(o.id) + '"' : "") +
+			">" +
+			esc(label) +
+			(o.needed ? ' <span class="pim-need">' + esc(t("needed")) + "</span>" : "") +
+			"</label>" +
+			control +
+			(o.help ? '<p class="pim-help">' + esc(o.help) + "</p>" : "") +
+			"</div>"
+		);
+	}
+
+	function input(id, box, value, type, extra) {
+		return (
+			'<input id="' + esc(id) + '" data-box="' + esc(box) + '" type="' + (type || "text") + '" value="' + esc(value) + '" ' + (extra || "") + ">"
+		);
+	}
+
+	function detailHtml(detail) {
+		var id = "pim-d-" + detail.attribute;
+		var box = "details." + detail.attribute;
+		var options = { id: id, needed: detail.required, help: detail.help };
+		var value = detail.value;
+		var control;
+		if (!detail.has_box) {
+			control = '<p class="pim-muted">' + esc(detail.shown || t("Filled in on the full form.")) + "</p>";
+		} else if (detail.kind === "Select" || detail.kind === "Multi Select") {
+			var chosen = detail.kind === "Select" ? (value ? [value] : []) : value || [];
+			if (detail.kind === "Select" && detail.options.length > 8) {
+				control = '<select id="' + esc(id) + '" data-box="' + esc(box) + '"><option value=""></option>';
+				detail.options.forEach(function (option) {
+					control +=
+						'<option value="' + esc(option.value) + '"' + (value === option.value ? " selected" : "") + ">" + esc(option.label) + "</option>";
+				});
+				control += "</select>";
+			} else {
+				control = '<div class="pim-chips" id="' + esc(id) + '" role="group" aria-label="' + esc(detail.label) + '">';
+				detail.options.forEach(function (option) {
+					control +=
+						'<button type="button" class="pim-chip" data-act="option" data-many="' +
+						(detail.kind === "Multi Select" ? 1 : 0) +
+						'" data-attribute="' +
+						esc(detail.attribute) +
+						'" data-value="' +
+						esc(option.value) +
+						'" aria-pressed="' +
+						(chosen.indexOf(option.value) !== -1) +
+						'">' +
+						esc(option.label) +
+						"</button>";
+				});
+				control += "</div>";
+			}
+		} else if (detail.kind === "Boolean") {
+			control = '<div class="pim-chips" id="' + esc(id) + '" role="group" aria-label="' + esc(detail.label) + '">';
+			[
+				[1, t("Yes")],
+				[0, t("No")],
+			].forEach(function (answer) {
+				control +=
+					'<button type="button" class="pim-chip" data-act="option" data-many="0" data-attribute="' +
+					esc(detail.attribute) +
+					'" data-value="' +
+					answer[0] +
+					'" aria-pressed="' +
+					(value !== null && value !== undefined && Number(value) === answer[0]) +
+					'">' +
+					esc(answer[1]) +
+					"</button>";
+			});
+			control += "</div>";
+		} else if (detail.kind === "Measurement") {
+			control = '<div class="pim-two">' + input(id, box, value === null ? "" : value, "text", 'inputmode="decimal" data-measure="1"');
+			if (detail.units.length) {
+				control += '<select data-unit-of="' + esc(detail.attribute) + '" aria-label="' + esc(t("Unit")) + '">';
+				detail.units.forEach(function (unit) {
+					control += "<option" + (unit === detail.unit ? " selected" : "") + ">" + esc(unit) + "</option>";
+				});
+				control += "</select>";
+			} else {
+				control += pickHtml("unit", detail.unit, detail.unit, t("Unit"), "", ' data-unit-of="' + esc(detail.attribute) + '"');
+			}
+			control += "</div>";
+		} else if (detail.kind === "Long Text") {
+			control = '<textarea id="' + esc(id) + '" rows="3" data-box="' + esc(box) + '">' + esc(value) + "</textarea>";
+		} else {
+			var kinds = { Date: "date", URL: "url" };
+			var number = detail.kind === "Integer" || detail.kind === "Decimal";
+			control = input(id, box, value === null ? "" : value, kinds[detail.kind] || "text", number ? 'inputmode="decimal"' : "");
+		}
+		return field(detail.label, control, options);
+	}
+
+	function versionsHtml(view) {
+		var p = view.product;
+		var html = "";
+		if (p.versions.length) {
+			html += '<ul class="pim-lines">';
+			p.versions.forEach(function (version) {
+				html +=
+					"<li><span><strong>" +
+					esc(version.label || version.item_name || version.item) +
+					'</strong><span class="pim-muted">' +
+					esc([version.item, version.code !== version.item ? version.code : ""].filter(Boolean).join(" · ")) +
+					"</span></span><span>" +
+					version.sold_as
+						.map(function (offer) {
+							return '<span class="pim-tag">' + esc(offer.label) + "</span>";
+						})
+						.join("") +
+					"</span></li>";
+			});
+			html += "</ul>";
+		}
+		if (!p.can_add_items) return html || '<p class="pim-muted">' + esc(t("No stock item yet.")) + "</p>";
+		if (p.versions.length && !view.adding) {
+			html += '<div class="pim-actions">';
+			if (p.differs_by.length) html += '<button class="pim-btn" data-act="adding">' + esc(t("Add another version")) + "</button>";
+			html += '<button class="pim-btn" data-act="packing">' + esc(t("Also sell in packs")) + "</button></div>";
+			if (view.packing) {
+				html +=
+					'<form data-form="pack" class="pim-sub"><div class="pim-two">' +
+					field(t("How many in a pack?"), '<input id="pim-pack-n" name="quantity" inputmode="numeric">', { id: "pim-pack-n" }) +
+					field(
+						t("What is the pack?"),
+						'<select id="pim-pack-u" name="pack_unit">' +
+							PACK_UNITS.map(function (unit) {
+								return "<option>" + esc(t(unit)) + "</option>";
+							}).join("") +
+							"</select>",
+						{ id: "pim-pack-u" }
+					) +
+					'</div><div class="pim-error" role="alert" hidden></div><button class="pim-btn primary">' +
+					esc(t("Add this pack to every version")) +
+					"</button></form>";
+			}
+			return html;
+		}
+		return html + addVersionsHtml(view);
+	}
+
+	function addVersionsHtml(view) {
+		var p = view.product;
+		var html = '<div class="pim-sub">';
+		var wide = p.differs_by.filter(function (dimension) {
+			return !dimension.has_box;
+		});
+		if (wide.length) {
+			return (
+				html +
+				"<p>" +
+				esc(t("{0} is filled in on the full form for this kind of product.", [wide[0].label])) +
+				'</p><a class="pim-btn" href="/desk/pim-sku/new?product_model=' +
+				encodeURIComponent(p.name) +
+				'">' +
+				esc(t("Open the full form")) +
+				"</a></div>"
+			);
+		}
+		p.differs_by.forEach(function (dimension) {
+			var chosen = view.chosen[dimension.attribute] || [];
+			var control = '<div class="pim-chips">';
+			if (dimension.options.length) {
+				dimension.options.forEach(function (option) {
+					control += versionChip(dimension, option, has(chosen, option.value));
+				});
+			} else if (dimension.kind === "Boolean") {
+				control += versionChip(dimension, { value: 1, label: t("Yes") }, has(chosen, 1));
+				control += versionChip(dimension, { value: 0, label: t("No") }, has(chosen, 0));
+			} else {
+				chosen.forEach(function (option) {
+					control += versionChip(dimension, option, true);
+				});
+				control +=
+					'<span class="pim-typed"><input data-typed="' +
+					esc(dimension.attribute) +
+					'" aria-label="' +
+					esc(dimension.label) +
+					'" placeholder="' +
+					esc(t("Type one, then Add")) +
+					'">' +
+					(dimension.kind === "Measurement" && dimension.units.length
+						? '<select data-typed-unit="' +
+							esc(dimension.attribute) +
+							'" aria-label="' +
+							esc(t("Unit")) +
+							'">' +
+							dimension.units
+								.map(function (unit) {
+									return "<option>" + esc(unit) + "</option>";
+								})
+								.join("") +
+							"</select>"
+						: "") +
+					'<button type="button" class="pim-btn" data-act="typed" data-attribute="' +
+					esc(dimension.attribute) +
+					'">' +
+					esc(t("Add")) +
+					"</button></span>";
+			}
+			html +=
+				'<div class="pim-field"><span class="pim-label">' +
+				esc(t("Which {0}?", [dimension.label.toLowerCase()])) +
+				' <span class="pim-muted">' +
+				esc(t("tap all you sell")) +
+				"</span></span>" +
+				control +
+				"</div></div>";
+		});
+		var rows = p.differs_by.length ? newVersions(p.differs_by, view.chosen, p.versions) : [{ values: {}, label: "" }];
+		var missing = missingDimensions(p.differs_by, view.chosen);
+		if (rows.length && !missing.length) {
+			html += '<ul class="pim-lines pim-new">';
+			rows.forEach(function (row) {
+				var item = view.items[row.label] || {};
+				html +=
+					"<li>" +
+					(row.label ? "<strong>" + esc(row.label) + "</strong>" : "") +
+					pickHtml(
+						"item",
+						item.value,
+						item.label,
+						p.makes_items ? t("New stock item, made for you") : t("Choose its stock item"),
+						"",
+						' data-version="' + esc(row.label) + '"'
+					) +
+					"</li>";
+			});
+			html += "</ul>";
+			if (p.shop_needed && rows.some(function (row) { return !(view.items[row.label] || {}).value; })) {
+				html += field(t("Which shop or business sells it?"), pickHtml("shop", "", "", t("Choose the shop"), "product.shop_cost_centre"), {
+					needed: true,
+					help: t("A new stock item needs this. You choose it once for the product."),
+				});
+			}
+			if (!p.makes_items) {
+				html += '<p class="pim-help">' + esc(t("Not in the list? Ask whoever looks after stock to add it in ERPNext first.")) + "</p>";
+			}
+			html += field(t("Sold by the"), '<input id="pim-sold-as" data-act="sold-as" value="' + esc(view.sold_as) + '">', {
+				id: "pim-sold-as",
+				help: t("What the customer buys, for example 1 piece, 1 bucket or 1 metre."),
+			});
+		}
+		html += '<div class="pim-error" role="alert" hidden></div>';
+		if (rows.length && !missing.length) {
+			html +=
+				'<button class="pim-btn primary" data-act="save-versions">' +
+				esc(p.differs_by.length ? t("Add {0}", [count(rows.length, "version", "versions")]) : t("Save and continue")) +
+				"</button>";
+		} else if (view.chosen && Object.keys(view.chosen).length && missing.length) {
+			html += '<p class="pim-help">' + esc(t("Now choose: {0}.", [missing.join(", ")])) + "</p>";
+		}
+		if (view.adding) html += ' <button class="pim-btn link" data-act="adding">' + esc(t("Cancel")) + "</button>";
+		return html + "</div>";
+	}
+
+	function has(chosen, value) {
+		return chosen.some(function (row) {
+			return keyOf(row.value) === keyOf(value);
+		});
+	}
+
+	function keyOf(value) {
+		return typeof value === "object" && value ? value.value + " " + value.uom : String(value);
+	}
+
+	function versionChip(dimension, option, on) {
+		return (
+			'<button type="button" class="pim-chip" data-act="version-value" data-attribute="' +
+			esc(dimension.attribute) +
+			'" data-value="' +
+			esc(keyOf(option.value)) +
+			'" data-label="' +
+			esc(option.label) +
+			'" aria-pressed="' +
+			!!on +
+			'">' +
+			esc(option.label) +
+			"</button>"
+		);
+	}
+
+	function placesHtml(p) {
+		if (!p.versions.length) {
+			return '<p class="pim-muted">' + esc(t("First link the product to its stock item, above. Then choose the places here.")) + "</p>";
+		}
+		var html = '<ul class="pim-lines">';
+		p.places.forEach(function (place) {
+			var locked = !p.can_edit || (place.on && place.fixed) || (!place.on && place.not_here);
+			html +=
+				'<li><label class="pim-switch"><input type="checkbox" data-act="place" data-surface="' +
+				esc(place.surface) +
+				'"' +
+				(place.on ? " checked" : "") +
+				(locked ? " disabled" : "") +
+				"><span><strong>" +
+				esc(place.label) +
+				'</strong><span class="pim-muted">' +
+				esc(place.not_here || place.hint) +
+				"</span></span></label></li>";
+		});
+		return html + "</ul>";
+	}
+
+	function pricesHtml(view) {
+		var html = '<ul class="pim-lines pim-prices">';
+		view.prices.rows.forEach(function (row, index) {
+			html +=
+				'<li><label for="pim-price-' +
+				index +
+				'"><strong>' +
+				esc(row.label) +
+				'</strong><span class="pim-muted">' +
+				esc(row.item_code) +
+				'</span></label><span class="pim-money"><span>' +
+				esc(view.prices.currency) +
+				'</span><input id="pim-price-' +
+				index +
+				'" inputmode="decimal" data-price="' +
+				esc(row.item_code) +
+				'" value="' +
+				esc(row.price || "") +
+				'"' +
+				(view.prices.may_set ? "" : " disabled") +
+				"></span></li>";
+		});
+		return html + '</ul><p class="pim-help">' + esc(t("Price list: {0}. The price is kept in ERPNext.", [view.prices.price_list])) + "</p>";
+	}
+
+	function pictureStrip(p) {
+		var html = '<div class="pim-pictures">';
+		p.pictures.forEach(function (picture) {
+			html +=
+				'<span class="pim-picture"><img alt="' +
+				esc(picture.label) +
+				'" src="' +
+				esc(picture.url) +
+				'">' +
+				(picture.is_main ? '<span class="pim-main">' + esc(t("Main")) + "</span>" : "");
+			if (p.can_edit) {
+				html += '<span class="pim-picture-tools">';
+				if (!picture.is_main) {
+					html += '<button class="pim-btn small" data-act="main" data-placement="' + esc(picture.product_media) + '">' + esc(t("Make main")) + "</button>";
+				}
+				html +=
+					'<button class="pim-btn small" data-act="remove-picture" data-placement="' +
+					esc(picture.product_media) +
+					'" aria-label="' +
+					esc(t("Remove this picture")) +
+					'">' +
+					icon("close") +
+					"</button></span>";
+			}
+			html += "</span>";
+		});
+		if (p.can_edit) html += addPictureHtml();
+		return html + "</div>";
+	}
+
+	function partBody(view, key) {
+		var p = view.product;
+		if (key === "pictures") {
+			var extra = p.documents.length
+				? '<p class="pim-help">' + esc(count(p.documents.length, "document or video", "documents and videos")) + "</p>"
+				: "";
+			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see.")) + "</p>" : "") + extra;
+		}
+		if (key === "words") {
+			return (
+				field(t("Name staff see"), input("pim-name", "product.product_name", p.product_name, "text", 'maxlength="140"'), { id: "pim-name" }) +
+				field(t("Title customers see"), input("pim-title", "text.title", p.text.title, "text", 'maxlength="140"'), {
+					id: "pim-title",
+					needed: true,
+				}) +
+				field(
+					t("Short description"),
+					'<textarea id="pim-short" rows="2" data-box="text.short_description">' + esc(p.text.short_description) + "</textarea>",
+					{ id: "pim-short", needed: true, help: t("One or two sentences: what it is and what it is for.") }
+				) +
+				field(
+					t("Full description"),
+					p.text.formatted
+						? '<div class="pim-formatted">' + p.text.long_html + '</div><button class="pim-btn" data-act="format">' + esc(t("Change the description")) + "</button>"
+						: '<textarea id="pim-long" rows="6" data-box="text.long_description">' + esc(p.text.long_description) + "</textarea>",
+					{ id: "pim-long", needed: true, help: t("What a customer asks in the shop: how to use it, what it fits, what is in the box.") }
+				)
+			);
+		}
+		if (key === "basics") {
+			return (
+				field(t("Category"), pickHtml("category", p.primary_category, p.category_name, t("Choose a category"), "product.primary_category"), {
+					needed: true,
+					help: t("Where customers find it in the shop."),
+				}) +
+				field(t("Brand"), pickHtml("brand", p.brand, p.brand, t("Choose a brand, or leave empty"), "product.brand")) +
+				field(t("Kind of product"), pickHtml("family", p.product_family, p.family_name, "", "product.product_family"), {
+					help: t("This decides which details are asked for."),
+				}) +
+				field(t("Maker's model number"), input("pim-model", "product.manufacturer_model", p.manufacturer_model), {
+					id: "pim-model",
+					help: t("Printed on the product or its box. Leave empty if there is none."),
+				})
+			);
+		}
+		if (key === "details") {
+			var first = p.details.filter(function (detail) {
+				return detail.required || hasValue(detail);
+			});
+			var rest = p.details.filter(function (detail) {
+				return !(detail.required || hasValue(detail));
+			});
+			if (!first.length) {
+				first = rest;
+				rest = [];
+			}
+			return (
+				first.map(detailHtml).join("") +
+				(rest.length
+					? '<details class="pim-more"' +
+						(view.moreOpen ? " open" : "") +
+						"><summary>" +
+						esc(t("{0} you can also fill in", [count(rest.length, "detail", "details")])) +
+						"</summary>" +
+						rest.map(detailHtml).join("") +
+						"</details>"
+					: "")
+			);
+		}
+		if (key === "versions") return versionsHtml(view);
+		if (key === "places") return placesHtml(p);
+		if (key === "prices") return pricesHtml(view);
+		return "";
+	}
+
+	function headHtml(p) {
+		var main = p.pictures.filter(function (picture) {
+			return picture.is_main;
+		})[0];
+		return (
+			thumb(main && main.url, true) +
+			'<div class="pim-head-main"><h1>' +
+			esc(p.product_name) +
+			"</h1>" +
+			pill(p.stage) +
+			(p.given_to.length ? ' <span class="pim-muted">' + esc(t("Given to {0}", [p.given_to.join(", ")])) + "</span>" : "") +
+			"</div>"
+		);
+	}
+
+	// The one thing to do next, on the side on a wide screen and at the foot on a phone.
+	function nextHtml(view) {
+		return stepHtml(view) + afterHtml(view);
+	}
+
+	// After a check: straight on to the next one waiting.
+	function afterHtml(view) {
+		if (view.after === undefined) return "";
+		return view.after
+			? '<button class="pim-btn primary wide" data-go="product" data-name="' +
+					esc(view.after.name) +
+					'">' +
+					esc(t("Next to check: {0}", [view.after.product_name])) +
+					"</button>"
+			: '<button class="pim-btn wide" data-go="home">' + esc(t("Nothing else is waiting. Back to your work")) + "</button>";
+	}
+
+	function stepHtml(view) {
+		var p = view.product;
+		var html = "";
+		if (p.can_edit || p.can_send) {
+			if (p.left.length) {
+				html += "<h2>" + esc(p.left.length === 1 ? t("1 thing left") : t("{0} things left", [p.left.length])) + "</h2>" + needList(inOrder(p, p.left));
+			} else if (p.later.length) {
+				html += "<h2>" + esc(t("Nearly done")) + '</h2><p class="pim-muted">' + esc(t("It cannot be sold until this is done too:")) + "</p>" + needList(inOrder(p, p.later));
+			} else html += "<h2>" + esc(t("Everything is filled in")) + "</h2>";
+			if (p.can_send) {
+				var todo = inOrder(p, p.left)[0] || inOrder(p, p.later)[0];
+				if (todo) html += '<button class="pim-btn primary big wide" data-act="next">' + esc(t("Next: {0}", [todo.text])) + "</button>";
+				if (!p.left.length) {
+					html +=
+						'<button class="pim-btn big wide' +
+						(todo ? "" : " primary") +
+						'" data-act="send">' +
+						esc(todo ? t("Send for checking now") : t("Send for checking")) +
+						"</button>";
+				}
+			} else html += '<p class="pim-muted">' + esc(t("A PIM Editor sends it for checking.")) + "</p>";
+		} else if (p.can_pass) {
+			html +=
+				"<h2>" +
+				esc(p.passes_to === "Approved" ? t("Is it right?") : t("Would you buy from this page?")) +
+				'</h2><p class="pim-muted">' +
+				esc(t("Look at the pictures, the words, the details and the versions.")) +
+				'</p><div class="pim-pair"><button class="pim-btn primary big" data-act="pass">' +
+				esc(p.passes_to === "Approved" ? t("Approve") : t("Looks right")) +
+				"</button>" +
+				(p.can_send_back ? '<button class="pim-btn big" data-act="back">' + esc(t("Send back")) + "</button>" : "") +
+				"</div>";
+		} else if (p.own_submission) {
+			html += "<h2>" + esc(p.stage.label) + '</h2><p class="pim-muted">' + esc(t("You sent this one yourself, so someone else checks it.")) + "</p>";
+			if (p.can_send_back) html += '<button class="pim-btn wide" data-act="back">' + esc(t("Take it back")) + "</button>";
+		} else if (p.stage.key === "check" || p.stage.key === "approve") {
+			html +=
+				"<h2>" +
+				esc(p.stage.label) +
+				'</h2><p class="pim-muted">' +
+				esc(p.stage.key === "check" ? t("A PIM Reviewer is reading it. Nothing for you to do.") : t("A PIM Manager approves it next. Nothing for you to do.")) +
+				"</p>";
+			if (p.can_send_back) html += '<button class="pim-btn wide" data-act="back">' + esc(t("Send back")) + "</button>";
+		} else {
+			html += "<h2>" + esc(p.stage.label) + "</h2>";
+			if (p.shop_copies && p.shop_copies.approved > p.shop_copies.ready) {
+				html +=
+					'<p class="pim-muted">' +
+					esc(t("The shops have not got this approved version yet.")) +
+					'</p><button class="pim-btn primary big wide" data-act="shops">' +
+					esc(t("Make it ready for the shops")) +
+					"</button>";
+			} else if (p.shop_copies && p.shop_copies.approved) {
+				html += '<p class="pim-muted">' + esc(t("It is ready for the shops to take.")) + "</p>";
+			} else if (p.shop_copies) {
+				html += '<p class="pim-muted">' + esc(t("It is not offered in any place yet.")) + "</p>";
+			}
+			if (p.can_reopen) html += '<button class="pim-btn wide" data-act="reopen">' + esc(t("Make changes")) + "</button>";
+			else if (p.stage.key === "sent_back" || p.stage.key === "draft") {
+				html += '<p class="pim-muted">' + esc(t("A PIM Editor finishes it and sends it for checking.")) + "</p>";
+			} else if (!p.shop_copies) html += '<p class="pim-muted">' + esc(t("To change it, ask a PIM Manager to open it again.")) + "</p>";
+		}
+		return html;
+	}
+
+	function needList(rows) {
+		return (
+			'<ul class="pim-needs">' +
+			rows
+				.map(function (row) {
+					return '<li><button class="pim-btn link" data-act="open" data-part="' + esc(row.part) + '">' + esc(row.text) + "</button></li>";
+				})
+				.join("") +
+			"</ul>"
+		);
+	}
+
+	function partHead(part, open) {
+		var mark = part.left.length
+			? '<span class="pim-pill pim-orange">' + esc(t("Needed")) + "</span>"
+			: part.later.length
+				? '<span class="pim-pill pim-gray">' + esc(t("To do")) + "</span>"
+				: '<span class="pim-done" title="' + esc(t("Done")) + '">' + icon("tick") + "</span>";
+		return (
+			'<button class="pim-part-head" data-act="toggle" data-part="' +
+			esc(part.key) +
+			'" aria-expanded="' +
+			!!open +
+			'"><span class="pim-part-title"><strong>' +
+			esc(part.title) +
+			'</strong><span class="pim-muted">' +
+			esc(part.summary) +
+			"</span></span>" +
+			mark +
+			icon("down") +
+			"</button>"
+		);
+	}
+
+	function productHtml(view) {
+		var p = view.product;
+		var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-act="leave">' + esc(t("Back")) + "</button>";
+		html += '<span class="pim-saved" role="status" aria-live="polite"></span>';
+		html += '<div class="pim-menu"><button class="pim-btn" data-act="menu" aria-haspopup="true" aria-expanded="false">' + esc(t("More")) + icon("down") + '</button><div class="pim-menu-list" hidden>';
+		if (p.can_give) html += '<button data-act="give">' + esc(t("Give it to someone")) + "</button>";
+		html += '<a href="/desk/pim-product-model/' + encodeURIComponent(p.name) + '">' + esc(t("Open the full form")) + "</a></div></div></div>";
+		html += '<div class="pim-product"><header class="pim-head">' + headHtml(p) + "</header>";
+		html += '<div class="pim-parts">';
+		if (p.sent_back) {
+			html +=
+				'<div class="pim-note"><strong>' +
+				esc(t("{0} sent it back:", [p.sent_back.by])) +
+				"</strong><p>" +
+				esc(p.sent_back.reason).replace(/\n/g, "<br>") +
+				"</p></div>";
+		}
+		html += p.can_edit ? editHtml(view) : readHtml(view);
+		return html + '</div><aside class="pim-next">' + nextHtml(view) + "</aside></div>";
+	}
+
+	function editHtml(view) {
+		return parts(view.product, view.prices)
+			.map(function (part) {
+				var open = view.open === part.key;
+				return (
+					'<section class="pim-part" data-key="' +
+					part.key +
+					'">' +
+					partHead(part, open) +
+					'<div class="pim-part-body"' +
+					(open ? "" : " hidden") +
+					">" +
+					(open ? partBody(view, part.key) + doneHtml(view, part.key) : "") +
+					"</div></section>"
+				);
+			})
+			.join("");
+	}
+
+	function doneHtml(view, key) {
+		// Choosing the first stock item has its own Save, which goes on by itself.
+		if (key === "versions" && !view.product.versions.length && view.product.can_add_items) return "";
+		return firstNeeded(view.product, key)
+			? '<div class="pim-part-foot"><button class="pim-btn" data-act="onward" data-part="' + esc(key) + '">' + esc(t("Next")) + icon("right") + "</button></div>"
+			: "";
+	}
+
+	// For whoever checks, approves or only looks: the product as a customer reads it, all at once.
+	function readHtml(view) {
+		var p = view.product;
+		var html = '<section class="pim-part pim-read">' + (p.pictures.length ? pictureStrip(p) : '<p class="pim-muted">' + esc(t("No pictures.")) + "</p>");
+		html += "<h2>" + esc(p.text.title || p.product_name) + '</h2><p class="pim-lead">' + esc(p.text.short_description) + '</p><div class="pim-formatted">' + p.text.long_html + "</div></section>";
+		var facts = [
+			[t("Category"), p.category_name],
+			[t("Brand"), p.brand],
+			[t("Kind of product"), p.family_name],
+			[t("Maker's model number"), p.manufacturer_model],
+		].concat(
+			p.details.map(function (detail) {
+				return [detail.label, detail.shown];
+			})
+		);
+		html += '<section class="pim-part pim-read"><h2>' + esc(t("Details")) + '</h2><dl class="pim-facts">';
+		facts.forEach(function (fact) {
+			if (fact[1]) html += "<div><dt>" + esc(fact[0]) + "</dt><dd>" + esc(fact[1]) + "</dd></div>";
+		});
+		html += '</dl></section><section class="pim-part pim-read"><h2>' + esc(p.differs_by.length ? t("Sizes, colours and stock") : t("Stock item")) + "</h2>" + versionsHtml(view) + "</section>";
+		var on = p.places.filter(function (place) {
+			return place.on;
+		});
+		html += '<section class="pim-part pim-read"><h2>' + esc(t("Where it is sold")) + "</h2><p>";
+		html += on.length
+			? on
+					.map(function (place) {
+						return '<span class="pim-tag">' + esc(place.label) + "</span>";
+					})
+					.join("")
+			: '<span class="pim-muted">' + esc(t("Nowhere yet")) + "</span>";
+		html += "</p></section>";
+		if (view.prices && view.prices.rows.length) {
+			html += '<section class="pim-part pim-read"><h2>' + esc(t("Selling price")) + "</h2>" + pricesHtml(view) + "</section>";
+		}
+		return html;
+	}
+
+	// ---- The page itself ----------------------------------------------------------------------
+
+	function start(wrapper, scope) {
+		var frappe = scope.frappe;
+		var $ = scope.$;
+		var el = scope.document.createElement("div");
+		el.className = "pim-simple";
+		$(wrapper).find(".layout-main-section").empty().append(el);
+		var view = { name: "" };
+		var asked = 0;
+
+		function call(method, args, options) {
+			return new Promise(function (resolve, reject) {
+				frappe.call(
+					Object.assign(
+						{
+							method: method.indexOf(".") === -1 ? METHOD + method : method,
+							args: args || {},
+							callback: function (response) {
+								resolve(response.message);
+							},
+							error: reject,
+						},
+						options || {}
+					)
+				);
+			});
+		}
+
+		function go() {
+			frappe.set_route.apply(frappe, ["pim-home"].concat([].slice.call(arguments)));
+		}
+
+		function draw(html) {
+			el.innerHTML = html;
+		}
+
+		function wait() {
+			draw('<div class="pim-wait" role="status">' + esc(t("Opening…")) + "</div>");
+		}
+
+		function failed(again) {
+			draw(
+				'<div class="pim-empty"><p>' +
+					esc(t("This page could not be opened. Check your connection and try again.")) +
+					'</p><button class="pim-btn primary" data-act="again">' +
+					esc(t("Try again")) +
+					"</button></div>"
+			);
+			view.again = again;
+		}
+
+		function show(route) {
+			var where = route[1] || "home";
+			var ticket = ++asked;
+			function fresh(work) {
+				return function (answer) {
+					if (ticket === asked) work(answer);
+				};
+			}
+			function open(promise, work) {
+				promise.then(fresh(work), fresh(function () {
+					failed(function () {
+						show(route);
+					});
+				}));
+			}
+			wait();
+			if (where === "add") {
+				view = { name: "add", files: [], family: "", family_label: "", families: [] };
+				open(call("choices", { kind: "family" }), function (families) {
+					view.families = families;
+					if (families.length === 1) view.family = families[0].value;
+					draw(addHtml(view));
+					focus("#pim-new-name");
+				});
+			} else if (where === "products") {
+				var options = frappe.route_options || {};
+				frappe.route_options = null;
+				view = { name: "products", rows: [], search: options.pim_search || "", stage: options.pim_stage || "", more: false };
+				open(Promise.all([call("products", { search: view.search, stage: view.stage }), call("home")]), function (answers) {
+					view.can_add = answers[1].can_add;
+					took(answers[0], true);
+					if (view.search) focus(".pim-search input");
+				});
+			} else if (where === "product" && route[2]) {
+				view = blank(route[2]);
+				open(call("product", { name: route[2] }), function (product) {
+					view.product = product;
+					view.open = product.can_edit ? firstNeeded(product) || "pictures" : null;
+					draw(productHtml(view));
+					askPrices();
+				});
+			} else {
+				view = { name: "home" };
+				open(call("home"), function (data) {
+					draw(homeHtml(data));
+				});
+			}
+		}
+
+		function blank(id) {
+			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, saving: null, prices: null };
+		}
+
+		function took(answer, afresh) {
+			view.rows = afresh ? answer.rows : view.rows.concat(answer.rows);
+			view.more = answer.more;
+			draw(productsHtml(view));
+		}
+
+		function focus(selector) {
+			var box = el.querySelector(selector);
+			// On a phone the keyboard would cover the page before it has been read.
+			if (box && scope.innerWidth > 700) {
+				box.focus();
+				if (box.setSelectionRange && box.value) box.setSelectionRange(box.value.length, box.value.length);
+			}
+		}
+
+		function complain(near, text) {
+			var box = (near.closest("form, .pim-sub") || el).querySelector(".pim-error");
+			if (!box) return frappe.show_alert({ message: esc(text), indicator: "orange" });
+			box.hidden = false;
+			box.textContent = text;
+		}
+
+		function said(error) {
+			// Frappe has already shown the server's own words in a dialog.
+			void error;
+		}
+
+		// ---- Saving as the person goes --------------------------------------------------------
+
+		function saved(text, tone) {
+			var box = el.querySelector(".pim-saved");
+			if (!box) return;
+			box.textContent = text;
+			box.className = "pim-saved" + (tone ? " " + tone : "");
+		}
+
+		function change(box, value) {
+			var at = box.indexOf(".");
+			var group = box.slice(0, at);
+			view.waiting[group] = view.waiting[group] || {};
+			view.waiting[group][box.slice(at + 1)] = value;
+			return flush();
+		}
+
+		// One save at a time, each with everything changed since the last.
+		function flush() {
+			var mine = view;
+			if (mine.saving) return mine.saving;
+			if (!Object.keys(mine.waiting).length) return Promise.resolve();
+			var sending = mine.waiting;
+			mine.waiting = {};
+			saved(t("Saving…"));
+			mine.saving = call("save", { name: mine.id, changes: JSON.stringify(sending) }).then(
+				function (product) {
+					mine.saving = null;
+					if (mine !== view) return;
+					arrived(product, sending);
+					if (Object.keys(mine.waiting).length) return flush();
+					saved(t("Saved"));
+				},
+				function (error) {
+					mine.saving = null;
+					// What was not saved stays waiting, under anything newer.
+					Object.keys(sending).forEach(function (group) {
+						mine.waiting[group] = Object.assign({}, sending[group], mine.waiting[group] || {});
+					});
+					saved(t("Not saved"), "bad");
+					if (error && error.status && error.status < 500 && error.status !== 0) {
+						// The server refused what was typed and said why. Sending it again would not help.
+						mine.waiting = {};
+					} else if (mine === view) {
+						offerAgain();
+					}
+					throw error;
+				}
+			);
+			mine.saving.catch(function () {});
+			return mine.saving;
+		}
+
+		function offerAgain() {
+			var box = el.querySelector(".pim-saved");
+			if (!box) return;
+			box.innerHTML = esc(t("Not saved. Check your connection.")) + ' <button class="pim-btn small" data-act="resave">' + esc(t("Try again")) + "</button>";
+		}
+
+		// The answer to a save: the marks and the next step are drawn again, the boxes are left alone.
+		function arrived(product, sent) {
+			var before = view.product;
+			view.product = product;
+			var structure = sent && sent.product && ("product_family" in sent.product || "shop_cost_centre" in sent.product);
+			if (structure || before.can_edit !== product.can_edit) return redraw();
+			var head = el.querySelector(".pim-head");
+			if (head) head.innerHTML = headHtml(product);
+			var next = el.querySelector(".pim-next");
+			if (next) next.innerHTML = nextHtml(view);
+			parts(product, view.prices).forEach(function (part) {
+				var section = el.querySelector('.pim-part[data-key="' + part.key + '"]');
+				if (!section) return;
+				var old = section.querySelector(".pim-part-head");
+				var focused = scope.document.activeElement === old;
+				old.outerHTML = partHead(part, view.open === part.key);
+				if (focused) section.querySelector(".pim-part-head").focus();
+			});
+		}
+
+		function redraw() {
+			var note = el.querySelector(".pim-saved");
+			var text = note ? note.textContent : "";
+			draw(productHtml(view));
+			if (text) saved(text);
+		}
+
+		function took_product(product) {
+			view.product = product;
+			redraw();
+		}
+
+		function openPart(key, move) {
+			view.open = key;
+			redraw();
+			var section = el.querySelector('.pim-part[data-key="' + key + '"]');
+			if (section && move) {
+				section.scrollIntoView({ block: "start", behavior: "smooth" });
+				section.querySelector(".pim-part-head").focus({ preventScroll: true });
+			}
+		}
+
+		function askPrices() {
+			var mine = view;
+			var items = mine.product.versions.map(function (version) {
+				return { item_code: version.item, label: version.label || version.item_name || version.item };
+			});
+			if (!items.length) return;
+			call(PRICES + "selling_prices", { items: JSON.stringify(items) }).then(function (answer) {
+				if (mine !== view || !answer) return;
+				mine.prices = answer;
+				if (!el.contains(scope.document.activeElement) || !scope.document.activeElement.matches("input, textarea, select")) redraw();
+			}, said);
+		}
+
+		// ---- Pictures -------------------------------------------------------------------------
+
+		function smaller(file) {
+			return new Promise(function (resolve) {
+				if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 600000) return resolve(file);
+				var image = new scope.Image();
+				var url = scope.URL.createObjectURL(file);
+				image.onerror = function () {
+					resolve(file);
+				};
+				image.onload = function () {
+					scope.URL.revokeObjectURL(url);
+					var scale = Math.min(1, LONGEST_SIDE / Math.max(image.width, image.height));
+					var canvas = scope.document.createElement("canvas");
+					canvas.width = Math.round(image.width * scale);
+					canvas.height = Math.round(image.height * scale);
+					canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+					canvas.toBlob(
+						function (blob) {
+							if (!blob || blob.size >= file.size) return resolve(file);
+							resolve(new scope.File([blob], file.name, { type: file.type }));
+						},
+						file.type,
+						0.86
+					);
+				};
+				image.src = url;
+			});
+		}
+
+		function upload(file, product) {
+			return smaller(file).then(function (ready) {
+				var form = new scope.FormData();
+				form.append("file", ready, ready.name);
+				form.append("doctype", "PIM Product Model");
+				form.append("docname", product);
+				form.append("is_private", "1");
+				return scope
+					.fetch("/api/method/upload_file", {
+						method: "POST",
+						headers: { "X-Frappe-CSRF-Token": frappe.csrf_token, Accept: "application/json" },
+						body: form,
+					})
+					.then(function (response) {
+						if (!response.ok) throw new Error("upload");
+						return response.json();
+					})
+					.then(function (answer) {
+						return answer.message.name;
+					});
+			});
+		}
+
+		// One after the other: two pictures placed on one product at once get in each other's way.
+		function addPictures(files, product, hasMain, tell) {
+			var problems = [];
+			return files
+				.reduce(function (before, file, index) {
+					return before.then(function () {
+						if (tell) tell(index + 1, files.length);
+						return upload(file, product)
+							.then(function (name) {
+								var role = hasMain ? "alternate_image" : "primary_image";
+								return call(PICTURES + "add_product_picture", { product_model: product, file: name, media_role: role });
+							})
+							.then(
+								function () {
+									hasMain = true;
+								},
+								function () {
+									problems.push(file.name);
+								}
+							);
+					});
+				}, Promise.resolve())
+				.then(function () {
+					if (problems.length) {
+						frappe.msgprint(esc(t("Not added: {0}. Choose a JPG, PNG, WebP or GIF picture and try again.", [problems.join(", ")])));
+					}
+				});
+		}
+
+		function hasMain(product) {
+			return product.pictures.some(function (picture) {
+				return picture.is_main;
+			});
+		}
+
+		// ---- The pick box: one way to choose a category, a brand, a kind or a stock item ------
+
+		function pick(button) {
+			var kind = button.dataset.kind;
+			var titles = {
+				family: t("Kind of product"),
+				category: t("Category"),
+				brand: t("Brand"),
+				item: t("Stock item"),
+				shop: t("Shop or business"),
+				unit: t("Unit"),
+				person: t("Give it to someone"),
+			};
+			return new Promise(function (resolve) {
+				var sheet = scope.document.createElement("dialog");
+				sheet.className = "pim-sheet";
+				sheet.setAttribute("aria-label", titles[kind]);
+				sheet.innerHTML =
+					'<div class="pim-sheet-head"><h2>' +
+					esc(titles[kind]) +
+					'</h2><button class="pim-btn small" data-close aria-label="' +
+					esc(t("Close")) +
+					'">' +
+					icon("close") +
+					'</button></div><div class="pim-search">' +
+					icon("search") +
+					'<input type="search" aria-label="' +
+					esc(t("Search")) +
+					'" placeholder="' +
+					esc(t("Type to search")) +
+					'"></div><div class="pim-options" role="listbox"></div>';
+				el.appendChild(sheet);
+				var list = sheet.querySelector(".pim-options");
+				var box = sheet.querySelector("input");
+				var turn = 0;
+				function finish(choice) {
+					sheet.close();
+					sheet.remove();
+					button.focus();
+					resolve(choice);
+				}
+				function load() {
+					var mine = ++turn;
+					var asking =
+						kind === "person"
+							? call("people").then(function (rows) {
+									return rows.filter(function (row) {
+										return row.label.toLowerCase().indexOf(box.value.toLowerCase()) !== -1;
+									});
+								})
+							: call("choices", { kind: kind, search: box.value, attribute: button.dataset.unitOf || "" });
+					asking.then(function (rows) {
+						if (mine !== turn) return;
+						var html = "";
+						if (button.dataset.value && (kind === "brand" || kind === "item")) {
+							html += '<button role="option" data-clear>' + esc(kind === "brand" ? t("No brand") : t("None of these")) + "</button>";
+						}
+						rows.forEach(function (row, index) {
+							html +=
+								'<button role="option" data-index="' +
+								index +
+								'"' +
+								(row.disabled ? " disabled" : "") +
+								' aria-selected="' +
+								(row.value === button.dataset.value) +
+								'"><strong>' +
+								esc(row.label) +
+								"</strong>" +
+								(row.hint ? '<span class="pim-muted">' + esc(row.hint) + "</span>" : "") +
+								"</button>";
+						});
+						list.innerHTML = html || '<p class="pim-muted pim-none">' + esc(t("Nothing found. Try fewer letters.")) + "</p>";
+						list.onclick = function (event) {
+							var hit = event.target.closest("button");
+							if (!hit || hit.disabled) return;
+							finish("clear" in hit.dataset ? { value: "", label: "" } : rows[Number(hit.dataset.index)]);
+						};
+					}, said);
+				}
+				var pause;
+				box.addEventListener("input", function () {
+					clearTimeout(pause);
+					pause = setTimeout(load, 200);
+				});
+				sheet.addEventListener("cancel", function (event) {
+					event.preventDefault();
+					finish(null);
+				});
+				sheet.addEventListener("click", function (event) {
+					if (event.target === sheet || event.target.closest("[data-close]")) finish(null);
+				});
+				sheet.showModal();
+				box.focus();
+				load();
+			});
+		}
+
+		// ---- What each button does ------------------------------------------------------------
+
+		var acts = {
+			again: function () {
+				if (view.again) view.again();
+			},
+			leave: function () {
+				flush().then(goBack, goBack);
+			},
+			stage: function (button) {
+				view.stage = button.dataset.stage;
+				ask(0);
+			},
+			more: function () {
+				ask(view.rows.length);
+			},
+			family: function (button) {
+				view.family = button.dataset.value;
+				el.querySelectorAll('[data-act="family"]').forEach(function (chip) {
+					chip.setAttribute("aria-pressed", String(chip === button));
+				});
+			},
+			pick: function (button) {
+				pick(button).then(function (choice) {
+					if (!choice) return;
+					if (button.dataset.version !== undefined) {
+						view.items[button.dataset.version] = choice.value ? choice : {};
+						return redraw();
+					}
+					button.dataset.value = choice.value;
+					var words = button.querySelector("span");
+					words.textContent = choice.value ? choice.label : t("Not chosen");
+					words.className = choice.value ? "" : "pim-muted";
+					if (button.dataset.unitOf) return measure(button.dataset.unitOf);
+					if (view.name === "add") {
+						view.family = choice.value;
+						view.family_label = choice.label;
+						return;
+					}
+					change(button.dataset.box, choice.value).catch(function () {
+						// Refused: show again what the product really has.
+						redraw();
+					});
+				});
+			},
+			toggle: function (button) {
+				var key = button.dataset.part;
+				flush().catch(said);
+				if (view.open === key) {
+					view.open = null;
+					redraw();
+				} else openPart(key, false);
+				var head = el.querySelector('.pim-part[data-key="' + key + '"] .pim-part-head');
+				if (head) head.focus({ preventScroll: true });
+			},
+			open: function (button) {
+				var key = button.dataset.part;
+				if (el.querySelector('.pim-part[data-key="' + key + '"]')) openPart(key, true);
+				else scope.location.href = "/desk/pim-product-model/" + encodeURIComponent(view.id);
+			},
+			next: function () {
+				var todo = inOrder(view.product, view.product.left)[0] || inOrder(view.product, view.product.later)[0];
+				if (todo) acts.open({ dataset: { part: todo.part } });
+			},
+			onward: function (button) {
+				var here = button.dataset.part;
+				flush().then(function () {
+					var next = firstNeeded(view.product, here);
+					if (next) openPart(next, true);
+					else {
+						view.open = null;
+						redraw();
+					}
+				}, said);
+			},
+			resave: function () {
+				flush().catch(said);
+			},
+			option: function (button) {
+				var many = button.dataset.many === "1";
+				var on = button.getAttribute("aria-pressed") !== "true";
+				var group = button.parentElement.querySelectorAll(".pim-chip");
+				if (!many) {
+					group.forEach(function (chip) {
+						chip.setAttribute("aria-pressed", "false");
+					});
+				}
+				button.setAttribute("aria-pressed", String(on));
+				var chosen = [].filter
+					.call(group, function (chip) {
+						return chip.getAttribute("aria-pressed") === "true";
+					})
+					.map(function (chip) {
+						return chip.dataset.value;
+					});
+				change("details." + button.dataset.attribute, many ? chosen : chosen[0] === undefined ? "" : chosen[0]).catch(said);
+			},
+			adding: function () {
+				view.adding = !view.adding;
+				view.packing = false;
+				view.chosen = {};
+				view.items = {};
+				redraw();
+			},
+			packing: function () {
+				view.packing = !view.packing;
+				redraw();
+				focus("#pim-pack-n");
+			},
+			"version-value": function (button) {
+				var attribute = button.dataset.attribute;
+				var chosen = view.chosen[attribute] || [];
+				var kept = chosen.filter(function (row) {
+					return keyOf(row.value) !== button.dataset.value;
+				});
+				if (kept.length === chosen.length) kept.push({ value: button.dataset.value, label: button.dataset.label });
+				view.chosen[attribute] = kept;
+				redraw();
+				var again = [].filter.call(el.querySelectorAll('[data-act="version-value"]'), function (chip) {
+					return chip.dataset.attribute === attribute && chip.dataset.value === button.dataset.value;
+				})[0];
+				if (again) again.focus({ preventScroll: true });
+			},
+			typed: function (button) {
+				var attribute = button.dataset.attribute;
+				var box = el.querySelector('[data-typed="' + attribute + '"]');
+				var unit = el.querySelector('[data-typed-unit="' + attribute + '"]');
+				var text = box.value.trim();
+				if (!text) return box.focus();
+				var value = unit ? { value: text, uom: unit.value } : text;
+				var chosen = view.chosen[attribute] || [];
+				if (!has(chosen, value)) chosen.push({ value: value, label: unit ? text + " " + unit.value : text });
+				view.chosen[attribute] = chosen;
+				redraw();
+				el.querySelector('[data-typed="' + attribute + '"]').focus();
+			},
+			"save-versions": function (button) {
+				var p = view.product;
+				var rows = p.differs_by.length ? newVersions(p.differs_by, view.chosen, p.versions) : [{ values: {}, label: "" }];
+				var without = rows.filter(function (row) {
+					return !(view.items[row.label] || {}).value;
+				});
+				if (without.length && !p.makes_items) {
+					return complain(button, without[0].label ? t("Choose the stock item for {0}.", [without[0].label]) : t("Choose the stock item first."));
+				}
+				if (without.length && p.shop_needed) return complain(button, t("Choose the shop or business first."));
+				busy(button, true);
+				call("add_versions", {
+					name: view.id,
+					sold_as: view.sold_as,
+					versions: JSON.stringify(
+						rows.map(function (row) {
+							return { values: row.values, label: row.label, erp_item: (view.items[row.label] || {}).value || "" };
+						})
+					),
+				}).then(function (answer) {
+					if (!answer.failed.length) {
+						view.chosen = {};
+						view.items = {};
+						view.adding = false;
+					}
+					var next = answer.failed.length ? null : firstNeeded(answer.product, "versions");
+					view.product = answer.product;
+					if (next) openPart(next, true);
+					else redraw();
+					askPrices();
+					if (answer.failed.length) tellFailed(answer.failed);
+					else saved(t("Saved"));
+				}, function () {
+					busy(button, false);
+				});
+			},
+			main: function (button) {
+				call("make_main_picture", { product_media: button.dataset.placement }, { freeze: true }).then(took_product, said);
+			},
+			"remove-picture": function (button) {
+				frappe.confirm(t("Remove this picture?"), function () {
+					call(PICTURES + "remove_product_picture", { product_media: button.dataset.placement }, { freeze: true })
+						.then(reload, said);
+				});
+			},
+			format: function (button) {
+				var holder = button.previousElementSibling;
+				holder.innerHTML = "";
+				button.remove();
+				var control = frappe.ui.form.make_control({
+					parent: holder,
+					df: { fieldtype: "Text Editor", fieldname: "long_html", label: "" },
+					render_input: true,
+				});
+				control.set_value(view.product.text.long_html);
+				var save = scope.document.createElement("button");
+				save.className = "pim-btn primary";
+				save.textContent = t("Save the description");
+				save.onclick = function () {
+					change("text.long_html", control.get_value()).then(redraw, said);
+				};
+				holder.after(save);
+			},
+			menu: function (button) {
+				var list = button.nextElementSibling;
+				list.hidden = !list.hidden;
+				button.setAttribute("aria-expanded", String(!list.hidden));
+			},
+			give: function (button) {
+				button.dataset.kind = "person";
+				pick(button).then(function (choice) {
+					if (!choice || !choice.value) return;
+					call("give_to", { name: view.id, user: choice.value }).then(function (product) {
+						took_product(product);
+						frappe.show_alert({ message: esc(t("Given to {0}", [choice.label])), indicator: "green" });
+					}, said);
+				});
+			},
+			send: function (button) {
+				busy(button, true);
+				flush()
+					.then(function () {
+						return call("send_for_check", { name: view.id });
+					})
+					.then(
+						function (answer) {
+							took_product(answer.product);
+							el.scrollIntoView({ block: "start" });
+							frappe.show_alert({ message: esc(t("Sent for checking")), indicator: "green" });
+							tellProblems(answer.problems);
+						},
+						function () {
+							busy(button, false);
+						}
+					);
+			},
+			pass: function (button) {
+				busy(button, true);
+				call("pass_product", { name: view.id }).then(
+					function (answer) {
+						var approved = answer.product.stage.key === "approved";
+						frappe.show_alert({ message: esc(approved ? t("Approved") : t("Passed on for approval")), indicator: "green" });
+						tellProblems(answer.problems);
+						view.after = answer.next || null;
+						took_product(answer.product);
+						el.scrollIntoView({ block: "start" });
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
+			back: function () {
+				var dialog = new frappe.ui.Dialog({
+					title: t("What has to change?"),
+					fields: [
+						{
+							fieldtype: "Small Text",
+							fieldname: "reason",
+							label: t("Say what is wrong and what you expect"),
+							reqd: 1,
+						},
+					],
+					primary_action_label: t("Send back"),
+					primary_action: function (values) {
+						dialog.disable_primary_action();
+						call("send_back", { name: view.id, reason: values.reason }).then(
+							function (answer) {
+								dialog.hide();
+								frappe.show_alert({ message: esc(t("Sent back")), indicator: "green" });
+								view.after = answer.next || null;
+								took_product(answer.product);
+								el.scrollIntoView({ block: "start" });
+							},
+							function () {
+								dialog.enable_primary_action();
+							}
+						);
+					},
+				});
+				dialog.show();
+			},
+			reopen: function () {
+				frappe.confirm(t("Open this product for changes? It is checked and approved again afterwards."), function () {
+					call("make_changes", { name: view.id }, { freeze: true }).then(function (product) {
+						took_product(product);
+						openPart("words", false);
+					}, said);
+				});
+			},
+			shops: function (button) {
+				busy(button, true);
+				call("make_ready_for_shops", { name: view.id }).then(
+					function (answer) {
+						took_product(answer.product);
+						tellProblems(answer.problems);
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
+		};
+
+		function goBack() {
+			if (Object.keys(view.waiting || {}).length) return;
+			if (scope.history.length > 1 && view.name === "product" && /pim-home\/products/.test(String(frappe.route_history && (frappe.route_history.slice(-2)[0] || []).join("/")))) {
+				return scope.history.back();
+			}
+			go();
+		}
+
+		function busy(button, on) {
+			button.disabled = on;
+			button.classList.toggle("busy", on);
+		}
+
+		function reload() {
+			return call("product", { name: view.id }).then(took_product, said);
+		}
+
+		function tellFailed(rows) {
+			tellProblems(
+				rows.map(function (row) {
+					return row.label + ": " + row.message;
+				})
+			);
+		}
+
+		function tellProblems(problems) {
+			if (!problems || !problems.length) return;
+			frappe.msgprint({
+				title: t("Not everything went through"),
+				message: "<ul>" + problems.map(function (problem) { return "<li>" + esc(problem) + "</li>"; }).join("") + "</ul>",
+				indicator: "orange",
+			});
+		}
+
+		function ask(from) {
+			var mine = ++asked;
+			call("products", { search: view.search, stage: view.stage, start: from }).then(function (answer) {
+				if (mine === asked) {
+					took(answer, !from);
+				}
+			}, said);
+		}
+
+		function measure(attribute) {
+			var box = el.querySelector('[data-box="details.' + attribute + '"]');
+			var unit = el.querySelector('[data-unit-of="' + attribute + '"]');
+			var uom = unit.tagName === "SELECT" ? unit.value : unit.dataset.value;
+			if (box.value.trim() && !uom) return frappe.show_alert({ message: esc(t("Now choose the unit.")), indicator: "blue" });
+			change("details." + attribute, { value: box.value.trim(), uom: uom }).catch(said);
+		}
+
+		var forms = {
+			search: function (form) {
+				var text = form.elements.search.value.trim();
+				if (view.name === "products") {
+					view.search = text;
+					return ask(0);
+				}
+				frappe.route_options = { pim_search: text };
+				go("products");
+			},
+			add: function (form) {
+				var name = form.elements.product_name.value.trim();
+				if (!name) {
+					complain(form, t("Write the product's name first."));
+					return form.elements.product_name.focus();
+				}
+				if (!view.family) return complain(form, t("Choose what kind of product it is."));
+				var button = form.querySelector('[type="submit"]');
+				busy(button, true);
+				call("add_product", { product_name: name, product_family: view.family }).then(
+					function (made) {
+						var files = view.files.map(function (row) {
+							return row.file;
+						});
+						return addPictures(files, made.name, false, function (at, all) {
+							button.textContent = t("Adding picture {0} of {1}…", [at, all]);
+						}).then(function () {
+							go("product", made.name);
+						});
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
+			pack: function (form) {
+				var many = parseInt(form.elements.quantity.value, 10);
+				if (!(many > 1)) return complain(form, t("Write how many are in the pack, 2 or more."));
+				var unit = form.elements.pack_unit.value;
+				call("add_pack", { name: view.id, label: t("{0} of {1}", [unit, many]), quantity: many, pack_unit: unit }).then(function (answer) {
+					view.packing = false;
+					took_product(answer.product);
+					if (answer.failed.length) tellFailed(answer.failed);
+				}, said);
+			},
+		};
+
+		el.addEventListener("click", function (event) {
+			var link = event.target.closest("[data-go]");
+			if (link) {
+				if (event.metaKey || event.ctrlKey || event.button) return;
+				event.preventDefault();
+				if (link.dataset.go === "home") return go();
+				if (link.dataset.go === "product") return go("product", link.dataset.name);
+				if (link.dataset.stage) frappe.route_options = { pim_stage: link.dataset.stage };
+				return go(link.dataset.go);
+			}
+			var button = event.target.closest("button[data-act]");
+			if (button && acts[button.dataset.act]) {
+				event.preventDefault();
+				acts[button.dataset.act](button);
+			}
+			var menu = el.querySelector(".pim-menu-list:not([hidden])");
+			if (menu && !event.target.closest(".pim-menu")) menu.hidden = true;
+		});
+
+		el.addEventListener("submit", function (event) {
+			event.preventDefault();
+			if (forms[event.target.dataset.form]) forms[event.target.dataset.form](event.target);
+		});
+
+		el.addEventListener("change", function (event) {
+			var box = event.target;
+			if (box.dataset.act === "files") {
+				var files = [].slice.call(box.files || []);
+				if (!files.length) return;
+				if (view.name === "add") {
+					view.files = view.files.concat(
+						files.map(function (file) {
+							return { file: file, preview: scope.URL.createObjectURL(file) };
+						})
+					);
+					var name = el.querySelector("#pim-new-name").value;
+					draw(addHtml(view));
+					el.querySelector("#pim-new-name").value = name;
+					return;
+				}
+				saved(t("Adding pictures…"));
+				return void addPictures(files, view.id, hasMain(view.product), function (at, all) {
+					saved(t("Adding picture {0} of {1}…", [at, all]));
+				})
+					.then(reload)
+					.then(function () {
+						saved(t("Saved"));
+					});
+			}
+			if (box.dataset.act === "sold-as") {
+				view.sold_as = box.value;
+			} else if (box.dataset.act === "place") {
+				box.disabled = true;
+				call("set_place", { name: view.id, surface: box.dataset.surface, on: box.checked ? 1 : 0 }).then(
+					function (product) {
+						took_product(product);
+						saved(t("Saved"));
+					},
+					redraw
+				);
+			} else if (box.dataset.price) {
+				savePrice(box);
+			} else if (box.dataset.measure) {
+				measure(box.dataset.box.split(".")[1]);
+			} else if (box.dataset.unitOf) {
+				measure(box.dataset.unitOf);
+			} else if (box.dataset.box) {
+				change(box.dataset.box, box.value).catch(said);
+			}
+		});
+
+		function savePrice(box) {
+			var price = box.value.replace(/,/g, "").trim();
+			if (!price || isNaN(price) || Number(price) <= 0) {
+				return frappe.show_alert({ message: esc(t("Write the price in figures, such as 45.00.")), indicator: "orange" });
+			}
+			saved(t("Saving…"));
+			call(PRICES + "set_selling_price", { item_code: box.dataset.price, price: price }).then(
+				function (answer) {
+					view.prices.rows.forEach(function (row) {
+						if (row.item_code === box.dataset.price) row.price = answer.price;
+					});
+					arrived(view.product, null);
+					saved(t("Saved"));
+				},
+				function () {
+					saved(t("Not saved"), "bad");
+				}
+			);
+		}
+
+		el.addEventListener("keydown", function (event) {
+			if (event.key === "Enter" && event.target.dataset.typed) {
+				event.preventDefault();
+				acts.typed({ dataset: { attribute: event.target.dataset.typed } });
+			}
+			if (event.key === "Escape") {
+				var menu = el.querySelector(".pim-menu-list:not([hidden])");
+				if (menu) {
+					menu.hidden = true;
+					menu.previousElementSibling.focus();
+				}
+			}
+		});
+
+		scope.addEventListener("beforeunload", function (event) {
+			if (view.name === "product" && (view.saving || Object.keys(view.waiting).length)) event.preventDefault();
+		});
+
+		return { show: show };
+	}
+
+	return {
+		start: start,
+		esc: esc,
+		combinations: combinations,
+		newVersions: newVersions,
+		missingDimensions: missingDimensions,
+		parts: parts,
+		firstNeeded: firstNeeded,
+		homeHtml: homeHtml,
+		productsHtml: productsHtml,
+		addHtml: addHtml,
+		productHtml: productHtml,
+		nextHtml: nextHtml,
+		detailHtml: detailHtml,
+	};
+});
