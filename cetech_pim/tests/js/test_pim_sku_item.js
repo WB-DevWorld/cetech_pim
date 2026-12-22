@@ -236,6 +236,21 @@ test("a PIM Manager may leave the Item empty on a new SKU when the PIM makes Ite
 	assert.match(text, /No price, cost or stock is written/);
 });
 
+test("a new form takes the unit of PIM Settings once, and keeps the one the person chooses", () => {
+	const frm = makingForm({ __islocal: 1, name: "new-1", stock_uom: "Nos" });
+	const pieces = { ...MAKING, stock_uom: "Pieces" };
+	api.applyItemMaking(frm, pieces);
+	assert.equal(frm.doc.stock_uom, "Pieces");
+	frm.doc.stock_uom = "Meter";
+	api.applyItemMaking(frm, pieces);
+	assert.equal(frm.doc.stock_uom, "Meter");
+	frm.doc = { __islocal: 1, name: "new-2", stock_uom: "Nos" };
+	api.applyItemMaking(frm, { ...MAKING, stock_uom: null });
+	assert.equal(frm.doc.stock_uom, "Nos");
+	api.applyItemMaking(frm, { ...pieces, may_make: false });
+	assert.equal(frm.doc.stock_uom, "Nos");
+});
+
 test("the Item stays required when the switch is off, for an Editor, or on a saved SKU", () => {
 	for (const making of [
 		{ ...MAKING, enabled: false },

@@ -190,6 +190,17 @@
 		var help = ownHelp(frm);
 		frm.toggle_reqd("erp_item", !leave);
 		frm.set_df_property("erp_item", "description", leave ? itemMakingText(making) : help);
+		if (leave) fillStockUnit(frm, making);
+	}
+
+	// A new form opens with ERPNext's own default unit. Put the one of PIM Settings there, once, so
+	// that a unit the person chooses afterwards is kept.
+	function fillStockUnit(frm, making) {
+		var untouched = frm.__pimUnitFilledFor !== frm.doc.name;
+		if (!making.stock_uom || !(untouched || !frm.doc.stock_uom)) return;
+		frm.__pimUnitFilledFor = frm.doc.name;
+		frm.doc.stock_uom = making.stock_uom;
+		if (frm.refresh_field) frm.refresh_field("stock_uom");
 	}
 
 	function showItemMaking(frm, desk) {

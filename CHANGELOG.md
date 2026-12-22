@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **New items use the stock unit set in PIM Settings.** Frappe filled an empty Stock UOM with ERPNext's own default (Nos) before the PIM looked, so **Stock Unit for New Items** was never used where ERPNext has a default (found in the PIM first trial on staging, 22 Dec 2026). It now comes first in **Add several items**, in sheets, for products taken in from a shop, and on a new item's form, where it can still be changed. Upgrading: nothing to do; Items already made keep their unit.
+
 - **Product pictures keep their full size** (media review, 22 Dec 2026). The Pictures menu used Frappe's uploader as it comes, which shrinks every picture over 200 KB to at most 1024 by 768 (and to at most 80% of its own size) and keeps only the small file: a 3000 by 4000 photo was kept as 576 by 768. Google asks for about 1500 by 1500, and a cleaned copy was then enlarged back to 1200. The file is now sent as it is, up to the site's largest file size, and the uploader's Optimize box is not shown. Pictures added before stay as they are; add them again where a larger original exists. Upgrading: nothing beyond the release. Tests: `test_pim_product_picture.js`.
 
 ## 0.26.0 — 2026-12-22

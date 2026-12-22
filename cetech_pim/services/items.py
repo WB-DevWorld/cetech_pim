@@ -81,6 +81,15 @@ ITEM_NAME_LENGTH = 140
 MAX_CODES_STEPPED_OVER = 50
 
 
+def unit_for_new_item(chosen=None):
+	"""The stock unit to put on a new SKU whose Item the PIM makes: the one chosen, else PIM Settings'.
+
+	It is named on the record before the insert, because Frappe fills an empty Stock UOM with
+	ERPNext's own default (such as "Nos") first, and the unit of PIM Settings was then never used.
+	"""
+	return chosen or settings().stock_uom
+
+
 def settings():
 	"""What PIM Settings says about making Items."""
 
@@ -355,7 +364,7 @@ def create_sku_with_item(
 	- ``variant_values``: ``{attribute: value}`` for the family's variant dimensions, as in
 	  `services.bulk_items.create_items`: the option's name for a Select, ``{"value": number,
 	  "uom": unit}`` for a Measurement, the plain value otherwise. Empty for a product with one item.
-	- ``stock_uom``: the new Item's stock unit; PIM Settings' unit when left out.
+	- ``stock_uom``: the new Item's stock unit; PIM Settings' unit when left out, else ERPNext's default.
 	- ``item_group``: the new Item's item group; the family's group when left out, else PIM Settings'.
 	- ``variant_label``: only for a family with no variant dimensions; otherwise written from the values.
 	- ``enabled``: 1 by default.
@@ -391,7 +400,7 @@ def create_sku_with_item(
 			"doctype": "PIM SKU",
 			"product_model": product_model,
 			"erp_item": None,
-			"stock_uom": stock_uom or None,
+			"stock_uom": unit_for_new_item(stock_uom),
 			"variant_label": variant_label or None,
 			"enabled": cint(enabled),
 			"variant_values": _value_rows(dict(variant_values or {}), dimensions),
