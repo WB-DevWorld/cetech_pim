@@ -3,6 +3,7 @@
 
 import frappe
 
+from cetech_pim.services.sku import item_link_query
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	default_uom,
@@ -57,6 +58,23 @@ class TestPIMSKU(PIMTestCase):
 		other = make_item("PIM-LINK-002")
 		with self.assertRaises(frappe.ValidationError):
 			make_sku(model.name, other.name)
+
+	def test_a_template_is_not_offered_and_is_refused(self):
+		"""An ERPNext template groups its variants; it has no stock or sale of its own (22 Dec 2026)."""
+		model = self._model()
+		template = make_item("PIM-TEMPLATE-001", item_name="Template Paint")
+		variant = make_item("PIM-TEMPLATE-001-RED", item_name="Template Paint Red")
+		frappe.db.set_value("Item", template.name, "has_variants", 1)
+		offered = [row[0] for row in item_link_query("Item", "PIM-TEMPLATE-001", "name", 0, 20, {})]
+		self.assertEqual(offered, [variant.name])
+		with self.assertRaises(frappe.ValidationError) as caught:
+			make_sku(model.name, template.name)
+		self.assertIn("Choose the variant", str(caught.exception))
+		sku = make_sku(model.name, variant.name)
+		# An Item turned into a template later does not lock the SKU that already has it.
+		frappe.db.set_value("Item", variant.name, "has_variants", 1)
+		sku.reload()
+		sku.save()
 
 	def test_duplicate_erp_item_mapping_rejected(self):
 		model = self._model()

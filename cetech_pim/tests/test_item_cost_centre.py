@@ -83,6 +83,14 @@ def _cost_centre(company, name, is_group=0, parent=None):
 	)
 
 
+def _without_shops(company, default):
+	"""Switch off every cost centre of the company but its default and the groups."""
+	for name in frappe.get_all(
+		"Cost Center", filters={"company": company, "is_group": 0, "name": ["!=", default]}, pluck="name"
+	):
+		frappe.db.set_value("Cost Center", name, "disabled", 1)
+
+
 class TestItemCostCentre(PIMTestCase):
 	def setUp(self):
 		super().setUp()
@@ -124,6 +132,18 @@ class TestItemCostCentre(PIMTestCase):
 		with self.assertRaises(frappe.ValidationError) as caught:
 			make_item("PIM-CC-MAIN", item_defaults=self._defaults(self.default))
 		self.assertIn("own default cost centre", str(caught.exception))
+
+	def test_the_default_of_a_company_with_no_shops_counts(self):
+		"""KingSales is a company with no shops under it: it is itself the business (22 Dec 2026)."""
+		if not self.default:
+			self.skipTest("this company has no default cost centre")
+		_without_shops(self.company, self.default)
+		item = make_item("PIM-CC-ALONE", item_defaults=self._defaults(self.default))
+		self.assertEqual(item.item_defaults[0].selling_cost_center, self.default)
+		# A shop opened in it: the default no longer says which one.
+		frappe.db.set_value("Cost Center", self.shop, "disabled", 0)
+		with self.assertRaises(frappe.ValidationError):
+			item.save()
 
 	def test_a_changed_item_is_checked_too(self):
 		frappe.db.set_single_value("PIM Settings", item_cost_centre.SWITCH, 0)
@@ -231,6 +251,16 @@ class TestThePIMGivesTheCostCentre(PIMTestCase):
 		# What a person chose on the product itself stands, whoever owns the goods.
 		self._choose(family=self.shop, product=self.other_shop)
 		self.assertEqual(centre(self.model.name, "Another Company"), self.other_shop)
+
+	def test_goods_of_a_company_with_no_shops_get_its_default(self):
+		if not self.default:
+			self.skipTest("this company has no default cost centre")
+		self._choose()
+		frappe.db.set_value("PIM Product Model", self.model.name, "owning_business", self.company)
+		self.assertTrue(self._asked()["cost_centre_missing"])
+		_without_shops(self.company, self.default)
+		self.assertFalse(self._asked()["cost_centre_missing"])
+		self.assertIn(self.default, [row.selling_cost_center for row in self._make()])
 
 	def test_the_item_group_s_own_defaults_are_kept(self):
 		"""ERPNext copies a group's defaults only to an Item without any, so the PIM asks for them first."""

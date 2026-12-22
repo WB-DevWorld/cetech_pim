@@ -29,6 +29,7 @@ def validate_sku(doc):
 	# Only when the switch is on and the SKU names no Item. It gives the PIM code first.
 	make_item_for_sku(doc)
 	item = _read_item(doc.erp_item)
+	_reject_template(doc)
 	# Copy the operational identity onto the PIM row. This does not write the Item.
 	doc.item_code = item.item_code
 	doc.item_name = item.item_name
@@ -84,7 +85,8 @@ def item_link_query(doctype, txt, searchfield, start, page_len, filters):
 	Catalogue staff cannot list Items, so this lookup reads the two identifying
 	columns directly. It takes no filter and no sort from the caller, so it cannot
 	be used to ask a question about cost or price. An exact code is listed first,
-	which is how Frappe confirms a typed value.
+	which is how Frappe confirms a typed value. A template (an Item that only groups its variants) is
+	not offered: it is never stocked or sold, so it cannot be the item of a SKU.
 	"""
 	del doctype, searchfield, filters
 	if not frappe.has_permission("PIM SKU", "read"):
@@ -94,7 +96,7 @@ def item_link_query(doctype, txt, searchfield, start, page_len, filters):
 		"""
 		select name, item_name
 		from `tabItem`
-		where name like %(like)s or item_name like %(like)s
+		where (name like %(like)s or item_name like %(like)s) and has_variants = 0
 		order by (name = %(exact)s) desc, item_name asc, name asc
 		limit %(start)s, %(page_len)s
 		""",
@@ -150,6 +152,19 @@ def _read_item(erp_item):
 	if not item:
 		frappe.throw(_("ERPNext Item {0} does not exist.").format(erp_item), frappe.ValidationError)
 	return item
+
+
+def _reject_template(doc):
+	"""Refuse an ERPNext template as the item of a SKU. A link saved before this rule is let through."""
+	if not doc.has_value_changed("erp_item"):
+		return
+	if frappe.db.get_value("Item", doc.erp_item, "has_variants"):
+		frappe.throw(
+			_(
+				"ERPNext Item {0} only groups its variants and is never stocked or sold itself. Choose the variant, such as the size or colour, instead."
+			).format(doc.erp_item),
+			frappe.ValidationError,
+		)
 
 
 def _reject_duplicate_active_mapping(doc):
