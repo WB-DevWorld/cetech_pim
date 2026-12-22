@@ -132,3 +132,172 @@ test("a new stock item asks for its unit, filled from the settings, and a linked
 	assert.doesNotMatch(draw({}, { "": { value: "A", label: "A" } }), /data-item-unit/);
 	assert.doesNotMatch(draw({ makes_items: false }), /data-item-unit/);
 });
+
+// ---- Starting from photos, suggestions and words for a place (D37)
+
+const slots = [
+	{ slot: "pack_front", group: "pack", label: "Front of the pack" },
+	{ slot: "pack_more", group: "pack", label: "Another side" },
+	{ slot: "item_front", group: "item", label: "Front of the product" },
+];
+
+function photos(changes, form) {
+	return {
+		name: "photos",
+		typing: false,
+		form: Object.assign({ product_name: "", family: "", brand: "", manufacturer_model: "" }, form || {}),
+		page: Object.assign(
+			{
+				reads: true,
+				slots: slots,
+				many: ["pack_more"],
+				name: "c1",
+				photos: [{ photo: "x", slot: "pack_front", label: "Front of the pack", url: "/private/files/a.jpg", text: "", take_again: "" }],
+				read_state: "Not read",
+				same: [],
+				read: { versions: [] },
+			},
+			changes || {}
+		),
+	};
+}
+
+test("nothing is asked before the first photo, and the next product can always be started after it", () => {
+	const empty = page.photosHtml(photos({ photos: [] }));
+	assert.doesNotMatch(empty, /<form|data-act="read-photos"/);
+	assert.match(page.photosHtml(photos()), /data-act="next-photos"/);
+	assert.match(page.photosHtml(photos({ read_state: "Reading" })), /data-act="next-photos"/);
+	assert.match(page.photosHtml(photos({ read_state: "Read" })), /data-act="next-photos"/);
+});
+
+test("a photo taken fills its place, and only the 'another' places stay open", () => {
+	const html = page.photosHtml(
+		photos({
+			photos: [
+				{ photo: "x", slot: "pack_front", label: "Front", url: "a" },
+				{ photo: "y", slot: "pack_more", label: "More", url: "b" },
+			],
+		})
+	);
+	assert.doesNotMatch(html, /data-slot="pack_front"/);
+	assert.match(html, /data-slot="pack_more"/);
+});
+
+test("with the AI off, or when it fails, the person is asked the same two questions", () => {
+	for (const changes of [{ reads: false }, { read_state: "Could not read", read_message: "The limit is reached." }]) {
+		const html = page.photosHtml(photos(changes));
+		assert.match(html, /data-form="make"/);
+		assert.doesNotMatch(html, /data-act="read-photos"/);
+	}
+	assert.match(page.photosHtml(photos()), /data-act="type-it"/);
+});
+
+test("goods that are here already are offered before a second one is made", () => {
+	const html = page.photosHtml(
+		photos({ read_state: "Read", same: [{ product: "p9", item: "", label: "Claw Hammer", why: "Same barcode" }] })
+	);
+	assert.match(html, /data-act="same-goods" data-product="p9"/);
+});
+
+const tip = {
+	row: "r1",
+	part: "words",
+	box: "text.title",
+	label: "Title",
+	value: "Steel hammer",
+	read_from: [{ label: "Front of the pack", picture: "/private/files/a.jpg" }],
+	risk: "",
+	may_use: true,
+};
+
+test("a suggestion stands beside its box with where it was read, and the box keeps its own words", () => {
+	const v = view();
+	v.open = "words";
+	v.ai = { rows: [tip], questions: [], writing: false, can_ask: true };
+	const html = page.productHtml(v);
+	assert.match(html, /value="Hammer"/);
+	assert.match(html, /Steel hammer/);
+	assert.match(html, /Front of the pack/);
+	assert.match(html, /data-row="r1" data-use="1"/);
+	assert.match(html, /data-row="r1" data-use="0"/);
+	assert.match(html, /1 suggested/);
+});
+
+test("a value for a specialist cannot be used by someone who is not one", () => {
+	const v = view();
+	v.open = "words";
+	v.ai = { rows: [Object.assign({}, tip, { risk: "electrical", may_use: false })], questions: [], can_ask: true };
+	const html = page.productHtml(v);
+	assert.doesNotMatch(html, /data-use="1"/);
+	assert.match(html, /A PIM Manager decides/);
+});
+
+function words(changes) {
+	return Object.assign(
+		{
+			place: "ghana-accra",
+			shop: "",
+			place_name: "Accra",
+			locale: "en-GH",
+			label: "Ghana, Accra, English",
+			stage: { key: "draft", label: "Draft", tone: "gray" },
+			boxes: { title: "", short_description: "", long_description: "", search_words: "" },
+			instead: { title: { value: "Claw hammer", source: "the main text" }, short_description: { value: "", source: "" } },
+			areas: [],
+			local_words: [],
+			can_edit: true,
+			can_send: false,
+		},
+		changes || {}
+	);
+}
+
+test("an empty box for a place says what customers see instead", () => {
+	const html = page.localHtml({ local: words() });
+	assert.match(html, /customers see the main text: “Claw hammer”/);
+	assert.match(html, /Nothing is written in this language yet/);
+	assert.match(html, /Leave the rest empty/);
+});
+
+test("the words for a place replace the main boxes, so only one text is on the page", () => {
+	const v = view();
+	v.open = "words";
+	v.local = words();
+	const html = page.productHtml(v);
+	assert.match(html, /data-local="title"/);
+	assert.doesNotMatch(html, /data-box="text.title"/);
+});
+
+test("the one who sent the words takes them back, and a manager approves them", () => {
+	const waiting = { can_edit: false, stage: { key: "check", label: "Being checked", tone: "blue" } };
+	const own = page.localHtml({ local: words(Object.assign({ own: true }, waiting)) });
+	assert.match(own, /Take it back/);
+	assert.doesNotMatch(own, /local-approve/);
+	const manager = page.localHtml({ local: words(Object.assign({ can_approve: true, sent_by: "Ama" }, waiting)) });
+	assert.match(manager, /data-act="local-approve"/);
+	assert.doesNotMatch(manager, /data-local=/);
+});
+
+test("words read from a pack or typed for a place are written as text, never as a tag", () => {
+	const bad = '<img src=x onerror="1">';
+	const read = page.photosHtml(
+		photos({
+			read_state: "Read",
+			taken_by: bad,
+			read: { versions: [bad], quantity: bad, brand_as_printed: bad },
+			same: [{ item: "i", label: bad, why: bad }],
+			photos: [{ photo: bad, slot: "pack_front", label: bad, url: bad, text: bad, take_again: bad }],
+		}, { product_name: bad, brand: bad })
+	);
+	const v = view();
+	v.open = "words";
+	v.ai = { rows: [Object.assign({}, tip, { value: bad, read_from: [{ label: bad }] })], questions: [bad], can_ask: true };
+	const local = page.localHtml({
+		local: words({ label: bad, place_name: bad, areas: [bad], suggested: { title: bad }, suggest_state: "ready", suggest_note: bad, sent_back_reason: bad, instead: { title: { value: bad, source: bad } } }),
+	});
+	for (const html of [read, page.productHtml(v), local]) assert.doesNotMatch(html, /<img src=x/);
+});
+
+test("a town is found without its accent", () => {
+	assert.equal(page.plainLetters("Lomé"), "lome");
+});

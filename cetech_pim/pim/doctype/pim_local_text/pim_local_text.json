@@ -1,0 +1,304 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 23:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "product_model",
+  "place",
+  "locale",
+  "sales_surface",
+  "col",
+  "check_state",
+  "enabled",
+  "text_section",
+  "title",
+  "short_description",
+  "long_description",
+  "search_section",
+  "seo_title",
+  "meta_description",
+  "search_words",
+  "suggested",
+  "record_section",
+  "submitted_by",
+  "submitted_on",
+  "sent_back_reason",
+  "col2",
+  "approved_by",
+  "approved_on",
+  "text_key",
+  "approved_base",
+  "approved_copy"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-LOC-.#####",
+   "default": "PIM-LOC-.#####",
+   "reqd": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "product_model",
+   "fieldtype": "Link",
+   "label": "Product",
+   "options": "PIM Product Model",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "place",
+   "fieldtype": "Link",
+   "label": "Place",
+   "options": "PIM Place",
+   "description": "Empty: everywhere, for the shop named below.",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "locale",
+   "fieldtype": "Link",
+   "label": "Language",
+   "options": "Language",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "sales_surface",
+   "fieldtype": "Link",
+   "label": "Only In This Shop",
+   "options": "PIM Sales Surface",
+   "in_standard_filter": 1,
+   "set_only_once": 1,
+   "description": "Empty: every shop. Choose one when the words are true for that shop only, such as its own branch."
+  },
+  {
+   "fieldname": "col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "check_state",
+   "fieldtype": "Select",
+   "label": "Stage",
+   "options": "Draft\nBeing checked\nSent back\nApproved",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "description": "Untick to take this text out of the shops. The place then shows the text of the place it is in."
+  },
+  {
+   "fieldname": "text_section",
+   "fieldtype": "Section Break",
+   "label": "Text",
+   "description": "Only what is different here. An empty box shows the text of the region, then the country, then the main text in this language."
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "length": 140
+  },
+  {
+   "fieldname": "short_description",
+   "fieldtype": "Small Text",
+   "label": "Short Description"
+  },
+  {
+   "fieldname": "long_description",
+   "fieldtype": "Text Editor",
+   "label": "Full Description"
+  },
+  {
+   "fieldname": "search_section",
+   "fieldtype": "Section Break",
+   "label": "For Search Engines",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "seo_title",
+   "fieldtype": "Data",
+   "label": "Search Title",
+   "length": 140
+  },
+  {
+   "fieldname": "meta_description",
+   "fieldtype": "Small Text",
+   "label": "Search Description"
+  },
+  {
+   "fieldname": "search_words",
+   "fieldtype": "Small Text",
+   "label": "Words Customers Search For",
+   "description": "One on each line: from Ahrefs or a similar tool, or heard from customers there. They help whoever writes the text; customers do not see them."
+  },
+  {
+   "fieldname": "suggested",
+   "fieldtype": "Long Text",
+   "label": "Suggested by AI",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "record_section",
+   "fieldtype": "Section Break",
+   "label": "Check",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Sent By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Sent On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sent_back_reason",
+   "fieldtype": "Small Text",
+   "label": "What Has to Change",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "col2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "text_key",
+   "fieldtype": "Data",
+   "label": "Text Key",
+   "unique": 1,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approved_base",
+   "fieldtype": "Data",
+   "label": "Main Text at Approval",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approved_copy",
+   "fieldtype": "Long Text",
+   "label": "Approved Copy",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Local Text",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Editor",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PIM Reviewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "PIM Viewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "description": "What is different in a product's text for one place and one language. It has its own check; the product's approval is not touched.",
+ "track_changes": 1,
+ "search_fields": "product_model,place,locale,check_state",
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field"
+}

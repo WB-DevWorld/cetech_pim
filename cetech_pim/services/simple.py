@@ -30,7 +30,7 @@ from frappe import _, _lt
 from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
-from cetech_pim.services import bulk_items
+from cetech_pim.services import bulk_items, check_in, local_text, places
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
 from cetech_pim.services.locales import primary_locale
@@ -134,6 +134,7 @@ def home():
 				{"editorial_state": "Approved", "approval_current": 0},
 			)
 		)
+	groups.append(_local_texts_group())
 	groups = [group for group in groups if group["count"]]
 	counts = {
 		"drafts": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Draft", "Enrichment"]]}),
@@ -143,6 +144,7 @@ def home():
 	return {
 		"first_name": frappe.db.get_value("User", user, "first_name") or "",
 		"can_add": _can_add(),
+		"photos": check_in.waiting(),
 		"groups": groups,
 		"counts": counts,
 	}
@@ -164,6 +166,43 @@ def _group(key, title, filters, or_filters=None):
 			frappe.get_list(PRODUCT, filters=filters, or_filters=or_filters, pluck="name", limit=1000)
 		)
 	return {"key": key, "title": title, "count": count, "rows": _product_rows(rows[:ROWS_ON_HOME])}
+
+
+def _local_texts_group():
+	"""Texts for a place that wait for this person (D37), each on its product's own page."""
+	rows, count = local_text.waiting_for_me(ROWS_ON_HOME)
+	products = {
+		row["name"]: row
+		for row in _product_rows(
+			frappe.get_list(
+				PRODUCT,
+				filters={"name": ["in", [row.product_model for row in rows] or [""]]},
+				fields=ROW_FIELDS,
+			)
+		)
+	}
+	labels = {row.name: row.label for row in places.enabled_places()}
+	return {
+		"key": "local",
+		"title": _("Words for a place, waiting for you"),
+		"count": count,
+		"rows": [
+			{
+				**products[row.product_model],
+				"brand": labels.get(row.place, _("Everywhere")),
+				"kind": places.language_name(row.locale),
+				"stage": local_text._stage(row.check_state),
+				"left": 0,
+				"words_for": {
+					"place": row.place or "",
+					"shop": row.sales_surface or "",
+					"locale": row.locale,
+				},
+			}
+			for row in rows
+			if row.product_model in products
+		],
+	}
 
 
 ROW_FIELDS = (
