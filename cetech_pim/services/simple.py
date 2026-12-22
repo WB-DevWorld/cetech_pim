@@ -32,7 +32,7 @@ from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
 from cetech_pim.services import bulk_items
 from cetech_pim.services.attributes import allowed_units
-from cetech_pim.services.items import create_sku_with_item, may_make_items
+from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
 from cetech_pim.services.variants import product_variant_dimensions
@@ -55,6 +55,7 @@ PRODUCT_BOXES = (
 	"manufacturer_model",
 	"no_manufacturer_model",
 	"owning_business",
+	"shop_cost_centre",
 )
 TEXT_BOXES = ("title", "short_description", "long_description")
 # Kinds of value the page has a box for. Any other kind is entered on the full form.
@@ -344,6 +345,21 @@ def choices(kind, search=None, attribute=None):
 			note = _("Already used by another product")
 			choices += [_choice(code, name or code, note) | {"disabled": True} for code, name in taken]
 		return choices[:CHOICES_SHOWN]
+	if kind == "shop":
+		return [
+			_choice(row.name, row.cost_center_name)
+			for row in frappe.get_list(
+				"Cost Center",
+				filters={
+					"is_group": 0,
+					"disabled": 0,
+					**({"cost_center_name": ["like", like]} if text else {}),
+				},
+				fields=["name", "cost_center_name"],
+				order_by="cost_center_name asc",
+				limit=CHOICES_SHOWN,
+			)
+		]
 	if kind == "unit":
 		from cetech_pim.services.attributes import unit_query
 
@@ -443,6 +459,7 @@ def product(name):
 		"can_edit": can_edit,
 		"can_add_items": can_edit and bool(frappe.has_permission("PIM SKU", "create")),
 		"makes_items": may_make_items(),
+		**_shop_needed(doc),
 		"can_send": is_open and bool(set(actions) & {"Begin Enrichment", "Submit for Review"}),
 		"can_pass": bool(set(actions) & set(FORWARD)),
 		"passes_to": "Approved" if _approves(actions) else "Reviewed",
@@ -456,6 +473,13 @@ def product(name):
 
 
 EDITING_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
+
+
+def _shop_needed(doc):
+	"""Whether the PIM can make an Item only after someone says which shop or business it is for."""
+	if not may_make_items():
+		return {"shop_needed": False}
+	return {"shop_needed": read_item_making(doc.name)["cost_centre_missing"]}
 
 
 def _approves(actions):

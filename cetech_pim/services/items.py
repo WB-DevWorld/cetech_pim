@@ -24,7 +24,7 @@ value. It never changes an Item that already exists. `tests/test_safety_boundary
 PIM to this and fails if an Item is made anywhere else in the app.
 
 It only happens when PIM Settings has "The PIM Makes ERPNext Items" ticked (off by default),
-and only for a person who may (`ITEM_MAKER_ROLES`). With the box unticked everything is as
+and only for a person who may (`ITEM_MAKER_ROLES`, and PIM Editors where their switch is on). With the box unticked everything is as
 before 0.16: the ERPNext Item is picked, and a SKU without one is refused.
 
 The Item is made while the SKU is being saved, in the same database transaction, behind a
@@ -42,8 +42,11 @@ from cetech_pim.services.item_cost_centre import cost_centre_for, required, shop
 
 # Catalogue roles cannot make Items in ERPNext's own screens (D8), and that stays so. The PIM
 # makes the Item on their behalf, so the PIM decides who may: a PIM Manager, as for every other
-# setting that reaches outside the catalogue. A PIM Editor still picks an Item, or asks.
+# setting that reaches outside the catalogue. A PIM Editor picks an Item, or asks, unless PIM Settings
+# has "Editors Too" ticked (off by default; Frank, 22 Dec 2026: "Yes, as a switch you turn on").
+# Only the making: taking away an Item the PIM made stays with these roles.
 ITEM_MAKER_ROLES = frozenset({"PIM Manager", "System Manager"})
+EDITORS_FIELD = "editors_make_erp_items"
 
 # The only Item fields this module sets. Everything else is ERPNext's default.
 ITEM_FIELDS_WRITTEN = (
@@ -88,6 +91,7 @@ def settings():
 	stock = _stored(STOCK_ITEM_FIELD)
 	return frappe._dict(
 		enabled=bool(cint(value("make_erp_items"))),
+		editors=bool(cint(value(EDITORS_FIELD))),
 		item_group=value("new_item_group") or None,
 		stock_uom=value("new_item_stock_uom") or None,
 		is_stock_item=1 if stock is None else cint(stock),
@@ -125,12 +129,14 @@ def _stored(fieldname):
 
 def may_make_items(user=None):
 	"""True when the switch is on and this person may have the PIM make an Item."""
-	if not settings().enabled:
+	current = settings()
+	if not current.enabled:
 		return False
 	user = user or frappe.session.user
 	if user == "Administrator":
 		return True
-	return bool(ITEM_MAKER_ROLES.intersection(frappe.get_roles(user)))
+	roles = ITEM_MAKER_ROLES | {"PIM Editor"} if current.editors else ITEM_MAKER_ROLES
+	return bool(roles.intersection(frappe.get_roles(user)))
 
 
 @frappe.whitelist()

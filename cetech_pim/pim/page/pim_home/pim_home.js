@@ -655,6 +655,12 @@
 					"</li>";
 			});
 			html += "</ul>";
+			if (p.shop_needed && rows.some(function (row) { return !(view.items[row.label] || {}).value; })) {
+				html += field(t("Which shop or business sells it?"), pickHtml("shop", "", "", t("Choose the shop"), "product.shop_cost_centre"), {
+					needed: true,
+					help: t("A new stock item needs this. You choose it once for the product."),
+				});
+			}
 			if (!p.makes_items) {
 				html += '<p class="pim-help">' + esc(t("Not in the list? Ask whoever looks after stock to add it in ERPNext first.")) + "</p>";
 			}
@@ -1266,7 +1272,7 @@
 		function arrived(product, sent) {
 			var before = view.product;
 			view.product = product;
-			var structure = sent && sent.product && "product_family" in sent.product;
+			var structure = sent && sent.product && ("product_family" in sent.product || "shop_cost_centre" in sent.product);
 			if (structure || before.can_edit !== product.can_edit) return redraw();
 			var head = el.querySelector(".pim-head");
 			if (head) head.innerHTML = headHtml(product);
@@ -1414,6 +1420,7 @@
 				category: t("Category"),
 				brand: t("Brand"),
 				item: t("Stock item"),
+				shop: t("Shop or business"),
 				unit: t("Unit"),
 				person: t("Give it to someone"),
 			};
@@ -1646,6 +1653,7 @@
 				if (without.length && !p.makes_items) {
 					return complain(button, without[0].label ? t("Choose the stock item for {0}.", [without[0].label]) : t("Choose the stock item first."));
 				}
+				if (without.length && p.shop_needed) return complain(button, t("Choose the shop or business first."));
 				busy(button, true);
 				call("add_versions", {
 					name: view.id,
