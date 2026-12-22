@@ -199,7 +199,7 @@ const VIEW = {
 			evidence: [],
 			risk: "",
 			decision: "Accepted",
-			decided_by: "Amanda",
+			decided_by: "Alex",
 			final: "cream",
 			may_accept: false,
 			may_refuse: false,
@@ -214,7 +214,7 @@ test("the proposal page shows each value, its evidence and its marks, as text", 
 	assert.match(html, /Label: 18 V<div class="text-muted small">Where it came from: Box label<\/div>/);
 	assert.match(html, /&lt;b&gt;A drill&lt;\/b&gt;/);
 	assert.doesNotMatch(html, /<b>A drill<\/b>/);
-	assert.match(html, /Accepted by Amanda/);
+	assert.match(html, /Accepted by Alex/);
 	assert.match(html, /What does the drill weigh\?/);
 	// An Editor may refuse the value for a specialist but not accept it.
 	assert.doesNotMatch(html, /data-row="r1" data-decision="accept"/);
@@ -377,14 +377,14 @@ test("when the last value is decided, the form is loaded again so its status rea
 });
 
 test("a decided value drops the line on who may accept it, and a refusal is grey, not green", () => {
-	const accepted = proposal.valueHtml({ ...VIEW.values[0], decision: "Accepted", decided_by: "Jeremy", final: "18 Volt" });
+	const accepted = proposal.valueHtml({ ...VIEW.values[0], decision: "Accepted", decided_by: "Robin", final: "18 Volt" });
 	assert.doesNotMatch(accepted, /A PIM Manager accepts this value/);
 	assert.match(accepted, /For a specialist: Electrical rating/);
 	assert.match(accepted, /alert alert-success/);
-	const refused = proposal.valueHtml({ ...VIEW.values[1], decision: "Refused", decided_by: "Amanda" });
+	const refused = proposal.valueHtml({ ...VIEW.values[1], decision: "Refused", decided_by: "Alex" });
 	assert.match(refused, /alert alert-secondary/);
 	assert.doesNotMatch(refused, /alert-success/);
-	assert.match(refused, /Refused by Amanda\. Nothing was put on the product\./);
+	assert.match(refused, /Refused by Alex\. Nothing was put on the product\./);
 	const waiting = proposal.valueHtml(VIEW.values[0]);
 	assert.match(waiting, /A PIM Manager accepts this value, with a note\. An Editor may refuse it\./);
 });

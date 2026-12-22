@@ -21,10 +21,11 @@ import sys
 import frappe
 
 SITES = ("pim.cetechbpa.com", "pilot.localhost")
+# Placeholders: this repository is public. Put the real first names in before a run, and do not commit them.
 NAMED_USERS = (
-	("amanda@cetech-pilot.test", "Amanda", "PIM Editor"),
-	("juan@cetech-pilot.test", "Juan", "PIM Reviewer"),
-	("jeremy@cetech-pilot.test", "Jeremy", "PIM Manager"),
+	("pilot-editor@cetech-pilot.test", "Pilot Editor", "PIM Editor"),
+	("pilot-reviewer@cetech-pilot.test", "Pilot Reviewer", "PIM Reviewer"),
+	("pilot-manager@cetech-pilot.test", "Pilot Manager", "PIM Manager"),
 )
 
 if len(sys.argv) < 3 or sys.argv[1] not in SITES or sys.argv[2] not in ("create", "link"):

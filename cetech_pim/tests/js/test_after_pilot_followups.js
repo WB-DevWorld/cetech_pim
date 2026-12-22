@@ -90,10 +90,10 @@ test("every other step goes on at once and asks nothing", async () => {
 
 test("the record says who sent it back, when, and what has to change, as text and never as markup", () => {
 	const html = api.renderReview(
-		review({ change_request: { by: "Juan <b>Reviewer</b>", on: "24-11-2026 15:27", reason: "The length is 70 mm.\n<script>x</script> And the picture is of another screw." } }),
+		review({ change_request: { by: "Sam <b>Reviewer</b>", on: "24-11-2026 15:27", reason: "The length is 70 mm.\n<script>x</script> And the picture is of another screw." } }),
 		form()
 	);
-	assert.match(html, /Sent back for changes by Juan &lt;b&gt;Reviewer&lt;\/b&gt;, 24-11-2026 15:27\. What has to change:/);
+	assert.match(html, /Sent back for changes by Sam &lt;b&gt;Reviewer&lt;\/b&gt;, 24-11-2026 15:27\. What has to change:/);
 	assert.match(html, /The length is 70 mm\.<br>&lt;script&gt;x&lt;\/script&gt; And the picture is of another screw\./);
 	assert.doesNotMatch(html, /<script>/);
 	// It stands with the next step, above the folded help.
@@ -101,8 +101,8 @@ test("the record says who sent it back, when, and what has to change, as text an
 });
 
 test("sent back without a reason, the record still says by whom and what to do", () => {
-	const html = api.changeRequestNote({ change_request: { by: "Juan Reviewer", on: "", reason: "" } });
-	assert.match(html, /Sent back for changes by Juan Reviewer\. No reason was written\. Ask that person what has to change\./);
+	const html = api.changeRequestNote({ change_request: { by: "Sam Reviewer", on: "", reason: "" } });
+	assert.match(html, /Sent back for changes by Sam Reviewer\. No reason was written\. Ask that person what has to change\./);
 	assert.equal(api.changeRequestNote({ change_request: null }), "");
 	assert.equal(api.changeRequestNote({}), "");
 });
@@ -195,7 +195,7 @@ function prepareDesk(user) {
 	const log = { calls: [], messages: [] };
 	return {
 		log,
-		user: () => user || { name: "jeremy@example.com", roles: ["PIM Manager"] },
+		user: () => user || { name: "robin@example.com", roles: ["PIM Manager"] },
 		call: (options) => log.calls.push(options),
 		msgprint: (options) => log.messages.push(options),
 	};
@@ -214,7 +214,7 @@ test("the Listing list offers the step to a Manager only, and the hooks load its
 	assert.deepEqual(manager.menu.map((entry) => [entry.label, entry.standard]), [["Prepare catalogue snapshots", false]]);
 	for (const roles of [["PIM Editor"], ["PIM Reviewer"], []]) {
 		const other = listing([]);
-		assert.equal(prepareApi.mount(other, prepareDesk({ name: "amanda@example.com", roles })), false);
+		assert.equal(prepareApi.mount(other, prepareDesk({ name: "alex@example.com", roles })), false);
 		assert.equal(other.menu.length, 0);
 	}
 	// A page without an Actions menu gets nothing and is not an error.

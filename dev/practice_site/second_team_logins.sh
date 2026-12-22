@@ -1,6 +1,6 @@
 #!/bin/bash
 # Logins for the second team of testers on pim.cetechbpa.com (Frank, 23 Nov 2026):
-#   Wisdom, Richmond and Enoch, each a PIM Editor with a login of their own;
+#   three testers, each a PIM Editor with a login of their own;
 #   All4One, one PIM Reviewer login the three share;
 #   Joint, one PIM Manager login the three share.
 # One PIM role each, no welcome email, no password.
@@ -42,11 +42,13 @@ import sys
 import frappe
 
 SITES = ("pim.cetechbpa.com", "pilot.localhost")
+# Placeholders for the three testers: this repository is public. Put the real first names in before a
+# run, and do not commit them.
 # address, first name, the one PIM role, places it may be signed in at once
 TEAM = (
-	("wisdom@cetech-pilot.test", "Wisdom", "PIM Editor", 2),
-	("richmond@cetech-pilot.test", "Richmond", "PIM Editor", 2),
-	("enoch@cetech-pilot.test", "Enoch", "PIM Editor", 2),
+	("tester1@cetech-pilot.test", "Tester 1", "PIM Editor", 2),
+	("tester2@cetech-pilot.test", "Tester 2", "PIM Editor", 2),
+	("tester3@cetech-pilot.test", "Tester 3", "PIM Editor", 2),
 	("all4one@cetech-pilot.test", "All4One", "PIM Reviewer", 3),
 	("joint@cetech-pilot.test", "Joint", "PIM Manager", 3),
 )
