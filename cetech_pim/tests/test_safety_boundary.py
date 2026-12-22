@@ -430,8 +430,13 @@ class TestPIMSafetyBoundary(PIMTestCase):
 	def test_of_the_item_s_defaults_only_the_company_and_selling_cost_centre_are_set(self):
 		"""D35: no account, price list, warehouse or supplier goes on the Item with its shop."""
 		item = frappe.get_doc({"doctype": "Item"})
+		get_value = frappe.db.get_value
+
+		def company_of(doctype, *args, **kwargs):
+			return "A Company" if doctype == "Cost Center" else get_value(doctype, *args, **kwargs)
+
 		with (
-			patch.object(items.frappe.db, "get_value", return_value="A Company"),
+			patch.object(items.frappe.db, "get_value", side_effect=company_of),
 			patch.object(type(item), "update_defaults_from_item_group"),
 		):
 			items._give_defaults(item, "A Shop")
