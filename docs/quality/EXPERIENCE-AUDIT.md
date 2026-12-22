@@ -32,7 +32,7 @@ The first entries (21 Dec 2026) come from the Chameleon review records on Frank'
 | EA-010 | S1 | J1 | Each listing was sent, reviewed and approved on its own: a paint in 4 versions and 2 places took 36 workflow steps. Now one press for each person. | `test_simple_pages` | fixed (tested) |
 | EA-011 | S2 | all | The menu listed the database: 33 links, 15 or more open for an Editor, in terms such as Sellable Offer and Localized Content. | `pim.json`; staff words under Full Records | fixed (tested) |
 | EA-012 | S2 | J1 | On a phone the saved product was 5.2 screens long with 45 or more controls under 32 pixels high. The simple page has none under 32. | Playwright, 390 x 844 | fixed (tested) |
-| EA-013 | S2 | J1 | A product cannot be sold without an ERPNext Item, and an Editor cannot make one. The page says who to ask. | Owner decision asked 22 Dec | open |
+| EA-013 | S2 | J1 | A product cannot be sold without an ERPNext Item, and an Editor could not make one. PIM Settings now has **Editors Too** (Frank, 22 Dec: yes), off by default; without it the page says who to ask. | `test_erp_items_016`; tried on a phone | fixed (tested) |
 | EA-014 | S2 | J1 | Prices needed a second visit to ERPNext. Now on the page for whoever ERPNext lets change Item Prices; catalogue-only staff still cannot set them. | `simple_price.py` | fixed (tested) |
 | EA-015 | S2 | J1 | The simple page has not been used by a real staff member or a first-time teenager. Watch five tasks, unaided. | No person tested yet | open |
-| EA-016 | S3 | all | The full product form is still long (4 to 5 phone screens). Its rare sections should start closed. | After pull request 65, which changes the same form | open |
+| EA-016 | S3 | all | The full product form is long (4 to 5 phone screens). Google Category and Catalogue Health now start closed and open by themselves when they need someone. The rest is unchanged; staff use the simple page. | `test_ux_02a_navigation` | open |

@@ -392,6 +392,16 @@ class TestNavigationMetadata(unittest.TestCase):
 		self.assertEqual(html["fieldtype"], "HTML")
 		self.assertIn("open_quality_findings", product["field_order"])
 
+	def test_the_long_product_form_opens_a_rare_section_only_when_it_needs_someone(self):
+		product = load("pim/doctype/pim_product_model/pim_product_model.json")
+		fields = {row["fieldname"]: row for row in product["fields"]}
+		for name, opens_on in (
+			("google_category_section", "google_category_state"),
+			("health_section", "blocking_quality_issue_count"),
+		):
+			self.assertEqual(fields[name]["collapsible"], 1)
+			self.assertIn(opens_on, fields[name]["collapsible_depends_on"])
+
 	def test_reader_is_scoped_and_does_not_write(self):
 		source = (ROOT / "services/quality_findings.py").read_text(encoding="utf-8")
 		for forbidden in (
