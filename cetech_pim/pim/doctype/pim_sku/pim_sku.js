@@ -49,6 +49,9 @@
 		"Leave this empty and the PIM makes the ERPNext Item when you save. Its Item code will be this item's PIM code. It goes in item group {0}, with the stock unit chosen below, or {1} if none is chosen. No price, cost or stock is written.";
 	var MAKING_NO_GROUP_TEXT =
 		"The PIM can make the ERPNext Item for this item, but this product's family has no ERPNext item group yet, and PIM Settings has none. Pick an existing ERPNext Item, or set the group on the family first.";
+	var MAKING_SHOP_TEXT = "Its sales count for {0}.";
+	var MAKING_NO_SHOP_TEXT =
+		"The PIM can make the ERPNext Item for this item, but every Item needs its shop or business, and none is chosen. Pick an existing ERPNext Item, or choose Shop or Business Cost Centre on the product or its family first.";
 	var NO_DIMENSIONS =
 		"This product's family has no variant dimensions, so there is nothing to enter here. If this product comes in sizes, colours or similar, ask a PIM Manager to mark those attributes as variant dimensions on the family.";
 	var CHOOSE_PRODUCT = "Choose the product first to see what its items differ by.";
@@ -167,7 +170,10 @@
 
 	function itemMakingText(making) {
 		if (!(making && making.item_group)) return translate(MAKING_NO_GROUP_TEXT);
-		return format(translate(MAKING_TEXT), [making.item_group, making.stock_uom]);
+		if (making.cost_centre_missing) return translate(MAKING_NO_SHOP_TEXT);
+		var text = format(translate(MAKING_TEXT), [making.item_group, making.stock_uom]);
+		if (making.cost_centre) text += " " + format(translate(MAKING_SHOP_TEXT), [making.cost_centre]);
+		return text;
 	}
 
 	// The box's own help, kept the first time it is replaced, so that it comes back after the save.

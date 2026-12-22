@@ -18,10 +18,14 @@ On 21 Dec 2026 Frank moved the line once more for pricing only (D34): the module
 Pricing (`itemproduct_pricing/`) may write an Item Price when a person asks it to. That folder is
 left out of the scan below and held by `test_itemproduct_pricing` to Item Price and its own
 records; everything else stays as above.
+
+On 22 Dec 2026 he moved it for one more label (D35): the Item the PIM makes also gets the cost
+centre of its shop or business, as Selling Cost Center in one Item Defaults row.
 """
 
 import os
 import re
+from unittest.mock import patch
 
 import frappe
 
@@ -415,7 +419,23 @@ class TestPIMSafetyBoundary(PIMTestCase):
 				"description",
 				# Frank, 20 Dec 2026 ("PIM asks for the owner"): which company owns the goods. A label.
 				"owning_company",
+				# Frank, 22 Dec 2026 (D35): the shop or business that earns its sales. One Item Defaults
+				# row: its company and Selling Cost Center, held by the test below.
+				"item_defaults",
 			},
 		)
 		self.assertFalse(set(items.ITEM_FIELDS_WRITTEN).intersection(items.COST_FIELDS))
 		self.assertFalse(set(items.ITEM_FIELDS_WRITTEN).intersection(OPERATIONAL_FIELDS[5:]))
+
+	def test_of_the_item_s_defaults_only_the_company_and_selling_cost_centre_are_set(self):
+		"""D35: no account, price list, warehouse or supplier goes on the Item with its shop."""
+		item = frappe.get_doc({"doctype": "Item"})
+		with (
+			patch.object(items.frappe.db, "get_value", return_value="A Company"),
+			patch.object(type(item), "update_defaults_from_item_group"),
+		):
+			items._give_defaults(item, "A Shop")
+		self.assertEqual(len(item.item_defaults), 1)
+		row = item.item_defaults[0]
+		filled = {df.fieldname for df in row.meta.fields if row.get(df.fieldname)}
+		self.assertEqual(filled, {"company", "selling_cost_center"})

@@ -7,7 +7,8 @@ PIM roles do not receive stock, accounting, or payroll permissions.
 Read access on Brand and UOM lets catalogue users link those ERPNext masters.
 Item is pick-only: a catalogue user can choose an Item in a link box and
 cannot open the Item or read its cost and price fields. Item Group is pick-only
-too, for the family's ERPNext Item Group box.
+too, for the family's ERPNext Item Group box, and Cost Center for the Shop or
+Business Cost Centre of a product or family.
 """
 
 import frappe
@@ -28,7 +29,10 @@ READ_ONLY_ERP_DOCTYPES = ("Brand", "UOM", "Language", "File")
 # box (checker, 4 Dec 2026). The PIM roles get their own `select` row, as on Item; nothing more is
 # needed, since the box searches and validates with `select` and the PIM reads the group itself
 # (`services/items.py`) without a person's permission.
-PICK_ONLY_ERP_DOCTYPES = ("Item", "Item Group")
+#
+# Cost Center is picked on a product and a family (Shop or Business Cost Centre, D35), so that the
+# PIM can give it to an Item it makes. Only its name is seen; accounts stay closed.
+PICK_ONLY_ERP_DOCTYPES = ("Item", "Item Group", "Cost Center")
 
 ERP_GRANTS = {
 	"read": ("select", "read", "report", "print"),
