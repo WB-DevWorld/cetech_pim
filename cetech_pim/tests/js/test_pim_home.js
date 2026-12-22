@@ -120,6 +120,19 @@ test("prices that are not set are marked as still to do", () => {
 	assert.equal(page.parts(product(), prices).pop().later.length, 0);
 });
 
+test("a new stock item asks for its unit, filled from the settings, and a linked one does not", () => {
+	const draw = (changes, items) => {
+		const shown = view(Object.assign({ makes_items: true, item_unit: "" }, changes));
+		shown.open = "versions";
+		Object.assign(shown.items, items);
+		return page.productHtml(shown);
+	};
+	assert.match(draw({}), /data-item-unit><span class="pim-muted">Choose the unit/);
+	assert.match(draw({ item_unit: "Nos" }), /data-value="Nos" data-item-unit/);
+	assert.doesNotMatch(draw({}, { "": { value: "A", label: "A" } }), /data-item-unit/);
+	assert.doesNotMatch(draw({ makes_items: false }), /data-item-unit/);
+});
+
 // ---- Starting from photos, suggestions and words for a place (D37)
 
 const slots = [
