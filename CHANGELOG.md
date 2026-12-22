@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Start a product from photos** (D37; Frank, 22 Dec 2026). **Add a product** gains **Start from photos** (`/desk/pim-home/photos`): guided photos of the closed pack and then of the product, kept as a **PIM Check In** until someone finishes them (**Photos waiting to become products** on My Work). Goods the PIM or ERPNext already has, by barcode, model number or name, are shown before a second product is made. Photos of the product become its pictures; photos of the pack and the words printed on them are kept as evidence. Where the AI is switched on in AI Settings it reads the photos (new prompt `photo_reading`), within the same limits and logged as a run; where it is off, everything else works the same.
+
+- **The AI's suggestions on the simple page.** Each proposed value stands beside its box with the photo it was read from, **Use** and **Leave out**; **Suggest words and details from the pictures** asks for them. The rules of the Write-up window hold (a PIM Manager and a note for risky values), and nothing is filled in by itself.
+
+- **Text for a country, region, city or shop** (D37, in place of D25's "wait"). New record types **PIM Place** and **PIM Local Text**. On the product's page **Words for** picks one text: another language, a place, or one shop only. Only what is different is written; an empty box says what customers see instead. Sent for checking and approved on its own, by a PIM Manager who did not send it. A text that only adds the town's name, or lists areas, is refused with the reason. The AI can suggest words from the facts kept on the place (new prompt `local_words`). Ghana, Accra, Togo, Lomé, Nigeria and Anambra are there, switched off; a PIM Manager switches on the ones to write for (Setup > Places to Write For).
+
+Upgrading: `bench migrate` (four new record types, two fields on the lines of PIM AI Run); no patch.
+
+### Public surface
+
+- `cetech_pim.api` gains `approved_local_texts(product, sales_surface=None)`: the approved texts of a product for places in use, those for every shop and those for the shop asked about. Additive; the snapshot contract is unchanged (1.5), so no sealed copy goes out of date.
+
 ## 0.26.0 — 2026-12-22
 
 Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (one new page and one new PIM Settings switch, **Editors Too**, off by default); no patch.

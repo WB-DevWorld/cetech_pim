@@ -1,0 +1,178 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 23:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "place_name",
+  "place_kind",
+  "parent_place",
+  "enabled",
+  "col",
+  "country",
+  "languages",
+  "words_section",
+  "popular_areas",
+  "local_words",
+  "local_facts",
+  "place_code"
+ ],
+ "fields": [
+  {
+   "fieldname": "place_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "As customers there write it, such as Ghana, Greater Accra or Accra."
+  },
+  {
+   "fieldname": "place_kind",
+   "fieldtype": "Select",
+   "label": "Kind of Place",
+   "options": "Country\nRegion\nCity",
+   "default": "City",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "parent_place",
+   "fieldtype": "Link",
+   "label": "Inside",
+   "options": "PIM Place",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "depends_on": "eval:doc.place_kind != 'Country'",
+   "mandatory_depends_on": "eval:doc.place_kind != 'Country'",
+   "description": "The region or country it is in. A box left empty in a text for this place shows the text of the place it is in."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "description": "Staff can write for this place, and its approved texts go to the shops."
+  },
+  {
+   "fieldname": "col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "options": "Country",
+   "in_standard_filter": 1,
+   "description": "Filled in from the place it is inside, for a region or a city."
+  },
+  {
+   "fieldname": "languages",
+   "fieldtype": "Table",
+   "label": "Languages Written Here",
+   "options": "PIM Required Locale",
+   "reqd": 1,
+   "description": "One text can be written for each language, such as English and French for Lomé."
+  },
+  {
+   "fieldname": "words_section",
+   "fieldtype": "Section Break",
+   "label": "What a Writer Should Know"
+  },
+  {
+   "fieldname": "popular_areas",
+   "fieldtype": "Small Text",
+   "label": "Popular Areas",
+   "description": "One on each line. Name one or two in a text where it helps a customer, such as where a branch is. A list of areas in a text is refused, because Google counts it as spam."
+  },
+  {
+   "fieldname": "local_words",
+   "fieldtype": "Small Text",
+   "label": "What Customers Call Things Here",
+   "description": "One on each line, such as: cutlass = machete. Only words staff have heard customers use."
+  },
+  {
+   "fieldname": "local_facts",
+   "fieldtype": "Small Text",
+   "label": "Facts That Matter Here",
+   "description": "What is different for a customer here and is true: the climate, the mains voltage and plug, building habits, delivery or collection. The AI may use only what is written here."
+  },
+  {
+   "fieldname": "place_code",
+   "fieldtype": "Data",
+   "label": "Code",
+   "unique": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Made from the names. The shops know the place by it, so it stays the same when a name is corrected."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Place",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Editor",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PIM Reviewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "PIM Viewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "place_name",
+ "sort_order": "ASC",
+ "states": [],
+ "description": "A country, region or city that product text can be written for.",
+ "track_changes": 1,
+ "title_field": "place_name",
+ "show_title_field_in_link": 1,
+ "search_fields": "place_name,place_kind,parent_place",
+ "autoname": "field:place_code",
+ "naming_rule": "By fieldname"
+}

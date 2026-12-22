@@ -13,3 +13,4 @@ One short entry per session, newest last: date, who, what was done, what is next
 
 - 2026-12-16 (Claude, architecture thread): this file was 373 KB. Split into `docs/DECISIONS.md`, `docs/WORDING.md` and `docs/history/`, word for word; nothing was dropped.
 - 2026-12-22 (Claude, "Make the PIM easy to use"): D36, the simple staff pages (`pim/page/pim_home`, `services/simple.py`), shorter menu, price on the page. Editors may have the PIM make the stock item where Editors Too is ticked. Next: watch real staff use the page (EA-015).
+- 2026-12-22 (Claude, "Build AI product check-in and local-market content"): D37, start from photos (`services/check_in.py`), suggestions on the simple page (`services/ai/page.py`), text for a place or shop (`services/places.py`, `services/local_text.py`). Next: the Bridge sends `approved_local_texts` to the shops; sizes on the simple page; dimension drawings.
