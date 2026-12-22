@@ -20,6 +20,9 @@ Selling Cost Center:
 A switched-off (disabled) Item is let through, so an Item can always be switched off.
 
 This only refuses a save. It writes nothing on the Item or anywhere else.
+
+For an Item the PIM makes, `cost_centre_for` says which cost centre it gets (D35, 22 Dec 2026): the
+product's own **Shop or Business Cost Centre**, else its family's. `services/items.py` writes it.
 """
 
 import frappe
@@ -27,6 +30,8 @@ from frappe import _
 from frappe.utils import cint
 
 SWITCH = "items_need_cost_centre"
+# The box on PIM Product Model and on PIM Product Family.
+CHOICE = "shop_cost_centre"
 
 
 def required():
@@ -43,22 +48,69 @@ def shop_cost_centres(doc):
 		centre = row.get("selling_cost_center")
 		if not centre:
 			continue
-		found = frappe.db.get_value("Cost Center", centre, ["company", "is_group"], as_dict=True)
-		if not found:
-			reasons.append(_("{0} is not a cost centre").format(centre))
-		elif found.is_group:
-			reasons.append(_("{0} is a group of cost centres, not one shop or business").format(centre))
-		elif found.company != row.company:
-			reasons.append(_("{0} belongs to {1}, not to {2}").format(centre, found.company, row.company))
-		elif centre == frappe.get_cached_value("Company", row.company, "cost_center"):
-			reasons.append(
-				_(
-					"{0} is the company's own default cost centre, which belongs to no shop or business"
-				).format(centre)
-			)
+		reason = why_not_a_shop(centre, row.company)
+		if reason:
+			reasons.append(reason)
 		else:
 			good.append(centre)
 	return good, reasons
+
+
+def why_not_a_shop(centre, company=None):
+	"""Why a cost centre does not count as a shop or business (of the company, when named), or None."""
+	found = frappe.db.get_value("Cost Center", centre, ["company", "is_group"], as_dict=True)
+	if not found:
+		return _("{0} is not a cost centre").format(centre)
+	if found.is_group:
+		return _("{0} is a group of cost centres, not one shop or business").format(centre)
+	if company and found.company != company:
+		return _("{0} belongs to {1}, not to {2}").format(centre, found.company, company)
+	if centre == frappe.get_cached_value("Company", found.company, "cost_center"):
+		return _("{0} is the company's own default cost centre, which belongs to no shop or business").format(
+			centre
+		)
+	return None
+
+
+def validate_choice(doc):
+	"""Refuse a Shop or Business Cost Centre that is none, on a product or a family. Only when it changes."""
+	centre = doc.get(CHOICE)
+	if not centre or not doc.has_value_changed(CHOICE):
+		return
+	reason = why_not_a_shop(centre)
+	if not reason and frappe.db.get_value("Cost Center", centre, "disabled"):
+		reason = _("{0} is switched off in ERPNext").format(centre)
+	if reason:
+		frappe.throw(
+			_("Choose another Shop or Business Cost Centre: {0}.").format(reason), frappe.ValidationError
+		)
+
+
+def cost_centre_for(product_model, owner=None):
+	"""The cost centre an Item the PIM makes for this product gets, or None.
+
+	The product's own choice comes first. The family's counts only for goods of the company it
+	belongs to: a family is shared by every business, and a CETECH Ghana shop earns nothing from
+	KingSales' goods. ``owner`` is the company that owns the goods; with none known, the family's
+	is taken.
+	"""
+	if not product_model:
+		return None
+	product = frappe.db.get_value(
+		"PIM Product Model", product_model, [CHOICE, "product_family"], as_dict=True
+	)
+	if not product:
+		return None
+	if product.get(CHOICE):
+		return product.get(CHOICE)
+	centre = product.product_family and frappe.db.get_value(
+		"PIM Product Family", product.product_family, CHOICE
+	)
+	if not centre:
+		return None
+	if owner and frappe.db.get_value("Cost Center", centre, "company") != owner:
+		return None
+	return centre
 
 
 def check_item_cost_centre(doc, method=None):

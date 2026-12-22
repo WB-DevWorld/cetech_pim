@@ -25,6 +25,9 @@ class PIMProductModel(Document):
 		from cetech_pim.services.where_sold import validate_not_sold_on
 
 		validate_not_sold_on(self)
+		from cetech_pim.services.item_cost_centre import validate_choice
+
+		validate_choice(self)
 		apply_product_health(self)
 		from cetech_pim.services.review import apply_product_review
 

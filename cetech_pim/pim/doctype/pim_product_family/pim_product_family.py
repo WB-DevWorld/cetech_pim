@@ -13,6 +13,9 @@ class PIMProductFamily(Document):
 		from cetech_pim.services.items import validate_leaf_item_group
 
 		validate_leaf_item_group(self.get("erp_item_group"), _("ERPNext Item Group"))
+		from cetech_pim.services.item_cost_centre import validate_choice
+
+		validate_choice(self)
 		from cetech_pim.services.logistics import validate_family_handling
 
 		validate_family_handling(self)

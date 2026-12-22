@@ -285,6 +285,14 @@ test("a family with no item group says what to do, and does not say the Item wil
 	assert.doesNotMatch(text, /Leave this empty/);
 });
 
+test("the form names the shop the Item gets, and says what to do when every Item needs one and none is chosen", () => {
+	assert.match(api.itemMakingText({ ...MAKING, cost_centre: "Paint Shop - C" }), /Its sales count for Paint Shop - C\.$/);
+	assert.doesNotMatch(api.itemMakingText(MAKING), /sales count/);
+	const missing = api.itemMakingText({ ...MAKING, cost_centre_missing: true });
+	assert.match(missing, /choose Shop or Business Cost Centre on the product or its family first/);
+	assert.doesNotMatch(missing, /Leave this empty/);
+});
+
 test("the form asks for the chosen product's group, and ignores a late answer for another product", () => {
 	const frm = makingForm({ __islocal: 1, product_model: "paint" });
 	let pending;

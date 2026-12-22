@@ -4,6 +4,12 @@
 
 - **Product pictures keep their full size** (media review, 22 Dec 2026). The Pictures menu used Frappe's uploader as it comes, which shrinks every picture over 200 KB to at most 1024 by 768 (and to at most 80% of its own size) and keeps only the small file: a 3000 by 4000 photo was kept as 576 by 768. Google asks for about 1500 by 1500, and a cleaned copy was then enlarged back to 1200. The file is now sent as it is, up to the site's largest file size, and the uploader's Optimize box is not shown. Pictures added before stay as they are; add them again where a larger original exists. Upgrading: nothing beyond the release. Tests: `test_pim_product_picture.js`.
 
+## 0.25.0 — 2026-12-22
+
+Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (one new field on PIM Product Model and one on PIM Product Family; the PIM roles may pick a Cost Center); no patch, and nothing changes until someone chooses a cost centre.
+
+- **An Item the PIM makes gets its shop's or business's cost centre** (D35; Frank, 22 Dec 2026: "yes do that"). PIM Product Family and PIM Product Model gain **Shop or Business Cost Centre**. The Item the PIM makes takes the product's, else its family's, as Selling Cost Center in its Item Defaults, so the PIM can make Items while **Every Item Needs a Shop or Business Cost Centre** is ticked. The family's is used only for goods owned by the company the shop belongs to. With the rule ticked and none chosen, the item's form says so and nothing is made. ERPNext's own defaults from the item group are kept. Only the row's company and Selling Cost Center are written (`ITEM_FIELDS_WRITTEN` gains `item_defaults`; the safety test, gated, holds it to that). Items already made, and Items picked by a person, are never changed.
+
 ## 0.24.1 — 2026-12-21
 
 Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` unchanged). Publication contract stays 1.5. Upgrading: `bench migrate` (the pricing set-up adds Item permission rows at level 2); no patch.
