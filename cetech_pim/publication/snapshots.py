@@ -38,6 +38,7 @@ def prepare_publication_snapshot(listing):
 		raise
 	existing = _existing(values["snapshot_key"])
 	if existing:
+		_make_latest(existing)
 		_log_snapshot(existing, "Snapshot Reused", "Prepared")
 		return existing
 	doc = frappe.get_doc({"doctype": "PIM Publication Snapshot", "listing": listing})
@@ -267,6 +268,20 @@ def _existing(snapshot_key):
 	if not name:
 		return None
 	return _authorized_snapshot(name)
+
+
+def _make_latest(doc):
+	"""Bring an earlier capture forward when its listing is as it was then.
+
+	What a shop shows can change and change back without a new approval (its choice of pictures, D42).
+	The newest capture is the one every shop takes, so the date moves; the sync log keeps the first one.
+	"""
+	latest = latest_snapshot(doc.listing)
+	if latest and latest.name != doc.name:
+		doc.generated_on = now()
+		frappe.db.set_value(
+			"PIM Publication Snapshot", doc.name, "generated_on", doc.generated_on, update_modified=False
+		)
 
 
 def _authorized_snapshot(name):
