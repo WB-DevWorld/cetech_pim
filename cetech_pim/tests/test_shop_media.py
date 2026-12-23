@@ -8,6 +8,7 @@ from unittest.mock import patch
 import frappe
 
 from cetech_pim import api
+from cetech_pim.publication import snapshots
 from cetech_pim.publication.contract import product_media
 from cetech_pim.services import shop_media
 from cetech_pim.services.shop_media import KEPT, OWN, SHARED, USUAL
@@ -29,6 +30,8 @@ from cetech_pim.tests.factories import (
 	make_system,
 	make_user,
 )
+
+ELIGIBLE = frappe._dict(eligible=True, reasons=[])
 
 
 def keeps():
@@ -171,6 +174,25 @@ class TestShopMedia(PIMTestCase):
 		self.assertGreater(
 			frappe.db.get_value("PIM Product Model", self.model.name, "editorial_revision"), before
 		)
+
+	def test_a_choice_that_is_changed_back_reaches_the_shop_again(self):
+		listing = make_listing(self.offer.name, self.web.name).name
+		with (
+			patch.object(snapshots, "authorize_publication_sources"),
+			patch.object(snapshots, "evaluate_publication_eligibility", lambda _name: ELIGIBLE),
+		):
+			first = snapshots.prepare_publication_snapshot(listing)
+			self._choose(self.web, pictures=OWN, chosen=[self.back])
+			self.assertFalse(snapshots.snapshot_is_current(first.name))
+			second = snapshots.prepare_publication_snapshot(listing)
+			self.assertEqual(snapshots.latest_snapshot(listing).name, second.name)
+			self._choose(self.web, pictures=USUAL)
+			again = snapshots.prepare_publication_snapshot(listing)
+			self.assertEqual(again.name, first.name, "the same content is the same capture")
+			latest = snapshots.latest_snapshot(listing)
+			self.assertEqual(latest.name, first.name)
+			self.assertTrue(snapshots.snapshot_is_current(latest))
+			self.assertEqual(latest.canonical_payload, first.canonical_payload)
 
 	def test_who_may_choose(self):
 		editor = make_user("sm-editor@example.com", "PIM Editor")

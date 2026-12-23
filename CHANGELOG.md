@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.29.1 — 2026-12-23
+
+Works with cetech_commerce_bridge 0.18.0 or later; cetech_commerce_bridge 0.22.0 needs 0.29.0 or this release.
+
+- **Fixed: a shop's choice of pictures that was changed and then changed back did not reach the shop.** Going back to Shared made the listing's content what it had been before, so the PIM took up the earlier prepared copy but went on treating the later one as the newest, and the product stayed "not ready for the shops". The copy taken up again is now the newest. Nothing to migrate. Test in `test_shop_media`.
+
 ## 0.29.0 — 2026-12-23
 
 Works with cetech_commerce_bridge 0.18.0 or later; cetech_commerce_bridge 0.22.0 needs this release.
