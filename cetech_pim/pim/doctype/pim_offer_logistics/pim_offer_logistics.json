@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 01:30:00.000000",
+ "modified": "2026-12-23 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Offer Logistics",
@@ -84,6 +84,9 @@
   "dimension_uom",
   "gross_weight",
   "weight_uom",
+  "measurement_source",
+  "measured_by",
+  "measured_on",
   "handling_section",
   "fragile",
   "contains_battery",
@@ -141,7 +144,31 @@
    "fieldtype": "Link",
    "label": "Weight UOM",
    "options": "UOM",
-   "description": "Required with gross weight. Must be in the Weight UOM Category."
+   "description": "Required with gross weight. A unit of weight, such as Kg."
+  },
+  {
+   "fieldname": "measurement_source",
+   "fieldtype": "Select",
+   "label": "Where the Sizes Come From",
+   "options": "\nFrom Supplier\nMeasured\nEstimated",
+   "description": "Measured by our own staff, from the supplier's sheet or label, or estimated."
+  },
+  {
+   "fieldname": "measured_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Measured By",
+   "read_only": 1,
+   "depends_on": "measured_by",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "measured_on",
+   "fieldtype": "Date",
+   "label": "Measured On",
+   "read_only": 1,
+   "depends_on": "measured_on",
+   "no_copy": 1
   },
   {
    "fieldname": "handling_section",

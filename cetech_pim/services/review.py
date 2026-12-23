@@ -61,7 +61,7 @@ CONTENT_FIELDS = (
 )
 OFFER_FIELDS = ("display_label", "quantity", "erp_uom", "pack_unit", "store_sku", "enabled")
 ASSET_FIELDS = ("asset_name", "asset_kind", "file", "external_url", "description", "content_hash")
-PLACEMENT_FIELDS = ("product_model", "media_asset", "media_role", "enabled")
+PLACEMENT_FIELDS = ("product_model", "media_asset", "media_role", "enabled", "alt_text")
 
 
 @dataclass(frozen=True)

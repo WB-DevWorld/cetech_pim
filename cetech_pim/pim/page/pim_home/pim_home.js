@@ -24,6 +24,7 @@
 	var LOCAL = "cetech_pim.services.local_text.";
 	var CHECK_IN = "cetech_pim.services.check_in.";
 	var AI = "cetech_pim.services.ai.page.";
+	var SIZES = "cetech_pim.services.pack_sizes.";
 	var ITEMS = "cetech_pim.services.from_items.";
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -106,7 +107,7 @@
 
 	// ---- The parts of a product's page --------------------------------------------------------
 
-	function parts(product, prices, ai) {
+	function parts(product, prices, ai, packs) {
 		var list = [
 			{ key: "pictures", title: t("Pictures") },
 			{ key: "words", title: t("Name and description") },
@@ -115,13 +116,15 @@
 		if (product.details.length) list.push({ key: "details", title: t("Details") });
 		list.push({ key: "versions", title: product.differs_by.length ? t("Sizes, colours and stock") : t("Stock item") });
 		if (product.places.length) list.push({ key: "places", title: t("Where it is sold") });
+		if (packs && packs.rows.length) list.push({ key: "packs", title: t("Packed size and weight") });
 		if (prices && prices.rows.length) list.push({ key: "prices", title: t("Selling price") });
 		return list.map(function (part) {
 			part.left = needs(product.left, part.key);
 			part.later = needs(product.later, part.key);
 			if (part.key === "prices" && unpriced(prices)) part.later = [{ part: "prices" }];
+			if (part.key === "packs" && filledPacks(packs) < packs.rows.length) part.later = [{ part: "packs" }];
 			part.tips = tipsIn({ ai: ai }, part.key).length;
-			part.summary = summary(product, part.key, prices);
+			part.summary = summary(product, part.key, prices, packs);
 			return part;
 		});
 	}
@@ -141,7 +144,12 @@
 		});
 	}
 
-	function summary(product, key, prices) {
+	function summary(product, key, prices, packs) {
+		if (key === "packs") {
+			var known = filledPacks(packs);
+			if (!known) return t("Not filled in yet. Delivery is priced by it.");
+			return known === packs.rows.length ? packWords(packs.rows[0]) + (known > 1 ? " …" : "") : t("{0} of {1} filled in", [known, packs.rows.length]);
+		}
 		if (key === "pictures") {
 			return product.pictures.length ? count(product.pictures.length, "picture", "pictures") : t("None yet");
 		}
@@ -185,6 +193,12 @@
 			return priced === prices.rows.length ? t("Set") : t("{0} of {1} set", [priced, prices.rows.length]);
 		}
 		return "";
+	}
+
+	function filledPacks(packs) {
+		return packs.rows.filter(function (row) {
+			return row.sizes[0] && row.weight;
+		}).length;
 	}
 
 	function unpriced(prices) {
@@ -1075,6 +1089,88 @@
 		return html + "</ul>";
 	}
 
+	// ---- Packed size and weight (D40) ---------------------------------------------------------
+
+	// The words the record keeps, and what they are called on the page.
+	function sources() {
+		return [
+			["Measured", t("I measured it")],
+			["From Supplier", t("From the label or the supplier")],
+			["Estimated", t("Estimated")],
+		];
+	}
+
+	function packWords(row) {
+		return [row.sizes[0] ? row.sizes.join(" × ") + " " + row.size_unit : "", row.weight ? row.weight + " " + row.weight_unit : ""].filter(Boolean).join(" · ");
+	}
+
+	function packsHtml(view) {
+		var packs = view.packs;
+		var html = '<p class="pim-help">' + esc(t("One pack, as it leaves the shop, with its wrapping.")) + "</p>";
+		if (packs.can_edit && packs.photos.length) {
+			html += '<div class="pim-pictures">';
+			packs.photos.forEach(function (url) {
+				html += '<a class="pim-picture" href="' + esc(url) + '" target="_blank" rel="noopener"><img loading="lazy" alt="' + esc(t("Photo beside a ruler or tape")) + '" src="' + esc(url) + '"></a>';
+			});
+			html += "</div>";
+		}
+		packs.rows.forEach(function (row, index) {
+			var known = packWords(row);
+			var opened = view.pack === row.offer || (packs.can_edit && packs.rows.length === 1);
+			if (!opened) {
+				html +=
+					'<div class="pim-pack-row"><span><strong>' +
+					esc(row.label) +
+					'</strong><span class="pim-muted">' +
+					esc([known || t("Not filled in yet"), row.fragile ? t("Breaks easily") : ""].filter(Boolean).join(" · ")) +
+					"</span></span>" +
+					(packs.can_edit
+						? '<button class="pim-btn small" data-act="pack-open" data-offer="' + esc(row.offer) + '" aria-label="' + esc(t("Size and weight of {0}", [row.label])) + '">' + esc(known ? t("Change") : t("Fill in")) + "</button>"
+						: "") +
+					"</div>";
+				return;
+			}
+			html += packForm(packs, row, "pim-k" + index);
+		});
+		return html;
+	}
+
+	function packForm(packs, row, id) {
+		function unit(name, units, chosen, label) {
+			return (
+				'<select name="' + name + '" aria-label="' + esc(label) + '">' +
+				units
+					.map(function (one) {
+						return "<option" + (one === chosen ? " selected" : "") + ">" + esc(one) + "</option>";
+					})
+					.join("") +
+				"</select>"
+			);
+		}
+		var names = [t("Length"), t("Width"), t("Height")];
+		var html = '<form class="pim-sub" data-form="size" data-offer="' + esc(row.offer) + '">' + (packs.rows.length > 1 ? "<strong>" + esc(row.label) + "</strong>" : "") + '<div class="pim-sizes">';
+		names.forEach(function (name, at) {
+			html += field(name, '<input id="' + id + at + '" name="s' + at + '" inputmode="decimal" autocomplete="off" value="' + esc(row.sizes[at] || "") + '">', { id: id + at });
+		});
+		html += field(t("Unit"), unit("size_unit", packs.size_units, row.size_unit, t("Unit of the size"))) + '</div><div class="pim-two">';
+		html += field(t("Weight"), '<input id="' + id + 'w" name="weight" inputmode="decimal" autocomplete="off" value="' + esc(row.weight || "") + '">', { id: id + "w" });
+		html += field(t("Unit"), unit("weight_unit", packs.weight_units, row.weight_unit, t("Unit of the weight"))) + "</div>";
+		html += '<fieldset class="pim-field"><legend class="pim-label">' + esc(t("How do you know?")) + "</legend>";
+		sources().forEach(function (source) {
+			html += '<label class="pim-switch"><input type="radio" name="source" value="' + esc(source[0]) + '"' + (row.source === source[0] ? " checked" : "") + "><span>" + esc(source[1]) + "</span></label>";
+		});
+		html += "</fieldset>";
+		if (row.measured) html += '<p class="pim-help">' + esc(row.measured) + "</p>";
+		html += '<label class="pim-switch"><input type="checkbox" name="fragile"' + (row.fragile ? " checked" : "") + "><span>" + esc(t("It breaks easily, such as glass or tiles")) + "</span></label>";
+		var alike = packs.rows.filter(function (other) {
+			return other.sold_as === row.sold_as;
+		}).length;
+		if (alike > 1) {
+			html += '<label class="pim-switch"><input type="checkbox" name="every"><span>' + esc(t("The same for every version sold as {0}", [row.sold_as])) + "</span></label>";
+		}
+		return html + '<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary" type="submit">' + esc(t("Save size and weight")) + "</button></form>";
+	}
+
 	function pricesHtml(view) {
 		var html = '<ul class="pim-lines pim-prices">';
 		view.prices.rows.forEach(function (row, index) {
@@ -1105,7 +1201,7 @@
 		p.pictures.forEach(function (picture) {
 			html +=
 				'<span class="pim-picture"><img alt="' +
-				esc(picture.label) +
+				esc(picture.alt_text || picture.label) +
 				'" src="' +
 				esc(picture.url) +
 				'">' +
@@ -1116,6 +1212,14 @@
 					html += '<button class="pim-btn small" data-act="main" data-placement="' + esc(picture.product_media) + '">' + esc(t("Make main")) + "</button>";
 				}
 				html +=
+					'<button class="pim-btn small" data-act="describe" data-placement="' +
+					esc(picture.product_media) +
+					'" aria-label="' +
+					esc(picture.alt_text ? t("Described: {0}. Change it", [picture.alt_text]) : t("Say what this picture shows")) +
+					'">' +
+					(picture.alt_text ? icon("tick") : "") +
+					esc(t("Words")) +
+					"</button>" +
 					'<button class="pim-btn small" data-act="remove-picture" data-placement="' +
 					esc(picture.product_media) +
 					'" aria-label="' +
@@ -1271,7 +1375,7 @@
 			var extra = p.documents.length
 				? '<p class="pim-help">' + esc(count(p.documents.length, "document or video", "documents and videos")) + "</p>"
 				: "";
-			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see.")) + "</p>" : "") + extra;
+			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see. Under Words, say in one sentence what a picture shows: people who cannot see it hear it, and Google reads it.")) + "</p>" : "") + extra;
 		}
 		if (key === "words" && view.local) return wordsForHtml(view) + localHtml(view);
 		if (key === "words") {
@@ -1351,6 +1455,7 @@
 		}
 		if (key === "versions") return versionsHtml(view);
 		if (key === "places") return placesHtml(p);
+		if (key === "packs") return packsHtml(view);
 		if (key === "prices") return pricesHtml(view);
 		return "";
 	}
@@ -1509,7 +1614,7 @@
 	}
 
 	function editHtml(view) {
-		return aiBanner(view) + parts(view.product, view.prices, view.ai)
+		return aiBanner(view) + parts(view.product, view.prices, view.ai, view.packs)
 			.map(function (part) {
 				var open = view.open === part.key;
 				return (
@@ -1568,6 +1673,9 @@
 					.join("")
 			: '<span class="pim-muted">' + esc(t("Nowhere yet")) + "</span>";
 		html += "</p></section>";
+		if (view.packs && view.packs.rows.length) {
+			html += '<section class="pim-part pim-read"><h2>' + esc(t("Packed size and weight")) + "</h2>" + packsHtml(view) + "</section>";
+		}
 		if (view.prices && view.prices.rows.length) {
 			html += '<section class="pim-part pim-read"><h2>' + esc(t("Selling price")) + "</h2>" + pricesHtml(view) + "</section>";
 		}
@@ -1607,8 +1715,18 @@
 			frappe.set_route.apply(frappe, ["pim-home"].concat([].slice.call(arguments)));
 		}
 
+		// Drawing removes what had the focus. Without a new place for it, somebody on a keyboard or a
+		// screen reader starts again from the top of the menu, so it goes to the page's heading.
+		var lost = false;
 		function draw(html) {
+			var at = scope.document.activeElement;
+			lost = lost || Boolean(at && at !== el && el.contains(at));
 			el.innerHTML = html;
+			var heading = lost && el.querySelector("h1, h2");
+			if (!heading) return;
+			lost = false;
+			heading.tabIndex = -1;
+			heading.focus({ preventScroll: true });
 		}
 
 		function wait() {
@@ -1688,6 +1806,7 @@
 						draw(productHtml(view));
 						if (wanted) lookAt("words");
 						askPrices();
+						askPacks();
 						if (product.can_edit) askSuggestions(0);
 					}
 				);
@@ -1700,7 +1819,7 @@
 		}
 
 		function blank(id) {
-			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, saving: null, prices: null, ai: null, local: null, local_saving: null };
+			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, saving: null, prices: null, packs: null, pack: "", ai: null, local: null, local_saving: null };
 		}
 
 		function lookAt(key) {
@@ -1716,8 +1835,14 @@
 
 		function focus(selector) {
 			var box = el.querySelector(selector);
-			// On a phone the keyboard would cover the page before it has been read.
-			if (box && scope.innerWidth > 700) {
+			if (!box) return;
+			// On a phone the keyboard would cover the page before it has been read, so the form itself
+			// gets the focus there: the next step is still its first box.
+			if (scope.innerWidth <= 700 && box.matches("input, textarea, select")) {
+				var form = box.closest("form") || box.parentElement;
+				form.tabIndex = -1;
+				form.focus({ preventScroll: true });
+			} else {
 				box.focus();
 				if (box.setSelectionRange && box.value) box.setSelectionRange(box.value.length, box.value.length);
 			}
@@ -1804,7 +1929,7 @@
 			if (head) head.innerHTML = headHtml(product);
 			var next = el.querySelector(".pim-next");
 			if (next) next.innerHTML = nextHtml(view);
-			parts(product, view.prices, view.ai).forEach(function (part) {
+			parts(product, view.prices, view.ai, view.packs).forEach(function (part) {
 				var section = el.querySelector('.pim-part[data-key="' + part.key + '"]');
 				if (!section) return;
 				var old = section.querySelector(".pim-part-head");
@@ -2102,6 +2227,16 @@
 			}, said);
 		}
 
+		function askPacks() {
+			var mine = view;
+			if (!mine.product.versions.length) return;
+			call(SIZES + "read", { product: mine.id }).then(function (packs) {
+				if (view !== mine) return;
+				view.packs = packs;
+				drawWhenFree();
+			}, function () {});
+		}
+
 		function askPrices() {
 			var mine = view;
 			var items = mine.product.versions.map(function (version) {
@@ -2305,7 +2440,7 @@
 			askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send);
 		}
 
-		function askWords(title, label, press, send) {
+		function askWords(title, label, press, send, now) {
 			var dialog = new frappe.ui.Dialog({
 				title: title,
 				fields: [
@@ -2313,7 +2448,8 @@
 						fieldtype: "Small Text",
 						fieldname: "reason",
 						label: label,
-						reqd: 1,
+						default: now || "",
+						reqd: now === undefined ? 1 : 0,
 					},
 				],
 				primary_action_label: press,
@@ -2347,6 +2483,11 @@
 			},
 			more: function () {
 				ask(view.rows.length);
+			},
+			"pack-open": function (button) {
+				view.pack = button.dataset.offer;
+				redraw();
+				focus('form[data-offer="' + view.pack + '"] input');
 			},
 			"more-items": function () {
 				askItems(view.rows.length);
@@ -2542,6 +2683,7 @@
 					if (next) openPart(next, true);
 					else redraw();
 					askPrices();
+					askPacks();
 					if (answer.failed.length) tellFailed(answer.failed);
 					else saved(t("Saved"));
 				}, function () {
@@ -2550,6 +2692,24 @@
 			},
 			main: function (button) {
 				call("make_main_picture", { product_media: button.dataset.placement }, { freeze: true }).then(took_product, said);
+			},
+			describe: function (button) {
+				var picture = view.product.pictures.filter(function (row) {
+					return row.product_media === button.dataset.placement;
+				})[0];
+				askWords(
+					t("What does this picture show?"),
+					t("One sentence, for example: Red claw hammer with a wooden handle"),
+					t("Save"),
+					function (text) {
+						return call(PICTURES + "describe_picture", { product_media: picture.product_media, text: text || "" }).then(function (answer) {
+							picture.alt_text = answer.alt_text;
+							redraw();
+							saved(t("Saved"));
+						});
+					},
+					picture.alt_text
+				);
 			},
 			"remove-picture": function (button) {
 				frappe.confirm(t("Remove this picture?"), function () {
@@ -2885,6 +3045,37 @@
 					}
 				);
 			},
+			size: function (form) {
+				var mine = view;
+				var at = form.elements;
+				var button = form.querySelector('[type="submit"]');
+				busy(button, true);
+				call(SIZES + "save", {
+					product: view.id,
+					offer: form.dataset.offer,
+					every_version: at.every && at.every.checked ? 1 : 0,
+					values: JSON.stringify({
+						sizes: [at.s0.value, at.s1.value, at.s2.value],
+						size_unit: at.size_unit.value,
+						weight: at.weight.value,
+						weight_unit: at.weight_unit.value,
+						source: at.source.value,
+						fragile: at.fragile.checked ? 1 : 0,
+					}),
+				}).then(
+					function (packs) {
+						if (view !== mine) return;
+						view.packs = packs;
+						view.pack = "";
+						redraw();
+						saved(t("Saved"));
+						focus('.pim-part[data-key="packs"] .pim-part-head');
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
 			pack: function (form) {
 				var many = parseInt(form.elements.quantity.value, 10);
 				if (!(many > 1)) return complain(form, t("Write how many are in the pack, 2 or more."));
@@ -2892,6 +3083,7 @@
 				call("add_pack", { name: view.id, label: t("{0} of {1}", [unit, many]), quantity: many, pack_unit: unit }).then(function (answer) {
 					view.packing = false;
 					took_product(answer.product);
+					askPacks();
 					if (answer.failed.length) tellFailed(answer.failed);
 				}, said);
 			},
@@ -3084,6 +3276,8 @@
 		detailHtml: detailHtml,
 		localHtml: localHtml,
 		itemsHtml: itemsHtml,
+		packsHtml: packsHtml,
+		pictureStrip: pictureStrip,
 		photosHtml: photosHtml,
 		plainLetters: plainLetters,
 	};
