@@ -80,7 +80,6 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "in_standard_filter": 1
   },
   {
@@ -112,7 +111,6 @@
    "fieldtype": "Data",
    "label": "Item Code",
    "read_only": 1,
-   "in_list_view": 1,
    "description": "Copied from the ERPNext Item.",
    "in_global_search": 1
   },
@@ -171,7 +169,7 @@
    "link_fieldname": "sku"
   }
  ],
- "modified": "2026-12-23 22:55:00.000000",
+ "modified": "2026-12-23 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM SKU",

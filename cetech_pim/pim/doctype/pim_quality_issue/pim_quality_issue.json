@@ -38,7 +38,6 @@
    "default": "Open",
    "reqd": 1,
    "read_only": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
   },
@@ -58,7 +57,6 @@
    "fieldtype": "Check",
    "label": "Blocks Readiness",
    "read_only": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
   },
@@ -114,7 +112,6 @@
    "options": "PIM Quality Rule",
    "reqd": 1,
    "read_only": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1
   },
   {
@@ -149,7 +146,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 22:55:00.000000",
+ "modified": "2026-12-23 23:25:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Quality Issue",
@@ -206,6 +203,6 @@
  "track_changes": 1,
  "autoname": "hash",
  "naming_rule": "Random",
- "title_field": "finding_key",
+ "title_field": "message",
  "description": "One current or historical quality finding. The quality engine updates it; users do not type the status."
 }

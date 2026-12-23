@@ -67,7 +67,6 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "in_standard_filter": 1
   },
   {
@@ -156,7 +155,6 @@
    "options": "PIM Package\nERP UOM",
    "read_only": 1,
    "no_copy": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "ERP UOM: ERPNext has this pack as a unit of the item. PIM Package: it does not, and the pack is only for the shop."
   },
@@ -206,7 +204,7 @@
    "link_fieldname": "sellable_offer"
   }
  ],
- "modified": "2026-12-23 22:55:00.000000",
+ "modified": "2026-12-23 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sellable Offer",

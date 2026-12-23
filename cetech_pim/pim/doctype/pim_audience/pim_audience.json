@@ -16,8 +16,7 @@
    "fieldtype": "Data",
    "label": "Audience Code",
    "reqd": 1,
-   "unique": 1,
-   "in_list_view": 1
+   "unique": 1
   },
   {
    "fieldname": "audience_name",
@@ -31,7 +30,6 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1,
    "description": "Disabling keeps existing assignments and rejects new ones."
@@ -44,7 +42,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-23 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Audience",

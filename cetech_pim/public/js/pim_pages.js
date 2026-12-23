@@ -40,7 +40,7 @@
 			keep: ["erp_item", "stock_uom"],
 		},
 		"PIM Sellable Offer": {
-			title: "Ways It Is Sold (Offers)",
+			title: "Offers",
 			about: "How an item is sold: 1 piece, a box of 200, half a yard.",
 			empty: "No offer yet",
 			none: "No offer found",
@@ -48,7 +48,7 @@
 			keep: ["store_sku", "store_sku_locked"],
 		},
 		"PIM Listing": {
-			title: "Places It Is Listed (Listings)",
+			title: "Listings",
 			about: "One line for each offer in each shop. A listing must be approved before the shop gets it.",
 			empty: "No listing yet",
 			none: "No listing found",
@@ -126,13 +126,13 @@
 			keep: ["enabled", "api_key", "model"],
 		},
 		"PIM Check In": {
-			title: "Photos Waiting to Become Products",
+			title: "Photos Waiting",
 			about: "Photos of goods, taken before there is a product. Start from photos on My Work.",
 			empty: "No photos waiting",
 			none: "No photos found",
 		},
 		"PIM Product Evidence": {
-			title: "Evidence for Write-ups",
+			title: "Evidence",
 			about: "Pictures, documents and notes a write-up may use. Ticked ones are sent to the AI provider.",
 			empty: "No evidence yet",
 			none: "No evidence found",
@@ -215,7 +215,7 @@
 			add: "Add a kind of customer",
 		},
 		"PIM Media Role": {
-			title: "Kinds of Picture and Document",
+			title: "Kinds of File",
 			about: "What a file is for: main picture, packaging, manual.",
 			empty: "No kind yet",
 			none: "No kind found",
@@ -241,7 +241,7 @@
 
 		// Shops
 		"PIM Sales Surface": {
-			title: "Places We Sell (Sales Surfaces)",
+			title: "Places We Sell",
 			about: "Each online shop, till and marketplace where products can be listed.",
 			empty: "No place we sell yet",
 			none: "No place we sell found",
@@ -285,7 +285,7 @@
 			keep: ["status", "event_type"],
 		},
 		"PIM Quality Issue": {
-			title: "What Is Wrong or Was Wrong",
+			title: "Findings",
 			about: "Each thing the PIM found. It closes a line by itself once it is put right.",
 			empty: "Nothing wrong",
 			none: "Nothing found",

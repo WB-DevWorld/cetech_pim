@@ -181,7 +181,6 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Untick to stop using this product in the PIM. A shop that already shows it is not changed by this alone."
   },
@@ -400,7 +399,6 @@
    "default": "Incomplete",
    "read_only": 1,
    "no_copy": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
   },
@@ -436,7 +434,6 @@
    "label": "Editorial State",
    "options": "Workflow State",
    "default": "Draft",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "no_copy": 1
   },
@@ -447,7 +444,6 @@
    "read_only": 1,
    "no_copy": 1,
    "default": "0",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Ticked while nothing has changed since the product was approved."
   },
@@ -571,7 +567,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-23 22:55:00.000000",
+ "modified": "2026-12-23 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",
