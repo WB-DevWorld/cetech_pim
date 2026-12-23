@@ -24,7 +24,7 @@ from frappe import _
 from frappe.utils import cint, flt, strip_html
 
 from cetech_pim.services.attributes import allowed_units
-from cetech_pim.services.items import may_make_items
+from cetech_pim.services.items import may_make_items, unit_for_new_item
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.variants import product_variant_dimensions
 
@@ -338,6 +338,7 @@ def _one_item(product, row, dimensions, offer_label, index):
 				"doctype": "PIM SKU",
 				"product_model": product.name,
 				"erp_item": item or None,
+				"stock_uom": None if item else unit_for_new_item(),
 				"enabled": 1,
 				"variant_values": _value_rows(row.get("values") or {}, dimensions),
 			}

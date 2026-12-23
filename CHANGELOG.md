@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.27.0 — 2026-12-22
+
+Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` gains one function; nothing removed). Publication contract stays 1.5. Upgrading: `bench migrate` (four new record types: PIM Check In, PIM Check In Photo, PIM Local Text and PIM Place; two fields on the lines of PIM AI Run); no patch.
+
+- **New items use the stock unit set in PIM Settings.** Frappe filled an empty Stock UOM with ERPNext's own default (Nos) before the PIM looked, so **Stock Unit for New Items** was never used where ERPNext has a default (found in the PIM first trial on staging, 22 Dec 2026). It now comes first in **Add several items**, in sheets, for products taken in from a shop, and on a new item's form, where it can still be changed. Upgrading: nothing to do; Items already made keep their unit.
+
 - **The simple page asks what a new stock item is counted in.** It never showed the stock unit, so cable or rope sold by the metre got the default unit without a word. The page now shows the unit, filled from **Stock Unit for New Items** or else ERPNext's own default, and it can be changed before the item is made. Upgrading: nothing beyond the new version.
 
 - **Product pictures keep their full size** (media review, 22 Dec 2026). The Pictures menu used Frappe's uploader as it comes, which shrinks every picture over 200 KB to at most 1024 by 768 (and to at most 80% of its own size) and keeps only the small file: a 3000 by 4000 photo was kept as 576 by 768. Google asks for about 1500 by 1500, and a cleaned copy was then enlarged back to 1200. The file is now sent as it is, up to the site's largest file size, and the uploader's Optimize box is not shown. Pictures added before stay as they are; add them again where a larger original exists. Upgrading: nothing beyond the release. Tests: `test_pim_product_picture.js`.
@@ -11,8 +17,6 @@
 - **The AI's suggestions on the simple page.** Each proposed value stands beside its box with the photo it was read from, **Use** and **Leave out**; **Suggest words and details from the pictures** asks for them. The rules of the Write-up window hold (a PIM Manager and a note for risky values), and nothing is filled in by itself.
 
 - **Text for a country, region, city or shop** (D37, in place of D25's "wait"). New record types **PIM Place** and **PIM Local Text**. On the product's page **Words for** picks one text: another language, a place, or one shop only. Only what is different is written; an empty box says what customers see instead. Sent for checking and approved on its own, by a PIM Manager who did not send it. A text that only adds the town's name, or lists areas, is refused with the reason. The AI can suggest words from the facts kept on the place (new prompt `local_words`). Ghana, Accra, Togo, Lomé, Nigeria and Anambra are there, switched off; a PIM Manager switches on the ones to write for (Setup > Places to Write For).
-
-Upgrading: `bench migrate` (four new record types, two fields on the lines of PIM AI Run); no patch.
 
 ### Public surface
 

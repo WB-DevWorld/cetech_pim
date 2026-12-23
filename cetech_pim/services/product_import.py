@@ -1000,6 +1000,7 @@ def _item_without_code(layout, product, line, skus, report, out):
 	the PIM makes its ERPNext Item, `services/items.py`), the others add their offers to it.
 	An item the product already has with those values is used as it is.
 	"""
+	from cetech_pim.services.items import unit_for_new_item
 	from cetech_pim.services.variants import variant_key_for
 
 	rows = _value_rows(layout, [line], "variant")
@@ -1008,6 +1009,7 @@ def _item_without_code(layout, product, line, skus, report, out):
 			"doctype": "PIM SKU",
 			"product_model": product.name,
 			"erp_item": None,
+			"stock_uom": unit_for_new_item(),
 			"enabled": 1,
 			"variant_values": rows,
 		}

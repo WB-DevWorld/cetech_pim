@@ -94,6 +94,11 @@ class TestItemsMadeInBulk(PIMTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def _erpnext_default_unit(self, unit):
+		"""ERPNext's own default unit differs from the one in PIM Settings, as on staging (22 Dec 2026)."""
+		self.addCleanup(frappe.db.set_default, "stock_uom", frappe.db.get_default("stock_uom"))
+		frappe.db.set_default("stock_uom", unit)
+
 	def _row(self, item, colour):
 		return {"erp_item": item, "values": {self.colour.name: colour.name if colour else ""}}
 
@@ -114,6 +119,7 @@ class TestItemsMadeInBulk(PIMTestCase):
 
 	def test_a_manager_adds_items_without_picking_an_item_and_the_pim_makes_each(self):
 		_switch(1, self.group, self.uom)
+		self._erpnext_default_unit(ensure_uom("Box"))
 		before, items_before = self._counts(), frappe.db.count("Item")
 		rows = [self._row("", self.cream), self._row("BULKMADE-GREY", self.grey), self._row("", None)]
 		outcome = self._as(self.manager, create_items, self.model.name, rows, offer_label="1 bucket")
@@ -194,6 +200,7 @@ class TestItemsMadeInBulk(PIMTestCase):
 
 	def test_a_sheet_without_item_codes_is_checked_and_imported_for_a_manager(self):
 		_switch(1, self.group, self.uom)
+		self._erpnext_default_unit(ensure_uom("Box"))
 		before, items_before = self._counts(), frappe.db.count("Item")
 		checked = self._sheet(self.manager, self._paint_sheet(), save=False)
 		self.assertTrue(checked["ok"], checked)
@@ -227,6 +234,7 @@ class TestItemsMadeInBulk(PIMTestCase):
 		for sku in skus:
 			self.assertEqual(sku.erp_item, sku.sku_code)
 			self.assertEqual(sku.item_made_by_pim, 1)
+			self.assertEqual(frappe.db.get_value("Item", sku.erp_item, "stock_uom"), self.uom)
 		self.assertEqual(lines[0]["item"], skus[0].erp_item)
 
 		# The same sheet again adds nothing: each line finds the item the product already has.

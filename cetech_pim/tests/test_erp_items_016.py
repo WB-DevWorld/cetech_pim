@@ -209,6 +209,15 @@ class TestPIMMakesERPItems(PIMTestCase):
 		self.assertEqual(frappe.db.get_value("Item", sku.erp_item, "stock_uom"), other)
 		self.assertEqual(sku.stock_uom, other)
 
+	def test_the_unit_of_pim_settings_comes_before_erpnext_s_default(self):
+		"""Staging, 22 Dec 2026: Frappe put ERPNext's default unit on the SKU, so the setting was never used."""
+		box, before = default_uom("Box"), frappe.db.get_default("stock_uom")
+		self.addCleanup(frappe.db.set_default, "stock_uom", before)
+		frappe.db.set_default("stock_uom", self.uom)
+		_switch(1, self.group, box)
+		made = items.create_sku_with_item(self.model.name, {self.colour.name: self.cream.name})
+		self.assertEqual(frappe.db.get_value("Item", made["erp_item"], "stock_uom"), box)
+
 	def test_not_a_stock_item_when_settings_say_so(self):
 		_switch(1, self.group, self.uom, stock_item=0)
 		sku = self._new_sku().insert()
