@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Learned from Matlao's AI (D38; Frank, 23 Dec 2026: "what can you copy from it?"). Upgrading: `bench migrate` (one new record type, PIM Search Phrase; two fields and one status on PIM AI Run; a job every five minutes that does nothing unless a run waits); no patch.
+## 0.28.0 — 2026-12-23
+
+Works with cetech_commerce_bridge 0.18.0 or later (`cetech_pim.api` gains one function; nothing removed). Publication contract stays 1.5. Learned from Matlao's AI (D38; Frank, 23 Dec 2026: "what can you copy from it?"). Upgrading: `bench migrate` (one new record type, PIM Search Phrase; two fields and one status on PIM AI Run; a job every five minutes that does nothing unless a run waits); no patch.
 
 - **AI work waits and carries on by itself.** When the provider is busy, cannot be reached or says the account is out of credit, a run used to fail and somebody had to notice and start it again. It now shows **Waiting for the provider**, says why on the page of whoever waits for it, and is tried again after 10 minutes and then less often, for up to two days. What was done before is kept. It carries on under the name and rights of the person who started it, and the switch and the spending limits are checked again each time. A run that reaches a spending limit still stops. A run whose worker was stopped half way by a new version is picked up again too.
 - **Check the key**, on AI Settings: one short question to the provider with the saved key and model, so that a wrong key, a wrong model name or an account without credit shows before staff meet it. Logged as a run; far below a cent; nothing about a product is sent.
