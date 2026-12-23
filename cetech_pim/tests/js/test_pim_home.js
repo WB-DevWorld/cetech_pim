@@ -349,3 +349,19 @@ test("packed sizes: a pack without them is said, the form asks how they are know
 	assert.doesNotMatch(read, /<form|<button/);
 	assert.equal(page.parts(product(), null, null, packs).filter((part) => part.key === "packs")[0].summary, "1 of 2 filled in");
 });
+
+test("a picture says what it shows, and offers to change the words", () => {
+	const p = product();
+	p.can_edit = true;
+	p.pictures = [
+		{ product_media: "M1", label: "IMG_1", alt_text: "Red claw hammer", url: "/files/a.jpg", is_main: true },
+		{ product_media: "M2", label: "IMG_2", alt_text: "", url: "/files/b.jpg" },
+	];
+	const html = page.pictureStrip(p);
+	assert.match(html, /alt="Red claw hammer"/);
+	assert.match(html, /alt="IMG_2"/);
+	assert.match(html, /aria-label="Described: Red claw hammer\. Change it"/);
+	assert.match(html, /aria-label="Say what this picture shows"/);
+	p.can_edit = false;
+	assert.doesNotMatch(page.pictureStrip(p), /<button/);
+});

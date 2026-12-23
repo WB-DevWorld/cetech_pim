@@ -42,6 +42,7 @@ from cetech_pim.services.media import (
 	PRIMARY_IMAGE_ROLE,
 	add_product_picture,
 	has_main_picture,
+	picture_descriptions,
 )
 from cetech_pim.services.review import evaluate_publication_eligibility
 from cetech_pim.services.variants import family_variant_dimensions
@@ -75,6 +76,7 @@ __all__ = [
 	"may_be_sold_on",
 	"normalize_slug",
 	"payload_hash",
+	"picture_descriptions",
 	"plain_text",
 	"primary_locale",
 	"record_external_identity",

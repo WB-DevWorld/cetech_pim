@@ -1201,7 +1201,7 @@
 		p.pictures.forEach(function (picture) {
 			html +=
 				'<span class="pim-picture"><img alt="' +
-				esc(picture.label) +
+				esc(picture.alt_text || picture.label) +
 				'" src="' +
 				esc(picture.url) +
 				'">' +
@@ -1212,6 +1212,14 @@
 					html += '<button class="pim-btn small" data-act="main" data-placement="' + esc(picture.product_media) + '">' + esc(t("Make main")) + "</button>";
 				}
 				html +=
+					'<button class="pim-btn small" data-act="describe" data-placement="' +
+					esc(picture.product_media) +
+					'" aria-label="' +
+					esc(picture.alt_text ? t("Described: {0}. Change it", [picture.alt_text]) : t("Say what this picture shows")) +
+					'">' +
+					(picture.alt_text ? icon("tick") : "") +
+					esc(t("Words")) +
+					"</button>" +
 					'<button class="pim-btn small" data-act="remove-picture" data-placement="' +
 					esc(picture.product_media) +
 					'" aria-label="' +
@@ -1367,7 +1375,7 @@
 			var extra = p.documents.length
 				? '<p class="pim-help">' + esc(count(p.documents.length, "document or video", "documents and videos")) + "</p>"
 				: "";
-			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see.")) + "</p>" : "") + extra;
+			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see. Under Words, say in one sentence what a picture shows: people who cannot see it hear it, and Google reads it.")) + "</p>" : "") + extra;
 		}
 		if (key === "words" && view.local) return wordsForHtml(view) + localHtml(view);
 		if (key === "words") {
@@ -2416,7 +2424,7 @@
 			askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send);
 		}
 
-		function askWords(title, label, press, send) {
+		function askWords(title, label, press, send, now) {
 			var dialog = new frappe.ui.Dialog({
 				title: title,
 				fields: [
@@ -2424,7 +2432,8 @@
 						fieldtype: "Small Text",
 						fieldname: "reason",
 						label: label,
-						reqd: 1,
+						default: now || "",
+						reqd: now === undefined ? 1 : 0,
 					},
 				],
 				primary_action_label: press,
@@ -2667,6 +2676,24 @@
 			},
 			main: function (button) {
 				call("make_main_picture", { product_media: button.dataset.placement }, { freeze: true }).then(took_product, said);
+			},
+			describe: function (button) {
+				var picture = view.product.pictures.filter(function (row) {
+					return row.product_media === button.dataset.placement;
+				})[0];
+				askWords(
+					t("What does this picture show?"),
+					t("One sentence, for example: Red claw hammer with a wooden handle"),
+					t("Save"),
+					function (text) {
+						return call(PICTURES + "describe_picture", { product_media: picture.product_media, text: text || "" }).then(function (answer) {
+							picture.alt_text = answer.alt_text;
+							redraw();
+							saved(t("Saved"));
+						});
+					},
+					picture.alt_text
+				);
 			},
 			"remove-picture": function (button) {
 				frappe.confirm(t("Remove this picture?"), function () {
@@ -3234,6 +3261,7 @@
 		localHtml: localHtml,
 		itemsHtml: itemsHtml,
 		packsHtml: packsHtml,
+		pictureStrip: pictureStrip,
 		photosHtml: photosHtml,
 		plainLetters: plainLetters,
 	};

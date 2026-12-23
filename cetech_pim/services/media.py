@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, validate_url
+from frappe.utils import cstr, strip_html, validate_url
 
 from cetech_pim.services.attributes import CODE_PATTERN
 from cetech_pim.services.review import EDITABLE_STATES, may_send_back, who_sends_back
@@ -353,6 +353,7 @@ def validate_product_media(doc):
 	if sort_order < 0:
 		frappe.throw(_("Sort Order cannot be negative."), frappe.ValidationError)
 	doc.sort_order = sort_order
+	doc.alt_text = " ".join(strip_html(cstr(doc.get("alt_text"))).split()) or None
 	_reject_duplicate_placement(doc)
 	asset = frappe.get_doc("PIM Media Asset", doc.media_asset)
 	role = frappe.get_doc("PIM Media Role", doc.media_role)
@@ -724,6 +725,7 @@ def _refresh_named(names):
 
 OTHER_PICTURE_ROLE = "alternate_image"
 PICTURE_ROLES = (PRIMARY_IMAGE_ROLE, OTHER_PICTURE_ROLE)
+LONGEST_DESCRIPTION = 250
 PICTURE_FILE_TYPES = frozenset({"jpg", "jpeg", "png", "webp", "gif"})
 PICTURE_CODE_SUFFIX = {PRIMARY_IMAGE_ROLE: "main", OTHER_PICTURE_ROLE: "picture"}
 
@@ -1051,6 +1053,58 @@ def remove_product_picture(product_media):
 	return {"product_media": doc.name, "product_model": doc.product_model, "media_role": doc.media_role}
 
 
+@frappe.whitelist(methods=["POST"])
+def describe_picture(product_media, text=None):
+	"""Say in words what one picture shows. An empty text takes the words away."""
+	if not product_media or not frappe.db.exists("PIM Product Media", product_media):
+		frappe.throw(_("This picture is no longer on the product. Reload the page."), frappe.ValidationError)
+	doc = frappe.get_doc("PIM Product Media", product_media)
+	if not frappe.has_permission("PIM Product Media", "write", doc=doc):
+		frappe.throw(
+			_("Your login may not change the pictures of this product. Ask a PIM Manager if it should."),
+			frappe.PermissionError,
+		)
+	text = cstr(text).strip()
+	if len(text) > LONGEST_DESCRIPTION:
+		frappe.throw(
+			_("That is too long. Say what the picture shows in one sentence."), frappe.ValidationError
+		)
+	_hold_product(doc.product_model)
+	doc.alt_text = text
+	doc.save()
+	return {"product_media": doc.name, "alt_text": doc.alt_text or ""}
+
+
+def picture_descriptions(product_model):
+	"""``{asset_code: words}`` for the pictures of an approved product that were described.
+
+	For other apps (`cetech_pim.api`), to put beside each picture in a shop. In the catalogue's main
+	language. Empty while the product is not approved as it stands, since the words are checked with
+	the product. A picture without words is left out: the shop then uses the product's title.
+	"""
+	if not frappe.db.get_value("PIM Product Model", product_model, "approval_current"):
+		return {}
+	rows = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": product_model, "enabled": 1, "alt_text": ["is", "set"]},
+		fields=["media_asset", "alt_text"],
+		order_by="sort_order asc, creation asc",
+	)
+	codes = dict(
+		frappe.get_all(
+			"PIM Media Asset",
+			filters={
+				"name": ["in", [row.media_asset for row in rows] or [""]],
+				"asset_kind": "Image",
+				"enabled": 1,
+			},
+			fields=["name", "asset_code"],
+			as_list=True,
+		)
+	)
+	return {codes[row.media_asset]: row.alt_text for row in rows if row.media_asset in codes}
+
+
 def _disable_placement(doc):
 	if not frappe.has_permission("PIM Product Media", "write", doc=doc):
 		frappe.throw(
@@ -1082,7 +1136,7 @@ def product_pictures(product_model):
 	placements = frappe.get_all(
 		"PIM Product Media",
 		filters={"product_model": product_model, "enabled": 1},
-		fields=["name", "media_asset", "media_role", "sort_order"],
+		fields=["name", "media_asset", "media_role", "sort_order", "alt_text"],
 		order_by="sort_order asc, creation asc",
 	)
 	assets = {
@@ -1113,6 +1167,7 @@ def product_pictures(product_model):
 				or frappe.db.get_value("PIM Media Role", placement.media_role, "role_name")
 				or placement.media_role,
 				"label": asset.asset_name or asset.name,
+				"alt_text": placement.alt_text or "",
 				"url": url,
 			}
 		)

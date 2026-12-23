@@ -17,7 +17,15 @@ from cetech_pim.services.media import (
 )
 from cetech_pim.services.quality_presentation import destination_for
 from cetech_pim.tests.base import PIMTestCase
-from cetech_pim.tests.factories import make_attribute, make_family, make_group, make_model, make_user
+from cetech_pim.tests.factories import (
+	make_attribute,
+	make_family,
+	make_group,
+	make_media_asset,
+	make_model,
+	make_product_media,
+	make_user,
+)
 
 
 class TestProductPicture(PIMTestCase):
@@ -265,6 +273,34 @@ class TestProductPicture(PIMTestCase):
 			{"product_model": self.model.name, "creatable": set(), "readable": {"PIM Product Media"}},
 		)
 		self.assertEqual(reader["kind"], "list")
+
+	def test_a_picture_is_described_and_the_words_go_out_once_approved(self):
+		from cetech_pim.api import picture_descriptions
+		from cetech_pim.services.media import describe_picture, product_pictures
+
+		asset = make_media_asset(
+			"pic_words", "Words", source_type="External URL", external_url="https://example.com/words.jpg"
+		)
+		placed = make_product_media(self.model.name, asset.name, "primary_image").name
+		frappe.set_user(self.editor.name)
+		describe_picture(placed, " Red <b>drill</b>  in its case ")
+		self.assertEqual(
+			product_pictures(self.model.name)["pictures"][0]["alt_text"], "Red drill in its case"
+		)
+		self.assertEqual(picture_descriptions(self.model.name), {})
+		with self.assertRaises(frappe.ValidationError):
+			describe_picture(placed, "x" * 251)
+		frappe.set_user(self.viewer.name)
+		with self.assertRaises(frappe.PermissionError):
+			describe_picture(placed, "Something else")
+		frappe.set_user("Administrator")
+		frappe.db.set_value(
+			"PIM Product Model", self.model.name, {"approval_current": 1, "editorial_state": "Approved"}
+		)
+		self.assertEqual(picture_descriptions(self.model.name), {"pic_words": "Red drill in its case"})
+		frappe.set_user(self.editor.name)
+		with self.assertRaises(frappe.ValidationError):
+			describe_picture(placed, "Changed after approval")
 
 	def _open_media_issue(self):
 		return bool(

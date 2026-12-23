@@ -23,6 +23,7 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 Sign in and you are on **My Work**. It shows what needs you, first things first.
 
 1. **Add a product.** Write its name, choose what kind of product it is, add pictures if you have them, then **Save and continue**.
+   Under each picture, **Words** asks for one sentence on what it shows, such as "Red claw hammer with a wooden handle". People who cannot see the picture hear it, and Google reads it.
 2. The product's page opens at the first part that is not done. Fill it in. It saves by itself; the top of the page says **Saved**. On a phone the black button at the foot takes you to the next thing. A green tick means the part is done. You can stop at any time and find the product again on My Work.
 3. **Sizes, colours and stock:** tap every size and colour you sell, then choose the stock item for each. **Also sell in packs** adds a pack, such as a Box of 12, to every version. A product with only one version asks for its stock item and nothing else.
 4. **Where it is sold:** tick the places.
