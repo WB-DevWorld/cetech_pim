@@ -301,3 +301,35 @@ test("words read from a pack or typed for a place are written as text, never as 
 test("a town is found without its accent", () => {
 	assert.equal(page.plainLetters("Lomé"), "lome");
 });
+
+test("stock items are ticked, and what was brought in is said with what is still missing", () => {
+	const view = {
+		groups: [{ name: "Paint", items: 2, family: "", family_name: "" }],
+		group: "",
+		search: "",
+		rows: [
+			{ code: "P-1", name: "Red paint", picture: "", brand: "Azar", item_group: "Paint", versions: 3 },
+			{ code: "<b>", name: "<img src=x>", picture: "", brand: "", item_group: "Paint", versions: 0 },
+		],
+		chosen: { "P-1": 1 },
+		family: "",
+		result: null,
+	};
+	const html = page.itemsHtml(view);
+	assert.match(html, /data-code="P-1" checked/);
+	assert.match(html, /3 versions/);
+	assert.match(html, /Start 1 product</);
+	assert.doesNotMatch(html, /<img src=x/);
+	view.chosen = {};
+	view.result = {
+		made: [{ name: "PIM-PM-1", product_name: "Red paint", picture: false }],
+		failed: [{ label: "Saw", message: "No size" }],
+	};
+	const after = page.itemsHtml(view);
+	assert.match(after, /data-act="bring" disabled/);
+	assert.match(after, /1 draft product started/);
+	assert.match(after, /needs a picture/);
+	assert.match(after, /1 was not started/);
+	view.groups = [];
+	assert.match(page.itemsHtml(view), /in the PIM already/);
+});

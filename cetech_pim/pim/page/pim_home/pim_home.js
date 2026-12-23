@@ -24,6 +24,7 @@
 	var LOCAL = "cetech_pim.services.local_text.";
 	var CHECK_IN = "cetech_pim.services.check_in.";
 	var AI = "cetech_pim.services.ai.page.";
+	var ITEMS = "cetech_pim.services.from_items.";
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
 	var ASK_TIMES = 60;
@@ -385,6 +386,9 @@
 			'</p><button class="pim-btn wide pim-from-photos" data-go="photos">' +
 			icon("picture") +
 			esc(t("Goods in front of you? Start from photos")) +
+			'</button><button class="pim-btn wide pim-from-photos" data-go="items">' +
+			icon("search") +
+			esc(t("Already in ERPNext? Bring in stock items")) +
 			'</button><form data-form="add" class="pim-card">';
 		html +=
 			'<div class="pim-field"><label for="pim-new-name">' +
@@ -428,6 +432,92 @@
 			esc(t("Save and continue")) +
 			"</button></form></div>"
 		);
+	}
+
+	// ---- Bringing in ERPNext's stock items ----------------------------------------------------
+
+	function itemsHtml(view) {
+		var chosen = Object.keys(view.chosen).length;
+		var html =
+			'<button class="pim-btn link back" data-go="add">' +
+			esc(t("Back")) +
+			"</button><h1>" +
+			esc(t("Bring in stock items")) +
+			'</h1><p class="pim-muted">' +
+			esc(t("ERPNext has these and the PIM does not yet. Choose some that are the same kind of product. Each becomes a draft, with its name, brand and picture from ERPNext. Nothing goes to a shop.")) +
+			"</p>";
+		if (view.result) html += broughtInHtml(view.result);
+		if (!view.groups.length) {
+			return html + '<div class="pim-card">' + esc(t("Every stock item is in the PIM already.")) + "</div>";
+		}
+		html += searchHtml(view.search, t("Find a stock item by name or code"));
+		html += '<div class="pim-field"><label for="pim-item-group">' + esc(t("Item group in ERPNext")) + '</label><select id="pim-item-group" data-act="item-group"><option value="">' + esc(t("All of them")) + "</option>";
+		view.groups.forEach(function (group) {
+			html += '<option value="' + esc(group.name) + '"' + (group.name === view.group ? " selected" : "") + ">" + esc(group.name + " (" + group.items + ")") + "</option>";
+		});
+		html += '</select></div><section class="pim-card" aria-label="' + esc(t("Stock items")) + '">';
+		if (!view.rows.length) html += '<p class="pim-muted">' + esc(t("Nothing found. Try another word or another group.")) + "</p>";
+		view.rows.forEach(function (row) {
+			html +=
+				'<label class="pim-row pim-tick"><input type="checkbox" data-act="tick" data-code="' +
+				esc(row.code) +
+				'"' +
+				(view.chosen[row.code] ? " checked" : "") +
+				">" +
+				thumb(row.picture) +
+				'<span class="pim-row-main"><span class="pim-row-name">' +
+				esc(row.name) +
+				'</span><span class="pim-muted">' +
+				esc([row.name === row.code ? "" : row.code, row.brand, view.group ? "" : row.item_group, row.versions ? count(row.versions, "version", "versions") : ""].filter(Boolean).join(" · ")) +
+				"</span></span></label>";
+		});
+		html += "</section>";
+		if (view.more) html += '<button class="pim-btn wide" data-act="more-items">' + esc(t("Show more")) + "</button>";
+		return (
+			html +
+			'<div class="pim-card pim-bring"><div class="pim-field"><span class="pim-label">' +
+			esc(t("What kind of product are they?")) +
+			"</span>" +
+			pickHtml("family", view.family, view.family_label, t("Choose the kind of product")) +
+			'</div><div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" data-act="bring"' +
+			(chosen ? "" : " disabled") +
+			">" +
+			esc(bringWords(chosen)) +
+			"</button></div>"
+		);
+	}
+
+	function bringWords(chosen) {
+		if (!chosen) return t("Tick the stock items first");
+		return chosen === 1 ? t("Start 1 product") : t("Start {0} products", [chosen]);
+	}
+
+	function broughtInHtml(result) {
+		var html = '<section class="pim-card" role="status">';
+		if (result.made.length) {
+			html += "<h2>" + esc(result.made.length === 1 ? t("1 draft product started") : t("{0} draft products started", [result.made.length])) + '</h2><ul class="pim-lines">';
+			result.made.forEach(function (row) {
+				html +=
+					'<li><a href="/desk/pim-home/product/' +
+					encodeURIComponent(row.name) +
+					'" data-go="product" data-name="' +
+					esc(row.name) +
+					'">' +
+					esc(row.product_name) +
+					"</a>" +
+					(row.picture ? "" : '<span class="pim-muted">' + esc(t("needs a picture")) + "</span>") +
+					"</li>";
+			});
+			html += "</ul>";
+		}
+		if (result.failed.length) {
+			html += "<h2>" + esc(result.failed.length === 1 ? t("1 was not started") : t("{0} were not started", [result.failed.length])) + '</h2><ul class="pim-lines">';
+			result.failed.forEach(function (row) {
+				html += "<li><span><strong>" + esc(row.label) + '</strong><span class="pim-muted">' + esc(row.message) + "</span></span></li>";
+			});
+			html += "</ul>";
+		}
+		return html + "</section>";
 	}
 
 	// ---- Starting from photos (D37) -----------------------------------------------------------
@@ -1567,6 +1657,12 @@
 					tookPhotos(page);
 					if (page.read_state === "Reading") waitForReading(0);
 				});
+			} else if (where === "items") {
+				view = { name: "items", rows: [], groups: [], group: "", search: "", chosen: {}, family: "", family_label: "", more: false, most: 0, result: null };
+				open(Promise.all([call(ITEMS + "waiting"), call(ITEMS + "groups")]), function (answers) {
+					view.groups = answers[1];
+					tookItems(answers[0], true);
+				});
 			} else if (where === "products") {
 				var options = frappe.route_options || {};
 				frappe.route_options = null;
@@ -1628,7 +1724,7 @@
 		}
 
 		function complain(near, text) {
-			var box = (near.closest("form, .pim-sub") || el).querySelector(".pim-error");
+			var box = (near.closest("form, .pim-sub, .pim-bring") || el).querySelector(".pim-error");
 			if (!box) return frappe.show_alert({ message: esc(text), indicator: "orange" });
 			box.hidden = false;
 			box.textContent = text;
@@ -1990,6 +2086,22 @@
 			}, said);
 		}
 
+		function tookItems(answer, afresh) {
+			view.rows = afresh ? answer.rows : view.rows.concat(answer.rows);
+			view.more = answer.more;
+			view.most = answer.most;
+			keepPlace(function () {
+				draw(itemsHtml(view));
+			});
+		}
+
+		function askItems(from) {
+			var mine = ++asked;
+			return call(ITEMS + "waiting", { search: view.search, item_group: view.group, start: from }).then(function (answer) {
+				if (mine === asked) tookItems(answer, !from);
+			}, said);
+		}
+
 		function askPrices() {
 			var mine = view;
 			var items = mine.product.versions.map(function (version) {
@@ -2236,6 +2348,39 @@
 			more: function () {
 				ask(view.rows.length);
 			},
+			"more-items": function () {
+				askItems(view.rows.length);
+			},
+			bring: function (button) {
+				var codes = Object.keys(view.chosen);
+				var card = button.closest(".pim-bring");
+				if (!view.family) return complain(card, t("Choose what kind of product they are."));
+				if (codes.length > view.most) return complain(card, t("That is {0} products. Start at most {1} at a time.", [codes.length, view.most]));
+				var mine = view;
+				busy(button, true);
+				button.textContent = t("Starting…");
+				call(ITEMS + "make", { codes: JSON.stringify(codes), product_family: view.family }).then(
+					function (result) {
+						return call(ITEMS + "groups")
+							.then(function (groups) {
+								mine.groups = groups;
+								// A group whose last item was just brought in is not in the list any more.
+								if (!groups.some(function (group) { return group.name === mine.group; })) mine.group = "";
+								return call(ITEMS + "waiting", { search: mine.search, item_group: mine.group });
+							})
+							.then(function (answer) {
+								if (view !== mine) return;
+								mine.result = result;
+								mine.chosen = {};
+								tookItems(answer, true);
+								el.scrollIntoView({ block: "start" });
+							});
+					}
+				).catch(function () {
+					busy(button, false);
+					button.textContent = bringWords(codes.length);
+				});
+			},
 			family: function (button) {
 				view.family = button.dataset.value;
 				el.querySelectorAll('[data-act="family"]').forEach(function (chip) {
@@ -2263,7 +2408,7 @@
 						if (button.dataset.kind === "family") view.form.family_label = choice.label;
 						return;
 					}
-					if (view.name === "add") {
+					if (view.name === "add" || view.name === "items") {
 						view.family = choice.value;
 						view.family_label = choice.label;
 						return;
@@ -2684,6 +2829,10 @@
 					view.search = text;
 					return ask(0);
 				}
+				if (view.name === "items") {
+					view.search = text;
+					return askItems(0);
+				}
 				frappe.route_options = { pim_search: text };
 				go("products");
 			},
@@ -2778,6 +2927,27 @@
 
 		el.addEventListener("change", function (event) {
 			var box = event.target;
+			if (box.dataset.act === "tick") {
+				if (box.checked) view.chosen[box.dataset.code] = 1;
+				else delete view.chosen[box.dataset.code];
+				var bring = el.querySelector('[data-act="bring"]');
+				var ticked = Object.keys(view.chosen).length;
+				bring.disabled = !ticked;
+				bring.textContent = bringWords(ticked);
+				return;
+			}
+			if (box.dataset.act === "item-group") {
+				view.group = box.value;
+				view.chosen = {};
+				var group = view.groups.filter(function (row) {
+					return row.name === box.value;
+				})[0];
+				// The kind of product whose items ERPNext keeps in this group.
+				view.family = (group && group.family) || "";
+				view.family_label = (group && group.family_name) || "";
+				askItems(0);
+				return;
+			}
 			if (box.dataset.act === "photo") {
 				if (box.files && box.files[0]) sendPhoto(box.files[0], box.dataset.slot);
 				return;
@@ -2913,6 +3083,7 @@
 		nextHtml: nextHtml,
 		detailHtml: detailHtml,
 		localHtml: localHtml,
+		itemsHtml: itemsHtml,
 		photosHtml: photosHtml,
 		plainLetters: plainLetters,
 	};
