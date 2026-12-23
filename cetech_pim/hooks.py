@@ -211,6 +211,19 @@ doc_events = {
 	"Sales Order": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
 	"Sales Invoice": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
 	"POS Invoice": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
+	# ItemProduct Pricing: the floors' cost from purchases, only when its settings say so (off).
+	"Purchase Receipt": {
+		"on_submit": "cetech_pim.itemproduct_pricing.purchases.receipt_submitted",
+		"on_cancel": "cetech_pim.itemproduct_pricing.purchases.receipt_cancelled",
+	},
+	"Purchase Invoice": {
+		"on_submit": "cetech_pim.itemproduct_pricing.purchases.receipt_submitted",
+		"on_cancel": "cetech_pim.itemproduct_pricing.purchases.receipt_cancelled",
+	},
+	"Landed Cost Voucher": {
+		"on_submit": "cetech_pim.itemproduct_pricing.purchases.landed_cost_voucher_changed",
+		"on_cancel": "cetech_pim.itemproduct_pricing.purchases.landed_cost_voucher_changed",
+	},
 }
 
 # doc_events = {
