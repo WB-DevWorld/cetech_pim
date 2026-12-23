@@ -223,23 +223,12 @@ doc_events = {
 # Scheduled Tasks
 # ---------------
 
-# scheduler_events = {
-# 	"all": [
-# 		"cetech_pim.tasks.all"
-# 	],
-# 	"daily": [
-# 		"cetech_pim.tasks.daily"
-# 	],
-# 	"hourly": [
-# 		"cetech_pim.tasks.hourly"
-# 	],
-# 	"weekly": [
-# 		"cetech_pim.tasks.weekly"
-# 	],
-# 	"monthly": [
-# 		"cetech_pim.tasks.monthly"
-# 	],
-# }
+scheduler_events = {
+	"cron": {
+		# Runs that wait for a busy AI provider carry on by themselves. No run waits, nothing is done.
+		"*/5 * * * *": ["cetech_pim.services.ai.waiting.carry_on"],
+	},
+}
 
 # Testing
 # -------

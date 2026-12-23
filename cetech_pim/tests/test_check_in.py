@@ -17,6 +17,7 @@ from cetech_pim.tests.factories import make_item, make_sku
 from cetech_pim.tests.test_ai_writeups import (
 	StandIn,
 	WriteUpCase,
+	anthropic_error,
 	anthropic_ok,
 	caller,
 	openai_ok,
@@ -86,6 +87,13 @@ class CheckInCase(WriteUpCase):
 
 
 class TestPhotos(CheckInCase):
+	def test_a_busy_provider_keeps_the_photos_waiting_and_the_page_says_so(self):
+		name, _page = self.taken("pack_front")
+		busy = [anthropic_error(529, "overloaded_error", "Overloaded") for _ in range(caller.TRIES)]
+		page, _calls = self.read(name, *busy)
+		self.assertEqual(page["read_state"], "Reading")
+		self.assertIn("tries again by itself", page["read_message"])
+
 	def test_photos_are_kept_in_order_and_a_new_one_replaces_the_old(self):
 		name, page = self.taken("item_front", "pack_front", "pack_more", "pack_more")
 		self.assertEqual(

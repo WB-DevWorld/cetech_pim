@@ -199,6 +199,39 @@ def _key_is_set(doc):
 # ---------------------------------------------------------------- spending
 
 
+@frappe.whitelist()
+def spending_by_use():
+	"""This month's cost for each kind of work the AI does, for the settings page."""
+	frappe.has_permission(SETTINGS, "read", throw=True)
+	from cetech_pim.services.ai import (
+		key_check,
+		local_words,
+		photos,
+		prompts,
+	)
+
+	start, end = month_window()
+	rows = frappe.db.sql(
+		"""
+		select prompt_name, count(*) as runs, coalesce(sum(cost), 0) as cost
+		from `tabPIM AI Run`
+		where started_on >= %s and started_on < %s
+		group by prompt_name
+		order by cost desc, prompt_name
+		""",
+		(start, end),
+		as_dict=True,
+	)
+	return [
+		{
+			"use": _(prompts.TITLES.get(row.prompt_name, row.prompt_name or "")),
+			"runs": int(row.runs),
+			"cost": _money(row.cost),
+		}
+		for row in rows
+	]
+
+
 def month_window(moment=None):
 	moment = moment or now_datetime()
 	start = get_first_day(getdate(moment))

@@ -1,0 +1,141 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-23 01:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "phrase",
+  "language",
+  "country",
+  "searches",
+  "col",
+  "source",
+  "read_on",
+  "enabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "phrase",
+   "fieldtype": "Data",
+   "label": "Phrase",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_global_search": 1,
+   "description": "As people type it into Google or the shop, such as: cordless drill."
+  },
+  {
+   "fieldname": "language",
+   "fieldtype": "Link",
+   "label": "Language",
+   "options": "Language",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "options": "Country",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Where it was searched. Empty means every country."
+  },
+  {
+   "fieldname": "searches",
+   "fieldtype": "Int",
+   "label": "Searches a Month (at Least)",
+   "non_negative": 1,
+   "in_list_view": 1,
+   "description": "As the source reports it. Nought means the source gave no number."
+  },
+  {
+   "fieldname": "col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "label": "Where It Was Read",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Such as Google Keyword Planner, Google Search Console, or the shop's own search box."
+  },
+  {
+   "fieldname": "read_on",
+   "fieldtype": "Date",
+   "label": "Read On",
+   "reqd": 1,
+   "default": "Today"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "description": "The AI is given this phrase for the products it fits."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 01:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Search Phrase",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Editor",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PIM Reviewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "PIM Viewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "searches",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "phrase",
+ "show_title_field_in_link": 1,
+ "track_changes": 1,
+ "description": "What people really type when they look for goods, by language and country, with where it was read. The AI uses the ones that fit a product."
+}

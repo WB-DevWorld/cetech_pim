@@ -509,7 +509,7 @@
 		if (!page.photos.length) return '<p class="pim-muted">' + esc(t("The first photo starts it.")) + "</p>";
 		var next = '<button class="pim-btn wide" data-act="next-photos">' + esc(t("Photograph the next product")) + '</button><p class="pim-help">' + esc(t("These photos stay under My Work until someone finishes them.")) + "</p>";
 		if (page.read_state === "Reading") {
-			return '<div class="pim-card" role="status"><h2>' + esc(t("Reading the photos…")) + "</h2><p>" + esc(t("This takes about a minute. You need not wait for it.")) + "</p>" + next + '<button class="pim-btn link" data-act="type-it">' + esc(t("Type it yourself instead")) + "</button></div>";
+			return '<div class="pim-card" role="status"><h2>' + esc(t("Reading the photos…")) + "</h2><p>" + esc(page.read_message || t("This takes about a minute. You need not wait for it.")) + "</p>" + next + '<button class="pim-btn link" data-act="type-it">' + esc(t("Type it yourself instead")) + "</button></div>";
 		}
 		if (!asksWhat(view)) {
 			return '<div class="pim-card"><button class="pim-btn primary big wide" data-act="read-photos">' + esc(t("Read the photos")) + '</button><p class="pim-help">' + esc(t("The AI reads the name, brand and details from them. You check what it read.")) + "</p>" + next + '<button class="pim-btn link" data-act="type-it">' + esc(t("Type it yourself instead")) + "</button></div>";
@@ -619,7 +619,7 @@
 	function aiBanner(view) {
 		var ai = view.ai;
 		if (!ai) return "";
-		if (ai.writing) return '<div class="pim-ai" role="status">' + esc(t("The AI is writing suggestions from the photos. You can go on meanwhile.")) + "</div>";
+		if (ai.writing) return '<div class="pim-ai" role="status">' + esc(ai.waits || t("The AI is writing suggestions from the photos. You can go on meanwhile.")) + "</div>";
 		if (ai.rows.length) {
 			var html = '<div class="pim-ai">' + esc(t("{0} from the AI to look at, beside the boxes. Nothing is used until you press Use.", [count(ai.rows.length, "suggestion", "suggestions")]));
 			if (ai.questions.length) {
@@ -1089,7 +1089,7 @@
 
 	function localAskHtml(words) {
 		if (!words.suggest_state) return "";
-		if (words.suggest_state === "writing") return '<div class="pim-ai" role="status">' + esc(t("The AI is writing suggestions. You can go on meanwhile.")) + "</div>";
+		if (words.suggest_state === "writing") return '<div class="pim-ai" role="status">' + esc(words.suggest_note || t("The AI is writing suggestions. You can go on meanwhile.")) + "</div>";
 		return (
 			'<div class="pim-ai">' +
 			(words.suggest_note ? "<p>" + esc(words.suggest_note) + "</p>" : "") +
@@ -1794,7 +1794,11 @@
 				if (mine !== view || times > ASK_TIMES) return;
 				call(CHECK_IN + "state", { check_in: mine.page.name }).then(function (page) {
 					if (mine !== view) return;
-					if (page.read_state === "Reading") return waitForReading(times + 1);
+					if (page.read_state === "Reading") {
+						// The provider is busy: say so, and look again now and then.
+						if (page.read_message !== mine.page.read_message) tookPhotos(page);
+						return waitForReading(times + 1);
+					}
 					tookPhotos(page);
 					var form = el.querySelector('[data-form="make"]');
 					if (form) form.scrollIntoView({ block: "start" });
@@ -1843,7 +1847,12 @@
 				if (mine !== view.local || times > ASK_TIMES) return;
 				call(LOCAL + "text", wordsAt()).then(function (words) {
 					if (mine !== view.local) return;
-					if (words.suggest_state === "writing") return waitForWords(times + 1);
+					if (words.suggest_state === "writing" && words.suggest_note === mine.suggest_note) return waitForWords(times + 1);
+					if (words.suggest_state === "writing") {
+						view.local = words;
+						drawWhenFree();
+						return waitForWords(times + 1);
+					}
 					view.local = words;
 					drawWhenFree();
 				}, said);

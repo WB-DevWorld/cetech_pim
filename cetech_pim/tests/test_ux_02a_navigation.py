@@ -15,7 +15,7 @@ from cetech_pim.services.quality_presentation import destination_for, present_fi
 
 ROOT = Path(__file__).resolve().parents[1]
 # See test_a_change_to_the_menu_or_the_home_page_moves_its_date.
-SIDEBAR_FINGERPRINT = "48701f1d4cb752ee"
+SIDEBAR_FINGERPRINT = "5f033af8fc47f0cc"
 WORKSPACE_FINGERPRINT = "19770a43589d8171"
 
 
@@ -241,7 +241,7 @@ class TestNavigationMetadata(unittest.TestCase):
 
 		self.assertEqual(
 			fingerprint("pim/sidebar/pim/pim.json"),
-			("2026-12-22 23:30:00.000000", SIDEBAR_FINGERPRINT),
+			("2026-12-23 01:00:00.000000", SIDEBAR_FINGERPRINT),
 		)
 		self.assertEqual(
 			fingerprint("pim/workspace/product_information_management/product_information_management.json"),

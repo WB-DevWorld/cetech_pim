@@ -351,6 +351,12 @@ def keep_reading(check_in, run, data, labels):
 	_save(doc)
 
 
+def reading_waits(check_in, message):
+	"""The provider is busy: still reading, and the page says why it takes longer."""
+	if frappe.db.exists(DOCTYPE, check_in):
+		frappe.db.set_value(DOCTYPE, check_in, "read_message", message, update_modified=False)
+
+
 def reading_failed(check_in, message):
 	if not frappe.db.exists(DOCTYPE, check_in):
 		return
