@@ -1,0 +1,15 @@
+/* The sentence over a list or report, More under long help, and a form's buttons on a narrow screen
+   (public/js/pim_every_page.js). */
+.pim-about { margin: 0; padding: 12px 15px 4px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.pim-more { min-height: 24px; padding: 0 2px; border: 0; background: none; color: var(--text-color); font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.pim-buttons { display: none; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 15px; }
+.pim-buttons .btn { min-height: 44px; padding: 8px 14px; white-space: normal; }
+.pim-buttons-note { color: var(--text-muted); font-size: 13px; }
+/* Below this width Frappe puts a form's own buttons behind "...". */
+@media (max-width: 1199px) { .pim-buttons { display: flex; } }
+/* On a phone Frappe lays a list out as a table as wide as its longest title, which pushes the status off
+   the screen. As a block, the title is cut and the status stays in sight. */
+@media (max-width: 767px) {
+	.frappe-list.pim-list .result.result { display: block; min-width: 0; width: 100%; }
+	.frappe-list.pim-list .list-row-container .list-row .level-left { min-width: 0; }
+}
