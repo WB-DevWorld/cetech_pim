@@ -115,6 +115,9 @@ def ensure_pricing_setup():
 	ensure_role()
 	create_custom_fields(item_fields(), ignore_validate=True, update=True)
 	ensure_cost_permissions()
+	from cetech_pim.itemproduct_pricing.engine import refresh_policy_titles
+
+	refresh_policy_titles()
 
 
 def after_install():
