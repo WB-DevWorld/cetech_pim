@@ -440,6 +440,10 @@
 				view.sending = "";
 				view.few = 0;
 				return refresh().catch(draw);
+			}).then(function () {
+				// The page is shorter now: show what came of it.
+				var alert = view.trouble && el.querySelector(".pim-error:not([hidden])[role=alert]");
+				(alert || el).scrollIntoView({ block: alert ? "center" : "start" });
 			});
 		}
 
