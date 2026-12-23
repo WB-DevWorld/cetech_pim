@@ -1,0 +1,117 @@
+{
+ "actions": [],
+ "autoname": "field:item_code",
+ "creation": "2026-12-23 22:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "The latest cost of one stock unit of an Item, from the purchases of the business that owns it. Written by ItemProduct Pricing when its settings take the cost from purchases; never typed.",
+ "field_order": [
+  "item_code",
+  "company",
+  "cost",
+  "column_break_voucher",
+  "voucher_type",
+  "voucher_no",
+  "posting_date"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "options": "Item",
+   "label": "Item",
+   "reqd": 1,
+   "read_only": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "Owning Business",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cost",
+   "fieldtype": "Currency",
+   "label": "Cost of One Stock Unit",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "ERPNext's valuation rate on the voucher: price paid, non-recoverable taxes and the landed cost vouchers' charges, per stock unit."
+  },
+  {
+   "fieldname": "column_break_voucher",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "voucher_type",
+   "fieldtype": "Link",
+   "options": "DocType",
+   "label": "From",
+   "read_only": 1
+  },
+  {
+   "fieldname": "voucher_no",
+   "fieldtype": "Dynamic Link",
+   "options": "voucher_type",
+   "label": "Voucher",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-23 22:30:00",
+ "modified_by": "Administrator",
+ "module": "ItemProduct Pricing",
+ "name": "Purchase Cost",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Purchase Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "Pricing Approver",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "in_create": 1
+}

@@ -47,6 +47,11 @@ ON_TOP = "Added on top of cost"
 SHARE = "Share of the selling price"
 
 LANDED_COST = "itemproduct_landed_cost"
+
+# Where the cost of the floors comes from (ItemProduct Pricing Settings, 23 Dec 2026, req. 6.1).
+TYPED_COST = "Landed Cost typed on the Item"
+PURCHASE_COST = "Latest purchase cost, else the typed Landed Cost"
+PURCHASE_COST_RECORD = "Purchase Cost"
 OWNER_FIELD = "owning_company"
 
 DO_NOTHING, WARN, REFUSE = "Do nothing", "Warn", "Refuse"
@@ -143,6 +148,7 @@ def settings():
 		enforcement=values.get("enforcement") or DO_NOTHING,
 		default_company=values.get("default_company"),
 		refuse_without_floor=cint(values.get("refuse_without_floor")),
+		cost_source=values.get("cost_source") or TYPED_COST,
 	)
 
 
@@ -150,6 +156,27 @@ def item_company(item):
 	"""The business whose policy applies: the Item's Owning business, else the settings' company."""
 	owner = item.get(OWNER_FIELD) if frappe.get_meta("Item").has_field(OWNER_FIELD) else None
 	return owner or settings().default_company or frappe.defaults.get_global_default("company")
+
+
+def item_cost(item):
+	"""The cost the floors are worked out from: the typed Landed Cost, or the latest purchase cost
+	when the settings say so and the Item has one."""
+	if settings().cost_source == PURCHASE_COST and frappe.db.exists("DocType", PURCHASE_COST_RECORD):
+		bought = flt(frappe.db.get_value(PURCHASE_COST_RECORD, item.get("name"), "cost"))
+		if bought > 0:
+			return bought
+	return flt(item.get(LANDED_COST))
+
+
+def costed_items(filters=None):
+	"""Item codes that have a cost: a typed Landed Cost, or a purchase cost when it is used."""
+	filters = filters or {}
+	items = set(frappe.get_all("Item", filters={**filters, LANDED_COST: [">", 0]}, pluck="name"))
+	if settings().cost_source == PURCHASE_COST and frappe.db.exists("DocType", PURCHASE_COST_RECORD):
+		bought = frappe.get_all(PURCHASE_COST_RECORD, filters={"cost": [">", 0]}, pluck="item_code")
+		if bought:
+			items |= set(frappe.get_all("Item", filters={**filters, "name": ["in", bought]}, pluck="name"))
+	return sorted(items)
 
 
 def find_policy(company, item_group):
@@ -277,7 +304,7 @@ def example_text(policy):
 
 def floors_for(item):
 	"""The floors an Item should have now: a list of dicts (empty when it has no cost or policy)."""
-	cost = flt(item.get(LANDED_COST))
+	cost = item_cost(item)
 	if cost <= 0:
 		return [], None
 	company = item_company(item)
@@ -364,13 +391,12 @@ def item_trashed(doc, method=None):
 
 def items_of_policy(policy):
 	"""Item codes with a landed cost that this policy's company owns (the policy picks per Item)."""
-	filters = {LANDED_COST: [">", 0]}
 	if frappe.get_meta("Item").has_field(OWNER_FIELD):
-		owned = frappe.get_all("Item", filters={**filters, OWNER_FIELD: policy.company}, pluck="name")
+		owned = costed_items({OWNER_FIELD: policy.company})
 		if policy.company == (settings().default_company or frappe.defaults.get_global_default("company")):
-			owned += frappe.get_all("Item", filters={**filters, OWNER_FIELD: ["is", "not set"]}, pluck="name")
+			owned += costed_items({OWNER_FIELD: ["is", "not set"]})
 		return owned
-	return frappe.get_all("Item", filters=filters, pluck="name")
+	return costed_items()
 
 
 def covers_no_item(policy):
@@ -412,7 +438,7 @@ def refresh_many(item_codes):
 def recalculate_all():
 	"""Settings button: work out every Item's floors again (in the background)."""
 	frappe.only_for(("System Manager", "Accounts Manager"))
-	items = frappe.get_all("Item", filters={LANDED_COST: [">", 0]}, pluck="name")
+	items = costed_items()
 	frappe.enqueue(refresh_many, item_codes=items, queue="long", timeout=3600)
 	return len(items)
 
