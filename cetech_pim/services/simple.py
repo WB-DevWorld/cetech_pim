@@ -37,6 +37,8 @@ from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
 from cetech_pim.services.shop_media import shops
 from cetech_pim.services.variants import product_variant_dimensions
+from cetech_pim.services.version_pictures import choices as picture_versions
+from cetech_pim.services.version_pictures import marks_on
 
 PRODUCT = "PIM Product Model"
 LISTING = "PIM Listing"
@@ -484,7 +486,7 @@ def product(name):
 	versions = _versions(doc.name)
 	places = _places(doc)
 	left, later = _still_needed(doc, versions, places)
-	pictures = product_pictures(doc.name)["pictures"]
+	pictures = marks_on(product_pictures(doc.name)["pictures"])
 	documents = product_documents(doc.name)["documents"]
 	return {
 		"name": doc.name,
@@ -505,6 +507,7 @@ def product(name):
 		"shops": shops(doc.name, pictures, documents),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
+		"picture_versions": picture_versions(doc.name),
 		"places": places,
 		"left": left,
 		"later": later,

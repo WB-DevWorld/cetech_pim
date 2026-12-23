@@ -314,7 +314,7 @@ def _use_copy(doc):
 	sort_order = placement.sort_order
 	placement.enabled = 0
 	placement.save()
-	frappe.get_doc(
+	new = frappe.get_doc(
 		{
 			"doctype": "PIM Product Media",
 			"product_model": doc.product_model,
@@ -322,6 +322,20 @@ def _use_copy(doc):
 			"media_role": placement.media_role,
 			"sort_order": sort_order,
 			"enabled": 1,
+			# What people said of the picture is as true of its cleaned copy.
+			"alt_text": placement.alt_text,
+			"only_where_chosen": placement.only_where_chosen,
+			"shown_versions": [
+				{field: row.get(field) for field in ("attribute", "value_label", "value_option", "value_key")}
+				for row in placement.shown_versions
+			],
 		}
 	).insert()
+	frappe.db.set_value(
+		"PIM Shop Media Choice",
+		{"product_media": placement.name},
+		"product_media",
+		new.name,
+		update_modified=False,
+	)
 	return asset.name

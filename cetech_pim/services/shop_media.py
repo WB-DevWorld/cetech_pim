@@ -33,6 +33,7 @@ from frappe import _
 from frappe.utils import cint
 
 from cetech_pim.services.media import OTHER_PICTURE_ROLE, PRIMARY_IMAGE_ROLE, product_is_open
+from cetech_pim.services.version_pictures import shared_order
 from cetech_pim.services.where_sold import IN_PERSON_KINDS
 
 DOCTYPE = "PIM Shop Media"
@@ -315,14 +316,15 @@ def _placements(product_model):
 		for row in frappe.get_all(
 			"PIM Media Asset",
 			filters={"name": ["in", [row.media_asset for row in rows] or [""]], "enabled": 1},
-			fields=["name", "asset_name", "asset_kind"],
+			fields=["name", "asset_code", "asset_name", "asset_kind"],
 		)
 	}
+	rows = [
+		row.update(asset_code=assets[row.media_asset].asset_code) for row in rows if row.media_asset in assets
+	]
 	found = {}
-	for row in sorted(rows, key=lambda row: row.media_role != PRIMARY_IMAGE_ROLE):
-		asset = assets.get(row.media_asset)
-		if not asset:
-			continue
+	for row in sorted(rows, key=shared_order):
+		asset = assets[row.media_asset]
 		row.update(
 			asset_kind=asset.asset_kind,
 			group=group_of(asset.asset_kind),

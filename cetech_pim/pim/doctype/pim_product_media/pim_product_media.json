@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 16:00:00.000000",
+ "modified": "2026-12-23 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Media",
@@ -86,6 +86,7 @@
   "only_where_chosen",
   "sort_order",
   "alt_text",
+  "shown_versions",
   "single_slot_key"
  ],
  "fields": [
@@ -158,6 +159,14 @@
    "length": 250,
    "label": "What the Picture Shows",
    "description": "In one sentence, for people who cannot see it and for search engines, such as: Red claw hammer with a wooden handle. In the catalogue's main language."
+  },
+  {
+   "fieldname": "shown_versions",
+   "fieldtype": "Table",
+   "label": "Versions It Shows",
+   "options": "PIM Product Media Version",
+   "read_only": 1,
+   "description": "The colour, size or other version this picture shows, so that a shop can show it when a customer chooses that version. Empty: it stands for every version. Set it on the product page, under Pictures."
   },
   {
    "fieldname": "single_slot_key",
