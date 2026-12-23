@@ -1,0 +1,149 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 16:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "owner": "Administrator",
+ "states": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "allow_rename": 0,
+ "name": "PIM Shop Media",
+ "track_changes": 1,
+ "title_field": "product_model",
+ "search_fields": "product_model,sales_surface",
+ "description": "What one shop shows of one product's pictures, videos and documents, where it differs from the shop's usual.",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "create": 1,
+   "write": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Reviewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "field_order": [
+  "product_model",
+  "sales_surface",
+  "column_break_modes",
+  "pictures",
+  "videos_and_documents",
+  "section_break_chosen",
+  "chosen"
+ ],
+ "fields": [
+  {
+   "fieldname": "product_model",
+   "fieldtype": "Link",
+   "label": "Product",
+   "options": "PIM Product Model",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "sales_surface",
+   "fieldtype": "Link",
+   "label": "Shop",
+   "options": "PIM Sales Surface",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_modes",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pictures",
+   "fieldtype": "Select",
+   "label": "Pictures",
+   "options": "Shop's Usual\nShared\nOwn Choice\nKept in the Shop",
+   "default": "Shop's Usual",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Shared: the pictures all shops use. Own Choice: only those listed below. Kept in the Shop: nothing is sent, and what the shop's staff put there stays."
+  },
+  {
+   "fieldname": "videos_and_documents",
+   "fieldtype": "Select",
+   "label": "Videos and Documents",
+   "options": "Shop's Usual\nShared\nOwn Choice\nKept in the Shop",
+   "default": "Shop's Usual",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "In the same way as the pictures."
+  },
+  {
+   "fieldname": "section_break_chosen",
+   "fieldtype": "Section Break",
+   "label": "Chosen for This Shop"
+  },
+  {
+   "fieldname": "chosen",
+   "fieldtype": "Table",
+   "label": "Pictures, Videos and Documents",
+   "options": "PIM Shop Media Choice",
+   "description": "Used for Own Choice. The shop shows them in this order, and the first picture is its main one. A file is never copied: the same one is used in every shop."
+  }
+ ]
+}

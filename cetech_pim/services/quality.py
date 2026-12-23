@@ -46,6 +46,7 @@ BUILT_IN_RULES = (
 	"listing_dependency_disabled",
 	"listing_erp_uom_mapping_missing",
 	"listing_not_sold_here",
+	"listing_no_chosen_picture",
 )
 
 
@@ -447,6 +448,16 @@ def default_quality_rules():
 			"sort_order": 210,
 			"description": "The product is kept off this sales surface: it is Not Sold Online, the surface is on its Not Sold On list, or its owning business is on the surface's list of businesses whose goods are not sold there.",
 		},
+		{
+			"rule_code": "listing_no_chosen_picture",
+			"rule_name": "No Picture Chosen for This Shop",
+			"scope": SCOPE_LISTING,
+			"evaluator_key": "listing_no_chosen_picture",
+			"severity": "Error",
+			"blocks_readiness": 1,
+			"sort_order": 220,
+			"description": "The product has pictures of its own choice for this shop, and none of them is on the product any more.",
+		},
 	)
 
 
@@ -804,3 +815,4 @@ register_evaluator("listing_no_audience", evaluate_listing_rule)
 register_evaluator("listing_dependency_disabled", evaluate_listing_rule)
 register_evaluator("listing_erp_uom_mapping_missing", evaluate_listing_rule)
 register_evaluator("listing_not_sold_here", evaluate_listing_rule)
+register_evaluator("listing_no_chosen_picture", evaluate_listing_rule)

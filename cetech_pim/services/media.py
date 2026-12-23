@@ -353,6 +353,9 @@ def validate_product_media(doc):
 	if sort_order < 0:
 		frappe.throw(_("Sort Order cannot be negative."), frappe.ValidationError)
 	doc.sort_order = sort_order
+	if doc.media_role == PRIMARY_IMAGE_ROLE:
+		# Every shop that shows the shared set needs its main picture.
+		doc.only_where_chosen = 0
 	doc.alt_text = " ".join(strip_html(cstr(doc.get("alt_text"))).split()) or None
 	_reject_duplicate_placement(doc)
 	asset = frappe.get_doc("PIM Media Asset", doc.media_asset)
@@ -795,7 +798,7 @@ def _checked_upload(product_model, file, file_types, may_not, not_uploaded, othe
 	for doctype in ("PIM Media Asset", "PIM Product Media"):
 		if not frappe.has_permission(doctype, "create"):
 			frappe.throw(may_not, frappe.PermissionError)
-	_hold_product(product_model)
+	hold_product(product_model)
 
 	row = frappe.db.get_value(
 		"File",
@@ -821,7 +824,7 @@ def _checked_upload(product_model, file, file_types, may_not, not_uploaded, othe
 	return row
 
 
-def _hold_product(product_model):
+def hold_product(product_model):
 	"""Keep the product to this request until it is done.
 
 	Placing a picture or a document writes the placement and then the product. Two such
@@ -952,7 +955,7 @@ def add_item_picture(product_model, address):
 	address = cstr(address).strip()
 	if not address or has_main_picture(product_model):
 		return False
-	_hold_product(product_model)
+	hold_product(product_model)
 	if _http_url(address):
 		_place_picture(product_model, None, PRIMARY_IMAGE_ROLE, address)
 		return True
@@ -1069,7 +1072,7 @@ def describe_picture(product_media, text=None):
 		frappe.throw(
 			_("That is too long. Say what the picture shows in one sentence."), frappe.ValidationError
 		)
-	_hold_product(doc.product_model)
+	hold_product(doc.product_model)
 	doc.alt_text = text
 	doc.save()
 	return {"product_media": doc.name, "alt_text": doc.alt_text or ""}
@@ -1111,7 +1114,7 @@ def _disable_placement(doc):
 			_("Your login may not change the pictures of this product. Ask a PIM Manager if it should."),
 			frappe.PermissionError,
 		)
-	_hold_product(doc.product_model)
+	hold_product(doc.product_model)
 	doc.enabled = 0
 	doc.save()
 
@@ -1334,7 +1337,7 @@ def use_product_document(product_model, media_asset, media_role):
 	may_not = _("Your login may not add documents to products. Ask a PIM Manager if it should.")
 	if not frappe.has_permission("PIM Product Media", "create"):
 		frappe.throw(may_not, frappe.PermissionError)
-	_hold_product(product_model)
+	hold_product(product_model)
 	asset = None
 	if media_asset:
 		asset = frappe.db.get_value(
@@ -1424,7 +1427,7 @@ def add_product_video(product_model, web_address):
 	for doctype in ("PIM Media Asset", "PIM Product Media"):
 		if not frappe.has_permission(doctype, "create"):
 			frappe.throw(may_not, frappe.PermissionError)
-	_hold_product(product_model)
+	hold_product(product_model)
 	address = cstr(web_address).strip()
 	if not _http_url(address):
 		frappe.throw(
@@ -1487,7 +1490,7 @@ def remove_product_document(product_media):
 				),
 				frappe.PermissionError,
 			)
-		_hold_product(doc.product_model)
+		hold_product(doc.product_model)
 		doc.enabled = 0
 		doc.save()
 	return {

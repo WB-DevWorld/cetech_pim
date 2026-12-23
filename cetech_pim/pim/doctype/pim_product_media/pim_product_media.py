@@ -33,6 +33,9 @@ class PIMProductMedia(Document):
 			bump_products(products)
 
 	def on_trash(self):
+		from cetech_pim.services.shop_media import forget_placement
+
+		forget_placement(self.name)
 		products = self._affected_products()
 		self._refresh(products)
 		from cetech_pim.services.review import bump_products

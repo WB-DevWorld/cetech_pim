@@ -204,6 +204,27 @@
 .pim-top-help { margin: 0 0 12px !important; }
 .pim-local-step { border-top: 1px solid var(--border-color); padding-top: 12px; }
 
+/* What each shop shows (D42). */
+.pim-shop { border-top: 1px solid var(--border-color); padding: 16px 0; }
+.pim-shop h3 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+.pim-shop .pim-field { margin-bottom: 10px; }
+.pim-shop select { max-width: 420px; }
+.pim-shop-mode { margin: 0 0 8px !important; }
+.pim-shop-files { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.pim-shop-file { position: relative; width: 96px; }
+.pim-shop-file label { position: relative; display: block; margin: 0; font-weight: 400; }
+.pim-shop-file img { display: block; width: 96px; height: 96px; object-fit: contain; border: 1px solid var(--border-color); border-radius: 10px; background: #fff; }
+.pim-shop-file label:has(input:not([disabled])) { cursor: pointer; }
+.pim-shop-file.off img { opacity: 0.45; }
+.pim-shop-file input { position: absolute; right: 6px; top: 6px; width: 24px !important; height: 24px !important; margin: 0 !important; }
+.pim-shop-file .pim-main { left: 6px; top: auto; bottom: 6px; pointer-events: none; }
+.pim-shop-file .pim-btn { width: 100%; margin-top: 6px; }
+.pim-shop-file.wide { width: 100%; }
+.pim-shop-file.wide label { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; min-height: 44px; }
+.pim-shop-file.wide input { position: static; flex: none; }
+.pim-shop-file.wide .pim-btn { width: auto; margin: 0; }
+.pim-shop-name { overflow-wrap: anywhere; min-width: 0; }
+
 .pim-part-body > :last-child { margin-bottom: 0; }
 
 /* A tablet held upright and a phone: one column, and the next step stays at the foot. */

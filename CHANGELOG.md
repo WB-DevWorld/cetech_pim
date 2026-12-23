@@ -10,12 +10,15 @@ Works with cetech_commerce_bridge 0.18.0 or later. Not part of the launch releas
 - **What a picture shows, in words** (EA-025). Each picture on the simple page has **Words**: one sentence for people who cannot see it, and for search engines. New field **What the Picture Shows** on PIM Product Media. The words are checked with the product and are in the catalogue's main language; shops use the product's title where there are none, and none of the shops reads them yet.
 - **A listing says why it is not ready** (EA-001). The reasons stand open on the listing's form, where they were folded away, and in the list as **Why It Is Not Ready**, in place of two columns that repeated the status.
 - **The simple pages keep the keyboard's place** (EA-005). Opening a product, a part or a form, and saving, dropped the focus, so somebody on a keyboard or a screen reader started again from the menu. It now goes to the heading, the form or the part they were in.
+- **Which pictures each shop shows** (D42; Frank, 23 Dec 2026: "it should be switch on and off per product per shop"). A product's page has **Pictures in each shop**: the shared set, then every shop with what it shows. For each shop, pictures on one side and videos and documents on the other are shared, the shop's own choice (ticked, in its own order, the first picture its main one), or left as the shop has them. A shop's usual is on PIM Sales Surface; **Actions > Pictures in a shop** on the product list sets many products at once; **Pictures in Each Shop** in the menu lists every exception. A picture can be left out of the shared set. No file is copied, and no approval is changed by a shop's choice. A listing whose chosen pictures are all gone is Not Ready and says so (new quality rule). Left as the shop has them can be chosen only with a cetech_commerce_bridge that announces it (after 0.21.0); an older one follows own choices at WooCommerce and Google, and at Medusa only the first surface's. Tests: `test_shop_media.py`, `test_pim_home.js`.
 
 ### Public surface
 
+- `cetech_pim.api` gains `media_for_shop(product_model, sales_surface)`: what one shop shows of an approved product. Additive. New hook `pim_shops_may_keep_media` for store apps.
+- A sealed copy carries `media_choice` (`{"pictures", "videos_and_documents"}`: `shared`, `own` or `kept`) where something is not shared. Its `media` holds what that shop shows. Additive; the contract stays 1.5.
 - `cetech_pim.api` gains `picture_descriptions(product_model)`: `{asset_code: words}` for an approved product. Additive.
 
-The snapshot contract stays 1.5, and sealed copies stay current. Upgrading: `bench migrate` (four fields; no patch).
+The snapshot contract stays 1.5, and sealed copies stay current. Upgrading: `bench migrate` (two new record types, seven fields, one quality rule; no patch).
 
 ## 0.28.0 — 2026-12-23
 

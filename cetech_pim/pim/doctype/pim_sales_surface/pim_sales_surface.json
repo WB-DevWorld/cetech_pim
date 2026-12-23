@@ -15,6 +15,10 @@
   "requires_erp_uom_mapping",
   "allowed_audiences",
   "businesses_not_sold_here",
+  "shop_media_section",
+  "usual_pictures",
+  "column_break_shop_media",
+  "usual_videos_and_documents",
   "description"
  ],
  "fields": [
@@ -102,6 +106,32 @@
    "description": "Leave empty to sell every business's goods here. A product whose Owning Business (or its ERPNext Item's owner) is listed is kept off this sales surface: its listings here are Not Ready and the store app stops sending it here."
   },
   {
+   "fieldname": "shop_media_section",
+   "fieldtype": "Section Break",
+   "label": "Pictures, Videos and Documents in This Shop",
+   "depends_on": "eval:!['POS', 'Internal Catalogue'].includes(doc.surface_kind)"
+  },
+  {
+   "fieldname": "usual_pictures",
+   "fieldtype": "Select",
+   "label": "Usual for Pictures",
+   "options": "Shared\nKept in the Shop",
+   "default": "Shared",
+   "description": "For every product in this shop that has no choice of its own. Shared: the pictures all shops use. Kept in the Shop: nothing is sent, and what the shop's staff put there stays."
+  },
+  {
+   "fieldname": "column_break_shop_media",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "usual_videos_and_documents",
+   "fieldtype": "Select",
+   "label": "Usual for Videos and Documents",
+   "options": "Shared\nKept in the Shop",
+   "default": "Shared",
+   "description": "In the same way as the pictures."
+  },
+  {
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Description"
@@ -109,7 +139,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-21 12:00:00.000000",
+ "modified": "2026-12-23 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sales Surface",

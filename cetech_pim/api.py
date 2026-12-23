@@ -45,6 +45,7 @@ from cetech_pim.services.media import (
 	picture_descriptions,
 )
 from cetech_pim.services.review import evaluate_publication_eligibility
+from cetech_pim.services.shop_media import media_for_shop
 from cetech_pim.services.variants import family_variant_dimensions
 from cetech_pim.services.where_sold import item_owner, may_be_sold_on, sale_bar
 
@@ -74,6 +75,7 @@ __all__ = [
 	"latest_snapshot",
 	"mark_imported",
 	"may_be_sold_on",
+	"media_for_shop",
 	"normalize_slug",
 	"payload_hash",
 	"picture_descriptions",
