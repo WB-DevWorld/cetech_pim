@@ -162,6 +162,32 @@ class TestFloors(PIMTestCase):
 		self.assertTrue(setup.may_see_cost())
 		self.assertTrue(engine.item_floors("PRICING-005")["floors"])
 
+	def test_sales_staff_see_the_floor_but_not_the_cost_behind_it(self):
+		from cetech_pim.itemproduct_pricing import setup
+
+		self.make_policy()
+		make_item("PRICING-006", itemproduct_landed_cost=100)
+		name = frappe.db.get_value("Price Floor", {"item_code": "PRICING-006", "price_list": self.wholesale})
+		meta = frappe.get_meta("Price Floor")
+		hidden = {field.fieldname for field in meta.fields if field.permlevel == setup.COST_LEVEL}
+		self.assertEqual(hidden, {"landed_cost", "margin", "working"})
+		cost_roles = {row.role for row in meta.permissions if row.permlevel == setup.COST_LEVEL and row.read}
+		self.assertEqual(cost_roles, set(setup.COST_ROLES))
+		seller = make_user("pricing-seller@example.com", "Sales User")
+		frappe.set_user(seller.name)
+		floor = frappe.get_doc("Price Floor", name)
+		floor.apply_fieldlevel_read_permissions()
+		self.assertEqual(floor.floor_price, 115.0)
+		for field in hidden:
+			self.assertFalse(floor.get(field))
+		frappe.set_user("Administrator")
+		buyer = make_user("pricing-buyer@example.com", "Purchase Manager")
+		frappe.set_user(buyer.name)
+		floor = frappe.get_doc("Price Floor", name)
+		floor.check_permission("read")
+		floor.apply_fieldlevel_read_permissions()
+		self.assertEqual(floor.landed_cost, 100.0)
+
 	def test_saving_a_landed_cost_works_out_every_floor(self):
 		with patch.object(engine, "vat_rate", return_value=20.0):
 			self.make_policy()

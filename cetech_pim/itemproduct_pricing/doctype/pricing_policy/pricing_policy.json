@@ -30,7 +30,6 @@
    "options": "Company",
    "label": "Company",
    "reqd": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "The business that owns the goods. The policy applies to Items whose Owning business is this company."
   },
@@ -146,7 +145,7 @@
   {
    "fieldname": "policy_title",
    "fieldtype": "Data",
-   "label": "Name Shown",
+   "label": "Policy",
    "hidden": 1,
    "read_only": 1,
    "no_copy": 1
