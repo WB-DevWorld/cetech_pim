@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **One way to make every page plain, for the PIM and the apps beside it** (D44; Frank, 23 Dec 2026: every page simple enough for a first-time user). For a record type or report an app describes: a list says in one sentence what it is for, under a title in staff words, and is empty in staff words; a form's long help shows its first sentence with **More**; and on a phone or tablet a form's own buttons stand under the line that says what to do, where Frappe hides them behind "...". On a phone the status of a list row no longer runs off the screen. A page nobody described is as before, and so far nothing in the PIM is described. Code: `public/js/pim_every_page.js`. Tests: `test_pim_every_page.js`.
+
+### Public surface
+
+- `window.pimEveryPage.describe(name, words)`, on every page of the Desk, for apps to describe their lists, forms and reports. Additive.
+
 ## 0.29.1 — 2026-12-23
 
 Works with cetech_commerce_bridge 0.18.0 or later; cetech_commerce_bridge 0.22.0 needs 0.29.0 or this release.

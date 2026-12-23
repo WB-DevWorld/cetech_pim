@@ -30,12 +30,18 @@ add_to_apps_screen = [
 # ------------------
 
 # include js, css files in header of desk.html
-app_include_css = "/assets/cetech_pim/css/pim_form_guidance.css"
+app_include_css = [
+	"/assets/cetech_pim/css/pim_form_guidance.css",
+	"/assets/cetech_pim/css/pim_every_page.css",
+]
 app_include_js = [
 	"/assets/cetech_pim/js/pim_form_guidance.js",
 	"/assets/cetech_pim/js/pim_value_row.js",
 	# A PIM form saved right after a pick in a box waits for the pick to be checked (0.20.4).
 	"/assets/cetech_pim/js/pim_save_waits.js",
+	# One sentence over each list, short help with More, and buttons in sight on phones, for the
+	# record types an app describes. First of its kind here: the entries come after it.
+	"/assets/cetech_pim/js/pim_every_page.js",
 ]
 
 # include js, css files in header of web template
