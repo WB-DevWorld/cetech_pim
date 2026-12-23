@@ -26,6 +26,7 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 2. The product's page opens at the first part that is not done. Fill it in. It saves by itself; the top of the page says **Saved**. On a phone the black button at the foot takes you to the next thing. A green tick means the part is done. You can stop at any time and find the product again on My Work.
 3. **Sizes, colours and stock:** tap every size and colour you sell, then choose the stock item for each. **Also sell in packs** adds a pack, such as a Box of 12, to every version. A product with only one version asks for its stock item and nothing else.
 4. **Where it is sold:** tick the places.
+   **Packed size and weight:** measure one pack as it leaves the shop, with its wrapping, and say how you know: measured, from the label, or estimated. Delivery is priced by it. Tick **The same for every version** when only the colour differs.
 5. **Send for checking.** The product and its places go together.
 
 **Start from photos.** On **Add a product**, press **Start from photos** when the goods are in front of you. Photograph the closed pack first, before it is opened or thrown away, then the product out of it. Take a clear photo of every side that has words or a barcode. You can stop there: the photos wait on My Work under **Photos waiting to become products**, and someone else can finish them. If the goods are already in the PIM or in ERPNext, the page shows them: choose the right one and do not make a second product.

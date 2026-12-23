@@ -16,7 +16,8 @@ from frappe import _
 
 MEASURE_SCALE = Decimal("0.001")
 LENGTH_CATEGORY = "Length"
-WEIGHT_CATEGORY = "Weight"
+# ERPNext files its own Kg, Gram and Pound under Mass. Weight is what some sites call it.
+WEIGHT_CATEGORIES = ("Mass", "Weight")
 FULFILLMENT_CLASSES = ("", "Standard", "Courier", "Freight", "Pickup Only")
 MEASUREMENT_SOURCES = ("", "From Supplier", "Measured", "Estimated")
 LOGISTICS_PROFILES = ("", "Motorbike Parcel", "Car", "Bulky Truck Load")
@@ -75,6 +76,35 @@ def validate_offer_logistics(doc):
 		)
 	doc.special_handling_notes = notes or None
 	_check_flag_setter(doc)
+	_keep_who_measured(doc)
+
+
+SIZE_FIELDS = (
+	"package_length",
+	"package_width",
+	"package_height",
+	"dimension_uom",
+	"gross_weight",
+	"weight_uom",
+	"measurement_source",
+)
+
+
+def _keep_who_measured(doc):
+	"""Who measured the pack and when, while the sizes are measured ones. Never entered."""
+	if (doc.get("measurement_source") or "") not in MEASUREMENT_SOURCES:
+		frappe.throw(
+			_("Where the Sizes Come From is not one of the choices. Pick one from the list."),
+			frappe.ValidationError,
+		)
+	before = None if doc.is_new() else doc.get_doc_before_save()
+	doc.measured_by = before.measured_by if before else None
+	doc.measured_on = before.measured_on if before else None
+	if doc.measurement_source != "Measured":
+		doc.measured_by = doc.measured_on = None
+	elif not before or any((doc.get(f) or None) != (before.get(f) or None) for f in SIZE_FIELDS):
+		doc.measured_by = frappe.session.user
+		doc.measured_on = frappe.utils.today()
 
 
 def _check_flag_setter(doc):
@@ -154,7 +184,7 @@ def _apply_partial_dimensions(doc, *fields):
 		if number is not None:
 			present.append(fieldname)
 	if present:
-		_require_uom(doc.dimension_uom, LENGTH_CATEGORY, "Dimension UOM")
+		_require_uom(doc.dimension_uom, (LENGTH_CATEGORY,), "Dimension UOM")
 	elif doc.dimension_uom:
 		frappe.throw(_("Dimension UOM requires at least one dimension."), frappe.ValidationError)
 
@@ -173,7 +203,7 @@ def _apply_complete_dimensions(doc, *fields):
 			frappe.ValidationError,
 		)
 	if present:
-		_require_uom(doc.dimension_uom, LENGTH_CATEGORY, "Dimension UOM")
+		_require_uom(doc.dimension_uom, (LENGTH_CATEGORY,), "Dimension UOM")
 	elif doc.dimension_uom:
 		frappe.throw(_("Dimension UOM requires package length, width, and height."), frappe.ValidationError)
 
@@ -182,7 +212,7 @@ def _apply_gross_weight(doc):
 	number = _measure(doc.gross_weight, "Gross Weight")
 	doc.gross_weight = float(number) if number is not None else None
 	if number is not None:
-		_require_uom(doc.weight_uom, WEIGHT_CATEGORY, "Weight UOM")
+		_require_uom(doc.weight_uom, WEIGHT_CATEGORIES, "Weight UOM")
 	elif doc.weight_uom:
 		frappe.throw(_("Weight UOM requires a gross weight."), frappe.ValidationError)
 
@@ -206,14 +236,14 @@ def _measure(value, label):
 	return number
 
 
-def _require_uom(uom, category, label):
+def _require_uom(uom, categories, label):
 	if not uom or not frappe.db.exists("UOM", uom):
 		frappe.throw(_("{0} is required.").format(label), frappe.ValidationError)
 	enabled, actual = frappe.db.get_value("UOM", uom, ["enabled", "category"])
 	if not int(enabled or 0):
 		frappe.throw(_("{0} {1} is disabled.").format(label, uom), frappe.ValidationError)
-	if actual != category:
+	if actual not in categories:
 		frappe.throw(
-			_("{0} {1} must belong to the UOM Category {2}.").format(label, uom, category),
+			_("{0} {1} must belong to the UOM Category {2}.").format(label, uom, categories[0]),
 			frappe.ValidationError,
 		)

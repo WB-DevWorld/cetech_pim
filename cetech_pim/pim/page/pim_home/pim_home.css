@@ -79,7 +79,7 @@
 .pim-field { margin-bottom: 20px; }
 .pim-field > label, .pim-label { display: block; font-weight: 500; margin: 0 0 6px; font-size: 15px; color: var(--text-color); }
 .pim-need { font-size: 13px; font-weight: 400; color: var(--text-muted); }
-.pim-field input:not([type="file"]), .pim-field textarea, .pim-field select, .pim-pick, .pim-money input, .pim-typed input, .pim-typed select {
+.pim-field input:not([type="file"], [type="radio"]), .pim-field textarea, .pim-field select, .pim-pick, .pim-money input, .pim-typed input, .pim-typed select {
 	width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-color);
 	background: var(--control-bg); color: var(--text-color); font-size: 16px; line-height: 1.4;
 }
@@ -178,6 +178,14 @@
 .pim-from-photos { margin-top: 12px; }
 .pim-tick { width: 100%; margin: 0; cursor: pointer; font-weight: 400; }
 .pim-tick input { width: 22px !important; height: 22px !important; margin: 0 !important; flex: none; }
+.pim-sizes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .pim-sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pim-pack-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-color); }
+.pim-pack-row strong { font-weight: 500; }
+.pim-pack-row .pim-muted { display: block; }
+.pim-field > .pim-switch { display: flex; margin: 0; font-weight: 400; }
+.pim-switch input[type="radio"] { width: 20px !important; height: 20px !important; }
+.pim-sub fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
 .pim-bring { position: sticky; bottom: 8px; box-shadow: 0 2px 12px rgb(0 0 0 / 12%); }
 .pim-check-in > .pim-card { margin-top: 12px; }
 .pim-photo-label { font-size: 14px; margin: 6px 0; flex: 1; }

@@ -333,3 +333,19 @@ test("stock items are ticked, and what was brought in is said with what is still
 	view.groups = [];
 	assert.match(page.itemsHtml(view), /in the PIM already/);
 });
+
+test("packed sizes: a pack without them is said, the form asks how they are known, and a reader gets no form", () => {
+	const rows = [
+		{ offer: "O1", label: "Red · 1 piece", sold_as: "1 piece", sizes: [20, 20, 25], size_unit: "Centimeter", weight: 5, weight_unit: "Kg", source: "Measured", measured: "Measured by Ama", fragile: 1 },
+		{ offer: "O2", label: "Blue · 1 piece", sold_as: "1 piece", sizes: [null, null, null], size_unit: "", weight: null, weight_unit: "", source: "", measured: "", fragile: 0 },
+	];
+	const packs = { rows, can_edit: true, size_units: ["Centimeter"], weight_units: ["Kg"], photos: [] };
+	const shown = page.packsHtml({ packs, pack: "O2" });
+	assert.match(shown, /20 × 20 × 25 Centimeter · 5 Kg · Breaks easily/);
+	assert.match(shown, /data-form="size" data-offer="O2"/);
+	assert.match(shown, /How do you know/);
+	assert.match(shown, /same for every version sold as 1 piece/);
+	const read = page.packsHtml({ packs: Object.assign({}, packs, { can_edit: false }), pack: "" });
+	assert.doesNotMatch(read, /<form|<button/);
+	assert.equal(page.parts(product(), null, null, packs).filter((part) => part.key === "packs")[0].summary, "1 of 2 filled in");
+});
