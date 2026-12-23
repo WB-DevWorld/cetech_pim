@@ -4,7 +4,7 @@
 """Whether a product has reached each shop, as the store apps tell it.
 
 The PIM sends nothing and does not know. A store app that does answers the hook `pim_product_in_shops`
-with a method that takes a PIM Product Model's name and gives, for each shop, `shop`, `title`, `label`
+with a method that takes a PIM Product Model's name and gives, for each shop, `shop`, `title`, `key`, `label`
 (staff words, shown as they are), `tone` (green, blue, orange or gray) and `note` (what to do, or
 empty). It gives nothing to a person who may not see its records.
 """
@@ -30,6 +30,7 @@ def in_shops(product):
 def _row(row):
 	tone = row.get("tone")
 	return {
+		"key": str(row.get("key") or ""),
 		"title": str(row.get("title") or row.get("shop") or ""),
 		"label": str(row["label"]),
 		"tone": tone if tone in TONES else "gray",

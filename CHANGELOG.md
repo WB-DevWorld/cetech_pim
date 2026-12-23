@@ -13,7 +13,7 @@
 
 ### Public surface
 
-- New hook `pim_product_in_shops`: a method that takes a PIM Product Model's name and returns, for each shop, `shop`, `title`, `label`, `tone` and `note`. Additive.
+- New hook `pim_product_in_shops`: a method that takes a PIM Product Model's name and returns, for each shop, `shop`, `title`, `key`, `label`, `tone` and `note`. Additive.
 - `window.pimEveryPage.describe(name, words)`, on every page of the Desk, for apps to describe their lists, forms and reports. Additive.
 
 ## 0.29.1 — 2026-12-23

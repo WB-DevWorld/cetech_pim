@@ -1099,7 +1099,7 @@
 	function inShopsHtml(p) {
 		var rows = p.in_shops || [];
 		var reached = rows.some(function (row) {
-			return row.tone !== "gray";
+			return row.tone !== "gray" && row.key !== "not_listed" && row.key !== "not_sent";
 		});
 		if (!rows.length || (p.can_edit && !reached)) return "";
 		return (

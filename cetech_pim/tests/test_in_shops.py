@@ -12,7 +12,14 @@ HERE = "cetech_pim.tests.test_in_shops."
 
 def answers(product):
 	return [
-		{"shop": "web", "title": "Online shop", "label": "In the shop", "tone": "green", "secret": product},
+		{
+			"shop": "web",
+			"key": "in_shop",
+			"title": "Online shop",
+			"label": "In the shop",
+			"tone": "green",
+			"secret": product,
+		},
 		{"shop": "till", "label": "Not sent", "tone": "purple", "note": "Press Send."},
 		{"shop": "empty", "label": ""},
 	]
@@ -31,8 +38,14 @@ class TestInShops(FrappeTestCase):
 		self.assertEqual(
 			self.ask("answers"),
 			[
-				{"title": "Online shop", "label": "In the shop", "tone": "green", "note": ""},
-				{"title": "till", "label": "Not sent", "tone": "gray", "note": "Press Send."},
+				{
+					"key": "in_shop",
+					"title": "Online shop",
+					"label": "In the shop",
+					"tone": "green",
+					"note": "",
+				},
+				{"key": "", "title": "till", "label": "Not sent", "tone": "gray", "note": "Press Send."},
 			],
 		)
 

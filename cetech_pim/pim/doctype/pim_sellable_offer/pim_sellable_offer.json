@@ -118,7 +118,7 @@
    "read_only": 1,
    "no_copy": 1,
    "default": "0",
-   "description": "Ticked once a listing of this offer has been approved. The item and the quantity then cannot change: make a new offer for a different pack."
+   "description": "Ticked once a listing of this offer has been approved. From then on the item and the quantity of this offer cannot change: make a new offer for a different pack. The name and the pack unit can still be changed."
   },
   {
    "fieldname": "constraints_section",
@@ -204,7 +204,7 @@
    "link_fieldname": "sellable_offer"
   }
  ],
- "modified": "2026-12-23 23:20:00.000000",
+ "modified": "2026-12-23 23:59:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sellable Offer",

@@ -443,5 +443,7 @@ test("the page says for each shop whether the product is there, and what to do",
 	// Nothing to say: no store app answered, or a draft that no shop has.
 	assert.doesNotMatch(page.productHtml(view()), /Is it in the shop/);
 	assert.doesNotMatch(page.productHtml(view({ in_shops: [rows[1]] })), /Is it in the shop/);
+	const unsent = Object.assign({}, rows[1], { tone: "orange", key: "not_sent" });
+	assert.doesNotMatch(page.productHtml(view({ in_shops: [unsent] })), /Is it in the shop/);
 	assert.match(page.productHtml(view({ in_shops: [rows[1]], can_edit: false })), /Is it in the shop/);
 });
