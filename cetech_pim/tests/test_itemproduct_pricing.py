@@ -610,8 +610,25 @@ class TestFloorAsPrice(TestFloors):
 	def test_off_by_default_no_price_is_made(self):
 		self.assertEqual(engine.settings().apply_floor, engine.SHOW_ONLY)
 		self.make_policy()
-		make_item("PRICING-AP1", itemproduct_landed_cost=100)
+		item = make_item("PRICING-AP1", itemproduct_landed_cost=100)
 		self.assertIsNone(self.price("PRICING-AP1", self.wholesale))
+		# Off, a price below its floor is not changed either, nor is any Item Price written.
+		engine.put_price("PRICING-AP1", self.retail, 50)
+		modified = frappe.db.get_value(
+			"Item Price", {"item_code": "PRICING-AP1", "price_list": self.retail}, "modified"
+		)
+		engine.refresh_item_floors(item.name)
+		item.itemproduct_landed_cost = 120
+		item.save()
+		self.assertEqual(self.price("PRICING-AP1", self.retail), 50.0)
+		self.assertIsNone(self.price("PRICING-AP1", self.wholesale))
+		self.assertEqual(
+			frappe.db.get_value(
+				"Item Price", {"item_code": "PRICING-AP1", "price_list": self.retail}, "modified"
+			),
+			modified,
+		)
+		self.assertEqual(frappe.db.count("Item Price", {"item_code": "PRICING-AP1"}), 1)
 
 	def test_a_list_with_no_price_gets_the_floor(self):
 		_apply_floor(engine.APPLY_WHERE_NONE)
