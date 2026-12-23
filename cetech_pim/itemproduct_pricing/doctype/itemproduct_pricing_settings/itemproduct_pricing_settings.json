@@ -7,7 +7,8 @@
   "enforcement",
   "default_company",
   "refuse_without_floor",
-  "cost_source"
+  "cost_source",
+  "apply_floor"
  ],
  "fields": [
   {
@@ -41,10 +42,19 @@
    "default": "Landed Cost typed on the Item",
    "reqd": 1,
    "description": "Landed Cost typed on the Item: as before. Latest purchase cost: each Purchase Receipt, Purchase Invoice that updates stock, and Landed Cost Voucher of the business that owns the Item records what one stock unit cost, freight, duty and clearing on the voucher included (ERPNext's valuation rate). That cost is used; an Item never bought yet uses its typed Landed Cost. Recoverable VAT is not part of the cost."
+  },
+  {
+   "fieldname": "apply_floor",
+   "fieldtype": "Select",
+   "label": "Put the Floor On as the Price",
+   "options": "Show the floors only\nPut the floor on as the price where a list has no price\nAlso raise a price that is below its floor",
+   "default": "Show the floors only",
+   "reqd": 1,
+   "description": "Show the floors only: staff see the floors on the Item and press Use as the price themselves. Where a list has no price: when an Item's floors are worked out, a price list of its policy that has no price for it gets the floor as its price. Also raise: in addition, a price below its floor is lifted up to the floor. A price at or above its floor is never lowered. Prices set this way go to the shops like any other price."
   }
  ],
  "links": [],
- "modified": "2026-12-23 22:30:00",
+ "modified": "2026-12-23 23:00:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "ItemProduct Pricing Settings",

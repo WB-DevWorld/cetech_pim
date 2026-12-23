@@ -52,6 +52,11 @@ LANDED_COST = "itemproduct_landed_cost"
 TYPED_COST = "Landed Cost typed on the Item"
 PURCHASE_COST = "Latest purchase cost, else the typed Landed Cost"
 PURCHASE_COST_RECORD = "Purchase Cost"
+
+# Whether a floor is put on as the price by itself (ItemProduct Pricing Settings, req. 6.5).
+SHOW_ONLY = "Show the floors only"
+APPLY_WHERE_NONE = "Put the floor on as the price where a list has no price"
+APPLY_AND_RAISE = "Also raise a price that is below its floor"
 OWNER_FIELD = "owning_company"
 
 DO_NOTHING, WARN, REFUSE = "Do nothing", "Warn", "Refuse"
@@ -149,6 +154,7 @@ def settings():
 		default_company=values.get("default_company"),
 		refuse_without_floor=cint(values.get("refuse_without_floor")),
 		cost_source=values.get("cost_source") or TYPED_COST,
+		apply_floor=values.get("apply_floor") or SHOW_ONLY,
 	)
 
 
@@ -350,6 +356,7 @@ def refresh_item_floors(item_code):
 	for key, name in existing.items():
 		if key not in kept:
 			frappe.delete_doc(FLOOR, name, ignore_permissions=True, force=True)
+	apply_floors_as_prices(item_code)
 	return len(wanted)
 
 
@@ -464,26 +471,61 @@ def use_floor_as_price(floor):
 	row = frappe.get_doc(FLOOR, floor)
 	if not row.price_list:
 		frappe.throw(_("The floor for any sale belongs to no price list, so it cannot be used as a price."))
-	name = frappe.db.get_value(
+	price = put_price(row.item_code, row.price_list, row.floor_price)
+	return price.name
+
+
+def _price_name(item_code, price_list):
+	return frappe.db.get_value(
 		"Item Price",
 		{
-			"item_code": row.item_code,
-			"price_list": row.price_list,
-			"uom": ["in", ["", None, frappe.db.get_value("Item", row.item_code, "stock_uom")]],
+			"item_code": item_code,
+			"price_list": price_list,
+			"uom": ["in", ["", None, frappe.db.get_value("Item", item_code, "stock_uom")]],
 		},
 		"name",
 	)
+
+
+def put_price(item_code, price_list, rate, ignore_permissions=False):
+	"""Make rate the Item Price of the price list (changing the one there is, else a new one)."""
+	name = _price_name(item_code, price_list)
 	if name:
 		price = frappe.get_doc("Item Price", name)
-		price.price_list_rate = row.floor_price
-		price.save()
+		price.price_list_rate = rate
 	else:
 		price = frappe.new_doc("Item Price")
-		price.update(
-			{"item_code": row.item_code, "price_list": row.price_list, "price_list_rate": row.floor_price}
-		)
-		price.insert()
-	return price.name
+		price.update({"item_code": item_code, "price_list": price_list, "price_list_rate": rate})
+	price.flags.ignore_permissions = ignore_permissions
+	price.save()
+	return price
+
+
+def apply_floors_as_prices(item_code):
+	"""Requirement 6.5, when the settings ask: put each floor on its price list by itself.
+
+	"Show the floors only" (the start) does nothing. "Where there is no price" makes an Item Price
+	at the floor for a list that has none. "Also raise a price below its floor" also lifts a price
+	under its floor up to it. A price at or above its floor is never lowered. Returns the lists set.
+	"""
+	mode = settings().apply_floor
+	if mode not in (APPLY_WHERE_NONE, APPLY_AND_RAISE):
+		return []
+	done = []
+	for row in frappe.get_all(
+		FLOOR,
+		filters={"item_code": item_code, "price_list": ["is", "set"]},
+		fields=["price_list", "floor_price"],
+	):
+		name = _price_name(item_code, row.price_list)
+		if name:
+			if mode != APPLY_AND_RAISE:
+				continue
+			if flt(frappe.db.get_value("Item Price", name, "price_list_rate")) >= flt(row.floor_price):
+				continue
+		put_price(item_code, row.price_list, row.floor_price, ignore_permissions=True)
+		done.append(row.price_list)
+	return done
 
 
 # --------------------------------------------------------------------------------------------

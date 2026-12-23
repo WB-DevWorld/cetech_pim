@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **ItemProduct Pricing: the floor put on as the price by itself** (requirement 6.5, 23 Dec 2026). New setting "Put the Floor On as the Price", starting at "Show the floors only" (as before: staff press Use as the price). "Where a list has no price": when an Item's floors are worked out, each price list of its policy with no price for it gets the floor. "Also raise a price that is below its floor": in addition, a lower price is lifted to the floor. A price at or above its floor is never lowered. Off, no price is made (tested).
+
 - **ItemProduct Pricing: the floors' cost from purchases** (requirement 6.1, Frank 23 Dec 2026: build everything before the launch). New setting "Cost the Floors Are Worked Out From", starting at "Landed Cost typed on the Item" (as before). Set to "Latest purchase cost", each submitted Purchase Receipt, Purchase Invoice that updates stock, and Landed Cost Voucher of the business that owns the Item records ERPNext's valuation rate (price, non-recoverable taxes and landed charges per stock unit) in a new read-only record, Purchase Cost, and the floors are worked out from it. The Item is never written; an Item never bought uses its typed Landed Cost; another company's purchase, returns and older vouchers are left alone; a cancelled voucher takes its cost back. Off, nothing is recorded (tested).
 
 ## 0.29.1 — 2026-12-23
