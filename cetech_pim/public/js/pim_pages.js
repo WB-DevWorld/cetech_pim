@@ -298,9 +298,25 @@
 		});
 	}
 
+	// A form's Connections name each list by its record type ("PIM Localized Content"). They take the
+	// title staff see over that list. Only the words change.
+	function nameConnections(frm) {
+		if (!PAGES[frm.doctype] || !frm.wrapper) return;
+		var form = frm.wrapper.querySelectorAll ? frm.wrapper : frm.wrapper[0];
+		form.querySelectorAll(".document-link[data-doctype] .badge-link").forEach(function (link) {
+			var words = PAGES[link.closest(".document-link").getAttribute("data-doctype")];
+			if (words && words.title) link.textContent = root.__(words.title);
+		});
+	}
+
 	if (typeof module === "object" && module.exports) {
 		module.exports = { pages: PAGES, describeAll: describeAll };
 	} else if (root.pimEveryPage) {
 		describeAll(root.pimEveryPage);
+		root.jQuery(root.document).on("form-refresh", function (event, frm) {
+			root.setTimeout(function () {
+				nameConnections(frm);
+			}, 0);
+		});
 	}
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 12:00:00.000000",
+ "modified": "2026-12-23 23:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Offer Logistics",
@@ -77,6 +77,7 @@
   }
  ],
  "field_order": [
+  "size_tab",
   "sellable_offer",
   "package_length",
   "package_width",
@@ -97,6 +98,11 @@
  ],
  "fields": [
   {
+   "fieldname": "size_tab",
+   "fieldtype": "Tab Break",
+   "label": "Size and Weight"
+  },
+  {
    "fieldname": "sellable_offer",
    "fieldtype": "Link",
    "label": "Sellable Offer",
@@ -111,7 +117,7 @@
    "fieldtype": "Float",
    "label": "Package Length",
    "precision": "3",
-   "description": "Carton length. Set all three dimensions together, or leave them blank."
+   "description": "Fill in all three sizes, or none."
   },
   {
    "fieldname": "package_width",
@@ -130,28 +136,28 @@
    "fieldtype": "Link",
    "label": "Dimension UOM",
    "options": "UOM",
-   "description": "Required with package dimensions. Must be in the Length UOM Category."
+   "description": "What the sizes are measured in, such as cm."
   },
   {
    "fieldname": "gross_weight",
    "fieldtype": "Float",
    "label": "Gross Weight",
    "precision": "3",
-   "description": "Weight of one packaged offer, including packaging. Not Item weight times quantity."
+   "description": "What one pack weighs with its packing."
   },
   {
    "fieldname": "weight_uom",
    "fieldtype": "Link",
    "label": "Weight UOM",
    "options": "UOM",
-   "description": "Required with gross weight. A unit of weight, such as Kg."
+   "description": "What the weight is measured in, such as Kg."
   },
   {
    "fieldname": "measurement_source",
    "fieldtype": "Select",
    "label": "Where the Sizes Come From",
    "options": "\nFrom Supplier\nMeasured\nEstimated",
-   "description": "Measured by our own staff, from the supplier's sheet or label, or estimated."
+   "description": "Measured by our own staff, read from the supplier's label, or estimated."
   },
   {
    "fieldname": "measured_by",
@@ -172,8 +178,8 @@
   },
   {
    "fieldname": "handling_section",
-   "fieldtype": "Section Break",
-   "label": "Static Handling"
+   "fieldtype": "Tab Break",
+   "label": "Handling"
   },
   {
    "fieldname": "fragile",
@@ -200,7 +206,7 @@
    "fieldtype": "Select",
    "label": "Fulfilment Class",
    "options": "\nStandard\nCourier\nFreight\nPickup Only",
-   "description": "A manual classification. Not a carrier rate or a delivery zone."
+   "description": "How it has to travel."
   },
   {
    "fieldname": "special_handling",

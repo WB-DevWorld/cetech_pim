@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The long forms are split into tabs** (EA-016; Frank, 23 Dec 2026). Product, Listing, Item (SKU), Offer, Names and Descriptions, Family, Sales Surface, PIM Settings and AI Settings open on what is needed most; checking, history and rare boxes are on later tabs. On a phone the product form went from 3.9 screens to 1.3. No field was added, renamed or removed. Messages and the staff guide name the tab.
+- **The long forms are split into tabs** (EA-016; Frank, 23 Dec 2026). Product, Listing, Item (SKU), Offer, Names and Descriptions, Family, Sales Surface, Place, Packed Size, PIM Settings and AI Settings open on what is needed most; checking, history and rare boxes are on later tabs. On a phone the product form went from 3.9 screens to 1.3. No field was added, renamed or removed. Messages and the staff guide name the tab.
 - **Shorter, plainer help under the boxes** of those forms, and plainer words for what blocks a product or listing ("Needed before checking").
 - **One way to make every page plain, for the PIM and the apps beside it** (D44; Frank, 23 Dec 2026: every page simple enough for a first-time user). For a record type or report an app describes: a list says in one sentence what it is for, under a title in staff words, and is empty in staff words; a form's long help shows its first sentence with **More**; and on a phone or tablet a form's own buttons stand under the line that says what to do, where Frappe hides them behind "...". On a phone the status of a list row no longer runs off the screen. A page nobody described is as before, and so far nothing in the PIM is described. Code: `public/js/pim_every_page.js`. Tests: `test_pim_every_page.js`.
 

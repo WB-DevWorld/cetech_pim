@@ -11,6 +11,8 @@ TABBED = {
 	"PIM Localized Content": ["Words", "Google and Web Address"],
 	"PIM Product Family": ["Family", "Pictures", "Stock and Delivery"],
 	"PIM Sales Surface": ["Shop", "What It Shows"],
+	"PIM Place": ["Place", "For Writers"],
+	"PIM Offer Logistics": ["Size and Weight", "Handling"],
 	"PIM Settings": ["Products", "Checking", "ERPNext Items"],
 	"PIM AI Settings": ["Switch and Key", "Spending", "Pictures"],
 }

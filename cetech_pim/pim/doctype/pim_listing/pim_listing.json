@@ -14,14 +14,15 @@
   "sales_surface",
   "locale",
   "enabled",
+  "audiences_section",
+  "listing_audiences",
+  "checking_tab",
   "readiness_section",
   "listing_readiness",
   "blocking_issue_count",
   "readiness_summary",
   "last_readiness_evaluation",
-  "audiences_section",
-  "listing_audiences",
-  "checking_tab",
+  "stage_section",
   "editorial_state",
   "approval_current",
   "product_approval_current",
@@ -129,6 +130,23 @@
    "description": "Untick to stop using this listing. A shop that already shows the product is not changed by this alone."
   },
   {
+   "fieldname": "audiences_section",
+   "fieldtype": "Section Break",
+   "label": "Audiences"
+  },
+  {
+   "fieldname": "listing_audiences",
+   "fieldtype": "Table",
+   "label": "Audiences",
+   "options": "PIM Listing Audience",
+   "description": "Who can buy here. At least one is needed."
+  },
+  {
+   "fieldname": "checking_tab",
+   "fieldtype": "Tab Break",
+   "label": "Checking"
+  },
+  {
    "fieldname": "readiness_section",
    "fieldtype": "Section Break",
    "label": "Is It Ready?"
@@ -166,21 +184,9 @@
    "read_only": 1
   },
   {
-   "fieldname": "audiences_section",
+   "fieldname": "stage_section",
    "fieldtype": "Section Break",
-   "label": "Audiences"
-  },
-  {
-   "fieldname": "listing_audiences",
-   "fieldtype": "Table",
-   "label": "Audiences",
-   "options": "PIM Listing Audience",
-   "description": "Who can buy here. At least one is needed."
-  },
-  {
-   "fieldname": "checking_tab",
-   "fieldtype": "Tab Break",
-   "label": "Checking"
+   "label": "Approval"
   },
   {
    "fieldname": "editorial_state",
@@ -375,7 +381,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 22:55:00.000000",
+ "modified": "2026-12-23 23:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Listing",
