@@ -429,18 +429,27 @@ def add_product(product_name, product_family):
 		frappe.throw(
 			_("Your login may not add products. Ask a PIM Manager if it should."), frappe.PermissionError
 		)
+	return {"name": start_product(name, product_family)}
+
+
+def start_product(name, product_family, **boxes):
+	"""A draft product with its text begun. ``boxes`` are more of the product's own fields.
+
+	The caller has checked the name, the kind and the person's right to add.
+	"""
 	doc = frappe.get_doc(
 		{
 			"doctype": PRODUCT,
 			"product_name": name,
 			"product_family": product_family,
 			"primary_category": usual_category(product_family),
+			**boxes,
 		}
 	).insert()
 	frappe.get_doc(
 		{"doctype": CONTENT, "product_model": doc.name, "locale": primary_locale(), "title": name}
 	).insert()
-	return {"name": doc.name}
+	return doc.name
 
 
 def usual_category(product_family):

@@ -176,6 +176,9 @@
 
 /* Starting from photos, and what the AI suggests (D37). */
 .pim-from-photos { margin-top: 12px; }
+.pim-tick { width: 100%; margin: 0; cursor: pointer; font-weight: 400; }
+.pim-tick input { width: 22px !important; height: 22px !important; margin: 0 !important; flex: none; }
+.pim-bring { position: sticky; bottom: 8px; box-shadow: 0 2px 12px rgb(0 0 0 / 12%); }
 .pim-check-in > .pim-card { margin-top: 12px; }
 .pim-photo-label { font-size: 14px; margin: 6px 0; flex: 1; }
 .pim-picture.again img { border: 2px solid var(--text-on-orange, #a33e00); }

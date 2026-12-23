@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Works with cetech_commerce_bridge 0.18.0 or later. Not part of the launch release of 26 December 2026, which stays on 0.28.0.
+
+- **Bring in stock items** (D39; `/desk/pim-home/items`, from **Add a product**). ERPNext holds thousands of Items the PIM knows nothing about, and each had to be typed again or put in a sheet. Now a person ticks up to 30, says what kind of product they are, and each becomes a draft: name, brand, owning business and picture from the Item, the Item's text kept as evidence, the Item linked, and an offer of one unit. An ERPNext template becomes one product with an item for each variant, its values matched to the kind's own by name. Item groups are listed with how many wait, and suggest the kind of product. What does not fit is refused with the reason, and leaves nothing behind. Nothing is written to an Item, approved, listed or sent. A picture at a web address stays there and is linked. Tests: `test_from_items.py`, `test_pim_home.js`; walked as Editor on a phone and a desktop with 9,000 Items. Upgrading: nothing beyond the new version.
+
 ## 0.28.0 — 2026-12-23
 
 Works with cetech_commerce_bridge 0.18.0 or later (`cetech_pim.api` gains one function; nothing removed). Publication contract stays 1.5. Learned from Matlao's AI (D38; Frank, 23 Dec 2026: "what can you copy from it?"). Upgrading: `bench migrate` (one new record type, PIM Search Phrase; two fields and one status on PIM AI Run; a job every five minutes that does nothing unless a run waits); no patch.

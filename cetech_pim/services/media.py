@@ -940,7 +940,46 @@ def _products_whose_files_change(doc, ptype):
 	return [name for name in (attached, before) if name]
 
 
-def _place_picture(product_model, row, media_role):
+def add_item_picture(product_model, address):
+	"""Make the picture an ERPNext Item shows the product's main picture. True when it was placed.
+
+	A picture at a web address stays there and is linked: the PIM fetches nothing. A picture kept on
+	this site is attached to the product as well, so that the people who work on the product may see
+	it. Nothing is written to the Item. False when there is no picture, or not one the PIM can use.
+	"""
+	address = cstr(address).strip()
+	if not address or has_main_picture(product_model):
+		return False
+	_hold_product(product_model)
+	if _http_url(address):
+		_place_picture(product_model, None, PRIMARY_IMAGE_ROLE, address)
+		return True
+	held = frappe.db.get_value(
+		"File", {"file_url": address, "is_folder": 0}, ["name", "file_name", "file_type"], as_dict=True
+	)
+	if not held:
+		return False
+	kind = (held.file_type or cstr(held.file_name).rpartition(".")[2]).lower()
+	if kind not in PICTURE_FILE_TYPES:
+		return False
+	copy = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": held.file_name,
+			"file_url": address,
+			"is_private": int(address.startswith("/private/")),
+			"attached_to_doctype": "PIM Product Model",
+			"attached_to_name": product_model,
+		}
+	)
+	# Catalogue staff may not open the Item's own private file; the picture is shown on the Item to
+	# whoever added the product from it.
+	copy.insert(ignore_permissions=True)
+	_place_picture(product_model, copy, PRIMARY_IMAGE_ROLE)
+	return True
+
+
+def _place_picture(product_model, row, media_role, web_address=None):
 	product_name = frappe.db.get_value("PIM Product Model", product_model, "product_name") or product_model
 	role_name = frappe.db.get_value("PIM Media Role", media_role, "role_name") or media_role
 	asset = frappe.get_doc(
@@ -949,8 +988,9 @@ def _place_picture(product_model, row, media_role):
 			"asset_code": _next_picture_code(product_model, media_role),
 			"asset_name": f"{product_name} ({role_name})"[:140],
 			"asset_kind": "Image",
-			"source_type": SOURCE_FRAPPE_FILE,
-			"file": row.name,
+			"source_type": SOURCE_EXTERNAL_URL if web_address else SOURCE_FRAPPE_FILE,
+			"file": None if web_address else row.name,
+			"external_url": web_address,
 			"enabled": 1,
 		}
 	).insert()
