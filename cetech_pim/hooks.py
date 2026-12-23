@@ -36,6 +36,10 @@ app_include_js = [
 	"/assets/cetech_pim/js/pim_value_row.js",
 	# A PIM form saved right after a pick in a box waits for the pick to be checked (0.20.4).
 	"/assets/cetech_pim/js/pim_save_waits.js",
+	# What the PIM reports share (public/js/pim_reports.js).
+	"/assets/cetech_pim/js/pim_reports.js",
+	# What each page says about itself, for pim_every_page.js.
+	"/assets/cetech_pim/js/pim_pages.js",
 ]
 
 # include js, css files in header of web template

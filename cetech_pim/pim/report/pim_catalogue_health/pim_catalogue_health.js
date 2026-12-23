@@ -1,5 +1,12 @@
-frappe.query_reports["PIM Catalogue Health"] = {
+frappe.query_reports["PIM Catalogue Health"] = pimReports.settings({
+	more: ["editorial_state", "google_category_state", "completeness_state", "approval_current"],
 	filters: [
+		{
+			fieldname: "base_publication_readiness",
+			label: __("Ready for Checking"),
+			fieldtype: "Select",
+			options: "\nReady\nNot Ready",
+		},
 		{
 			fieldname: "product_family",
 			label: __("Family"),
@@ -13,28 +20,10 @@ frappe.query_reports["PIM Catalogue Health"] = {
 			options: "PIM Category",
 		},
 		{
-			fieldname: "completeness_state",
-			label: __("Completeness State"),
-			fieldtype: "Select",
-			options: "\nComplete\nIncomplete",
-		},
-		{
-			fieldname: "base_publication_readiness",
-			label: __("Base Readiness"),
-			fieldtype: "Select",
-			options: "\nReady\nNot Ready",
-		},
-		{
 			fieldname: "editorial_state",
-			label: __("Editorial State"),
+			label: __("Stage"),
 			fieldtype: "Select",
 			options: "\nDraft\nEnrichment\nReady for Review\nReviewed\nApproved",
-		},
-		{
-			fieldname: "approval_current",
-			label: __("Approval Current"),
-			fieldtype: "Select",
-			options: "\n1\n0",
 		},
 		{
 			fieldname: "google_category_state",
@@ -42,5 +31,23 @@ frappe.query_reports["PIM Catalogue Health"] = {
 			fieldtype: "Select",
 			options: "\nNot chosen\nProposed\nConfirmed",
 		},
+		{
+			fieldname: "completeness_state",
+			label: __("Everything Filled In"),
+			fieldtype: "Select",
+			options: "\nComplete\nIncomplete",
+		},
+		{
+			fieldname: "approval_current",
+			label: __("Approval Still Good"),
+			fieldtype: "Select",
+			options: pimReports.yesNo(),
+		},
 	],
-};
+	links: {
+		product_name: function (row) {
+			return ["PIM Product Model", row.name];
+		},
+	},
+	yes_no: ["approval_current"],
+});

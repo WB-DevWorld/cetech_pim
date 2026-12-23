@@ -1,33 +1,21 @@
-frappe.query_reports["PIM Quality Issue Detail"] = {
-	formatter: function (value, row, column, data, default_formatter) {
-		if (column.fieldname === "message") {
-			return frappe.utils.escape_html(value == null ? "" : String(value));
-		}
-		return default_formatter(value, row, column, data);
-	},
+frappe.query_reports["PIM Quality Issue Detail"] = pimReports.settings({
+	more: ["severity", "quality_rule", "entity_name"],
 	filters: [
 		{
+			fieldname: "blocks_readiness",
+			label: __("Must Be Fixed"),
+			fieldtype: "Select",
+			options: pimReports.yesNo(),
+		},
+		{
 			fieldname: "entity_doctype",
-			label: __("Entity Type"),
+			label: __("About"),
 			fieldtype: "Select",
-			options: "\nPIM Product Model\nPIM Listing",
-		},
-		{
-			fieldname: "entity_name",
-			label: __("Entity"),
-			fieldtype: "Data",
-		},
-		{
-			fieldname: "quality_rule",
-			label: __("Rule"),
-			fieldtype: "Link",
-			options: "PIM Quality Rule",
-		},
-		{
-			fieldname: "severity",
-			label: __("Severity"),
-			fieldtype: "Select",
-			options: "\nInfo\nWarning\nError\nBlocking",
+			options: [
+				{ value: "", label: "" },
+				{ value: "PIM Product Model", label: pimReports.kindWord("PIM Product Model") },
+				{ value: "PIM Listing", label: pimReports.kindWord("PIM Listing") },
+			],
 		},
 		{
 			fieldname: "status",
@@ -37,10 +25,29 @@ frappe.query_reports["PIM Quality Issue Detail"] = {
 			default: "Open",
 		},
 		{
-			fieldname: "blocks_readiness",
-			label: __("Blocks Readiness"),
+			fieldname: "severity",
+			label: __("How Serious"),
 			fieldtype: "Select",
-			options: "\n1\n0",
+			options: "\nInfo\nWarning\nError\nBlocking",
+		},
+		{
+			fieldname: "quality_rule",
+			label: __("Rule"),
+			fieldtype: "Link",
+			options: "PIM Quality Rule",
+		},
+		{
+			fieldname: "entity_name",
+			label: __("Record Code"),
+			fieldtype: "Data",
 		},
 	],
-};
+	links: {
+		entity_title: function (row) {
+			return [row.entity_doctype, row.entity_name];
+		},
+	},
+	words: { entity_doctype: pimReports.kindWord },
+	yes_no: ["blocks_readiness"],
+	plain: ["message"],
+});

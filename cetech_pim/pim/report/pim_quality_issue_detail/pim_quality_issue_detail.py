@@ -60,44 +60,46 @@ def execute(filters=None):
 		_can_read_issue,
 		severities,
 	)
+	_name_entities(visible)
 	return columns(), visible, _message(visible, more_readable, stopped_early)
 
 
 def columns():
 	return [
+		{"label": _("Product or Listing"), "fieldname": "entity_title", "fieldtype": "Data", "width": 220},
+		{"label": _("What Is Wrong"), "fieldname": "message", "fieldtype": "Data", "width": 480},
+		{"label": _("Must Be Fixed"), "fieldname": "blocks_readiness", "fieldtype": "Check", "width": 130},
+		{"label": _("How Serious"), "fieldname": "severity", "fieldtype": "Data", "width": 100},
+		{"label": _("About"), "fieldname": "entity_doctype", "fieldtype": "Data", "width": 100},
+		{"label": _("Status"), "fieldname": "status", "fieldtype": "Data", "width": 100},
+		{"label": _("Box"), "fieldname": "fieldname", "fieldtype": "Data", "width": 140},
 		{
-			"label": _("Finding"),
-			"fieldname": "name",
-			"fieldtype": "Link",
-			"options": ISSUE,
-			"width": 140,
-		},
-		{"label": _("Entity Type"), "fieldname": "entity_doctype", "fieldtype": "Data", "width": 160},
-		{
-			"label": _("Entity"),
-			"fieldname": "entity_name",
-			"fieldtype": "Dynamic Link",
-			"options": "entity_doctype",
-			"width": 180,
-		},
-		{"label": _("Severity"), "fieldname": "severity", "fieldtype": "Data", "width": 100},
-		{"label": _("Message"), "fieldname": "message", "fieldtype": "Small Text", "width": 360},
-		{"label": _("Field"), "fieldname": "fieldname", "fieldtype": "Data", "width": 140},
-		{
-			"label": _("Attribute"),
+			"label": _("Specification"),
 			"fieldname": "attribute",
 			"fieldtype": "Link",
 			"options": "PIM Attribute",
 			"width": 140,
 		},
-		{"label": _("Status"), "fieldname": "status", "fieldtype": "Data", "width": 100},
-		{"label": _("Blocks Readiness"), "fieldname": "blocks_readiness", "fieldtype": "Check", "width": 130},
 		{
 			"label": _("Rule"),
 			"fieldname": "quality_rule",
 			"fieldtype": "Link",
 			"options": "PIM Quality Rule",
 			"width": 200,
+		},
+		{
+			"label": _("Record Code"),
+			"fieldname": "entity_name",
+			"fieldtype": "Dynamic Link",
+			"options": "entity_doctype",
+			"width": 180,
+		},
+		{
+			"label": _("Finding"),
+			"fieldname": "name",
+			"fieldtype": "Link",
+			"options": ISSUE,
+			"width": 140,
 		},
 	]
 
@@ -133,6 +135,24 @@ def accepted_filters(filters):
 	if filters.get("severity") not in (None, "") and severity is None:
 		return None, None
 	return base, (severity,) if severity else SEVERITIES
+
+
+# The name staff know each record by. Only for rows already found readable.
+TITLES = {"PIM Product Model": "product_name", "PIM Listing": "listing_title"}
+
+
+def _name_entities(rows):
+	for doctype, field in TITLES.items():
+		names = {row["entity_name"] for row in rows if row["entity_doctype"] == doctype}
+		if not names:
+			continue
+		found = frappe.get_list(
+			doctype, filters={"name": ["in", sorted(names)]}, fields=["name", field], limit=len(names)
+		)
+		titles = {row["name"]: row[field] for row in found}
+		for row in rows:
+			if row["entity_doctype"] == doctype:
+				row["entity_title"] = titles.get(row["entity_name"]) or row["entity_name"]
 
 
 def _choice(value, allowed):
