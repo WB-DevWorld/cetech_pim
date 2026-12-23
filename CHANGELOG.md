@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The long forms are split into tabs** (EA-016; Frank, 23 Dec 2026). Product, Listing, Item (SKU), Offer, Names and Descriptions, Family, Sales Surface, PIM Settings and AI Settings open on what is needed most; checking, history and rare boxes are on later tabs. On a phone the product form went from 3.9 screens to 1.3. No field was added, renamed or removed. Messages and the staff guide name the tab.
+- **Shorter, plainer help under the boxes** of those forms, and plainer words for what blocks a product or listing ("Needed before checking").
+
 ## 0.29.1 — 2026-12-23
 
 Works with cetech_commerce_bridge 0.18.0 or later; cetech_commerce_bridge 0.22.0 needs 0.29.0 or this release.

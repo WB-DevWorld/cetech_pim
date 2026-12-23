@@ -60,7 +60,7 @@
 	var EMPTY_FAMILY =
 		"This product family has no attributes yet, so there is no specification to enter and none is checked. Ask a PIM Manager to add attributes to the family.";
 	var PRODUCT_STALE =
-		"Product approval stale: the product changed after it was approved. Local catalogue snapshot preparation is blocked until the product is approved again.";
+		"Product approval stale: the product changed after it was approved. It cannot be prepared for the shop until the product is approved again.";
 	var REVIEW_FAILED =
 		"Review guidance could not be loaded. Values already on the form stay here.";
 	// An approved record changed afterwards: its approval no longer covers what it holds.
@@ -222,7 +222,7 @@
 	}
 
 	// What still stops a saved product, and its warnings, as counted at its last save. The lines
-	// themselves are under Catalogue Health, lower on the page; team 1's pilot (23 Nov 2026) found
+	// themselves are under Catalogue Health, on the Checking tab; team 1's pilot (23 Nov 2026) found
 	// neither from the top of the product, where the panel offered Submit for Review regardless.
 	function healthNote(frm) {
 		var doc = frm && frm.doc;
@@ -235,17 +235,17 @@
 		if (doc.base_publication_readiness === "Not Ready") {
 			lines.push(
 				blocking === 1
-					? translate("Not ready for review yet: 1 thing is still needed. It is listed under Catalogue Health, lower on this page, with where to enter it.")
+					? translate("Not ready for review yet: 1 thing is still needed. It is listed under Catalogue Health, on the Checking tab, with where to enter it.")
 					: blocking > 1
-						? translate("Not ready for review yet:") + " " + blocking + " " + translate("things are still needed. They are listed under Catalogue Health, lower on this page, with where to enter each.")
-						: translate("Not ready for review yet. What is still needed is listed under Catalogue Health, lower on this page.")
+						? translate("Not ready for review yet:") + " " + blocking + " " + translate("things are still needed. They are listed under Catalogue Health, on the Checking tab, with where to enter each.")
+						: translate("Not ready for review yet. What is still needed is listed under Catalogue Health, on the Checking tab.")
 			);
 		}
 		if (warnings) {
 			lines.push(
 				warnings === 1
-					? translate("1 warning is listed under Catalogue Health, lower on this page. It does not stop the product.")
-					: warnings + " " + translate("warnings are listed under Catalogue Health, lower on this page. They do not stop the product.")
+					? translate("1 warning is listed under Catalogue Health, on the Checking tab. It does not stop the product.")
+					: warnings + " " + translate("warnings are listed under Catalogue Health, on the Checking tab. They do not stop the product.")
 			);
 		}
 		return lines
@@ -454,15 +454,15 @@
 
 	function paintListing(frm, review, status) {
 		var html = renderReview(review, frm);
-		if (status && status.error) html += failed("Listing checks could not be loaded. No current readiness claim is available.");
+		if (status && status.error) html += failed("The checks of this listing could not be read. Open the page again.");
 		if (status && Array.isArray(status.lines)) {
 			if (status.facts) {
 				html += renderLines([
-					translate("Saved listing readiness:") + " " + translate(status.facts.listing_readiness || "Not Ready") + ". " +
+					translate("When it was last saved, this listing was:") + " " + translate(status.facts.listing_readiness || "Not Ready") + ". " +
 					translate(status.facts.eligible ?
-						"Local catalogue snapshot checks are satisfied; action permissions still apply." :
+						"Nothing stops it from being prepared for the shop." :
 						productApprovalStale(status.facts) ? PRODUCT_STALE :
-						"Local catalogue snapshot preparation is blocked."),
+						"It cannot be prepared for the shop yet."),
 				]);
 				// Open to view: a reason nobody unfolds is a reason nobody acts on (EA-001).
 				if ((status.facts.not_ready_because || []).length) {
@@ -568,20 +568,6 @@
 		if (!current(frm, token, context)) {
 			return;
 		}
-		frm.set_df_property(
-			"product_model_code",
-			"description",
-			translate(
-				"The product's record code, given by the PIM. Staff do not type it."
-			)
-		);
-		frm.set_df_property(
-			"lifecycle_status",
-			"description",
-			translate(
-				"Catalogue life, separate from editorial review."
-			)
-		);
 		frm.set_query("attribute", "attribute_values", function (doc) {
 			return {
 				query: ATTRIBUTE_QUERY,
@@ -652,20 +638,6 @@
 
 	function attachListing(frm, services) {
 		services = services || desk();
-		frm.set_df_property(
-			"locale",
-			"description",
-			translate(
-				"The language of this listing's text. It is not the language of your own screen, not the audience, and not the sales surface."
-			)
-		);
-		frm.set_df_property(
-			"approval_current",
-			"description",
-			translate(
-				"Whether this listing's own approval still matches its revision and listing checks. It does not speak for the product."
-			)
-		);
 		var token = (frm._pimListingGuidanceToken || 0) + 1;
 		frm._pimListingGuidanceToken = token;
 		var context = listingContext(frm);

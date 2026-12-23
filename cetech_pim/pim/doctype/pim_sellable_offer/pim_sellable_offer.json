@@ -5,25 +5,33 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "offer_tab",
   "offer_code",
   "display_label",
   "sku",
   "enabled",
+  "offer_column",
   "quantity",
   "base_uom",
   "pack_unit",
   "store_sku",
   "store_sku_locked",
+  "constraints_section",
+  "minimum_quantity",
+  "multiple_of",
   "mapping_section",
   "offer_mapping",
   "erp_uom",
   "erp_conversion_factor",
   "item_code",
-  "constraints_section",
-  "minimum_quantity",
-  "multiple_of"
+  "related_tab"
  ],
  "fields": [
+  {
+   "fieldname": "offer_tab",
+   "fieldtype": "Tab Break",
+   "label": "Offer"
+  },
   {
    "fieldname": "offer_code",
    "fieldtype": "Data",
@@ -41,7 +49,7 @@
    "label": "Offer Name",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "What the customer sees for this way of selling the item, for example 1 piece or Box of 200. This is not a price or a discount.",
+   "description": "What the customer sees, for example 1 piece or Box of 200.",
    "in_global_search": 1
   },
   {
@@ -52,7 +60,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "The stock identity. The ERPNext Item is reached only through this SKU."
+   "description": "The item that is sold this way."
   },
   {
    "fieldname": "enabled",
@@ -63,13 +71,17 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "offer_column",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "quantity",
    "fieldtype": "Float",
    "label": "Quantity",
    "reqd": 1,
    "precision": "9",
    "in_list_view": 1,
-   "description": "How many of the item's stock unit are in one offer. 1 piece, 5 pieces, or 0.5 yard. Must be greater than zero. Not a discount tier."
+   "description": "How many of the unit below are in one offer: 1 piece, 5 pieces, 0.5 yard."
   },
   {
    "fieldname": "base_uom",
@@ -79,14 +91,14 @@
    "read_only": 1,
    "no_copy": 1,
    "in_list_view": 1,
-   "description": "Copied from the ERPNext Item stock UOM. A value typed here is overwritten and is not written back to the Item."
+   "description": "The unit the item is counted in, copied from ERPNext."
   },
   {
    "fieldname": "pack_unit",
    "fieldtype": "Select",
    "label": "Pack Unit",
    "options": "\nBox\nCarton\nPack\nBag\nRoll\nBundle\nSet\nPair\nDozen\nCase\nDrum\nBucket\nTin\nBottle\nSachet\nPallet",
-   "description": "Optional. What this pack is called, such as Box or Carton. A word for staff. It is no part of any code."
+   "description": "What the pack is called, such as Box or Carton. You can leave it empty."
   },
   {
    "fieldname": "store_sku",
@@ -98,7 +110,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "length": 60,
-   "description": "The code the store will use for this offer, given by the PIM when you save. One unit carries the item's PIM code. A pack gets a code of its own. The code does not say what is in the pack; read that from the offer. It stays as it is once a listing of this offer has been approved."
+   "description": "The code the shop uses for this offer, given by the PIM. It stays the same once a listing of this offer has been approved."
   },
   {
    "fieldname": "store_sku_locked",
@@ -107,12 +119,35 @@
    "read_only": 1,
    "no_copy": 1,
    "default": "0",
-   "description": "Ticked by the PIM when a listing of this offer is approved. From then on the item and the quantity of this offer cannot change: a different pack is a new offer. The name and the pack unit can still be changed."
+   "description": "Ticked once a listing of this offer has been approved. The item and the quantity then cannot change: make a new offer for a different pack."
+  },
+  {
+   "fieldname": "constraints_section",
+   "fieldtype": "Section Break",
+   "label": "Smallest Order",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.minimum_quantity||doc.multiple_of"
+  },
+  {
+   "fieldname": "minimum_quantity",
+   "fieldtype": "Float",
+   "label": "Minimum Quantity",
+   "precision": "9",
+   "description": "The fewest a customer can order. Leave zero for no minimum."
+  },
+  {
+   "fieldname": "multiple_of",
+   "fieldtype": "Float",
+   "label": "Multiple Of",
+   "precision": "9",
+   "description": "Sold only in steps of this many. Leave zero for no step."
   },
   {
    "fieldname": "mapping_section",
    "fieldtype": "Section Break",
-   "label": "ERP UOM Mapping"
+   "label": "Unit in ERPNext",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.offer_mapping==='ERP UOM'||doc.erp_uom"
   },
   {
    "fieldname": "offer_mapping",
@@ -123,7 +158,7 @@
    "no_copy": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "ERP UOM: the quantity matches a unit conversion on the ERPNext Item. PIM Package: a pack for the catalogue only, with no conversion in ERPNext."
+   "description": "ERP UOM: ERPNext has this pack as a unit of the item. PIM Package: it does not, and the pack is only for the shop."
   },
   {
    "fieldname": "erp_uom",
@@ -131,7 +166,7 @@
    "label": "ERP UOM",
    "options": "UOM",
    "in_standard_filter": 1,
-   "description": "Optional. When set, the Item must already convert 1 of this UOM into Quantity stock units. Saving the offer does not create that row."
+   "description": "Leave empty unless ERPNext has this pack as a unit of the item."
   },
   {
    "fieldname": "erp_conversion_factor",
@@ -140,7 +175,7 @@
    "read_only": 1,
    "no_copy": 1,
    "precision": "9",
-   "description": "The Item's conversion factor when ERP UOM is set. Zero means this offer does not claim an ERP conversion."
+   "description": "How many of the stock unit ERPNext says are in this pack. Zero when no ERP UOM is chosen."
   },
   {
    "fieldname": "item_code",
@@ -148,27 +183,14 @@
    "label": "Item Code",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Copied from the item's ERPNext Item code. It cannot be changed here.",
+   "description": "Copied from the ERPNext Item.",
    "in_global_search": 1
   },
   {
-   "fieldname": "constraints_section",
-   "fieldtype": "Section Break",
-   "label": "Offer Constraints"
-  },
-  {
-   "fieldname": "minimum_quantity",
-   "fieldtype": "Float",
-   "label": "Minimum Quantity",
-   "precision": "9",
-   "description": "Optional minimum count of this offer, such as 1 box. Leave zero for no minimum. Not a price break."
-  },
-  {
-   "fieldname": "multiple_of",
-   "fieldtype": "Float",
-   "label": "Multiple Of",
-   "precision": "9",
-   "description": "Optional step for this offer, such as whole boxes. Leave zero for no step. Not a discount tier."
+   "fieldname": "related_tab",
+   "fieldtype": "Tab Break",
+   "label": "Listings and Delivery",
+   "show_dashboard": 1
   }
  ],
  "index_web_pages_for_search": 0,
@@ -184,7 +206,7 @@
    "link_fieldname": "sellable_offer"
   }
  ],
- "modified": "2026-11-24 15:00:00.000000",
+ "modified": "2026-12-23 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sellable Offer",

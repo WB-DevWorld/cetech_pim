@@ -5,28 +5,131 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "status",
+  "event_type",
+  "listing",
+  "completed_on",
+  "error_message",
+  "what_section",
+  "direction",
+  "sales_surface",
+  "external_instance",
+  "publication_snapshot",
+  "external_id",
+  "started_on",
+  "technical_section",
   "naming_series",
   "correlation_id",
-  "direction",
-  "event_type",
-  "status",
-  "external_instance",
-  "sales_surface",
-  "listing",
-  "publication_snapshot",
   "external_entity_type",
-  "external_id",
-  "technical_section",
   "payload_hash",
   "idempotency_key",
-  "event_timing_section",
-  "started_on",
-  "completed_on",
-  "retryable",
   "error_code",
-  "error_message"
+  "retryable"
  ],
  "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Prepared\nSucceeded\nFailed\nSkipped",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Succeeded means this step finished. Only a Sent to Store line means the shop has confirmed the change."
+  },
+  {
+   "fieldname": "event_type",
+   "fieldtype": "Select",
+   "label": "Event Type",
+   "options": "Preflight\nSnapshot Prepared\nSnapshot Reused\nIdentity Recorded\nDry Run\nValidation Failed\nProvider Plan Prepared\nProvider Plan Blocked\nSent to Store\nCreate\nUpdate\nMedia Export\nReconcile\nWebhook",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "What happened. Sent to Store is written when a shop has confirmed a product. Every other kind happened inside the PIM."
+  },
+  {
+   "fieldname": "listing",
+   "fieldtype": "Link",
+   "label": "Listing",
+   "options": "PIM Listing",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "completed_on",
+   "fieldtype": "Datetime",
+   "label": "Completed On",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "error_message",
+   "fieldtype": "Small Text",
+   "label": "Error Message",
+   "read_only": 1,
+   "description": "Why it failed, in short."
+  },
+  {
+   "fieldname": "what_section",
+   "fieldtype": "Section Break",
+   "label": "What Was Sent"
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "label": "Direction",
+   "options": "Outbound\nInbound",
+   "default": "Outbound",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sales_surface",
+   "fieldtype": "Link",
+   "label": "Sales Surface",
+   "options": "PIM Sales Surface",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_instance",
+   "fieldtype": "Link",
+   "label": "External Instance",
+   "options": "PIM External Instance",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "publication_snapshot",
+   "fieldtype": "Link",
+   "label": "Publication Snapshot",
+   "options": "PIM Publication Snapshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_id",
+   "fieldtype": "Data",
+   "label": "External ID",
+   "length": 140,
+   "read_only": 1,
+   "description": "The shop's own number for it. The shop may have deleted it since."
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "technical_section",
+   "fieldtype": "Section Break",
+   "label": "Technical Record",
+   "collapsible": 1,
+   "description": "Fingerprints kept for checking. They stay available and do not mean anything was sent."
+  },
   {
    "fieldname": "naming_series",
    "fieldtype": "Select",
@@ -47,88 +150,10 @@
    "in_standard_filter": 1
   },
   {
-   "fieldname": "direction",
-   "fieldtype": "Select",
-   "label": "Direction",
-   "options": "Outbound\nInbound",
-   "default": "Outbound",
-   "reqd": 1,
-   "read_only": 1
-  },
-  {
-   "fieldname": "event_type",
-   "fieldtype": "Select",
-   "label": "Event Type",
-   "options": "Preflight\nSnapshot Prepared\nSnapshot Reused\nIdentity Recorded\nDry Run\nValidation Failed\nProvider Plan Prepared\nProvider Plan Blocked\nSent to Store\nCreate\nUpdate\nMedia Export\nReconcile\nWebhook",
-   "reqd": 1,
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "description": "The store app writes Sent to Store when a store has confirmed a product or a choice that the store app made or changed there. Create, Update, Media Export, Reconcile, and Webhook are reserved. Every other kind is a local event."
-  },
-  {
-   "fieldname": "status",
-   "fieldtype": "Select",
-   "label": "Status",
-   "options": "Prepared\nSucceeded\nFailed\nSkipped",
-   "reqd": 1,
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "description": "Succeeded means the local event finished, and not that a remote system was updated. On a Sent to Store line it means the store has confirmed the change."
-  },
-  {
-   "fieldname": "external_instance",
-   "fieldtype": "Link",
-   "label": "External Instance",
-   "options": "PIM External Instance",
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "sales_surface",
-   "fieldtype": "Link",
-   "label": "Sales Surface",
-   "options": "PIM Sales Surface",
-   "read_only": 1
-  },
-  {
-   "fieldname": "listing",
-   "fieldtype": "Link",
-   "label": "Listing",
-   "options": "PIM Listing",
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "publication_snapshot",
-   "fieldtype": "Link",
-   "label": "Publication Snapshot",
-   "options": "PIM Publication Snapshot",
-   "read_only": 1
-  },
-  {
    "fieldname": "external_entity_type",
    "fieldtype": "Data",
    "label": "External Entity Type",
    "read_only": 1
-  },
-  {
-   "fieldname": "external_id",
-   "fieldtype": "Data",
-   "label": "External ID",
-   "length": 140,
-   "read_only": 1,
-   "description": "A stored remote id is not proof that the remote object still exists."
-  },
-  {
-   "fieldname": "technical_section",
-   "fieldtype": "Section Break",
-   "label": "Technical record",
-   "collapsible": 1,
-   "description": "Fingerprints kept for checking. They stay available and do not mean anything was sent."
   },
   {
    "fieldname": "payload_hash",
@@ -145,31 +170,6 @@
    "read_only": 1
   },
   {
-   "fieldname": "event_timing_section",
-   "fieldtype": "Section Break",
-   "label": "Event timing"
-  },
-  {
-   "fieldname": "started_on",
-   "fieldtype": "Datetime",
-   "label": "Started On",
-   "read_only": 1
-  },
-  {
-   "fieldname": "completed_on",
-   "fieldtype": "Datetime",
-   "label": "Completed On",
-   "read_only": 1,
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "retryable",
-   "fieldtype": "Check",
-   "label": "Retryable",
-   "read_only": 1,
-   "default": "0"
-  },
-  {
    "fieldname": "error_code",
    "fieldtype": "Data",
    "label": "Error Code",
@@ -177,16 +177,16 @@
    "read_only": 1
   },
   {
-   "fieldname": "error_message",
-   "fieldtype": "Small Text",
-   "label": "Error Message",
+   "fieldname": "retryable",
+   "fieldtype": "Check",
+   "label": "Retryable",
    "read_only": 1,
-   "description": "Short safe summary. Remote pages, tokens, and credentials are not stored."
+   "default": "0"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-04 14:00:00.000000",
+ "modified": "2026-12-23 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sync Log",

@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "listing_tab",
   "pim_working_guidance",
   "naming_series",
   "listing_title",
@@ -13,11 +14,17 @@
   "sales_surface",
   "locale",
   "enabled",
+  "readiness_section",
+  "listing_readiness",
+  "blocking_issue_count",
+  "readiness_summary",
+  "last_readiness_evaluation",
+  "audiences_section",
+  "listing_audiences",
+  "checking_tab",
   "editorial_state",
   "approval_current",
   "product_approval_current",
-  "audiences_section",
-  "listing_audiences",
   "review_record_section",
   "editorial_revision",
   "submitted_by",
@@ -37,13 +44,14 @@
   "item_code",
   "store_sku",
   "listing_key",
-  "readiness_section",
-  "listing_readiness",
-  "blocking_issue_count",
-  "readiness_summary",
-  "last_readiness_evaluation"
+  "history_tab"
  ],
  "fields": [
+  {
+   "fieldname": "listing_tab",
+   "fieldtype": "Tab Break",
+   "label": "Listing"
+  },
   {
    "fieldname": "pim_working_guidance",
    "fieldtype": "HTML",
@@ -109,7 +117,7 @@
    "options": "Language",
    "reqd": 1,
    "in_standard_filter": 1,
-   "description": "The language of this listing's text. It is not the language of your own screen, not the audience, and not the sales surface."
+   "description": "The language of the words shown to customers there."
   },
   {
    "fieldname": "enabled",
@@ -118,7 +126,61 @@
    "default": "1",
    "in_standard_filter": 1,
    "search_index": 1,
-   "description": "Turning this off stores a local disable. It does not remove the listing from a remote shop."
+   "description": "Untick to stop using this listing. A shop that already shows the product is not changed by this alone."
+  },
+  {
+   "fieldname": "readiness_section",
+   "fieldtype": "Section Break",
+   "label": "Is It Ready?"
+  },
+  {
+   "fieldname": "listing_readiness",
+   "fieldtype": "Select",
+   "label": "Listing Readiness",
+   "options": "Not Ready\nReady",
+   "read_only": 1,
+   "default": "Not Ready",
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "blocking_issue_count",
+   "fieldtype": "Int",
+   "label": "Blocking Issue Count",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "readiness_summary",
+   "fieldtype": "Small Text",
+   "label": "Why It Is Not Ready",
+   "read_only": 1,
+   "description": "What to put right before this listing can be approved.",
+   "in_list_view": 1,
+   "columns": 4
+  },
+  {
+   "fieldname": "last_readiness_evaluation",
+   "fieldtype": "Datetime",
+   "label": "Last Readiness Evaluation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "audiences_section",
+   "fieldtype": "Section Break",
+   "label": "Audiences"
+  },
+  {
+   "fieldname": "listing_audiences",
+   "fieldtype": "Table",
+   "label": "Audiences",
+   "options": "PIM Listing Audience",
+   "description": "Who can buy here. At least one is needed."
+  },
+  {
+   "fieldname": "checking_tab",
+   "fieldtype": "Tab Break",
+   "label": "Checking"
   },
   {
    "fieldname": "editorial_state",
@@ -129,7 +191,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "no_copy": 1,
-   "description": "The review stage of this listing. Approving the product does not approve the listing."
+   "description": "How far this listing is in checking. Approving the product does not approve the listing."
   },
   {
    "fieldname": "approval_current",
@@ -139,7 +201,7 @@
    "no_copy": 1,
    "default": "0",
    "in_standard_filter": 1,
-   "description": "Whether this listing's own approval still matches its revision and listing checks. It does not speak for the product."
+   "description": "Ticked while nothing has changed since this listing was approved. The product has its own approval."
   },
   {
    "fieldname": "product_approval_current",
@@ -148,19 +210,14 @@
    "read_only": 1,
    "no_copy": 1,
    "default": "0",
-   "description": "Whether the product's own approval is current. When it is not, this listing cannot be prepared, even if the listing's approval is current."
-  },
-  {
-   "fieldname": "audiences_section",
-   "fieldtype": "Section Break",
-   "label": "Audiences"
+   "description": "Ticked while the product's own approval is good. Both the product and the listing need one."
   },
   {
    "fieldname": "review_record_section",
    "fieldtype": "Section Break",
    "label": "Review record",
    "collapsible": 1,
-   "description": "Who reviewed or approved this working listing, and which revision they saw. These fields stay available."
+   "description": "Who sent, reviewed and approved this listing, and when."
   },
   {
    "fieldname": "editorial_revision",
@@ -178,7 +235,7 @@
    "options": "User",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Who last sent this record for review. Written by the PIM. While the rule in PIM Settings is on, this person cannot also review or approve it."
+   "description": "Who last sent it for checking. When PIM Settings asks for a different person, someone else must review and approve it."
   },
   {
    "fieldname": "submitted_on",
@@ -257,16 +314,10 @@
    "read_only": 1
   },
   {
-   "fieldname": "listing_audiences",
-   "fieldtype": "Table",
-   "label": "Audiences",
-   "options": "PIM Listing Audience",
-   "description": "Zero audiences can be saved. The listing is then Not Ready."
-  },
-  {
    "fieldname": "derived_section",
    "fieldtype": "Section Break",
-   "label": "Derived Identity"
+   "label": "Codes",
+   "collapsible": 1
   },
   {
    "fieldname": "product_model",
@@ -290,7 +341,7 @@
    "fieldtype": "Data",
    "label": "Item Code",
    "read_only": 1,
-   "description": "Copied from the ERPNext Item. Not written back.",
+   "description": "Copied from the ERPNext Item.",
    "in_global_search": 1
   },
   {
@@ -316,46 +367,15 @@
    "description": "The offer, sales surface and language together, filled by the PIM. Two listings cannot have the same three."
   },
   {
-   "fieldname": "readiness_section",
-   "fieldtype": "Section Break",
-   "label": "Listing Readiness"
-  },
-  {
-   "fieldname": "listing_readiness",
-   "fieldtype": "Select",
-   "label": "Listing Readiness",
-   "options": "Not Ready\nReady",
-   "read_only": 1,
-   "default": "Not Ready",
-   "in_standard_filter": 1,
-   "search_index": 1
-  },
-  {
-   "fieldname": "blocking_issue_count",
-   "fieldtype": "Int",
-   "label": "Blocking Issue Count",
-   "read_only": 1,
-   "default": "0"
-  },
-  {
-   "fieldname": "readiness_summary",
-   "fieldtype": "Small Text",
-   "label": "Why It Is Not Ready",
-   "read_only": 1,
-   "description": "This listing's own failed checks. An empty summary is not publication, and a disabled rule is not proof of readiness.",
-   "in_list_view": 1,
-   "columns": 4
-  },
-  {
-   "fieldname": "last_readiness_evaluation",
-   "fieldtype": "Datetime",
-   "label": "Last Readiness Evaluation",
-   "read_only": 1
+   "fieldname": "history_tab",
+   "fieldtype": "Tab Break",
+   "label": "History",
+   "show_dashboard": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 12:30:00.000000",
+ "modified": "2026-12-23 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Listing",

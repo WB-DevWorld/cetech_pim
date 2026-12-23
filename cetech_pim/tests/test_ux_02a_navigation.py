@@ -60,7 +60,7 @@ class TestQualityPresentation(unittest.TestCase):
 				"kind": "form",
 				"doctype": "PIM Localized Content",
 				"name": "pilot-pump-en-GH",
-				"label": "Open localized content",
+				"label": "Open the words",
 			},
 		)
 

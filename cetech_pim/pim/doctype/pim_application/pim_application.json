@@ -18,7 +18,7 @@
    "reqd": 1,
    "unique": 1,
    "in_list_view": 1,
-   "description": "Stable identity such as water_transfer. Not a category code."
+   "description": "A short code in small letters, such as water_transfer. It does not change later."
   },
   {
    "fieldname": "application_name",
@@ -47,7 +47,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-23 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Application",

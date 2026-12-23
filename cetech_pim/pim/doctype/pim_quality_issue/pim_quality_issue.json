@@ -5,59 +5,30 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "entity_doctype",
-  "entity_name",
-  "quality_rule",
-  "finding_key",
+  "message",
   "status",
   "severity",
   "blocks_readiness",
-  "message",
+  "about_section",
+  "entity_doctype",
+  "entity_name",
   "attribute",
   "fieldname",
+  "issue_record_section",
+  "quality_rule",
+  "finding_key",
   "first_seen",
   "last_seen",
   "resolved_on"
  ],
  "fields": [
   {
-   "fieldname": "entity_doctype",
-   "fieldtype": "Link",
-   "label": "Entity Type",
-   "options": "DocType",
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message",
    "reqd": 1,
    "read_only": 1,
-   "in_standard_filter": 1,
-   "default": "PIM Product Model"
-  },
-  {
-   "fieldname": "entity_name",
-   "fieldtype": "Dynamic Link",
-   "label": "Entity",
-   "options": "entity_doctype",
-   "reqd": 1,
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "quality_rule",
-   "fieldtype": "Link",
-   "label": "Quality Rule",
-   "options": "PIM Quality Rule",
-   "reqd": 1,
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "finding_key",
-   "fieldtype": "Data",
-   "label": "Finding Key",
-   "reqd": 1,
-   "read_only": 1,
-   "in_standard_filter": 1,
-   "description": "Stable key within the entity and rule, such as the missing attribute code."
+   "in_list_view": 1
   },
   {
    "fieldname": "status",
@@ -92,12 +63,29 @@
    "search_index": 1
   },
   {
-   "fieldname": "message",
-   "fieldtype": "Small Text",
-   "label": "Message",
+   "fieldname": "about_section",
+   "fieldtype": "Section Break",
+   "label": "What It Is About"
+  },
+  {
+   "fieldname": "entity_doctype",
+   "fieldtype": "Link",
+   "label": "Entity Type",
+   "options": "DocType",
    "reqd": 1,
    "read_only": 1,
-   "in_list_view": 1
+   "in_standard_filter": 1,
+   "default": "PIM Product Model"
+  },
+  {
+   "fieldname": "entity_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Entity",
+   "options": "entity_doctype",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "attribute",
@@ -112,6 +100,31 @@
    "fieldtype": "Data",
    "label": "Field",
    "read_only": 1
+  },
+  {
+   "fieldname": "issue_record_section",
+   "fieldtype": "Section Break",
+   "label": "Rule and Dates",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "quality_rule",
+   "fieldtype": "Link",
+   "label": "Quality Rule",
+   "options": "PIM Quality Rule",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "finding_key",
+   "fieldtype": "Data",
+   "label": "Finding Key",
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "The PIM's own code for this finding."
   },
   {
    "fieldname": "first_seen",
@@ -136,7 +149,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-23 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Quality Issue",

@@ -5,22 +5,28 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "words_tab",
   "product_model",
   "locale",
   "title",
-  "slug",
-  "slug_key",
-  "copy_section",
   "short_description",
   "long_description",
+  "more_words_section",
   "benefits",
   "applications_text",
-  "seo_section",
+  "search_tab",
   "seo_title",
   "meta_description",
-  "search_keyword"
+  "search_keyword",
+  "slug",
+  "slug_key"
  ],
  "fields": [
+  {
+   "fieldname": "words_tab",
+   "fieldtype": "Tab Break",
+   "label": "Words"
+  },
   {
    "fieldname": "product_model",
    "fieldtype": "Link",
@@ -46,41 +52,26 @@
    "fieldtype": "Data",
    "label": "Localized Title",
    "in_list_view": 1,
-   "description": "The title customers read in this language. The product's own name stays the name used inside the PIM.",
+   "description": "The name customers read, in this language.",
    "in_global_search": 1
-  },
-  {
-   "fieldname": "slug",
-   "fieldtype": "Data",
-   "label": "Web Path",
-   "description": "The web path for this product in this language: small letters and digits joined by hyphens, such as silverine-surface-pump. No two products can have the same one in a language. Leave empty until it is chosen. It is not a store's id."
-  },
-  {
-   "fieldname": "slug_key",
-   "fieldtype": "Data",
-   "label": "Slug Key",
-   "length": 300,
-   "unique": 1,
-   "read_only": 1,
-   "hidden": 1,
-   "no_copy": 1,
-   "description": "The language and web path together, filled by the PIM. Empty while no web path is chosen, so many products can be without one."
-  },
-  {
-   "fieldname": "copy_section",
-   "fieldtype": "Section Break",
-   "label": "Copy"
   },
   {
    "fieldname": "short_description",
    "fieldtype": "Small Text",
    "label": "Short Description",
-   "description": "Plain summary. Not HTML."
+   "description": "One or two sentences. Plain words only."
   },
   {
    "fieldname": "long_description",
    "fieldtype": "Text Editor",
    "label": "Long Description"
+  },
+  {
+   "fieldname": "more_words_section",
+   "fieldtype": "Section Break",
+   "label": "More to Say",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:(doc.benefits||[]).length||doc.applications_text"
   },
   {
    "fieldname": "benefits",
@@ -92,37 +83,54 @@
    "fieldname": "applications_text",
    "fieldtype": "Text",
    "label": "Applications Narrative",
-   "description": "Customer-facing explanation of use. Structured PIM Applications remain the filter vocabulary."
+   "description": "What a customer can use it for, in your own words."
   },
   {
-   "fieldname": "seo_section",
-   "fieldtype": "Section Break",
-   "label": "Search"
+   "fieldname": "search_tab",
+   "fieldtype": "Tab Break",
+   "label": "Google and Web Address"
   },
   {
    "fieldname": "seo_title",
    "fieldtype": "Data",
    "label": "Search Title",
    "length": 500,
-   "description": "The title a search engine shows for this product, in this language. Plain text."
+   "description": "The title Google shows for this product."
   },
   {
    "fieldname": "meta_description",
    "fieldtype": "Small Text",
    "label": "Search Description",
-   "description": "The line or two a search engine shows under that title. Plain text."
+   "description": "The line or two Google shows under that title."
   },
   {
    "fieldname": "search_keyword",
    "fieldtype": "Data",
    "label": "Search Keyword",
    "length": 100,
-   "description": "The words a customer would type to find this product, in this language, such as \"cordless drill 18V\". Plain text, at most 100 characters. Search plugins at the shop use it to check the text."
+   "description": "What a customer would type to find it, such as cordless drill 18V. At most 100 characters."
+  },
+  {
+   "fieldname": "slug",
+   "fieldtype": "Data",
+   "label": "Web Path",
+   "description": "The web path for this product in this language: the end of its web address, in small letters and numbers joined by hyphens, such as silverine-surface-pump. Leave it empty until it is chosen. Two products cannot share one."
+  },
+  {
+   "fieldname": "slug_key",
+   "fieldtype": "Data",
+   "label": "Slug Key",
+   "length": 300,
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "The language and web path together, filled by the PIM. Empty while no web path is chosen, so many products can be without one."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 01:30:00.000000",
+ "modified": "2026-12-23 22:58:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Localized Content",

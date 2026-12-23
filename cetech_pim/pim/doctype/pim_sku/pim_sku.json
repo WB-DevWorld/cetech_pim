@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "item_tab",
   "naming_series",
   "sku_code",
   "product_model",
@@ -18,9 +19,15 @@
   "item_name",
   "stock_uom",
   "active_item_key",
-  "variant_key"
+  "variant_key",
+  "related_tab"
  ],
  "fields": [
+  {
+   "fieldname": "item_tab",
+   "fieldtype": "Tab Break",
+   "label": "Item"
+  },
   {
    "fieldname": "naming_series",
    "fieldtype": "Select",
@@ -43,7 +50,7 @@
    "in_standard_filter": 1,
    "in_global_search": 1,
    "length": 20,
-   "description": "The permanent CETECH code for this item, given by the PIM when the SKU is first saved. It never changes and is never given to another item. The shop uses it as the SKU."
+   "description": "The permanent code for this item, given by the PIM. The shop uses it as the SKU."
   },
   {
    "fieldname": "product_model",
@@ -59,14 +66,14 @@
    "fieldtype": "Table",
    "label": "Variant Values",
    "options": "PIM Product Attribute Value",
-   "description": "What makes this item different from the other items of the same product, for example Volume 4 L and Colour Cream. One row for each variant dimension of the product's family. Two items of one product cannot have the same values."
+   "description": "What makes this item different from the others of the same product, for example Volume 4 L and Colour Cream."
   },
   {
    "fieldname": "variant_label",
    "fieldtype": "Data",
    "label": "Variant Label",
    "in_list_view": 1,
-   "description": "Written from the variant values above when there are any, for example 4 L / Cream."
+   "description": "Written by the PIM from the values above, for example 4 L / Cream."
   },
   {
    "fieldname": "enabled",
@@ -89,7 +96,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Type part of the item code or name and pick the Item. If the Item is not offered, ask whoever looks after ERPNext Items to add it. Where PIM Settings lets the PIM make Items, a PIM Manager can leave this empty on a new item and the PIM makes the Item when it is saved. Saving this PIM SKU does not change the item's stock, price, or accounts."
+   "description": "Type part of the item's code or name and pick it. Not in the list? Ask whoever looks after ERPNext Items. Stock, price and accounts are not changed."
   },
   {
    "fieldname": "item_made_by_pim",
@@ -97,7 +104,7 @@
    "label": "ERPNext Item Made by the PIM",
    "read_only": 1,
    "default": "0",
-   "description": "Ticked when the PIM made the ERPNext Item for this item, with the PIM code as its Item code. Set by the PIM, never entered.",
+   "description": "Ticked when the PIM made the ERPNext Item.",
    "depends_on": "eval:!doc.__islocal"
   },
   {
@@ -106,7 +113,7 @@
    "label": "Item Code",
    "read_only": 1,
    "in_list_view": 1,
-   "description": "Copied from the ERPNext Item. Not an independently editable item code.",
+   "description": "Copied from the ERPNext Item.",
    "in_global_search": 1
   },
   {
@@ -120,7 +127,7 @@
    "fieldtype": "Link",
    "label": "Stock UOM",
    "options": "UOM",
-   "description": "Copied from the ERPNext Item. When the PIM makes the Item, choose its stock unit here; left empty, the unit in PIM Settings is used.",
+   "description": "The unit it is counted in. Copied from the ERPNext Item. When the PIM makes the Item, choose it here.",
    "read_only_depends_on": "eval:doc.erp_item || !doc.__islocal"
   },
   {
@@ -143,6 +150,12 @@
    "no_copy": 1,
    "length": 64,
    "description": "Filled by the PIM from the product and this SKU's variant values while the SKU is enabled and has values, and empty otherwise. It is what stops the same combination twice on one product."
+  },
+  {
+   "fieldname": "related_tab",
+   "fieldtype": "Tab Break",
+   "label": "Offers and Delivery",
+   "show_dashboard": 1
   }
  ],
  "index_web_pages_for_search": 0,
@@ -158,7 +171,7 @@
    "link_fieldname": "sku"
   }
  ],
- "modified": "2026-11-19 00:00:00.000000",
+ "modified": "2026-12-23 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM SKU",
