@@ -27,6 +27,10 @@ brief). Read on 28 Nov 2026:
   with `file_data`; `status` "incomplete" (with `incomplete_details.reason`) or a content part of
   type "refusal" mean no usable answer; usage in `usage.input_tokens` and `output_tokens`; errors
   as {"error": {"message", "type", "code"}}.
+- OpenAI, transcription of a recording (read on 23 Dec 2026): POST
+  https://api.openai.com/v1/audio/transcriptions as a form with `file` (up to 25 MB; mp3, mp4,
+  m4a, ogg, wav, webm), `model` and `prompt`; the answer is {"text", "usage"}, where usage may be
+  {"type": "duration", "seconds"}. Anthropic takes no recordings.
 """
 
 import json
@@ -42,6 +46,7 @@ from cetech_pim.services.ai.settings import ANTHROPIC, OPENAI, Permit, SwitchedO
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2026-10-21"
 OPENAI_URL = "https://api.openai.com/v1/responses"
+OPENAI_VOICE_URL = "https://api.openai.com/v1/audio/transcriptions"
 EFFORT = "low"
 TIMEOUT = (10, 180)  # seconds to connect, seconds to wait for the answer
 TRIES = 3
@@ -61,6 +66,7 @@ class Answer:
 	data: dict = None
 	tokens_in: int = 0
 	tokens_out: int = 0
+	seconds: float = 0  # how long a recording was, where the provider says so
 	request_id: str = ""
 	message: str = ""
 	# True where the request itself is fine and the provider may take it later: it is busy, cannot
@@ -87,7 +93,19 @@ def send(permit, request):
 	key = read_key()
 	if not key:
 		return Answer(ERROR, message=_("No key is entered in AI Settings. A PIM Manager enters it there."))
-	if settings.provider == ANTHROPIC:
+	files = {}
+	if request.recording:
+		if settings.provider != OPENAI:
+			return Answer(
+				ERROR,
+				message=_("Only OpenAI writes down voice notes, and AI Settings names another provider."),
+			)
+		sound = request.recording
+		url, headers = OPENAI_VOICE_URL, {"Authorization": f"Bearer {key}"}
+		body = {"model": sound.model, "prompt": request.prompt.system}
+		files = {"files": {"file": (sound.filename, sound.content, sound.media_type)}}
+		reader = read_transcription
+	elif settings.provider == ANTHROPIC:
 		url, headers, body = ANTHROPIC_URL, anthropic_headers(key), anthropic_body(settings.model, request)
 		reader = read_anthropic
 	elif settings.provider == OPENAI:
@@ -104,7 +122,7 @@ def send(permit, request):
 	later = True
 	for attempt in range(TRIES):
 		try:
-			response = _post(url, headers, body, TIMEOUT)
+			response = _post(url, headers, body, TIMEOUT, **files)
 		except requests.exceptions.Timeout:
 			response = None
 			reason = _("The provider did not answer in time. Start again later.")
@@ -291,6 +309,22 @@ def read_openai(response):
 	return _parsed(answer, text)
 
 
+def read_transcription(response):
+	body = _json(response)
+	request_id = response.headers.get("x-request-id") or ""
+	if response.status_code != 200 or not isinstance(body, dict) or not isinstance(body.get("text"), str):
+		return Answer(ERROR, request_id=request_id, message=_error_text(response, body))
+	usage = body.get("usage") or {}
+	return Answer(
+		OK,
+		data={"text": body["text"]},
+		tokens_in=int(usage.get("input_tokens") or 0),
+		tokens_out=int(usage.get("output_tokens") or 0),
+		seconds=float(usage.get("seconds") or 0),
+		request_id=request_id,
+	)
+
+
 def _parsed(answer, text):
 	try:
 		data = json.loads(text or "")
@@ -384,12 +418,14 @@ def _redact(message, key):
 	return message[:LONGEST_MESSAGE]
 
 
-def _post(url, headers, body, timeout):
+def _post(url, headers, body, timeout, files=None):
 	"""The outside call itself. Tests replace this function with a stand-in provider."""
 	if frappe.flags.in_test:
 		# A test that forgets the stand-in must not reach a provider.
 		raise requests.exceptions.ConnectionError("No outside calls in tests.")
-	return requests.post(url, headers=headers, data=json.dumps(body), timeout=timeout)
+	return requests.post(
+		url, headers=headers, data=body if files else json.dumps(body), files=files, timeout=timeout
+	)
 
 
 def _sleep(seconds):

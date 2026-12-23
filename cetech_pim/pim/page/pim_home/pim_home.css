@@ -267,3 +267,6 @@
 .pim-in-shops > li > p { flex-basis: 100%; margin: 0; }
 .pim-white img { width: 100%; aspect-ratio: 1; object-fit: contain; border: 1px solid var(--border-color); border-radius: 10px; background: #fff; }
 .pim-white p { margin: 10px 0; }
+.pim-voice audio { width: 100%; margin-bottom: 12px; }
+.pim-voice .pim-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pim-voice label:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }

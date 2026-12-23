@@ -184,6 +184,7 @@ class Request:
 	sent: list = field(default_factory=list)  # evidence names that go out
 	left_out: list = field(default_factory=list)  # (evidence name, why) not sent
 	amounts_removed: int = 0  # money amounts taken out of the text before it was sent
+	recording: object = None  # `voice.Recording`: a voice note to be written down, in place of the parts
 
 
 def french_wanted():

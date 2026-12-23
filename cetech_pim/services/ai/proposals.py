@@ -31,7 +31,8 @@ from frappe.utils import cint, cstr, flt, getdate, now_datetime
 
 from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 from cetech_pim.services import evidence as evidence_service
-from cetech_pim.services.ai import caller, key_check, local_words, photos, prompts, risk, waiting
+from cetech_pim.services import voice_notes
+from cetech_pim.services.ai import caller, key_check, local_words, photos, prompts, risk, voice, waiting
 from cetech_pim.services.ai.settings import (
 	MAX_INPUT_TOKENS,
 	LimitReached,
@@ -278,6 +279,11 @@ def start_photo_reading(check_in):
 	return _start_other(photos.READING, {"check_in": check_in})
 
 
+def start_voice_note(check_in):
+	"""Write down the voice note of one check-in (`voice_notes.write_down`)."""
+	return _start_other(voice.VOICE_NOTE, {"check_in": check_in})
+
+
 def start_local_words(text):
 	"""Suggest words for one place (`local_text.suggest`), as a run with its own cost and log."""
 	product = frappe.db.get_value("PIM Local Text", text, "product_model")
@@ -309,7 +315,7 @@ def _start(prompt_name, rows, settings):
 			"prompt_name": prompt.name,
 			"prompt_version": prompt.version,
 			"provider": settings.provider,
-			"model": settings.model,
+			"model": model_for(prompt_name, settings),
 			"product_count": len(rows),
 			"products": rows,
 		}
@@ -320,6 +326,10 @@ def _start(prompt_name, rows, settings):
 	# The key check is one short question, and the person waits at the button for its answer.
 	hand_to_worker(run.name, now=prompt_name == key_check.KEY_CHECK)
 	return run.name
+
+
+def model_for(prompt_name, settings):
+	return voice.model() if prompt_name == voice.VOICE_NOTE else settings.model
 
 
 def hand_to_worker(run, now=False):
@@ -405,9 +415,11 @@ def run_write_ups(run):
 
 def _tell_what_waits(row):
 	"""The page of the photos or of the place's words hears of a reading that came to nothing."""
-	if row.status in ("Photos read", "Words suggested"):
+	if row.status in ("Photos read", "Words suggested", "Voice note written down"):
 		return
-	if row.check_in:
+	if voice.is_voice_note(row):
+		voice_notes.failed(row.check_in, row.message)
+	elif row.check_in:
 		from cetech_pim.services.check_in import reading_failed
 
 		reading_failed(row.check_in, row.message)
@@ -420,6 +432,8 @@ def _tell_what_waits(row):
 def _request_for(doc, row, settings):
 	if doc.prompt_name == key_check.KEY_CHECK:
 		return key_check.build_request(settings)
+	if doc.prompt_name == voice.VOICE_NOTE:
+		return voice.build_request(row.check_in)
 	if row.check_in:
 		return photos.build_request(row.check_in, settings)
 	if row.local_text:
@@ -455,11 +469,17 @@ def _write_one(doc, row, settings):
 			"The ticked evidence is too much for one proposal (about {0} tokens; at most {1}). Untick some of it under Write-up > Evidence and start again."
 		).format(request.estimated_input_tokens, MAX_INPUT_TOKENS)
 		return
-	permit = hold_for_call(doc.name, request.estimated_input_tokens, settings)
+	recording = request.recording
+	permit = hold_for_call(
+		doc.name,
+		request.estimated_input_tokens,
+		settings,
+		most_cost=recording.most_cost if recording else None,
+	)
 	doc.reserved = permit.amount
 	_commit()  # what is held is counted by any run that starts meanwhile
 	answer = caller.send(permit, request)
-	cost = cost_of(settings, answer.tokens_in, answer.tokens_out)
+	cost = recording.cost(answer) if recording else cost_of(settings, answer.tokens_in, answer.tokens_out)
 	row.tokens_in = answer.tokens_in
 	row.tokens_out = answer.tokens_out
 	row.cost = cost
@@ -483,6 +503,10 @@ def _write_one(doc, row, settings):
 	doc.tries = 0  # the provider answers again, so a later wait starts from the shortest
 	if doc.prompt_name == key_check.KEY_CHECK:
 		row.status = "Key works"
+		return
+	if recording:
+		voice_notes.take_words(row.check_in, request.sent[0], answer.data["text"])
+		row.status = "Voice note written down"
 		return
 	if row.check_in:
 		from cetech_pim.services.check_in import keep_reading
@@ -527,7 +551,11 @@ def _summary(doc, stop_reason):
 		row = doc.products[0]
 		return _("The key and the model work.") if row.status == "Key works" else row.message
 	if len(doc.products) == 1 and (doc.products[0].check_in or doc.products[0].local_text):
-		done = {"Photos read": _("The photos were read."), "Words suggested": _("Words were suggested.")}
+		done = {
+			"Photos read": _("The photos were read."),
+			"Words suggested": _("Words were suggested."),
+			"Voice note written down": _("The voice note was written down."),
+		}
 		return done.get(doc.products[0].status) or doc.products[0].message
 	made = sum(1 for row in doc.products if row.status == "Proposal made")
 	other = sum(1 for row in doc.products if row.status in ("Failed", "Refused by the provider"))

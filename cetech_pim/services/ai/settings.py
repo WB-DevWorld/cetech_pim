@@ -208,6 +208,7 @@ def spending_by_use():
 		local_words,
 		photos,
 		prompts,
+		voice,
 	)
 
 	start, end = month_window()
@@ -285,11 +286,12 @@ class SwitchedOff(Exception):
 	pass
 
 
-def hold_for_call(run_name, input_tokens, settings=None):
+def hold_for_call(run_name, input_tokens, settings=None, most_cost=None):
 	"""Check both limits for the next call and hold its most on the run, or raise LimitReached.
 
 	The settings row is locked while the month is counted, so two runs that start at the same
-	moment cannot both take the last of the month's limit.
+	moment cannot both take the last of the month's limit. ``most_cost`` is given where a call is
+	not priced by its tokens.
 	"""
 	settings = settings or load_settings()
 	if not settings.enabled:
@@ -298,7 +300,7 @@ def hold_for_call(run_name, input_tokens, settings=None):
 		"select value from `tabSingles` where doctype = %s and field = 'enabled' for update",
 		(SETTINGS,),
 	)
-	ceiling = call_ceiling(settings, input_tokens)
+	ceiling = call_ceiling(settings, input_tokens) if most_cost is None else most_cost
 	run_cost = flt(frappe.db.get_value("PIM AI Run", run_name, "cost"))
 	if run_cost + ceiling > settings.run_limit + 1e-9:
 		raise LimitReached(

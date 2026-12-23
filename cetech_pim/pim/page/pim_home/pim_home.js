@@ -25,6 +25,7 @@
 	var CHECK_IN = "cetech_pim.services.check_in.";
 	var AI = "cetech_pim.services.ai.page.";
 	var SIZES = "cetech_pim.services.pack_sizes.";
+	var VOICE = "cetech_pim.services.voice_notes.";
 	var WHITE = "cetech_pim.services.picture_copies.";
 	var DRAWINGS = "cetech_pim.services.size_drawings.";
 	var ITEMS = "cetech_pim.services.from_items.";
@@ -571,9 +572,46 @@
 			});
 			photos += "</div></section>";
 		});
+		photos += voiceHtml(view);
 		var step = '<div class="pim-photo-step">' + photoStepHtml(view) + "</div>";
 		// Once there is something to answer, it comes first and the photos follow.
 		return html + (asksWhat(view) ? step + photos : photos + step) + "</div>";
+	}
+
+	// D47, while a PIM Manager has switched it on: say what the photos do not show.
+	function voiceHtml(view) {
+		var voice = view.page.voice;
+		if (!voice || !view.page.photos.length) return "";
+		var html = '<section class="pim-card pim-voice"><h2>' + esc(t("Voice note")) + "</h2>";
+		if (view.recording) {
+			html += '<p role="status">' + esc(t("Recording. Say what it is, how many came, and what is in the box.")) + '</p><button class="pim-btn primary big wide" data-act="voice-stop">' + esc(t("Stop")) + ' <span class="pim-voice-time" aria-hidden="true">' + clock(view.recording.seconds) + "</span></button>";
+		} else if (view.sending_voice) {
+			html += '<p role="status">' + esc(t("Keeping the recording…")) + "</p>";
+		} else if (!voice.url && !voice.words) {
+			html += '<p class="pim-help">' + esc(t("Say what the photos do not show, in up to {0} minutes. Leave out names and phone numbers of people.", [Math.round(voice.most_seconds / 60)]) + (voice.writes ? " " + t("OpenAI writes it down.") : "")) + "</p>";
+			html += canRecord()
+				? '<button class="pim-btn wide" data-act="voice-start">' + esc(t("Record a voice note")) + "</button>"
+				: '<label class="pim-btn wide">' + esc(t("Add a recording")) + '<input class="pim-file" type="file" accept="audio/*" data-act="voice-file"></label>';
+		} else {
+			if (voice.url) html += '<audio controls preload="metadata" src="' + esc(voice.url) + '" aria-label="' + esc(t("The voice note")) + '"></audio>';
+			if (voice.state === "Writing") html += '<p role="status">' + esc(voice.message || t("Writing it down… You need not wait for it.")) + "</p>";
+			if (voice.state === "Could not write") html += '<div class="pim-note"><strong>' + esc(t("It could not be written down.")) + "</strong><p>" + esc(voice.message) + "</p></div>";
+			html += field(t("What was said"), '<textarea id="pim-voice-words" rows="4" maxlength="4000" data-act="voice-words">' + esc(voice.words) + "</textarea>", {
+				id: "pim-voice-words",
+				help: voice.state === "Written" ? t("Correct what was heard wrong. It is kept with the product, and the recording is then removed.") : t("Listen and write it here. It is kept with the product, and the recording is then removed."),
+			});
+			if (voice.url && voice.writes && voice.state !== "Writing" && voice.state !== "Written") html += '<button class="pim-btn" data-act="voice-write">' + esc(t("Write it down for me")) + "</button> ";
+			html += '<button class="pim-btn link" data-act="voice-remove">' + esc(t("Remove the voice note")) + "</button>";
+		}
+		return html + "</section>";
+	}
+
+	function clock(seconds) {
+		return Math.floor(seconds / 60) + ":" + ("0" + (seconds % 60)).slice(-2);
+	}
+
+	function canRecord() {
+		return Boolean(root.MediaRecorder && root.navigator && root.navigator.mediaDevices);
 	}
 
 	function slotHtml(slot) {
@@ -2048,6 +2086,7 @@
 					if (page.product) return go("product", page.product);
 					tookPhotos(page);
 					if (page.read_state === "Reading") waitForReading(0);
+					if (page.voice && page.voice.state === "Writing") waitForVoice(0);
 				});
 			} else if (where === "items") {
 				view = { name: "items", rows: [], groups: [], group: "", search: "", chosen: {}, family: "", family_label: "", more: false, most: 0, result: null };
@@ -2262,6 +2301,103 @@
 				view.form.family_label = read.family_label || "";
 			}
 			draw(photosHtml(view));
+		}
+
+		// ---- The voice note. Only its own card is drawn again: somebody may be typing beside it.
+
+		function drawVoice(page) {
+			if (page) view.page.voice = page.voice;
+			var card = el.querySelector(".pim-voice");
+			if (!card) return;
+			var had = card.contains(scope.document.activeElement);
+			card.outerHTML = voiceHtml(view);
+			if (had) focus(".pim-voice button, .pim-voice textarea");
+			if (page && page.voice.state === "Writing") waitForVoice(0);
+		}
+
+		function waitForVoice(times) {
+			var mine = view;
+			scope.setTimeout(function () {
+				if (mine !== view || times > ASK_TIMES || !mine.page.voice || mine.page.voice.state !== "Writing") return;
+				call(CHECK_IN + "state", { check_in: mine.page.name }).then(function (page) {
+					if (mine !== view || !page.voice) return;
+					var typing = scope.document.activeElement && scope.document.activeElement.id === "pim-voice-words";
+					if (typing || (page.voice.state === "Writing" && page.voice.message === mine.page.voice.message)) return waitForVoice(times + 1);
+					drawVoice(page);
+				}, said);
+			}, ASK_EVERY);
+		}
+
+		function record() {
+			var mine = view;
+			scope.navigator.mediaDevices.getUserMedia({ audio: true }).then(
+				function (stream) {
+					if (mine !== view) return hush(stream);
+					var kind = ["audio/webm", "audio/mp4", "audio/ogg"].filter(function (type) {
+						return scope.MediaRecorder.isTypeSupported(type);
+					})[0];
+					var recorder = new scope.MediaRecorder(stream, { mimeType: kind, audioBitsPerSecond: 32000 });
+					var parts = [];
+					var recording = { seconds: 0, stop: function () { recorder.stop(); } };
+					var began = Date.now();
+					var tick = scope.setInterval(function () {
+						// Whoever leaves the page is no longer recorded.
+						if (mine !== view) return recorder.state !== "inactive" && recorder.stop();
+						recording.seconds = Math.round((Date.now() - began) / 1000);
+						var time = el.querySelector(".pim-voice-time");
+						if (time) time.textContent = clock(recording.seconds);
+						if (recording.seconds >= mine.page.voice.most_seconds && recorder.state !== "inactive") recorder.stop();
+					}, 500);
+					recorder.ondataavailable = function (event) {
+						if (event.data.size) parts.push(event.data);
+					};
+					recorder.onstop = function () {
+						scope.clearInterval(tick);
+						hush(stream);
+						mine.recording = null;
+						if (mine !== view) return;
+						var type = (kind || recorder.mimeType || "audio/webm").split(";")[0];
+						sendVoice(new scope.File(parts, "voice-note." + type.split("/")[1], { type: type }), Math.max(1, recording.seconds));
+					};
+					mine.recording = recording;
+					recorder.start();
+					drawVoice();
+				},
+				function () {
+					frappe.show_alert({ message: esc(t("The microphone is not allowed for this site. Allow it in the browser's settings, or type the words.")), indicator: "orange" });
+				}
+			);
+		}
+
+		function hush(stream) {
+			stream.getTracks().forEach(function (track) {
+				track.stop();
+			});
+		}
+
+		function sendVoice(file, seconds) {
+			var mine = view;
+			mine.sending_voice = true;
+			drawVoice();
+			upload(file, mine.page.name, "PIM Check In")
+				.then(function (uploaded) {
+					return call(VOICE + "add", { check_in: mine.page.name, file: uploaded, seconds: seconds });
+				})
+				.then(
+					function (page) {
+						mine.sending_voice = false;
+						if (mine !== view) return;
+						drawVoice(page);
+						saved(t("Saved"));
+						focus("#pim-voice-words");
+					},
+					function () {
+						mine.sending_voice = false;
+						if (mine !== view) return;
+						drawVoice();
+						saved(t("The recording was not kept. Check your connection and record it again."), "bad");
+					}
+				);
 		}
 
 		function sendPhoto(file, slot) {
@@ -3182,6 +3318,21 @@
 					}
 				);
 			},
+			"voice-start": record,
+			"voice-stop": function () {
+				if (view.recording) view.recording.stop();
+			},
+			"voice-write": function (button) {
+				busy(button, true);
+				call(VOICE + "write_down", { check_in: view.page.name }).then(drawVoice, function () {
+					busy(button, false);
+				});
+			},
+			"voice-remove": function () {
+				frappe.confirm(t("Remove the voice note? It cannot be brought back."), function () {
+					call(VOICE + "remove", { check_in: view.page.name }).then(drawVoice, said);
+				});
+			},
 			"type-it": function () {
 				view.typing = true;
 				if (view.page.read_state === "Reading") view.page.read_state = "Not read";
@@ -3455,12 +3606,16 @@
 				if (!view.form.family) return complain(form, t("Choose what kind of product it is."));
 				var button = form.querySelector('[type="submit"]');
 				busy(button, true);
-				call(CHECK_IN + "make_product", {
+				var asked = {
 					check_in: view.page.name,
 					product_name: name,
 					product_family: view.form.family,
 					brand: view.form.brand,
 					manufacturer_model: form.elements.manufacturer_model.value.trim(),
+				};
+				// The words of the voice note are saved first, so that they go to the product too.
+				Promise.resolve(view.wording).then(function () {
+					return call(CHECK_IN + "make_product", asked);
 				}).then(
 					function (made) {
 						go("product", made.name);
@@ -3570,6 +3725,17 @@
 				if (box.files && box.files[0]) sendPhoto(box.files[0], box.dataset.slot);
 				return;
 			}
+			if (box.dataset.act === "voice-file") {
+				if (box.files && box.files[0]) sendVoice(box.files[0], view.page.voice.most_seconds);
+				return;
+			}
+			if (box.dataset.act === "voice-words") {
+				view.page.voice.words = box.value;
+				view.wording = call(VOICE + "save_words", { check_in: view.page.name, words: box.value }).then(function () {
+					saved(t("Saved"));
+				}, said);
+				return;
+			}
 			if (view.name === "photos" && (box.name === "product_name" || box.name === "manufacturer_model")) {
 				view.form[box.name] = box.value.trim();
 				call(CHECK_IN + "same", {
@@ -3579,6 +3745,8 @@
 				}).then(function (rows) {
 					if (view.name !== "photos" || JSON.stringify(rows) === JSON.stringify(view.page.same)) return;
 					view.page.same = rows;
+					// Drawing the page again would close a list somebody has just opened; choosing from it draws the page.
+					if (el.querySelector("dialog[open]")) return;
 					keepPlace(function () {
 						draw(photosHtml(view));
 					});
@@ -3735,6 +3903,7 @@
 		packsHtml: packsHtml,
 		drawingHtml: drawingHtml,
 		whiteHtml: whiteHtml,
+		voiceHtml: voiceHtml,
 		pictureStrip: pictureStrip,
 		pictureOrder: pictureOrder,
 		photosHtml: photosHtml,
