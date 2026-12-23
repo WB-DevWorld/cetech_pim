@@ -607,6 +607,19 @@ class TestFloorAsPrice(TestFloors):
 			"Item Price", {"item_code": item_code, "price_list": price_list}, "price_list_rate"
 		)
 
+	def test_a_site_set_up_before_these_choices_gets_their_starting_values(self):
+		from cetech_pim.itemproduct_pricing import setup
+
+		for fieldname in ("cost_source", "apply_floor"):
+			frappe.db.set_single_value("ItemProduct Pricing Settings", fieldname, None)
+		setup.fill_new_settings()
+		self.assertEqual(
+			frappe.db.get_single_value("ItemProduct Pricing Settings", "cost_source"), engine.TYPED_COST
+		)
+		self.assertEqual(
+			frappe.db.get_single_value("ItemProduct Pricing Settings", "apply_floor"), engine.SHOW_ONLY
+		)
+
 	def test_off_by_default_no_price_is_made(self):
 		self.assertEqual(engine.settings().apply_floor, engine.SHOW_ONLY)
 		self.make_policy()
