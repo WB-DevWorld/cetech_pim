@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **ItemProduct Pricing: the floors' cost from purchases** (requirement 6.1, Frank 23 Dec 2026: build everything before the launch). New setting "Cost the Floors Are Worked Out From", starting at "Landed Cost typed on the Item" (as before). Set to "Latest purchase cost", each submitted Purchase Receipt, Purchase Invoice that updates stock, and Landed Cost Voucher of the business that owns the Item records ERPNext's valuation rate (price, non-recoverable taxes and landed charges per stock unit) in a new read-only record, Purchase Cost, and the floors are worked out from it. The Item is never written; an Item never bought uses its typed Landed Cost; another company's purchase, returns and older vouchers are left alone; a cancelled voucher takes its cost back. Off, nothing is recorded (tested).
+
 ## 0.29.1 — 2026-12-23
 
 Works with cetech_commerce_bridge 0.18.0 or later; cetech_commerce_bridge 0.22.0 needs 0.29.0 or this release.
