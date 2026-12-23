@@ -52,11 +52,13 @@ test("rare filters wait behind More filters, but one in use is always in sight",
 
 test("every PIM page that is described exists, and every list is described", () => {
 	const types = {};
-	for (const folder of fs.readdirSync(path.join(root, "pim", "doctype"))) {
-		const file = path.join(root, "pim", "doctype", folder, folder + ".json");
-		if (!fs.existsSync(file)) continue;
-		const meta = JSON.parse(fs.readFileSync(file, "utf8"));
-		if (meta.doctype === "DocType" && !meta.istable) types[meta.name] = meta;
+	for (const part of ["pim", "itemproduct_pricing"]) {
+		for (const folder of fs.readdirSync(path.join(root, part, "doctype"))) {
+			const file = path.join(root, part, "doctype", folder, folder + ".json");
+			if (!fs.existsSync(file)) continue;
+			const meta = JSON.parse(fs.readFileSync(file, "utf8"));
+			if (meta.doctype === "DocType" && !meta.istable) types[meta.name] = meta;
+		}
 	}
 	const reportNames = fs.readdirSync(path.join(root, "pim", "report")).filter((name) => name.startsWith("pim_"));
 	const reportTitles = reportNames.map(

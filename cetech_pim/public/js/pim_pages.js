@@ -270,6 +270,41 @@
 			none: "No shop number found",
 		},
 
+		// Prices. Their help is about money, so all of it stays in sight.
+		"ItemProduct Pricing Settings": {
+			keep: ["enforcement", "default_company", "refuse_without_floor", "cost_source"],
+		},
+		"Pricing Policy": {
+			title: "Pricing Policies",
+			about: "The margins a business needs on its goods. The lowest selling prices are worked out from them.",
+			empty: "No pricing policy yet",
+			none: "No pricing policy found",
+			add: "Add a pricing policy",
+			keep: ["item_group", "margin_basis", "minimum_margin", "extra_percent", "extra_amount", "tax_template"],
+		},
+		"Price Floor": {
+			title: "Lowest Selling Prices",
+			about: "The lowest price of each item on each price list. Worked out by the system, never typed.",
+			empty: "No lowest price yet",
+			none: "No lowest price found",
+			keep: ["floor_price", "floor_before_vat"],
+		},
+		"Price Floor Exception": {
+			title: "Permissions to Sell Lower",
+			about: "Each time selling below the lowest price was asked for. It counts only once a Pricing Approver submits it.",
+			empty: "Nobody has asked to sell lower",
+			none: "No permission found",
+			add: "Ask to sell lower",
+			keep: ["lowest_price", "valid_until"],
+		},
+		"Purchase Cost": {
+			title: "What Items Cost Us",
+			about: "The latest cost of one unit of each item, taken from purchases. Never typed.",
+			empty: "No purchase cost yet",
+			none: "No purchase cost found",
+			keep: ["cost"],
+		},
+
 		// History
 		"PIM Publication Snapshot": {
 			title: "Copies Prepared for Shops",
