@@ -142,7 +142,7 @@ test("the script is loaded on every page of the desk, after the form guidance", 
 	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
 	assert.match(
 		hooks,
-		/app_include_js = \[[^\]]*"\/assets\/cetech_pim\/js\/pim_value_row\.js",\s*(#[^\n]*\n\s*)?"\/assets\/cetech_pim\/js\/pim_save_waits\.js",\s*\]/
+		/app_include_js = \[[^\]]*"\/assets\/cetech_pim\/js\/pim_value_row\.js",\s*(#[^\n]*\n\s*)?"\/assets\/cetech_pim\/js\/pim_save_waits\.js",/
 	);
 	const source = fs.readFileSync(path.join(root, "public", "js", "pim_save_waits.js"), "utf8");
 	// It sets no value and saves nothing.

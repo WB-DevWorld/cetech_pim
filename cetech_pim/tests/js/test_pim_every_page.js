@@ -1,0 +1,55 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const page = require("../../public/js/pim_every_page.js");
+
+const HELP =
+	"Every hour, give each product its normal price from the price list below. A product with no price there keeps the store's price. Only while sending is allowed.";
+
+test("long help is cut after its first sentence, and nothing of it is lost", () => {
+	const [first, rest] = page.split(HELP);
+	assert.equal(first, "Every hour, give each product its normal price from the price list below.");
+	assert.equal(first + " " + rest, HELP);
+});
+
+test("short help, and help of one sentence, stay whole", () => {
+	assert.deepEqual(page.split("Off until ticked. Then it runs."), ["Off until ticked. Then it runs.", ""]);
+	const one = "a".repeat(200) + ".";
+	assert.deepEqual(page.split(one), [one, ""]);
+	assert.deepEqual(page.split(undefined), ["", ""]);
+});
+
+test("a few words alone do not stand for the help", () => {
+	const text = "Off by default. When ticked, a draft is made for each order that was paid at the shop. " + "X".repeat(60);
+	assert.match(page.split(text)[0], /was paid at the shop\.$/);
+});
+
+test("a number or an address with a full stop in it does not end a sentence", () => {
+	const text = "Made for Woo 11.3 and later at shop.example.com, as the shop's own page says it is. Then more follows here.";
+	assert.match(page.split(text + " " + "y".repeat(20))[0], /says it is\.$/);
+});
+
+test("an empty list says so in staff words, once", () => {
+	const html = "<h4>No PIM Place created</h4><p>Where it &amp; that is.</p>";
+	const words = { about: "Where we sell.", empty: "No place yet", none: "No place found" };
+	assert.equal(page.retitle(html, "PIM Place", words, "Where it & that is."), "<h4>No place yet</h4><p></p>");
+	assert.equal(page.retitle("<h4>No PIM Place found</h4>", "PIM Place", words), "<h4>No place found</h4>");
+	assert.equal(page.retitle(html, "PIM Place", {}), html);
+});
+
+test("the buttons an app names come first, and only ones the form has", () => {
+	const frm = { custom_buttons: { Delete: {}, Gone: undefined, Test: {}, Copy: {} } };
+	assert.deepEqual(page.buttonLabels(frm, { first: ["Test", "Send"] }), ["Test", "Delete", "Copy"]);
+	assert.deepEqual(page.buttonLabels({}, {}), []);
+});
+
+test("a page nobody described is left as Frappe draws it", () => {
+	const frm = { doctype: "Item", wrapper: {} };
+	page.dressForm(frm);
+	assert.deepEqual(Object.keys(frm), ["doctype", "wrapper"]);
+});
+
+test("two apps may each add their own words", () => {
+	page.describe("A Place", { title: "Places" });
+	page.describe("A Place", { add: "Add a place" });
+	assert.deepEqual(page.pages["A Place"], { title: "Places", add: "Add a place" });
+});
