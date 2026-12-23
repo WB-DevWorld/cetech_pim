@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 23:20:00.000000",
+ "modified": "2026-12-23 23:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Media Asset",
@@ -93,7 +93,8 @@
   "is_private",
   "file_size",
   "content_hash",
-  "file_type"
+  "file_type",
+  "drawn_from"
  ],
  "fields": [
   {
@@ -200,6 +201,14 @@
    "fieldtype": "Data",
    "label": "File Type",
    "read_only": 1
+  },
+  {
+   "fieldname": "drawn_from",
+   "fieldtype": "Small Text",
+   "label": "Drawn From",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
   }
  ]
 }

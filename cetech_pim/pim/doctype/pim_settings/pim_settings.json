@@ -9,6 +9,8 @@
   "primary_locale",
   "required_locales",
   "required_media_roles",
+  "extras_section",
+  "draw_measured_sizes",
   "review_tab",
   "different_person_approval",
   "media_requirements_seeded",
@@ -49,6 +51,18 @@
    "label": "Required Media Roles",
    "options": "PIM Required Media Role",
    "description": "Kinds of media every product must have. The main picture is put here once, at the start. A family can ask for more."
+  },
+  {
+   "fieldname": "extras_section",
+   "fieldtype": "Section Break",
+   "label": "Extras for Pictures and Photos"
+  },
+  {
+   "fieldname": "draw_measured_sizes",
+   "fieldtype": "Check",
+   "label": "Drawings from Measured Sizes",
+   "default": "0",
+   "description": "When ticked, the product page offers to draw a box with the length, width and height that staff measured, as one of the product's pictures. Sizes from a label or an estimate are never drawn."
   },
   {
    "fieldname": "review_tab",
@@ -141,7 +155,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-23 22:45:00.000000",
+ "modified": "2026-12-23 23:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

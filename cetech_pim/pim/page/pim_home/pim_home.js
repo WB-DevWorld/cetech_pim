@@ -25,6 +25,7 @@
 	var CHECK_IN = "cetech_pim.services.check_in.";
 	var AI = "cetech_pim.services.ai.page.";
 	var SIZES = "cetech_pim.services.pack_sizes.";
+	var DRAWINGS = "cetech_pim.services.size_drawings.";
 	var ITEMS = "cetech_pim.services.from_items.";
 	var SHOPS = "cetech_pim.services.shop_media.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
@@ -1333,7 +1334,16 @@
 			}
 			html += packForm(packs, row, "pim-k" + index);
 		});
-		return html;
+		return html + drawingHtml(packs);
+	}
+
+	// D45, while a PIM Manager has switched it on. Measured sizes only.
+	function drawingHtml(packs) {
+		var drawings = packs.drawings;
+		if (!drawings || !packs.can_edit || !drawings.may_add) return "";
+		if (!drawings.possible) return '<p class="pim-help">' + esc(t("Measure the length, width and height, and the PIM can draw them for customers.")) + "</p>";
+		if (!drawings.missing) return '<p class="pim-help">' + esc(t("The drawing with these sizes is among the pictures.")) + "</p>";
+		return '<div class="pim-sub"><p>' + esc(t("Customers like to see the size. The PIM can draw it from what was measured.")) + '</p><button class="pim-btn" data-act="draw-sizes">' + esc(t("Make a drawing with these sizes")) + "</button></div>";
 	}
 
 	function packForm(packs, row, id) {
@@ -2485,6 +2495,22 @@
 			}, said);
 		}
 
+		// The product's pictures changed with its sizes: draw both again.
+		function drawn(asked) {
+			var mine = view;
+			return asked.then(function (product) {
+				return call(SIZES + "read", { product: mine.id }).then(function (packs) {
+					return [product, packs];
+				});
+			}).then(function (answers) {
+				if (view !== mine) return;
+				view.packs = answers[1];
+				took_product(answers[0]);
+				saved(t("Saved"));
+				focus('.pim-part[data-key="packs"] .pim-part-head');
+			});
+		}
+
 		function askPacks() {
 			var mine = view;
 			if (!mine.product.versions.length) return;
@@ -2799,6 +2825,12 @@
 				view.pack = button.dataset.offer;
 				redraw();
 				focus('form[data-offer="' + view.pack + '"] input');
+			},
+			"draw-sizes": function (button) {
+				busy(button, true);
+				drawn(call(DRAWINGS + "make", { product: view.id })).then(null, function () {
+					busy(button, false);
+				});
 			},
 			"more-items": function () {
 				askItems(view.rows.length);
@@ -3406,6 +3438,7 @@
 						if (view !== mine) return;
 						view.packs = packs;
 						view.pack = "";
+						if (packs.drawings) drawn(call("product", { name: mine.id }));
 						redraw();
 						saved(t("Saved"));
 						focus('.pim-part[data-key="packs"] .pim-part-head');
@@ -3646,6 +3679,7 @@
 		localHtml: localHtml,
 		itemsHtml: itemsHtml,
 		packsHtml: packsHtml,
+		drawingHtml: drawingHtml,
 		pictureStrip: pictureStrip,
 		pictureOrder: pictureOrder,
 		photosHtml: photosHtml,
