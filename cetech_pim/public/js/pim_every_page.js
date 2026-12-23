@@ -33,7 +33,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var pages = {};
 	var LONG_HELP = 110;
-	var SHORT_SENTENCE = 25;
+	var SHORT_SENTENCE = 40;
 	var MOST_BUTTONS = 3;
 	// How long a list or report may take to be made after its page opens: 50 looks, 100 ms apart.
 	var LOOKS = 50;
