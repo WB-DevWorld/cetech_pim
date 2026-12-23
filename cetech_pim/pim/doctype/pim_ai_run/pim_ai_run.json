@@ -11,6 +11,7 @@
   "started_by_name",
   "started_on",
   "finished_on",
+  "carry_on_after",
   "product_count",
   "message",
   "column_a",
@@ -23,6 +24,7 @@
   "tokens_out",
   "cost",
   "reserved",
+  "tries",
   "products_section",
   "products"
  ],
@@ -42,7 +44,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Waiting\nRunning\nFinished\nStopped at the limit\nFailed",
+   "options": "Waiting\nRunning\nWaiting for the provider\nFinished\nStopped at the limit\nFailed",
    "default": "Waiting",
    "read_only": 1,
    "in_list_view": 1,
@@ -76,6 +78,15 @@
    "fieldtype": "Datetime",
    "label": "Finished On",
    "read_only": 1
+  },
+  {
+   "fieldname": "carry_on_after",
+   "fieldtype": "Datetime",
+   "label": "Tried Again After",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "carry_on_after",
+   "description": "The provider was busy or out of reach. The PIM tries again by itself soon after this time."
   },
   {
    "fieldname": "product_count",
@@ -160,6 +171,14 @@
    "hidden": 1
   },
   {
+   "fieldname": "tries",
+   "fieldtype": "Int",
+   "label": "Tries Without an Answer",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "products_section",
    "fieldtype": "Section Break",
    "label": "Products"
@@ -174,7 +193,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-06 13:00:00.000000",
+ "modified": "2026-12-23 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Run",

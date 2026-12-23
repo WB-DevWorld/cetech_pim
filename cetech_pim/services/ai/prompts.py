@@ -9,6 +9,8 @@ What leaves the site for one product, and nothing else:
   model, category, and the names of what its items differ by;
 - the family's specifications that may be proposed: their codes, names, kinds of value, units
   and choices;
+- the phrases people search for that fit the product, where staff recorded any (PIM Search
+  Phrase);
 - where the PIM holds Google's product categories (lane 5), a short list of candidates;
 - the evidence rows ticked Use in Write-ups: their text, or the picture or document itself.
 
@@ -31,10 +33,12 @@ import frappe
 from frappe.utils import cstr
 
 from cetech_pim.services import evidence as evidence_service
+from cetech_pim.services import search_phrases
 from cetech_pim.services.content import plain_text
+from cetech_pim.services.locales import primary_locale
 
 WRITE_UP = "product_write_up"
-WRITE_UP_VERSION = "2026-11-30.1"
+WRITE_UP_VERSION = "2026-12-23.1"
 
 ENGLISH_FIELDS = ("title", "short_description", "long_description", "seo_title", "meta_description")
 FRENCH_FIELDS = ("title_fr", "short_description_fr", "long_description_fr")
@@ -75,6 +79,7 @@ Rules:
 12. "risk" on each value: "electrical" for an electrical rating (voltage, wattage, current, battery capacity, frequency, insulation, IP rating), "chemical" for chemicals and their hazards, "safety" for safety warnings and protective claims, "certificate" for certificates, approvals and standards, otherwise "none". A specialist checks every marked value.
 13. "questions": in Ghana English, one for each thing a buyer would want to know that the evidence does not say or that you could not read. "field" names what it is about: a text field name or a specification code.
 14. Prices, costs and stock are not your concern: never write an amount of money, even if the evidence shows one.
+15. SEARCH PHRASES, where given, are what people really type when they look for such goods, the most typed first. They are not evidence. Where one is a true name for this product, prefer that name in the title, "seo_title", "meta_description" or the first sentence, in its own language. Use each at most once, only where the sentence reads naturally, and leave out any that is not true of this product. Never list them.
 """
 
 _EVIDENCE_LIST = {"type": "array", "items": {"type": "string"}}
@@ -149,7 +154,7 @@ def prompt(name=WRITE_UP):
 
 
 def instructions_label(name, version):
-	"""The instructions a run used, in words: "Product write-up, version 2026-11-30.1"."""
+	"""The instructions a run used, in words: "Product write-up, version 2026-12-23.1"."""
 	if not name:
 		return ""
 	title = frappe._(TITLES.get(name, name))
@@ -457,6 +462,11 @@ def _context_text(product, attributes, google, text_fields):
 		lines.append("- none; leave the google_category id empty.")
 	for category_id, path in google.items():
 		lines.append(f"- {category_id} | {path}")
+	phrases = search_phrases.lines_for_ai(
+		product, [primary_locale(), *([FRENCH] if "title_fr" in text_fields else [])]
+	)
+	if phrases:
+		lines += ["", "SEARCH PHRASES (language: phrases):", *phrases]
 	return "\n".join(lines)
 
 

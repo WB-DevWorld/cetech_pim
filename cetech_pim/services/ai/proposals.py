@@ -31,7 +31,7 @@ from frappe.utils import cint, cstr, flt, getdate, now_datetime
 
 from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 from cetech_pim.services import evidence as evidence_service
-from cetech_pim.services.ai import caller, local_words, photos, prompts, risk
+from cetech_pim.services.ai import caller, key_check, local_words, photos, prompts, risk, waiting
 from cetech_pim.services.ai.settings import (
 	MAX_INPUT_TOKENS,
 	LimitReached,
@@ -292,6 +292,11 @@ def _start_other(prompt_name, row):
 	return _start(prompt_name, [{**row, "status": "Waiting"}], settings)
 
 
+def start_key_check():
+	"""Send the provider one short question, so that a wrong key, model or an empty account shows."""
+	return _start_other(key_check.KEY_CHECK, {})
+
+
 def _start(prompt_name, rows, settings):
 	"""Log a run and hand it to the background worker. Returns its name."""
 	prompt = prompts.prompt(prompt_name)
@@ -312,16 +317,21 @@ def _start(prompt_name, rows, settings):
 	run.flags[WRITER_FLAG] = True
 	run.insert(ignore_permissions=True)
 	_commit()
+	# The key check is one short question, and the person waits at the button for its answer.
+	hand_to_worker(run.name, now=prompt_name == key_check.KEY_CHECK)
+	return run.name
+
+
+def hand_to_worker(run, now=False):
 	frappe.enqueue(
 		RUN_JOB,
 		queue="long",
 		timeout=JOB_SECONDS,
 		# A test has no worker: it does the work on the spot.
-		now=bool(frappe.flags.in_test),
-		enqueue_after_commit=not frappe.flags.in_test,
-		run=run.name,
+		now=now or bool(frappe.flags.in_test),
+		enqueue_after_commit=not (now or frappe.flags.in_test),
+		run=run,
 	)
-	return run.name
 
 
 # ---------------------------------------------------------------- the background job
@@ -334,6 +344,8 @@ def run_write_ups(run):
 		return
 	settings = load_settings()
 	doc.status = "Running"
+	doc.carry_on_after = None
+	doc.message = None
 	_save(doc)
 	stop_reason = None
 	for row in doc.products:
@@ -345,6 +357,11 @@ def run_write_ups(run):
 			continue
 		try:
 			_write_one(doc, row, settings)
+		except waiting.ProviderNotReady as not_ready:
+			_release(doc)
+			waiting.wait(doc, not_ready.reason)
+			_save(doc)
+			return
 		except LimitReached as reached:
 			stop_reason = reached.reason
 			doc.status = "Stopped at the limit"
@@ -400,7 +417,9 @@ def _tell_what_waits(row):
 		suggestion_failed(row.local_text, row.message)
 
 
-def _request_for(row, settings):
+def _request_for(doc, row, settings):
+	if doc.prompt_name == key_check.KEY_CHECK:
+		return key_check.build_request(settings)
 	if row.check_in:
 		return photos.build_request(row.check_in, settings)
 	if row.local_text:
@@ -409,7 +428,11 @@ def _request_for(row, settings):
 
 
 def _write_one(doc, row, settings):
-	request = _request_for(row, settings)
+	if not (row.product_model or row.check_in or row.local_text or doc.prompt_name == key_check.KEY_CHECK):
+		row.status = "Left out"
+		row.message = _("What this run was about was deleted before the AI could answer.")
+		return
+	request = _request_for(doc, row, settings)
 	row.evidence = ",".join(request.sent)
 	notes = [_("{0} was left out: {1}").format(name, _(why)) for name, why in request.left_out]
 	if request.amounts_removed:
@@ -451,9 +474,15 @@ def _write_one(doc, row, settings):
 		row.status = "Refused by the provider"
 		row.message = answer.message
 		return
+	if answer.status != caller.OK and answer.later and waiting.may_wait(doc):
+		raise waiting.ProviderNotReady(answer.message)
 	if answer.status != caller.OK:
 		row.status = "Failed"
 		row.message = answer.message
+		return
+	doc.tries = 0  # the provider answers again, so a later wait starts from the shortest
+	if doc.prompt_name == key_check.KEY_CHECK:
+		row.status = "Key works"
 		return
 	if row.check_in:
 		from cetech_pim.services.check_in import keep_reading
@@ -494,6 +523,9 @@ def _release(doc):
 
 
 def _summary(doc, stop_reason):
+	if doc.prompt_name == key_check.KEY_CHECK:
+		row = doc.products[0]
+		return _("The key and the model work.") if row.status == "Key works" else row.message
 	if len(doc.products) == 1 and (doc.products[0].check_in or doc.products[0].local_text):
 		done = {"Photos read": _("The photos were read."), "Words suggested": _("Words were suggested.")}
 		return done.get(doc.products[0].status) or doc.products[0].message

@@ -624,7 +624,7 @@ class TestLanguage(WriteUpCase):
 	"""Values are in Ghana English except the French fields, and so are questions (trial of 30 Nov)."""
 
 	def test_the_prompt_asks_for_english_except_the_french_fields(self):
-		self.assertEqual(prompts.WRITE_UP_VERSION, "2026-11-30.1")
+		self.assertEqual(prompts.WRITE_UP_VERSION, "2026-12-23.1")
 		self.assertIn("Write every question in Ghana English", prompts.SYSTEM_PROMPT)
 		self.assertIn("are the only values in French", prompts.SYSTEM_PROMPT)
 
@@ -767,11 +767,6 @@ class TestRuns(WriteUpCase):
 			),
 			(settings.OPENAI, openai_error(401, "invalid_api_key", "Incorrect API key provided."), "key"),
 			(settings.ANTHROPIC, anthropic_error(404, "not_found_error", "model: claude-nonesuch"), "model"),
-			(
-				settings.OPENAI,
-				openai_error(429, "insufficient_quota", "You exceeded your current quota."),
-				"billing",
-			),
 		)
 		for provider, answer, words in cases:
 			self.switch_on(provider)
@@ -780,7 +775,7 @@ class TestRuns(WriteUpCase):
 			self.assertEqual(row.status, "Failed")
 			self.assertIn(words, row.message)
 			self.assertNotIn(STAND_IN_KEY, row.message)
-			self.assertEqual(len(stand_in.calls), 1)  # a billing refusal is not tried again
+			self.assertEqual(len(stand_in.calls), 1)
 
 	def test_a_certificate_that_cannot_be_checked_is_said_and_not_tried_again(self):
 		calls = []
@@ -806,9 +801,10 @@ class TestRuns(WriteUpCase):
 		self.assertEqual(len(stand_in.calls), 3)
 		self.assertTrue(self.proposal_of(result))
 		stand_in = StandIn(*(anthropic_error(529, "overloaded_error", "Overloaded") for _ in range(3)))
-		row = self.run_doc(self.run_with(stand_in)).products[0]
-		self.assertEqual((row.status, len(stand_in.calls)), ("Failed", 3))
-		self.assertIn("busy", row.message)
+		run = self.run_doc(self.run_with(stand_in))
+		# Then it waits, and carries on by itself (test_ai_from_matlao).
+		self.assertEqual((run.status, len(stand_in.calls)), ("Waiting for the provider", 3))
+		self.assertIn("busy", run.message)
 
 	def test_a_run_stops_before_the_monthly_limit_and_says_so(self):
 		self.switch_on(monthly_limit=0.001)

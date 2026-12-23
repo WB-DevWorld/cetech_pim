@@ -63,6 +63,9 @@ class Answer:
 	tokens_out: int = 0
 	request_id: str = ""
 	message: str = ""
+	# True where the request itself is fine and the provider may take it later: it is busy, cannot
+	# be reached, or the account there is out of credit. The run then waits (`waiting.py`).
+	later: bool = False
 
 
 class NoPermit(Exception):
@@ -98,6 +101,7 @@ def send(permit, request):
 			),
 		)
 	response = None
+	later = True
 	for attempt in range(TRIES):
 		try:
 			response = _post(url, headers, body, TIMEOUT)
@@ -109,6 +113,7 @@ def send(permit, request):
 			# the site and the internet (an antivirus, a company proxy) reads web traffic and signs
 			# it again. Certificate checks stay on: the key must never go to a stand-in.
 			response = None
+			later = False
 			reason = _(
 				"The connection to the provider could not be trusted: its certificate could not be checked. Something between this site and the internet, such as an antivirus or a proxy, may be reading web traffic. Nothing was sent. Ask whoever looks after the site; the check stays on."
 			)
@@ -125,8 +130,9 @@ def send(permit, request):
 		if attempt < TRIES - 1:
 			_sleep(_wait_seconds(response, attempt))
 	if response is None:
-		return Answer(ERROR, message=reason)
+		return Answer(ERROR, message=reason, later=later)
 	answer = reader(response)
+	answer.later = response.status_code in RETRY_STATUSES
 	answer.message = _redact(answer.message, key)
 	return answer
 

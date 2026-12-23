@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+Learned from Matlao's AI (D38; Frank, 23 Dec 2026: "what can you copy from it?"). Upgrading: `bench migrate` (one new record type, PIM Search Phrase; two fields and one status on PIM AI Run; a job every five minutes that does nothing unless a run waits); no patch.
+
+- **AI work waits and carries on by itself.** When the provider is busy, cannot be reached or says the account is out of credit, a run used to fail and somebody had to notice and start it again. It now shows **Waiting for the provider**, says why on the page of whoever waits for it, and is tried again after 10 minutes and then less often, for up to two days. What was done before is kept. It carries on under the name and rights of the person who started it, and the switch and the spending limits are checked again each time. A run that reaches a spending limit still stops. A run whose worker was stopped half way by a new version is picked up again too.
+- **Check the key**, on AI Settings: one short question to the provider with the saved key and model, so that a wrong key, a wrong model name or an account without credit shows before staff meet it. Logged as a run; far below a cent; nothing about a product is sent.
+- **Where this month's money went**, on AI Settings: times and cost for each kind of work (product write-ups, reading photos, words for a place, key checks).
+- **What people search for** (Setup > What People Search For, new record type **PIM Search Phrase**): phrases read in Google Keyword Planner, Search Console or a shop's search box, by language and country, with where and when they were read. **Paste many** takes a column copied from a sheet. The AI is given those that fit the product, for write-ups and for words for a place, and told to use only names that are true of it (prompt `product_write_up` 2026-12-23.1). The PIM never makes up a phrase or a number.
+
+### Public surface
+
+- `cetech_pim.api` gains `written_with_ai(product, texts)`: which of the given texts were written with AI and accepted by a person, for shops and search engines that ask. Additive; the snapshot contract is unchanged (1.5).
+
 ## 0.27.0 — 2026-12-22
 
 Works with cetech_commerce_bridge 0.18.0 (`cetech_pim.api` gains one function; nothing removed). Publication contract stays 1.5. Upgrading: `bench migrate` (four new record types: PIM Check In, PIM Check In Photo, PIM Local Text and PIM Place; two fields on the lines of PIM AI Run); no patch.

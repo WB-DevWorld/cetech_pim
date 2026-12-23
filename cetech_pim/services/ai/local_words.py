@@ -14,6 +14,7 @@ import json
 import frappe
 from frappe.utils import cstr
 
+from cetech_pim.services import search_phrases
 from cetech_pim.services.ai import prompts
 from cetech_pim.services.content import plain_text
 
@@ -76,7 +77,15 @@ def build_request(name, settings):
 	):
 		if cstr(value).strip():
 			lines.append(f"- {label}: " + "; ".join(local_text._lines(value)))
-	lines += ["", "SEARCH WORDS: " + ("; ".join(local_text._lines(doc.search_words)) or "none given")]
+	words = local_text._lines(doc.search_words)
+	country = frappe.db.get_value("PIM Place", doc.place, "country") if doc.place else None
+	typed = {word.lower() for word in words}
+	words += [
+		row.phrase
+		for row in search_phrases.for_product(doc.product_model, doc.locale, country)
+		if row.phrase.lower() not in typed
+	]
+	lines += ["", "SEARCH WORDS: " + ("; ".join(words) or "none given")]
 	context, removed = prompts.remove_amounts("\n".join(lines))
 	return prompts.Request(
 		prompt=prompts.prompt(LOCAL_WORDS),

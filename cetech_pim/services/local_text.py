@@ -473,6 +473,11 @@ def keep_suggestion(name, data):
 	_keep(doc, {"state": "ready", "words": words, "note": cstr(data.get("note")).strip()[:500]})
 
 
+def suggestion_waits(name, message):
+	if frappe.db.exists(DOCTYPE, name):
+		_keep(frappe.get_doc(DOCTYPE, name), {"state": "writing", "note": message})
+
+
 def suggestion_failed(name, message):
 	if frappe.db.exists(DOCTYPE, name):
 		_keep(frappe.get_doc(DOCTYPE, name), {"state": "failed", "note": message})

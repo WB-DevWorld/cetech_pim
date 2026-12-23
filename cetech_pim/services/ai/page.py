@@ -12,7 +12,7 @@ import frappe
 from frappe.utils import cstr
 
 from cetech_pim.services import evidence as evidence_service
-from cetech_pim.services.ai import decisions, proposals
+from cetech_pim.services.ai import decisions, proposals, waiting
 from cetech_pim.services.ai.settings import load_settings, may_decide, may_start_runs
 
 # Where a proposed text has a box on the page: (part, box). The rest is listed under its part.
@@ -32,11 +32,14 @@ def suggestions(product):
 	result = {
 		"can_ask": may_ask,
 		"writing": may_ask and _being_written(product),
+		"waits": "",
 		"message": "",
 		"proposal": "",
 		"rows": [],
 		"questions": [],
 	}
+	if result["writing"]:
+		result["waits"] = _why_it_waits(product)
 	if not may_decide():
 		return result
 	name = frappe.db.get_value(
@@ -109,12 +112,27 @@ def _being_written(product):
 			select 1 from `tabPIM AI Run Product` row
 			join `tabPIM AI Run` run on run.name = row.parent
 			where row.product_model = %s and row.status = 'Waiting' and row.local_text is null
-				and run.status in ('Waiting', 'Running')
+				and run.status in ('Waiting', 'Running', 'Waiting for the provider')
 			limit 1
 			""",
 			(product,),
 		)
 	)
+
+
+def _why_it_waits(product):
+	"""Said while a run for this product waits for the provider and is tried again by itself."""
+	waits = frappe.db.sql(
+		"""
+		select 1 from `tabPIM AI Run Product` row
+		join `tabPIM AI Run` run on run.name = row.parent
+		where row.product_model = %s and row.status = 'Waiting' and row.local_text is null
+			and run.status = 'Waiting for the provider'
+		limit 1
+		""",
+		(product,),
+	)
+	return waiting.for_staff() if waits else ""
 
 
 def _last_message(product):

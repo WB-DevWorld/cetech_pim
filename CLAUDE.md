@@ -2,7 +2,7 @@
 
 Read `AGENTS.md` first: it holds the working rules, and where anything here or in the history says otherwise, `AGENTS.md` wins. The architecture, the repositories and the release route are in CETECH-ERPNext's `docs/` (ARCHITECTURE.md, MIGRATION.md, adr/). Owner and only approver: Frank.
 
-- Decisions D1 to D30 and the standing rules: `docs/DECISIONS.md`.
+- Decisions D1 to D38 and the standing rules: `docs/DECISIONS.md`.
 - Wording rules for on-screen text (rule 12): `docs/WORDING.md`.
 - Everything this file said up to 16 Dec 2026 (verified facts, step results, every release, the full progress log): `docs/history/CLAUDE_2026-11-11_to_2026-12-16.md`, kept word for word. Search it rather than reading it whole.
 - Site scripts, image recipes and the ERPNext set-up now live in CETECH-ERPNext (`sites/`, `image/`, `base/`, `erpnext/`); the copies under `dev/` here are removed once staging has run from there.
@@ -14,3 +14,4 @@ One short entry per session, newest last: date, who, what was done, what is next
 - 2026-12-16 (Claude, architecture thread): this file was 373 KB. Split into `docs/DECISIONS.md`, `docs/WORDING.md` and `docs/history/`, word for word; nothing was dropped.
 - 2026-12-22 (Claude, "Make the PIM easy to use"): D36, the simple staff pages (`pim/page/pim_home`, `services/simple.py`), shorter menu, price on the page. Editors may have the PIM make the stock item where Editors Too is ticked. Next: watch real staff use the page (EA-015).
 - 2026-12-22 (Claude, "Build AI product check-in and local-market content"): D37, start from photos (`services/check_in.py`), suggestions on the simple page (`services/ai/page.py`), text for a place or shop (`services/places.py`, `services/local_text.py`). Next: the Bridge sends `approved_local_texts` to the shops; sizes on the simple page; dimension drawings.
+- 2026-12-23 (Claude, "Build AI product check-in and local-market content"): D38, what was learned from Matlao's AI: runs that wait and carry on (`services/ai/waiting.py`), the key check, spending by use, search phrases (`services/search_phrases.py`), `api.written_with_ai`. Next: the Bridge marks AI-written text in Google's file; try a real key and real photos.

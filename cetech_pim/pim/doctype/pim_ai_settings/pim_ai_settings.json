@@ -18,6 +18,8 @@
   "money_column",
   "spent_this_month",
   "max_output_tokens",
+  "spending_section",
+  "spending",
   "pictures_section",
   "picture_size"
  ],
@@ -116,6 +118,16 @@
    "description": "The most the provider may write back for one product. It bounds the cost of each product."
   },
   {
+   "fieldname": "spending_section",
+   "fieldtype": "Section Break",
+   "label": "Where this month's money went"
+  },
+  {
+   "fieldname": "spending",
+   "fieldtype": "HTML",
+   "label": "Spending by Use"
+  },
+  {
    "fieldname": "pictures_section",
    "fieldtype": "Section Break",
    "label": "Cleaned pictures"
@@ -130,7 +142,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-01 10:00:00.000000",
+ "modified": "2026-12-23 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Settings",
