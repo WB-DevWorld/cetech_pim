@@ -203,6 +203,48 @@ class TestFloors(PIMTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			_policy(self.company)
 
+	def test_a_policy_is_shown_by_its_company_and_group_not_its_code(self):
+		general = self.make_policy()
+		self.assertEqual(general.policy_title, self.company)
+		group = leaf_item_group()
+		policy = _policy(self.company, item_group=group)
+		self.assertEqual(policy.policy_title, f"{self.company}, {group}")
+		meta = frappe.get_meta("Pricing Policy")
+		self.assertEqual(meta.title_field, "policy_title")
+		self.assertTrue(meta.show_title_field_in_link)
+
+	def test_the_set_up_names_policies_made_before_the_name_was_shown(self):
+		policy = self.make_policy()
+		frappe.db.set_value("Pricing Policy", policy.name, "policy_title", None)
+		engine.refresh_policy_titles()
+		self.assertEqual(frappe.db.get_value("Pricing Policy", policy.name, "policy_title"), self.company)
+
+	def policy_messages(self, **kwargs):
+		frappe.clear_messages()
+		self.make_policy(**kwargs)
+		return [str(m) for m in frappe.get_message_log() if "covers nothing yet" in str(m)]
+
+	def test_a_policy_for_a_company_that_owns_no_item_says_so(self):
+		with patch.object(engine, "covers_no_item", return_value=True):
+			self.assertEqual(self.policy_messages(enabled=0), [])
+			self.assertEqual(len(self.policy_messages()), 1)
+
+	def test_which_policies_cover_no_item(self):
+		policy = frappe._dict(company="Another Co")
+		with (
+			patch.object(engine.frappe, "get_meta") as meta,
+			patch.object(engine.frappe.db, "exists") as exists,
+		):
+			meta.return_value.has_field.return_value = True
+			exists.return_value = None
+			self.assertTrue(engine.covers_no_item(policy))
+			exists.return_value = "ITEM-1"
+			self.assertFalse(engine.covers_no_item(policy))
+			# A site without the Owning business field: one policy covers every Item.
+			meta.return_value.has_field.return_value = False
+			exists.return_value = None
+			self.assertFalse(engine.covers_no_item(policy))
+
 	def test_policy_shows_a_worked_example(self):
 		policy = self.make_policy(margin_basis=engine.SHARE)
 		self.assertIn("142.86", policy.example)

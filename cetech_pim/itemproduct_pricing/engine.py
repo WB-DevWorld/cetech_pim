@@ -237,6 +237,22 @@ def validate_policy(doc):
 			frappe.throw(_("Price list {0} is named twice.").format(row.price_list))
 		seen.add(row.price_list)
 	doc.example = example_text(doc)
+	doc.policy_title = policy_title(doc)
+
+
+def policy_title(policy):
+	"""The name people see for a policy, whose own name is a code: its company, and its item group."""
+	if policy.get("item_group"):
+		return _("{0}, {1}").format(policy.get("company"), policy.get("item_group"))
+	return policy.get("company")
+
+
+def refresh_policy_titles():
+	"""Give policies made before the title one, and correct it after a company or group was renamed."""
+	for row in frappe.get_all(POLICY, fields=["name", "company", "item_group", "policy_title"]):
+		title = policy_title(row)
+		if row.policy_title != title:
+			frappe.db.set_value(POLICY, row.name, "policy_title", title, update_modified=False)
 
 
 def example_text(policy):
@@ -357,8 +373,26 @@ def items_of_policy(policy):
 	return frappe.get_all("Item", filters=filters, pluck="name")
 
 
+def covers_no_item(policy):
+	"""True when no Item belongs to the policy's company, so that the policy does nothing."""
+	if not frappe.get_meta("Item").has_field(OWNER_FIELD):
+		return False
+	if policy.company == (settings().default_company or frappe.defaults.get_global_default("company")):
+		if frappe.db.exists("Item", {OWNER_FIELD: ["is", "not set"]}):
+			return False
+	return not frappe.db.exists("Item", {OWNER_FIELD: policy.company})
+
+
 def policy_changed(doc, method=None):
 	"""Pricing Policy on_update: work out again the floors of the Items it may cover."""
+	if cint(doc.enabled) and covers_no_item(doc):
+		frappe.msgprint(
+			_(
+				"No Item has {0} as its Owning business, so this policy covers nothing yet. A policy follows the business that owns the goods, not the shop that sells them."
+			).format(doc.company),
+			title=_("This policy covers no Items"),
+			indicator="orange",
+		)
 	items = items_of_policy(doc)
 	if len(items) > 200 and not frappe.flags.in_test:
 		frappe.enqueue(refresh_many, item_codes=items, queue="long", timeout=3600)

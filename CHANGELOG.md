@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **ItemProduct Pricing: easier to find and to read** (from the staging check of 21 Dec 2026). A Pricing Policy is shown by its company and item group (such as "Example Company, Gloves") where links showed its code. Saving a policy in use for a company that owns no Item now says that it covers nothing yet, because a policy follows the business that owns the goods and not the shop that sells them. ItemProduct Pricing Settings gains the menu **Open**, with the pricing policies, the price floors and the exceptions a person may read. Upgrading: `bench migrate` (one hidden field on Pricing Policy, filled in by the module's set-up). No rule or price changes. Tests in `test_itemproduct_pricing`.
+
 ## 0.29.1 — 2026-12-23
 
 Works with cetech_commerce_bridge 0.18.0 or later; cetech_commerce_bridge 0.22.0 needs 0.29.0 or this release.

@@ -3,6 +3,15 @@
 
 frappe.ui.form.on("ItemProduct Pricing Settings", {
 	refresh(frm) {
+		[
+			["Pricing Policy", __("Pricing Policies")],
+			["Price Floor", __("Price Floors")],
+			["Price Floor Exception", __("Price Floor Exceptions")],
+		].forEach(([doctype, label]) => {
+			if (frappe.model.can_read(doctype)) {
+				frm.add_custom_button(label, () => frappe.set_route("List", doctype), __("Open"));
+			}
+		});
 		frm.add_custom_button(__("Work Out All Floors Again"), () => {
 			frappe
 				.call("cetech_pim.itemproduct_pricing.engine.recalculate_all")
