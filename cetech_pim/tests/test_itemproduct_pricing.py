@@ -10,7 +10,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, nowdate
 
-from cetech_pim.itemproduct_pricing import engine, simple_price
+from cetech_pim.itemproduct_pricing import engine, purchases, simple_price
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import leaf_item_group, make_item, make_user
 
@@ -420,6 +420,106 @@ class TestSellingPriceOnTheSimplePage(PIMTestCase):
 		self.assertIsNone(simple_price.selling_prices(self.asked)["rows"][0]["price"])
 		simple_price.set_selling_price(self.item, 45)
 		self.assertEqual(frappe.db.get_value("Item Price", own.name, "price_list_rate"), 30)
+
+
+def _cost_source(value):
+	frappe.db.set_single_value("ItemProduct Pricing Settings", "cost_source", value)
+	frappe.clear_document_cache("ItemProduct Pricing Settings", "ItemProduct Pricing Settings")
+
+
+class TestCostFromPurchases(TestFloors):
+	"""Requirement 6.1: the floors' cost from purchase receipts and landed cost vouchers (23 Dec)."""
+
+	def tearDown(self):
+		_cost_source(engine.TYPED_COST)
+		super().tearDown()
+
+	def receipt(self, rate, item_code="PRICING-PC1", name="TEST-PR-1", date=None, **kwargs):
+		return frappe._dict(
+			doctype="Purchase Receipt",
+			name=name,
+			company=self.company,
+			posting_date=date or nowdate(),
+			items=[frappe._dict(item_code=item_code, valuation_rate=rate)],
+			**kwargs,
+		)
+
+	def test_off_by_default_nothing_is_recorded_and_floors_stay(self):
+		self.assertEqual(engine.settings().cost_source, engine.TYPED_COST)
+		self.make_policy()
+		make_item("PRICING-PC1", itemproduct_landed_cost=100)
+		before = {k: v.floor_price for k, v in self.floors("PRICING-PC1").items()}
+		purchases.receipt_submitted(self.receipt(200))
+		self.assertFalse(frappe.db.exists("Purchase Cost", "PRICING-PC1"))
+		self.assertEqual({k: v.floor_price for k, v in self.floors("PRICING-PC1").items()}, before)
+
+	def test_a_receipt_sets_the_cost_of_the_floors(self):
+		self.make_policy()
+		make_item("PRICING-PC1", itemproduct_landed_cost=100)
+		_cost_source(engine.PURCHASE_COST)
+		purchases.receipt_submitted(self.receipt(200))
+		self.assertEqual(frappe.db.get_value("Purchase Cost", "PRICING-PC1", "cost"), 200)
+		self.assertEqual(self.floors("PRICING-PC1")[self.wholesale].floor_price, 230.0)
+		# The Item's own typed Landed Cost is not written.
+		self.assertEqual(frappe.db.get_value("Item", "PRICING-PC1", engine.LANDED_COST), 100)
+
+	def test_an_item_never_bought_uses_its_typed_cost(self):
+		self.make_policy()
+		_cost_source(engine.PURCHASE_COST)
+		make_item("PRICING-PC2", itemproduct_landed_cost=100)
+		self.assertEqual(self.floors("PRICING-PC2")[self.wholesale].floor_price, 115.0)
+
+	def test_another_companys_purchase_is_left_alone(self):
+		self.make_policy()
+		make_item("PRICING-PC1", itemproduct_landed_cost=100)
+		_cost_source(engine.PURCHASE_COST)
+		other = _company("Pricing Shop Co", "PRSC")
+		receipt = self.receipt(300)
+		receipt.company = other
+		purchases.receipt_submitted(receipt)
+		self.assertFalse(frappe.db.exists("Purchase Cost", "PRICING-PC1"))
+
+	def test_an_invoice_that_does_not_update_stock_and_a_return_are_left_alone(self):
+		self.make_policy()
+		make_item("PRICING-PC1", itemproduct_landed_cost=100)
+		_cost_source(engine.PURCHASE_COST)
+		invoice = self.receipt(300, name="TEST-PI-1")
+		invoice.doctype = "Purchase Invoice"
+		purchases.receipt_submitted(invoice)
+		purchases.receipt_submitted(self.receipt(300, is_return=1))
+		self.assertFalse(frappe.db.exists("Purchase Cost", "PRICING-PC1"))
+
+	def test_an_older_voucher_does_not_replace_a_newer_cost_and_cancel_takes_it_back(self):
+		self.make_policy()
+		make_item("PRICING-PC1", itemproduct_landed_cost=100)
+		_cost_source(engine.PURCHASE_COST)
+		purchases.receipt_submitted(self.receipt(200, name="TEST-PR-NEW"))
+		purchases.receipt_submitted(self.receipt(150, name="TEST-PR-OLD", date=add_days(nowdate(), -5)))
+		self.assertEqual(frappe.db.get_value("Purchase Cost", "PRICING-PC1", "cost"), 200)
+		purchases.receipt_cancelled(frappe._dict(doctype="Purchase Receipt", name="TEST-PR-NEW"))
+		self.assertFalse(frappe.db.exists("Purchase Cost", "PRICING-PC1"))
+		self.assertEqual(self.floors("PRICING-PC1")[self.wholesale].floor_price, 115.0)
+
+	def test_a_landed_cost_voucher_reads_its_receipts_again(self):
+		self.make_policy()
+		make_item("PRICING-PC1", itemproduct_landed_cost=100)
+		_cost_source(engine.PURCHASE_COST)
+		receipt = self.receipt(240, docstatus=1)
+		voucher = frappe._dict(
+			purchase_receipts=[
+				frappe._dict(receipt_document_type="Purchase Receipt", receipt_document="TEST-PR-1")
+			]
+		)
+		real_get_doc = frappe.get_doc
+
+		def get_doc(*args, **kwargs):
+			if args[:2] == ("Purchase Receipt", "TEST-PR-1"):
+				return receipt
+			return real_get_doc(*args, **kwargs)
+
+		with patch.object(frappe, "get_doc", side_effect=get_doc):
+			purchases.landed_cost_voucher_changed(voucher)
+		self.assertEqual(frappe.db.get_value("Purchase Cost", "PRICING-PC1", "cost"), 240)
 
 
 class TestModuleStaysApart(PIMTestCase):

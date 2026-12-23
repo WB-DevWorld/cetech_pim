@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **ItemProduct Pricing: the floors' cost from purchases** (requirement 6.1, Frank 23 Dec 2026: build everything before the launch). New setting "Cost the Floors Are Worked Out From", starting at "Landed Cost typed on the Item" (as before). Set to "Latest purchase cost", each submitted Purchase Receipt, Purchase Invoice that updates stock, and Landed Cost Voucher of the business that owns the Item records ERPNext's valuation rate (price, non-recoverable taxes and landed charges per stock unit) in a new read-only record, Purchase Cost, and the floors are worked out from it. The Item is never written; an Item never bought uses its typed Landed Cost; another company's purchase, returns and older vouchers are left alone; a cancelled voucher takes its cost back. Off, nothing is recorded (tested).
 - **One way to make every page plain, for the PIM and the apps beside it** (D44; Frank, 23 Dec 2026: every page simple enough for a first-time user). For a record type or report an app describes: a list says in one sentence what it is for, under a title in staff words, and is empty in staff words; a form's long help shows its first sentence with **More**; and on a phone or tablet a form's own buttons stand under the line that says what to do, where Frappe hides them behind "...". On a phone the status of a list row no longer runs off the screen. A page nobody described is as before, and so far nothing in the PIM is described. Code: `public/js/pim_every_page.js`. Tests: `test_pim_every_page.js`.
 
 ### Public surface

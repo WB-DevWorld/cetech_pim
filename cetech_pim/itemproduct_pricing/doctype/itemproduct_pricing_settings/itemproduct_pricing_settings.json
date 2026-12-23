@@ -6,7 +6,8 @@
  "field_order": [
   "enforcement",
   "default_company",
-  "refuse_without_floor"
+  "refuse_without_floor",
+  "cost_source"
  ],
  "fields": [
   {
@@ -31,10 +32,19 @@
    "label": "Refuse a Sale of an Item With No Floor",
    "default": "0",
    "description": "Only when the setting above is Refuse. Ticked, an Item with no landed cost or no policy cannot be sold at all until it has a floor. Left unticked, such an Item is sold as before."
+  },
+  {
+   "fieldname": "cost_source",
+   "fieldtype": "Select",
+   "label": "Cost the Floors Are Worked Out From",
+   "options": "Landed Cost typed on the Item\nLatest purchase cost, else the typed Landed Cost",
+   "default": "Landed Cost typed on the Item",
+   "reqd": 1,
+   "description": "Landed Cost typed on the Item: as before. Latest purchase cost: each Purchase Receipt, Purchase Invoice that updates stock, and Landed Cost Voucher of the business that owns the Item records what one stock unit cost, freight, duty and clearing on the voucher included (ERPNext's valuation rate). That cost is used; an Item never bought yet uses its typed Landed Cost. Recoverable VAT is not part of the cost."
   }
  ],
  "links": [],
- "modified": "2026-12-21 18:30:00",
+ "modified": "2026-12-23 22:30:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "ItemProduct Pricing Settings",
