@@ -549,7 +549,8 @@
 			esc(t("Start from photos")) +
 			'</h1><p class="pim-muted">' +
 			esc(page.taken_by ? t("{0} took these photos.", [page.taken_by]) : t("Take the ones that apply. Good light, no flash on shiny labels, one product at a time.")) +
-			"</p>";
+			"</p>" +
+			(page.many_at_once ? '<a class="pim-btn wide" href="/desk/pim-many-photos">' + esc(t("Photos of many products at once")) + "</a>" : "");
 		var photos = "";
 		[
 			["pack", t("1. In its pack, still closed")],

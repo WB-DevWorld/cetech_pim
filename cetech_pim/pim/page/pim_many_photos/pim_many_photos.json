@@ -1,0 +1,29 @@
+{
+ "content": null,
+ "creation": "2026-12-24 08:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-24 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "pim-many-photos",
+ "owner": "Administrator",
+ "page_name": "pim-many-photos",
+ "roles": [
+  {
+   "role": "PIM Editor"
+  },
+  {
+   "role": "PIM Manager"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Photos of many products"
+}
