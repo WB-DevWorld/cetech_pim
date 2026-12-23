@@ -387,7 +387,11 @@ def placement_is_material(doc):
 	previous = doc.get_doc_before_save()
 	if not previous:
 		return True
-	return values_changed(doc, previous, PLACEMENT_FIELDS)
+	return values_changed(doc, previous, PLACEMENT_FIELDS) or _rows_changed(
+		doc.get("shown_versions"),
+		previous.get("shown_versions"),
+		("attribute", "value_option", "value_key"),
+	)
 
 
 def asset_source_is_material(doc):

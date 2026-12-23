@@ -180,14 +180,14 @@ class TestProductPicture(PIMTestCase):
 		self.assertEqual(drawing["media_asset"], "pic_drill_dimension_diagram")
 		self.assertEqual(frappe.db.get_value("PIM Media Asset", box["media_asset"], "asset_kind"), "Image")
 		told = product_pictures(self.model.name)
-		# Main picture first, then in the order of the kinds, whatever order they were added in.
+		# Main picture first, then as they were added: the order every shop gets them in (D43).
 		self.assertEqual(
 			[(picture["media_role"], picture["kind"]) for picture in told["pictures"]],
 			[
 				("primary_image", ""),
-				("alternate_image", ""),
-				("packaging_image", "Packaging Image"),
 				("dimension_diagram", "Dimension Diagram"),
+				("packaging_image", "Packaging Image"),
+				("alternate_image", ""),
 			],
 		)
 		offered = [kind["media_role"] for kind in told["kinds"]]

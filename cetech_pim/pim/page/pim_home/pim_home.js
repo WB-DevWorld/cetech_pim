@@ -27,6 +27,7 @@
 	var SIZES = "cetech_pim.services.pack_sizes.";
 	var ITEMS = "cetech_pim.services.from_items.";
 	var SHOPS = "cetech_pim.services.shop_media.";
+	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
 	var ASK_TIMES = 60;
@@ -1237,7 +1238,7 @@
 			if (others) html += shopChoice(shops, row, "videos_and_documents", t("Videos and documents")) + shopFiles(shops, row, "videos_and_documents");
 			html += "</div>";
 		});
-		return html + '<p class="pim-help">' + esc(t("ERPNext's own screens and the till show one picture for each item: the shared main one, where the store app is set to put it there.")) + "</p>";
+		return html + '<p class="pim-help">' + esc(t("ERPNext's own screens and the till show one picture for each item: the one of its own version, or else the shared main one, where the store app is set to put it there.")) + "</p>";
 	}
 
 	// The shop's files after one is ticked, unticked or moved one place earlier.
@@ -1371,9 +1372,27 @@
 		return html + '</ul><p class="pim-help">' + esc(t("Price list: {0}. The price is kept in ERPNext.", [view.prices.price_list])) + "</p>";
 	}
 
+	function shownVersions(picture) {
+		return picture.versions
+			.map(function (row) {
+				return row.label;
+			})
+			.join(", ");
+	}
+
+	// The page's pictures with one of them a place earlier; the main one stays first.
+	function pictureOrder(pictures, id) {
+		var order = pictures.map(function (picture) {
+			return picture.product_media;
+		});
+		var at = order.indexOf(id);
+		if (at > 1) order.splice(at - 1, 0, order.splice(at, 1)[0]);
+		return order;
+	}
+
 	function pictureStrip(p) {
 		var html = '<div class="pim-pictures">';
-		p.pictures.forEach(function (picture) {
+		p.pictures.forEach(function (picture, at) {
 			html +=
 				'<span class="pim-picture"><img alt="' +
 				esc(picture.alt_text || picture.label) +
@@ -1381,10 +1400,32 @@
 				esc(picture.url) +
 				'">' +
 				(picture.is_main ? '<span class="pim-main">' + esc(t("Main")) + "</span>" : "");
+			if ((picture.versions || []).length) html += '<span class="pim-picture-shows">' + esc(t("Shows {0}", [shownVersions(picture)])) + "</span>";
 			if (p.can_edit) {
 				html += '<span class="pim-picture-tools">';
 				if (!picture.is_main) {
 					html += '<button class="pim-btn small" data-act="main" data-placement="' + esc(picture.product_media) + '">' + esc(t("Make main")) + "</button>";
+				}
+				// The main picture is always the first, so the one after it cannot go earlier.
+				if (at > 1) {
+					html +=
+						'<button class="pim-btn small" data-act="earlier" data-placement="' +
+						esc(picture.product_media) +
+						'" aria-label="' +
+						esc(t("Show {0} earlier", [picture.alt_text || picture.label])) +
+						'">' +
+						esc(t("Earlier")) +
+						"</button>";
+				}
+				if ((p.picture_versions || []).length) {
+					html +=
+						'<button class="pim-btn small" data-act="picture-versions" data-placement="' +
+						esc(picture.product_media) +
+						'" aria-label="' +
+						esc(t("Say which version {0} shows", [picture.alt_text || picture.label])) +
+						'">' +
+						esc(t("Version")) +
+						"</button>";
 				}
 				html +=
 					'<button class="pim-btn small" data-act="describe" data-placement="' +
@@ -1550,7 +1591,8 @@
 			var extra = p.documents.length
 				? '<p class="pim-help">' + esc(count(p.documents.length, "document or video", "documents and videos")) + "</p>"
 				: "";
-			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see. Under Words, say in one sentence what a picture shows: people who cannot see it hear it, and Google reads it.")) + "</p>" : "") + extra;
+			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see. Under Words, say in one sentence what a picture shows: people who cannot see it hear it, and Google reads it.")) + "</p>" : "") +
+				(p.can_edit && (p.picture_versions || []).length ? '<p class="pim-help">' + esc(t("Under Version, say which one a picture shows, so that a shop shows it when a customer chooses that one.")) + "</p>" : "") + extra;
 		}
 		if (key === "words" && view.local) return wordsForHtml(view) + localHtml(view);
 		if (key === "words") {
@@ -2658,6 +2700,59 @@
 			dialog.show();
 		}
 
+		// Which colour, size or other version a picture shows. Nothing ticked: every version.
+		function askVersions(picture) {
+			var boxes = [];
+			var fields = [{ fieldtype: "HTML", options: '<p class="text-muted">' + esc(t("Tick what it shows. A shop then shows it when a customer chooses that. Tick nothing if it stands for every version.")) + "</p>" }];
+			view.product.picture_versions.forEach(function (kind) {
+				fields.push({ fieldtype: "Section Break", label: esc(kind.label) });
+				kind.values.forEach(function (value) {
+					var name = "v" + boxes.length;
+					boxes.push({ name: name, attribute: kind.attribute, key: value.key });
+					fields.push({
+						fieldtype: "Check",
+						fieldname: name,
+						label: esc(value.label),
+						default: picture.versions.some(function (row) {
+							return row.attribute === kind.attribute && row.key === value.key;
+						})
+							? 1
+							: 0,
+					});
+				});
+			});
+			var dialog = new frappe.ui.Dialog({
+				title: t("Which version does this picture show?"),
+				fields: fields,
+				primary_action_label: t("Save"),
+				primary_action: function (values) {
+					dialog.disable_primary_action();
+					call(VERSION_PICTURES + "mark", {
+						product_media: picture.product_media,
+						versions: JSON.stringify(
+							boxes
+								.filter(function (box) {
+									return values[box.name];
+								})
+								.map(function (box) {
+									return { attribute: box.attribute, key: box.key };
+								})
+						),
+					}).then(
+						function (product) {
+							dialog.hide();
+							took_product(product);
+							saved(t("Saved"));
+						},
+						function () {
+							dialog.enable_primary_action();
+						}
+					);
+				},
+			});
+			dialog.show();
+		}
+
 		// ---- What each button does ------------------------------------------------------------
 
 		var acts = {
@@ -2882,6 +2977,24 @@
 			},
 			main: function (button) {
 				call("make_main_picture", { product_media: button.dataset.placement }, { freeze: true }).then(took_product, said);
+			},
+			earlier: function (button) {
+				var id = button.dataset.placement;
+				saved(t("Saving…"));
+				call(VERSION_PICTURES + "arrange", { name: view.id, order: JSON.stringify(pictureOrder(view.product.pictures, id)) }).then(function (product) {
+					took_product(product);
+					saved(t("Saved"));
+					var again = [].filter.call(el.querySelectorAll('[data-act="earlier"], [data-act="main"]'), function (at) {
+						return at.dataset.placement === id;
+					}).pop();
+					if (again) again.focus({ preventScroll: true });
+				}, said);
+			},
+			"picture-versions": function (button) {
+				var picture = view.product.pictures.filter(function (row) {
+					return row.product_media === button.dataset.placement;
+				})[0];
+				askVersions(picture);
 			},
 			describe: function (button) {
 				var picture = view.product.pictures.filter(function (row) {
@@ -3508,6 +3621,7 @@
 		itemsHtml: itemsHtml,
 		packsHtml: packsHtml,
 		pictureStrip: pictureStrip,
+		pictureOrder: pictureOrder,
 		photosHtml: photosHtml,
 		plainLetters: plainLetters,
 	};

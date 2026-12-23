@@ -18,6 +18,7 @@ from cetech_pim.publication import CONTRACT_NAME, CONTRACT_VERSION
 from cetech_pim.publication.access import read_authorized
 from cetech_pim.publication.canonical import as_bool, as_decimal, as_integer
 from cetech_pim.services.name_translations import NameBook
+from cetech_pim.services.version_pictures import codes_for
 
 FORBIDDEN_SECRET_KEYS = frozenset(
 	{
@@ -73,6 +74,8 @@ def _walk(listing_name, require_content):
 	identity = _identity(sku, offer)
 	offer_part = _offer(offer, names)
 	media, media_choice = product_media(product.name, surface.name)
+	# Only where a picture is marked with its version, so that older sealed copies stay current.
+	variant.update(codes_for(sku.name, product.name, media))
 	logistics = _logistics(sku.name, offer.name, family)
 	erp_reference = _erp_reference(offer)
 	if content is None:

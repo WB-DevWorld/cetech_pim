@@ -366,6 +366,22 @@ test("a picture says what it shows, and offers to change the words", () => {
 	assert.doesNotMatch(page.pictureStrip(p), /<button/);
 });
 
+test("a picture says which version it shows, and goes a place earlier behind the main one", () => {
+	const one = (id, versions) => ({ product_media: id, label: id, url: "/" + id + ".jpg", is_main: id === "m", versions: versions || [] });
+	const p = product({ pictures: [one("m"), one("a", [{ attribute: "colour", key: "r", label: "Red" }]), one("b")] });
+	const html = page.pictureStrip(p);
+	assert.match(html, /Shows Red/);
+	assert.equal(html.match(/data-act="earlier"/g).length, 1, "neither the main picture nor the one after it");
+	assert.doesNotMatch(html, /picture-versions/, "nothing to choose while the versions do not differ");
+	p.picture_versions = [{ attribute: "colour", label: "Colour", values: [] }];
+	assert.equal(page.pictureStrip(p).match(/data-act="picture-versions"/g).length, 3);
+	assert.deepEqual(page.pictureOrder(p.pictures, "b"), ["m", "b", "a"]);
+	assert.deepEqual(page.pictureOrder(p.pictures, "a"), ["m", "a", "b"], "the main one stays first");
+	p.can_edit = false;
+	assert.match(page.pictureStrip(p), /Shows Red/);
+	assert.doesNotMatch(page.pictureStrip(p), /<button/);
+});
+
 const files = [
 	{ id: "a", group: "pictures", label: "Front", kind: "", url: "/a.jpg", is_main: true, shared: true },
 	{ id: "b", group: "pictures", label: "Back", kind: "", url: "/b.jpg", is_main: false, shared: false },

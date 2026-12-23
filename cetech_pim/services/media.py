@@ -358,6 +358,9 @@ def validate_product_media(doc):
 		doc.only_where_chosen = 0
 	doc.alt_text = " ".join(strip_html(cstr(doc.get("alt_text"))).split()) or None
 	_reject_duplicate_placement(doc)
+	from cetech_pim.services.version_pictures import validate_marks
+
+	validate_marks(doc)
 	asset = frappe.get_doc("PIM Media Asset", doc.media_asset)
 	role = frappe.get_doc("PIM Media Role", doc.media_role)
 	if not kind_allowed(role, asset.asset_kind):
@@ -984,6 +987,18 @@ def add_item_picture(product_model, address):
 	return True
 
 
+def _after_the_others(product_model):
+	"""A new picture comes last, whatever order the others were given."""
+	last = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": product_model, "enabled": 1},
+		pluck="sort_order",
+		order_by="sort_order desc",
+		limit=1,
+	)
+	return (int(last[0] or 0) if last else 0) + 10
+
+
 def _place_picture(product_model, row, media_role, web_address=None):
 	product_name = frappe.db.get_value("PIM Product Model", product_model, "product_name") or product_model
 	role_name = frappe.db.get_value("PIM Media Role", media_role, "role_name") or media_role
@@ -1006,6 +1021,7 @@ def _place_picture(product_model, row, media_role, web_address=None):
 			"media_asset": asset.name,
 			"media_role": media_role,
 			"enabled": 1,
+			"sort_order": _after_the_others(product_model),
 		}
 	).insert()
 	return {"media_asset": asset.name, "product_media": placement.name, "media_role": media_role}
@@ -1132,6 +1148,8 @@ def product_pictures(product_model):
 		frappe.throw(
 			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
 		)
+	from cetech_pim.services.version_pictures import shared_order
+
 	if not frappe.has_permission("PIM Product Media", "read"):
 		return {"pictures": [], "can_change": False}
 	kinds = picture_kinds()
@@ -1147,7 +1165,16 @@ def product_pictures(product_model):
 		for row in frappe.get_all(
 			"PIM Media Asset",
 			filters={"name": ["in", [p.media_asset for p in placements] or [""]], "asset_kind": "Image"},
-			fields=["name", "asset_name", "asset_kind", "enabled", "source_type", "file_url", "external_url"],
+			fields=[
+				"name",
+				"asset_code",
+				"asset_name",
+				"asset_kind",
+				"enabled",
+				"source_type",
+				"file_url",
+				"external_url",
+			],
 		)
 	}
 	pictures = []
@@ -1158,24 +1185,24 @@ def product_pictures(product_model):
 		url = asset.file_url if asset.source_type == SOURCE_FRAPPE_FILE else asset.external_url
 		if not url:
 			continue
-		pictures.append(
-			{
-				"product_media": placement.name,
-				"media_role": placement.media_role,
-				"is_main": placement.media_role == PRIMARY_IMAGE_ROLE,
-				# Said under the picture where it is neither the main one nor just another one.
-				"kind": ""
-				if placement.media_role in PICTURE_ROLES
-				else names.get(placement.media_role)
-				or frappe.db.get_value("PIM Media Role", placement.media_role, "role_name")
-				or placement.media_role,
-				"label": asset.asset_name or asset.name,
-				"alt_text": placement.alt_text or "",
-				"url": url,
-			}
-		)
-	order = {kind.name: index for index, kind in enumerate(kinds)}
-	pictures.sort(key=lambda picture: order.get(picture["media_role"], len(order)))
+		picture = {
+			"product_media": placement.name,
+			"media_role": placement.media_role,
+			"is_main": placement.media_role == PRIMARY_IMAGE_ROLE,
+			# Said under the picture where it is neither the main one nor just another one.
+			"kind": ""
+			if placement.media_role in PICTURE_ROLES
+			else names.get(placement.media_role)
+			or frappe.db.get_value("PIM Media Role", placement.media_role, "role_name")
+			or placement.media_role,
+			"label": asset.asset_name or asset.name,
+			"alt_text": placement.alt_text or "",
+			"url": url,
+		}
+		placement.asset_code = asset.asset_code
+		pictures.append((shared_order(placement), picture))
+	# In the order every shop shows them: the main one, then as staff arranged the others.
+	pictures = [picture for _order, picture in sorted(pictures, key=lambda row: row[0])]
 	return {
 		"pictures": pictures,
 		# What a picture can be added as, other than the main one and just another one.
