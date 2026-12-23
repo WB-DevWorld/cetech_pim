@@ -14,7 +14,15 @@ import frappe
 from cetech_pim.services import check_in, local_text, simple
 from cetech_pim.services.ai import page as ai_page
 from cetech_pim.tests.factories import make_item, make_sku
-from cetech_pim.tests.test_ai_writeups import StandIn, WriteUpCase, anthropic_ok, caller, patch
+from cetech_pim.tests.test_ai_writeups import (
+	StandIn,
+	WriteUpCase,
+	anthropic_ok,
+	caller,
+	openai_ok,
+	patch,
+	settings,
+)
 
 BARCODE = "4006381333931"
 
@@ -221,6 +229,17 @@ class TestMakingTheProduct(CheckInCase):
 		page, _sent = self.read(name, anthropic_ok({}, text="not json"))
 		self.assertEqual(page["read_state"], "Could not read")
 		self.assertTrue(page["read_message"])
+
+	def test_openai_reads_the_photos_the_same_way(self):
+		self.switch_on(provider=settings.OPENAI)
+		name, _page = self.taken("pack_front", "item_front")
+		page, sent = self.read(name, openai_ok(reading()))
+		self.assertEqual((page["read_state"], page["read"]["brand_as_printed"]), ("Read", "Ingco"))
+		body = sent.calls[0]["body"]
+		pictures = [part for part in body["input"][0]["content"] if part["type"] == "input_image"]
+		self.assertEqual(len(pictures), 2)
+		self.assertTrue(pictures[0]["image_url"].startswith("data:image/"))
+		self.assertEqual(body["text"]["format"]["name"], "photo_reading")
 
 	def test_the_limits_hold_for_reading_too(self):
 		self.switch_on(monthly_limit=0.0001)
