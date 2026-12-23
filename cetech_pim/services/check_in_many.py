@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""Photos of many products at once (D44). Off until a PIM Manager switches it on in PIM Settings.
+"""Photos of many products at once (D48). Off until a PIM Manager switches it on in PIM Settings.
 
 Somebody who unpacks a delivery takes all the photos first and sorts them out afterwards. The page
 ``pim-many-photos`` divides the photos into products and keeps each product's photos as an ordinary

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Photos of many products at once** (D44; `/desk/pim-many-photos`, from **Start from photos**). Photos could be added for one product at a time, so whoever unpacks a delivery and takes all the photos first had to add them one by one. Now up to 60 are chosen together, divided into products, and kept; the names and kinds are checked in one list, and up to 20 products are made in one press. One that cannot be made says why and does not stop the others. If the connection is lost, pressing again sends only the rest. **Off** until a PIM Manager ticks **Photos of Many Products at Once** in PIM Settings; until then no page, record or job changes. Upgrading: `bench migrate` (one page, one field; no patch). Tests: `test_check_in_many`, `test_pim_many_photos.js`.
+- **Photos of many products at once** (D48; `/desk/pim-many-photos`, from **Start from photos**). Photos could be added for one product at a time, so whoever unpacks a delivery and takes all the photos first had to add them one by one. Now up to 60 are chosen together, divided into products, and kept; the names and kinds are checked in one list, and up to 20 products are made in one press. One that cannot be made says why and does not stop the others. If the connection is lost, pressing again sends only the rest. **Off** until a PIM Manager ticks **Photos of Many Products at Once** in PIM Settings; until then no page, record or job changes. Upgrading: `bench migrate` (one page, one field; no patch). Tests: `test_check_in_many`, `test_pim_many_photos.js`.
 
 ## 0.29.1 — 2026-12-23
 

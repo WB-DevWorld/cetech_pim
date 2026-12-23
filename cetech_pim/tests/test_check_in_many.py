@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""Photos of many products at once (D44)."""
+"""Photos of many products at once (D48)."""
 
 import json
 

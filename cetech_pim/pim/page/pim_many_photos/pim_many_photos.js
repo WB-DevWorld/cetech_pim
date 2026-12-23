@@ -1,4 +1,4 @@
-// Photos of many products at once (D44): choose the photos of a delivery, divide them into products,
+// Photos of many products at once (D48): choose the photos of a delivery, divide them into products,
 // keep each product's photos as a check-in, and make several products in one press. Off until a PIM
 // Manager ticks it in PIM Settings. Read and saved through services/check_in.py and
 // services/check_in_many.py. It looks like the simple pages because it uses their styles.

@@ -2,7 +2,7 @@
 
 Read `AGENTS.md` first: it holds the working rules, and where anything here or in the history says otherwise, `AGENTS.md` wins. The architecture, the repositories and the release route are in CETECH-ERPNext's `docs/` (ARCHITECTURE.md, MIGRATION.md, adr/). Owner and only approver: Frank.
 
-- Decisions D1 to D44 and the standing rules: `docs/DECISIONS.md`.
+- Decisions D1 to D48 and the standing rules: `docs/DECISIONS.md`.
 - Wording rules for on-screen text (rule 12): `docs/WORDING.md`.
 - Everything this file said up to 16 Dec 2026 (verified facts, step results, every release, the full progress log): `docs/history/CLAUDE_2026-11-11_to_2026-12-16.md`, kept word for word. Search it rather than reading it whole.
 - Site scripts, image recipes and the ERPNext set-up now live in CETECH-ERPNext (`sites/`, `image/`, `base/`, `erpnext/`); the copies under `dev/` here are removed once staging has run from there.
@@ -18,4 +18,4 @@ One short entry per session, newest last: date, who, what was done, what is next
 - 2026-12-23 (Claude, "Finish remaining PIM work"): D39 products from ERPNext Items (`services/from_items.py`), D40 packed sizes (`services/pack_sizes.py`), D41 picture words (`api.picture_descriptions`), audit findings EA-001, 003, 005 and 007. Merged under Unreleased; the launch stays on 0.28.0. Next: a release after the launch; the Bridge sends sizes and picture words to the shops; remove the moved scripts under `dev/` after the launch (compare first: several under `dev/practice_site` have no copy in CETECH-ERPNext).
 - 2026-12-23 (Claude, "One shared media store"): D42, which pictures, videos and documents each shop shows (`services/shop_media.py`, `api.media_for_shop`, `media_choice` in the sealed copy). Unreleased. Next: release it together with the Bridge that follows it (its PR 60).
 - 2026-12-23 (Claude, "One shared media store"): D43, which version a picture shows and the order of the shared pictures (`services/version_pictures.py`, `variant.pictures`, `api.first_version_pictures`). Unreleased. Next: the Bridge's half, after its PR 60.
-- 2026-12-23 (Claude, "Build AI product check-in and local-market content"): D44, photos of many products at once (`services/check_in_many.py`, page `pim-many-photos`), off by default. Next: switch it on on staging and try it with the photos of a real delivery.
+- 2026-12-23 (Claude, "Build AI product check-in and local-market content"): D48, photos of many products at once (`services/check_in_many.py`, page `pim-many-photos`), off by default. Next: switch it on on staging and try it with the photos of a real delivery.

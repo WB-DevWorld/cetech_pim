@@ -1,4 +1,4 @@
-// Photos of many products at once (D44): how the photos are divided, and what the page draws.
+// Photos of many products at once (D48): how the photos are divided, and what the page draws.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");

@@ -1,4 +1,4 @@
-/* Photos of many products at once (D44). Everything else is the simple pages' own style. */
+/* Photos of many products at once (D48). Everything else is the simple pages' own style. */
 .pim-file { position: relative; overflow: hidden; margin: 0; }
 .pim-file input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .pim-file:focus-within { outline: 2px solid var(--blue-500, #0289f7); outline-offset: 2px; }
