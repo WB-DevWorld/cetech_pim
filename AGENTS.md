@@ -12,7 +12,7 @@ Product knowledge: families, attributes, products, items and CT codes, offers, l
 - Credentials of any kind.
 
 ## Public surface
-`cetech_pim/api.py` (the functions other apps may import) and `cetech_pim/testing.py` (planned; ADR-0005: the functions and test factories other apps may use), the hooks `pim_publication_adapters` and `pim_store_systems`, and the snapshot contract (`publication/__init__.py`, `CONTRACT_VERSION`). Changing any of these needs a changelog line under "Public surface"; a breaking change needs an issue in CETECH-ERPNext first (ARCHITECTURE.md §9), and the old snapshot version stays readable for one release.
+`cetech_pim/api.py` (the functions other apps may import) and `cetech_pim/testing.py` (planned; ADR-0005: the functions and test factories other apps may use), the hooks `pim_publication_adapters` and `pim_store_systems`, `pimEveryPage.describe` in the browser (`public/js/pim_every_page.js`), and the snapshot contract (`publication/__init__.py`, `CONTRACT_VERSION`). Changing any of these needs a changelog line under "Public surface"; a breaking change needs an issue in CETECH-ERPNext first (ARCHITECTURE.md §9), and the old snapshot version stays readable for one release.
 
 ## Rules
 - This repository is public. No server addresses, keys, private emails, staff names or business figures in files, commit messages or pull requests; `scripts/check_public_safe.py` catches the first three in CI.
