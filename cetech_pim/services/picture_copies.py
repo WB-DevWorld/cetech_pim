@@ -15,6 +15,10 @@ A copy is used only when a person accepts it. Then it becomes a picture of its o
 Asset), placed where the original was, and the original's placement is switched off: the
 original picture and its file are kept. Refusing a copy changes nothing on the product.
 
+While White Backgrounds for Pictures is ticked in PIM Settings (off to start, D46), the background
+of a photo taken on a plain surface is made white as well (`cut_out.py`), and the simple product
+page offers the copies too. Such a copy is marked Background Removed: yes, Made by AI: no.
+
 Copies are made and accepted only while the product is in Draft or Enrichment, as its pictures
 are changed (the media lock of 0.18.3).
 """
@@ -23,9 +27,10 @@ import io
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, now_datetime
+from frappe.utils import cint, cstr, now_datetime
 
 from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
+from cetech_pim.services import cut_out
 from cetech_pim.services.ai.settings import load_settings, may_decide
 from cetech_pim.services.review import EDITABLE_STATES
 
@@ -34,10 +39,18 @@ MARGIN = 0.06  # of the square, on each side
 TRIM_TOLERANCE = 18  # how far from the border's colour a pixel may be and still be border
 WHITE_ENOUGH = 235
 QUALITY = 90
+SWITCH = "clean_backgrounds"
 
 
-def clean_picture(content, size):
-	"""The cleaned copy of one picture, as JPEG bytes, and what was found on the way."""
+def clears_backgrounds():
+	return bool(cint(frappe.db.get_single_value("PIM Settings", SWITCH)))
+
+
+def clean_picture(content, size, clear=False):
+	"""The cleaned copy of one picture, as JPEG bytes, and what was found on the way.
+
+	With ``clear``, the background is made white where it can be told from the product.
+	"""
 	from PIL import Image, ImageChops, ImageOps
 
 	image = Image.open(io.BytesIO(content))
@@ -49,10 +62,17 @@ def clean_picture(content, size):
 		white = Image.new("RGBA", image.size, (255, 255, 255, 255))
 		image = Image.alpha_composite(white, image)
 	image = image.convert("RGB")
+	mask = not_cleared = None
+	if clear and min(_border_colour(image)) < WHITE_ENOUGH:
+		mask, not_cleared = cut_out.find(image)
+	if mask:
+		image = Image.composite(image, Image.new("RGB", image.size, (255, 255, 255)), mask)
 	border = _border_colour(image)
 	difference = ImageChops.difference(image, Image.new("RGB", image.size, border)).convert("L")
 	box = difference.point(lambda value: 255 if value > TRIM_TOLERANCE else 0).getbbox()
 	trimmed = bool(box) and box != (0, 0, image.width, image.height)
+	if mask:
+		box = mask.getbbox()
 	if box:
 		image = image.crop(box)
 	side = max(image.size)
@@ -67,6 +87,8 @@ def clean_picture(content, size):
 		"trimmed": trimmed,
 		"white_background": min(border) >= WHITE_ENOUGH,
 		"enlarged": max(original) < size,
+		"cleared": bool(mask),
+		"not_cleared": not_cleared,
 	}
 
 
@@ -81,16 +103,17 @@ def _border_colour(image):
 def _notes(found, size):
 	width, height = found["original"]
 	lines = []
-	lines.append(
-		_(
-			"The background was not removed. The picture was trimmed, set on a white square and resized to {0} by {0} pixels."
-		).format(size)
-		if found["trimmed"]
-		else _(
-			"The background was not removed. The picture was set on a white square and resized to {0} by {0} pixels."
-		).format(size)
-	)
-	if not found["white_background"]:
+	if found["cleared"]:
+		lines.append(
+			_(
+				"The background was made white and the picture was resized to {0} by {0} pixels. Nothing on the product was drawn or changed. Compare its edges with the original."
+			).format(size)
+		)
+	else:
+		lines.append(_trimmed_note(found, size))
+		if found["not_cleared"]:
+			lines.append(why_not_cleared(found["not_cleared"]))
+	if not found["white_background"] and not found["cleared"]:
 		lines.append(
 			_(
 				"The photo's own background is not white and was kept; only the space added around it is white."
@@ -103,6 +126,26 @@ def _notes(found, size):
 			).format(width, height)
 		)
 	return " ".join(lines)
+
+
+def why_not_cleared(reason):
+	if reason == cut_out.TOO_ALIKE:
+		return _(
+			"The background could not be made white: the product and its background have nearly the same colour. Take the photo on a sheet of another colour."
+		)
+	return _(
+		"The background could not be made white, because it is not plain. Take the photo on one plain sheet, such as a large piece of paper."
+	)
+
+
+def _trimmed_note(found, size):
+	if found["trimmed"]:
+		return _(
+			"The background was not removed. The picture was trimmed, set on a white square and resized to {0} by {0} pixels."
+		).format(size)
+	return _(
+		"The background was not removed. The picture was set on a white square and resized to {0} by {0} pixels."
+	).format(size)
 
 
 # ---------------------------------------------------------------- the product page
@@ -134,12 +177,12 @@ def _pictures(product):
 		asset = frappe.db.get_value(
 			"PIM Media Asset",
 			placement.media_asset,
-			["name", "asset_name", "asset_kind", "source_type", "file", "file_url", "enabled"],
+			["name", "asset_name", "asset_kind", "source_type", "file", "file_url", "enabled", "drawn_from"],
 			as_dict=True,
 		)
 		if not asset or asset.asset_kind != "Image" or not int(asset.enabled or 0):
 			continue
-		if asset.source_type != "Frappe File" or not asset.file:
+		if asset.source_type != "Frappe File" or not asset.file or asset.drawn_from:
 			continue
 		result.append((placement, asset))
 	return result
@@ -154,12 +197,17 @@ def make_picture_copies(product):
 	product waited for review appeared in its list of attachments, although its pictures could
 	not be changed then and the copy could not be accepted.
 	"""
+	return _make_copies(product, clear=clears_backgrounds())
+
+
+def _make_copies(product, clear=False, only_cleared=False):
 	_require_product(product, write=True)
 	lock = _lock(frappe.db.get_value("PIM Product Model", product, "editorial_state"), product)
 	if lock:
 		frappe.throw(lock, frappe.ValidationError)
 	size = load_settings().picture_size
 	made = already = unreadable = 0
+	not_cleared = []
 	for placement, asset in _pictures(product):
 		if frappe.db.exists(COPY, {"product_media": placement.name, "status": "Offered"}):
 			already += 1
@@ -171,9 +219,15 @@ def make_picture_copies(product):
 			content = frappe.get_doc("File", asset.file).get_content()
 			if isinstance(content, str):
 				content = content.encode("latin-1")
-			data, found = clean_picture(content, size)
+			data, found = clean_picture(content, size, clear)
 		except Exception:
 			unreadable += 1
+			continue
+		if only_cleared and not found["cleared"]:
+			if found["not_cleared"]:
+				not_cleared.append(found["not_cleared"])
+			else:
+				already += 1  # its background is white as it is
 			continue
 		stem = cstr(frappe.db.get_value("File", asset.file, "file_name") or asset.name).rsplit(".", 1)[0]
 		file_doc = frappe.get_doc(
@@ -201,7 +255,7 @@ def make_picture_copies(product):
 				"copy_size": size,
 				"original_width": found["original"][0],
 				"original_height": found["original"][1],
-				"background_removed": 0,
+				"background_removed": int(found["cleared"]),
 				"made_by_ai": 0,
 				"notes": _notes(found, size),
 			}
@@ -209,7 +263,53 @@ def make_picture_copies(product):
 		copy.flags[WRITER_FLAG] = True
 		copy.insert(ignore_permissions=True)
 		made += 1
-	return {"made": made, "already": already, "unreadable": unreadable}
+	answer = {"made": made, "already": already, "unreadable": unreadable}
+	if only_cleared:
+		answer["not_cleared"] = [
+			{"count": not_cleared.count(reason), "why": why_not_cleared(reason)}
+			for reason in dict.fromkeys(not_cleared)
+		]
+	return answer
+
+
+# ---------------------------------------------------------------- the simple product page (D46)
+
+
+def for_page(product):
+	"""What `simple.product` adds while the switch is on: the copies that wait. Nothing while it is off."""
+	if not clears_backgrounds():
+		return {}
+	waiting = frappe.get_all(
+		COPY,
+		filters={"product_model": product, "status": "Offered", "background_removed": 1},
+		fields=["name", "original_asset", "copy_url"],
+		order_by="creation asc",
+	)
+	for row in waiting:
+		row.original_url = frappe.db.get_value("PIM Media Asset", row.pop("original_asset"), "file_url") or ""
+	return {"white_backgrounds": {"may": may_decide(), "copies": waiting}}
+
+
+@frappe.whitelist(methods=["POST"])
+def make_white_backgrounds(product):
+	"""The button on the simple page. Offers only copies whose background could be made white."""
+	from cetech_pim.services import simple
+
+	if not clears_backgrounds():
+		frappe.throw(
+			_("White backgrounds are switched off. A PIM Manager switches them on in PIM Settings."),
+			frappe.ValidationError,
+		)
+	answer = _make_copies(product, clear=True, only_cleared=True)
+	return {**answer, "product": simple.product(product)}
+
+
+@frappe.whitelist(methods=["POST"])
+def choose_white_background(copy, decision):
+	from cetech_pim.services import simple
+
+	decide_picture_copy(copy, decision)
+	return simple.product(frappe.db.get_value(COPY, copy, "product_model"))
 
 
 @frappe.whitelist()

@@ -265,3 +265,5 @@
 /* Is it in the shop? The note goes under the shop, over the whole width. */
 .pim-in-shops > li { flex-wrap: wrap; }
 .pim-in-shops > li > p { flex-basis: 100%; margin: 0; }
+.pim-white img { width: 100%; aspect-ratio: 1; object-fit: contain; border: 1px solid var(--border-color); border-radius: 10px; background: #fff; }
+.pim-white p { margin: 10px 0; }
