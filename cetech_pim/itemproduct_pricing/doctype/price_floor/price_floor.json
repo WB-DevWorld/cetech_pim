@@ -90,12 +90,14 @@
   },
   {
    "fieldname": "landed_cost",
+   "permlevel": 2,
    "fieldtype": "Currency",
    "label": "Landed Cost",
    "read_only": 1
   },
   {
    "fieldname": "margin",
+   "permlevel": 2,
    "fieldtype": "Percent",
    "label": "Margin",
    "read_only": 1
@@ -108,18 +110,47 @@
   },
   {
    "fieldname": "working",
+   "permlevel": 2,
    "fieldtype": "Small Text",
    "label": "How It Was Worked Out",
    "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-12-21 18:30:00",
+ "modified": "2026-12-23 22:45:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "Price Floor",
  "owner": "Administrator",
  "permissions": [
+  {
+   "permlevel": 0,
+   "role": "Purchase Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "permlevel": 2,
+   "role": "Pricing Approver",
+   "read": 1
+  },
+  {
+   "permlevel": 2,
+   "role": "Accounts Manager",
+   "read": 1
+  },
+  {
+   "permlevel": 2,
+   "role": "Purchase Manager",
+   "read": 1
+  },
+  {
+   "permlevel": 2,
+   "role": "System Manager",
+   "read": 1
+  },
   {
    "permlevel": 0,
    "role": "System Manager",
