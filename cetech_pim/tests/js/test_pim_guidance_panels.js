@@ -198,6 +198,19 @@ test("listing preparation blockers are visible while detailed explanations stay 
 	assert.equal(frm.intros.length, 0);
 });
 
+test("a listing that is not ready says why, without anything to unfold", () => {
+	const frm = form({ doctype: "PIM Listing", name: "PIM-LIST-00001", editorial_state: "Draft" });
+	api.attachListing(frm, { call(options) {
+		options.callback({ message: options.method.endsWith("read_review_guidance") ? review() : {
+			lines: ["Details."],
+			facts: { listing_readiness: "Not Ready", eligible: false, not_ready_because: ["<b>Short Description</b> is missing for en-GH."] },
+		} });
+	} });
+	const open = frm.panels[api.workingField].replace(/<details[\s\S]*?<\/details>/g, "");
+	assert.match(open, /Not ready yet, because:/);
+	assert.match(open, /<li>&lt;b&gt;Short Description&lt;\/b&gt; is missing for en-GH\.<\/li>/);
+});
+
 test("late listing data is ignored after the current form changes", () => {
 	const frm = form({ doctype: "PIM Listing", name: "PIM-LIST-00001" });
 	const calls = [];

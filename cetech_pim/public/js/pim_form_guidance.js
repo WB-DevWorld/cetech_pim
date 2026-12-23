@@ -464,6 +464,13 @@
 						productApprovalStale(status.facts) ? PRODUCT_STALE :
 						"Local catalogue snapshot preparation is blocked."),
 				]);
+				// Open to view: a reason nobody unfolds is a reason nobody acts on (EA-001).
+				if ((status.facts.not_ready_because || []).length) {
+					html += "<p><strong>" + escapeHtml(translate("Not ready yet, because:")) + "</strong></p><ul>" +
+						status.facts.not_ready_because.map(function (reason) {
+							return "<li>" + escapeHtml(reason) + "</li>";
+						}).join("") + "</ul>";
+				}
 			}
 			html += namesInEnglishNote(status);
 			html += disclosure("listing-checks", "Listing checks and preparation details", renderLines(status.lines));

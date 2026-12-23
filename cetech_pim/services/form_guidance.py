@@ -298,6 +298,7 @@ def read_listing_status(name):
 		"editorial_state": listing.editorial_state,
 		"listing_approval_current": listing_current,
 		"listing_readiness": readiness.state,
+		"not_ready_because": [str(reason) for reason in readiness.reasons],
 		"product_unreadable": True,
 		"product_approval_current": False,
 		"eligible": False,

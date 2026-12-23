@@ -721,3 +721,31 @@ class TestProductImport(PIMTestCase):
 			saved = import_sheet(self.family.name, url)
 		self.assertIn("The import stopped before the end.", saved["message"])
 		self.assertIn("is not added twice", saved["message"])
+
+	def test_a_second_person_finishes_a_long_import_that_broke_half_way(self):
+		"""EA-003: the first person's import dies after one product; a colleague has only the sheet."""
+		rows = [*self._paint(), self._line(name="Import Primer", model="PR-9", finish="Gloss")]
+		other = make_user("pi.second@example.com", "PIM Editor")
+
+		def dies(done, total):
+			raise RuntimeError("the server was restarted")
+
+		frappe.set_user(self.editor.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		with self.assertRaises(RuntimeError):
+			product_import._run(self.family.name, rows, save=True, each=dies)
+		self.assertTrue(frappe.db.exists("PIM Product Model", PRODUCT))
+		self.assertFalse(frappe.db.exists("PIM Product Model", {"product_name": "Import Primer"}))
+
+		# The check tells the colleague what is there already and what is still to come.
+		checked = self._run(rows, save=False, user=other)
+		self.assertTrue(checked["ok"], checked)
+		self.assertEqual([bool(row["existing"]) for row in checked["products"]], [True, False])
+		self.assertIn("already", checked["products"][0]["lines"][0]["message"])
+		finished = self._run(rows, save=True, user=other)
+		self.assertTrue(finished["ok"], finished)
+		self.assertEqual((finished["counts"]["new_products"], finished["counts"]["items"]), (1, 0))
+		self.assertEqual(frappe.db.count("PIM Product Model", {"product_name": "Import Matt Paint"}), 1)
+		self.assertEqual(frappe.db.count("PIM Product Model", {"product_name": "Import Primer"}), 1)
+		paint = frappe.db.get_value("PIM Product Model", PRODUCT)
+		self.assertEqual(frappe.db.count("PIM SKU", {"product_model": paint}), 3)

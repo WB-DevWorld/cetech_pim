@@ -1715,8 +1715,18 @@
 			frappe.set_route.apply(frappe, ["pim-home"].concat([].slice.call(arguments)));
 		}
 
+		// Drawing removes what had the focus. Without a new place for it, somebody on a keyboard or a
+		// screen reader starts again from the top of the menu, so it goes to the page's heading.
+		var lost = false;
 		function draw(html) {
+			var at = scope.document.activeElement;
+			lost = lost || Boolean(at && at !== el && el.contains(at));
 			el.innerHTML = html;
+			var heading = lost && el.querySelector("h1, h2");
+			if (!heading) return;
+			lost = false;
+			heading.tabIndex = -1;
+			heading.focus({ preventScroll: true });
 		}
 
 		function wait() {
@@ -1825,8 +1835,14 @@
 
 		function focus(selector) {
 			var box = el.querySelector(selector);
-			// On a phone the keyboard would cover the page before it has been read.
-			if (box && scope.innerWidth > 700) {
+			if (!box) return;
+			// On a phone the keyboard would cover the page before it has been read, so the form itself
+			// gets the focus there: the next step is still its first box.
+			if (scope.innerWidth <= 700 && box.matches("input, textarea, select")) {
+				var form = box.closest("form") || box.parentElement;
+				form.tabIndex = -1;
+				form.focus({ preventScroll: true });
+			} else {
 				box.focus();
 				if (box.setSelectionRange && box.value) box.setSelectionRange(box.value.length, box.value.length);
 			}

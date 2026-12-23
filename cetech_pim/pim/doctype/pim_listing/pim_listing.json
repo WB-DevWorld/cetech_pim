@@ -138,7 +138,6 @@
    "read_only": 1,
    "no_copy": 1,
    "default": "0",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "Whether this listing's own approval still matches its revision and listing checks. It does not speak for the product."
   },
@@ -328,7 +327,6 @@
    "options": "Not Ready\nReady",
    "read_only": 1,
    "default": "Not Ready",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
   },
@@ -342,9 +340,11 @@
   {
    "fieldname": "readiness_summary",
    "fieldtype": "Small Text",
-   "label": "Readiness Summary",
+   "label": "Why It Is Not Ready",
    "read_only": 1,
-   "description": "This listing's own failed checks. An empty summary is not publication, and a disabled rule is not proof of readiness."
+   "description": "This listing's own failed checks. An empty summary is not publication, and a disabled rule is not proof of readiness.",
+   "in_list_view": 1,
+   "columns": 4
   },
   {
    "fieldname": "last_readiness_evaluation",
@@ -355,7 +355,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-25 19:00:00.000000",
+ "modified": "2026-12-23 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Listing",

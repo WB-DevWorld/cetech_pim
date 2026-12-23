@@ -238,3 +238,4 @@
 	.pim-check-in .pim-card { padding: 12px; }
 	.pim-row-end .pim-pill { font-size: 12px; padding: 2px 8px; }
 }
+.pim-simple [tabindex="-1"]:focus { outline: none; }
