@@ -40,6 +40,8 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 
 **Different words for a place or a shop.** The main words are shown everywhere, so do this only when customers in one place need something different. In the words part, choose the place, shop or language under **Words for**. Fill in only what is different and leave the rest empty; under an empty box the page says what customers see instead. Then send it for checking. A PIM Manager other than you approves it. Writing the same text again with another town's name, or a list of areas, is refused, because Google treats both as spam. **Manager:** switch a place on, or add one, under **Setup > Places to Write For**.
 
+**Is it in the shop?** Once a product is approved, its page says for each shop whether it is there and, if not, what to do. A site without the store app does not show this part.
+
 **Reviewer:** open a product from My Work, read it as a customer would, then **Looks right** or **Send back**. Send back asks what has to change. The next product is offered straight away. **Manager:** the same, with **Approve**, and then **Make it ready for the shops**. Under **More**, a Manager can **Give it to someone**; it then stands first on that person's My Work. To change an approved product: **Make changes**; it is checked and approved again.
 
 **A stock item that is not in ERPNext yet:** where a PIM Manager has ticked **The PIM Makes ERPNext Items** and **Editors Too** in PIM Settings, leave the stock item as "New stock item, made for you" and the PIM makes it. Check **What is it counted in?** first (Nos for single pieces, Meter for cable or rope), because the unit is hard to change later. If the page asks which shop or business sells it, choose that first.

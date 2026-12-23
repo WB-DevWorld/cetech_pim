@@ -430,3 +430,18 @@ test("somebody who may only look sees each shop without boxes", () => {
 	assert.match(html, /Pictures in each shop/);
 	assert.doesNotMatch(html, /data-act="shop-mode"|data-act="shop-file"/);
 });
+
+test("the page says for each shop whether the product is there, and what to do", () => {
+	const rows = [
+		{ title: "Online <shop>", label: "In the shop", tone: "green", note: "" },
+		{ title: "Till", label: "Not there yet", tone: "gray", note: "Give it a price first." },
+	];
+	const html = page.productHtml(view({ in_shops: rows }));
+	assert.match(html, /Is it in the shop\?/);
+	assert.match(html, /Online &lt;shop&gt;<\/strong> <span class="pim-pill pim-green">In the shop/);
+	assert.match(html, /Give it a price first\./);
+	// Nothing to say: no store app answered, or a draft that no shop has.
+	assert.doesNotMatch(page.productHtml(view()), /Is it in the shop/);
+	assert.doesNotMatch(page.productHtml(view({ in_shops: [rows[1]] })), /Is it in the shop/);
+	assert.match(page.productHtml(view({ in_shops: [rows[1]], can_edit: false })), /Is it in the shop/);
+});

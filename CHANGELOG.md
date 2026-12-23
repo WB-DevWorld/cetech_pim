@@ -6,8 +6,14 @@
 - **Shorter, plainer help under the boxes** of those forms, and plainer words for what blocks a product or listing ("Needed before checking").
 - **One way to make every page plain, for the PIM and the apps beside it** (D44; Frank, 23 Dec 2026: every page simple enough for a first-time user). For a record type or report an app describes: a list says in one sentence what it is for, under a title in staff words, and is empty in staff words; a form's long help shows its first sentence with **More**; and on a phone or tablet a form's own buttons stand under the line that says what to do, where Frappe hides them behind "...". On a phone the status of a list row no longer runs off the screen. A page nobody described is as before, and so far nothing in the PIM is described. Code: `public/js/pim_every_page.js`. Tests: `test_pim_every_page.js`.
 
+- **"Is it in the shop?" on the product page.** For each shop, whether the product is there and what to do if it is not, as the store app tells it (new hook `pim_product_in_shops`; the Bridge answers it). Nothing shows where no store app answers.
+- **The five reports in staff words.** The product or listing by name comes first and opens it, then what is wrong; codes are last. Three filters are in sight and the rest are behind **More filters**. Yes and No in place of 1 and 0. On a phone the search boxes over the columns are gone.
+- **Every list and report says what it is for**, in one sentence, with a plain title and plain words when it is empty (`public/js/pim_pages.js`). Lists no longer show a column of ticks or a code beside the name; a product that is switched off shows **Not in use**. Quality findings are listed by what is wrong.
+- **Catalogue Numbers** shows what waits for somebody first, then what has to be put right, in staff words.
+
 ### Public surface
 
+- New hook `pim_product_in_shops`: a method that takes a PIM Product Model's name and returns, for each shop, `shop`, `title`, `label`, `tone` and `note`. Additive.
 - `window.pimEveryPage.describe(name, words)`, on every page of the Desk, for apps to describe their lists, forms and reports. Additive.
 
 ## 0.29.1 — 2026-12-23

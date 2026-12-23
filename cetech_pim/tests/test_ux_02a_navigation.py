@@ -16,7 +16,7 @@ from cetech_pim.services.quality_presentation import destination_for, present_fi
 ROOT = Path(__file__).resolve().parents[1]
 # See test_a_change_to_the_menu_or_the_home_page_moves_its_date.
 SIDEBAR_FINGERPRINT = "9abd76204006a90d"
-WORKSPACE_FINGERPRINT = "19770a43589d8171"
+WORKSPACE_FINGERPRINT = "e9f01aa388b91f49"
 
 
 def load(relative):
@@ -245,7 +245,7 @@ class TestNavigationMetadata(unittest.TestCase):
 		)
 		self.assertEqual(
 			fingerprint("pim/workspace/product_information_management/product_information_management.json"),
-			("2026-12-01 10:00:00", WORKSPACE_FINGERPRINT),
+			("2026-12-23 23:50:00", WORKSPACE_FINGERPRINT),
 		)
 
 	def test_only_the_setup_records_can_be_loaded_with_data_import(self):
@@ -297,14 +297,15 @@ class TestNavigationMetadata(unittest.TestCase):
 		self.assertEqual(
 			cards,
 			[
-				"Incomplete Products",
-				"Open Blocking Quality Issues",
+				# What waits for somebody first, then what has to be put right.
 				"Products Ready for Review",
 				"Products Waiting for Approval",
-				"Stale Product Approvals",
-				"Listings Not Ready",
 				"Listings Ready for Review",
 				"Listings Waiting for Approval",
+				"Incomplete Products",
+				"Open Blocking Quality Issues",
+				"Stale Product Approvals",
+				"Listings Not Ready",
 			],
 		)
 		self.assertNotIn("Listings Ready", cards)
@@ -324,7 +325,8 @@ class TestNavigationMetadata(unittest.TestCase):
 			for block in json.loads(workspace["content"])
 			if block["type"] == "number_card"
 		]
-		self.assertEqual(blocks, cards)
+		# The page finds a card by the label in its own list, not by the card's name.
+		self.assertEqual(blocks, [row["label"] for row in workspace["number_cards"]])
 		self.assertNotIn("Base-Ready Products", cards)
 		roles = {row["role"] for row in workspace["roles"]}
 		self.assertEqual(
