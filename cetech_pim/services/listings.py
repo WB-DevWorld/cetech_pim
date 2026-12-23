@@ -162,6 +162,12 @@ def listing_defects(doc):
 		if bar:
 			defects.append(("listing_not_sold_here", "not_sold_here", bar))
 
+	if surface and product_name:
+		from cetech_pim.services.shop_media import choice_problem
+
+		if problem := choice_problem(product_name, surface.name):
+			defects.append(("listing_no_chosen_picture", "no_chosen_picture", problem))
+
 	if surface and int(surface.requires_erp_uom_mapping or 0):
 		mapping = offer.offer_mapping if offer else None
 		if mapping != MAPPING_ERP:
@@ -231,6 +237,13 @@ def refresh_product_listings(product_model):
 	if not product_model:
 		return []
 	return _refresh_listing_keyset({"product_model": product_model}, "")
+
+
+def refresh_shop_listings(product_model, sales_surface):
+	"""The listings of one product in one shop."""
+	if not product_model or not sales_surface:
+		return []
+	return _refresh_listing_keyset({"product_model": product_model, "sales_surface": sales_surface}, "")
 
 
 def refresh_offer_listings(sellable_offer):

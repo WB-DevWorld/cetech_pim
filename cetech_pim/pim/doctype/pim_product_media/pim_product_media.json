@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 12:00:00.000000",
+ "modified": "2026-12-23 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Media",
@@ -83,6 +83,7 @@
   "media_asset",
   "media_role",
   "enabled",
+  "only_where_chosen",
   "sort_order",
   "alt_text",
   "single_slot_key"
@@ -135,6 +136,13 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "description": "A disabled placement stays on the product and does not satisfy a media requirement."
+  },
+  {
+   "fieldname": "only_where_chosen",
+   "fieldtype": "Check",
+   "label": "Only in Shops That Choose It",
+   "default": "0",
+   "description": "Ticked: it is left out of the shared set, and shows only in the shops it was chosen for. The main picture is always shared."
   },
   {
    "fieldname": "sort_order",

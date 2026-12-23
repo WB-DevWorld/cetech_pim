@@ -45,6 +45,9 @@ class PIMProductModel(Document):
 		from cetech_pim.services.review import refuse_deleting_approved
 
 		refuse_deleting_approved(self)
+		from cetech_pim.services.shop_media import forget_product
+
+		forget_product(self.name)
 		# Findings point back at this product. Remove them before Frappe's link check, as a
 		# listing does. Without this a product with an open finding could not be deleted at all.
 		for name in frappe.get_all(

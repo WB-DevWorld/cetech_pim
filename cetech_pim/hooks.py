@@ -80,6 +80,7 @@ doctype_list_js = {
 	"PIM Product Model": [
 		"public/js/pim_product_import.js",
 		"public/js/pim_google_category.js",
+		"public/js/pim_shop_media_list.js",
 		"public/js/pim_ai_writeup_list.js",
 		"public/js/pim_list_words.js",
 	],

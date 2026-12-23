@@ -365,3 +365,52 @@ test("a picture says what it shows, and offers to change the words", () => {
 	p.can_edit = false;
 	assert.doesNotMatch(page.pictureStrip(p), /<button/);
 });
+
+const files = [
+	{ id: "a", group: "pictures", label: "Front", kind: "", url: "/a.jpg", is_main: true, shared: true },
+	{ id: "b", group: "pictures", label: "Back", kind: "", url: "/b.jpg", is_main: false, shared: false },
+	{ id: "v", group: "videos_and_documents", label: "Film", kind: "Video", url: "https://v", is_main: false, shared: true },
+];
+
+function shop(changes) {
+	return Object.assign(
+		{
+			surface: "web",
+			label: "Online shop",
+			sold: true,
+			may_keep: false,
+			picked: { pictures: "Own Choice", videos_and_documents: "Shop's Usual" },
+			usual: { pictures: "Shared", videos_and_documents: "Shared" },
+			now: { pictures: "Own Choice", videos_and_documents: "Shared" },
+			shown: { pictures: ["a", "b"], videos_and_documents: ["v"] },
+		},
+		changes || {}
+	);
+}
+
+test("a shop's order changes only where the shop has its own choice", () => {
+	const shops = { files, rows: [shop()] };
+	assert.deepEqual(page.shopOrder(shops, "web", "b", "earlier"), ["b", "a"]);
+	assert.deepEqual(page.shopOrder(shops, "web", "a", "off"), ["b"]);
+	shops.rows[0].shown.pictures = ["a"];
+	assert.deepEqual(page.shopOrder(shops, "web", "b", "on"), ["a", "b"]);
+});
+
+test("the part says which shops differ, and offers Kept only where it can be", () => {
+	const shops = { files, rows: [shop(), shop({ surface: "app", label: "App", may_keep: true, sold: false })], can_choose: true, can_share: true };
+	const seen = view({ shops });
+	seen.open = "shops";
+	const html = page.productHtml(seen);
+	assert.match(html, /Different in: Online shop, App/);
+	assert.equal((html.match(/value="Kept in the Shop"/g) || []).length, 2);
+	assert.match(html, /Not sold here yet/);
+	assert.match(html, /data-act="shop-earlier" data-surface="web" data-file="b"/);
+	assert.match(html, /data-act="share-file" data-file="a"[^>]*disabled/);
+});
+
+test("somebody who may only look sees each shop without boxes", () => {
+	const shops = { files, rows: [shop()], can_choose: false, can_share: false };
+	const html = page.productHtml(view({ shops, can_edit: false }));
+	assert.match(html, /Pictures in each shop/);
+	assert.doesNotMatch(html, /data-act="shop-mode"|data-act="shop-file"/);
+});

@@ -35,6 +35,7 @@ from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
+from cetech_pim.services.shop_media import shops
 from cetech_pim.services.variants import product_variant_dimensions
 
 PRODUCT = "PIM Product Model"
@@ -483,6 +484,8 @@ def product(name):
 	versions = _versions(doc.name)
 	places = _places(doc)
 	left, later = _still_needed(doc, versions, places)
+	pictures = product_pictures(doc.name)["pictures"]
+	documents = product_documents(doc.name)["documents"]
 	return {
 		"name": doc.name,
 		"product_name": doc.product_name,
@@ -497,8 +500,9 @@ def product(name):
 		"sent_back": _sent_back(doc),
 		"text": _text(doc.name),
 		"details": _details(doc),
-		"pictures": product_pictures(doc.name)["pictures"],
-		"documents": product_documents(doc.name)["documents"],
+		"pictures": pictures,
+		"documents": documents,
+		"shops": shops(doc.name, pictures, documents),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
 		"places": places,

@@ -72,7 +72,7 @@ def _walk(listing_name, require_content):
 	variant = _variant(sku, family, names)
 	identity = _identity(sku, offer)
 	offer_part = _offer(offer, names)
-	media = _media(product.name)
+	media, media_choice = product_media(product.name, surface.name)
 	logistics = _logistics(sku.name, offer.name, family)
 	erp_reference = _erp_reference(offer)
 	if content is None:
@@ -96,6 +96,8 @@ def _walk(listing_name, require_content):
 		"variant": variant,
 		"identity": identity,
 		"media": media,
+		# Only where this shop differs from the shared set, so that older sealed copies stay current.
+		**({"media_choice": media_choice} if media_choice else {}),
 		"logistics": logistics,
 		"erp_reference": erp_reference,
 		"names": names.summary(),
@@ -476,8 +478,25 @@ def _typed_value(data_type, row):
 	return None, None, None
 
 
-def _media(product_model):
-	"""Publish only placements the media service already counts as usable."""
+def product_media(product_model, sales_surface):
+	"""What this shop shows of the product, and the words for its choice (None while all is shared).
+
+	Only placements the media service already counts as usable. Which of them the shop shows, and in
+	what order, is chosen for each product and shop (D42, ``services/shop_media.py``).
+	"""
+	from cetech_pim.services.shop_media import choice_for, for_shop
+
+	placed = _placed_media(product_model)
+	shown, choice = for_shop(placed, choice_for(product_model, sales_surface))
+	shown.sort(key=_shared_order)
+	return shown, choice
+
+
+def _shared_order(item):
+	return (item["sort_order"], item["media_role"] or "", item["asset_code"] or "")
+
+
+def _placed_media(product_model):
 	from cetech_pim.services.media import kind_allowed, placement_counts
 
 	candidates = frappe.db.get_all(
@@ -485,7 +504,7 @@ def _media(product_model):
 		filters={"product_model": product_model},
 		fields=["name", "enabled"],
 	)
-	entries = []
+	placed = []
 	for candidate in candidates:
 		if not int(candidate.enabled or 0):
 			continue
@@ -526,24 +545,23 @@ def _media(product_model):
 			continue
 		private = bool(int(asset.is_private or 0))
 		file_backed = asset.source_type == "Frappe File"
-		entries.append(
-			{
-				"asset_code": asset.asset_code,
-				"media_role": row.media_role,
-				"asset_kind": asset.asset_kind,
-				"sort_order": int(row.sort_order or 0),
-				"source_type": asset.source_type,
-				"file": asset.file or None,
-				"external_url": asset.external_url or None,
-				"file_name": asset.file_name or None,
-				"file_type": asset.file_type or None,
-				"is_private": private,
-				"content_hash": asset.content_hash or None,
-				"export_required": bool(file_backed and private),
-			}
-		)
-	entries.sort(key=lambda item: (item["sort_order"], item["media_role"] or "", item["asset_code"] or ""))
-	return entries
+		entry = {
+			"asset_code": asset.asset_code,
+			"media_role": row.media_role,
+			"asset_kind": asset.asset_kind,
+			"sort_order": int(row.sort_order or 0),
+			"source_type": asset.source_type,
+			"file": asset.file or None,
+			"external_url": asset.external_url or None,
+			"file_name": asset.file_name or None,
+			"file_type": asset.file_type or None,
+			"is_private": private,
+			"content_hash": asset.content_hash or None,
+			"export_required": bool(file_backed and private),
+		}
+		placed.append((row.name, int(row.only_where_chosen or 0), entry))
+	placed.sort(key=lambda row: _shared_order(row[2]))
+	return placed
 
 
 def _logistics(sku, offer, family=None):
