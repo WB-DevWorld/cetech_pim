@@ -2,7 +2,7 @@
 
 Read `AGENTS.md` first: it holds the working rules, and where anything here or in the history says otherwise, `AGENTS.md` wins. The architecture, the repositories and the release route are in CETECH-ERPNext's `docs/` (ARCHITECTURE.md, MIGRATION.md, adr/). Owner and only approver: Frank.
 
-- Decisions D1 to D38 and the standing rules: `docs/DECISIONS.md`.
+- Decisions D1 to D48 and the standing rules: `docs/DECISIONS.md`.
 - Wording rules for on-screen text (rule 12): `docs/WORDING.md`.
 - Everything this file said up to 16 Dec 2026 (verified facts, step results, every release, the full progress log): `docs/history/CLAUDE_2026-11-11_to_2026-12-16.md`, kept word for word. Search it rather than reading it whole.
 - Site scripts, image recipes and the ERPNext set-up now live in CETECH-ERPNext (`sites/`, `image/`, `base/`, `erpnext/`); the copies under `dev/` here are removed once staging has run from there.
@@ -19,4 +19,5 @@ One short entry per session, newest last: date, who, what was done, what is next
 - 2026-12-23 (Claude, "One shared media store"): D42, which pictures, videos and documents each shop shows (`services/shop_media.py`, `api.media_for_shop`, `media_choice` in the sealed copy). Unreleased. Next: release it together with the Bridge that follows it (its PR 60).
 - 2026-12-23 (Claude, "One shared media store"): D43, which version a picture shows and the order of the shared pictures (`services/version_pictures.py`, `variant.pictures`, `api.first_version_pictures`). Unreleased. Next: the Bridge's half, after its PR 60.
 - 2026-12-23 (Claude, "Improve PIM and Commerce Bridge"): D44, the shared layout of every page and `public/js/pim_every_page.js`. Next: describe the PIM's own lists, forms and reports in it (thread "Make the PIM easy to use").
+- 2026-12-23 (Claude, "Build AI product check-in and local-market content"): D48, photos of many products at once (`services/check_in_many.py`, page `pim-many-photos`), off by default. Next: switch it on on staging and try it with the photos of a real delivery.
 - 2026-12-24 (Claude, "Make the PIM easy to use"): every PIM page made plainer (PR 85: tabs, reports, lists, "Is it in the shop?"), then the report Prices Below Floor. New pages: describe them in `public/js/pim_pages.js` and use `pimReports.settings` for a report. Unreleased. Next: look again on staging; real staff try the pages (EA-015).

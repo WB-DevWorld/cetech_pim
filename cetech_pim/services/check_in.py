@@ -164,6 +164,8 @@ def state(check_in=None):
 		"read_state": "Not read",
 	}
 	if not check_in:
+		if frappe.db.get_single_value("PIM Settings", "check_in_many"):
+			page["many_at_once"] = True
 		return page
 	doc = _readable(check_in)
 	brand = _known_brand(doc.read_brand)
