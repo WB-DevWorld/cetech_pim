@@ -284,18 +284,24 @@ def start_voice_note(check_in):
 	return _start_other(voice.VOICE_NOTE, {"check_in": check_in})
 
 
-def start_local_words(text):
-	"""Suggest words for one place (`local_text.suggest`), as a run with its own cost and log."""
-	product = frappe.db.get_value("PIM Local Text", text, "product_model")
-	return _start_other(local_words.LOCAL_WORDS, {"local_text": text, "product_model": product})
+def start_local_words(texts):
+	"""Suggest words for a place, for one product or several, as one run with its own cost and log."""
+	products = dict(
+		frappe.get_all(
+			"PIM Local Text", filters={"name": ["in", texts]}, fields=["name", "product_model"], as_list=True
+		)
+	)
+	return _start_other(
+		local_words.LOCAL_WORDS, *({"local_text": text, "product_model": products[text]} for text in texts)
+	)
 
 
-def _start_other(prompt_name, row):
+def _start_other(prompt_name, *rows):
 	require_may_start_runs()
 	settings = load_settings()
 	if not settings.enabled:
 		frappe.throw(switched_off_message(), frappe.ValidationError)
-	return _start(prompt_name, [{**row, "status": "Waiting"}], settings)
+	return _start(prompt_name, [{**row, "status": "Waiting"} for row in rows], settings)
 
 
 def start_key_check():
