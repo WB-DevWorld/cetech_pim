@@ -40,7 +40,7 @@ from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.lasting_ids import lasting_ids
 from cetech_pim.services.local_text import approved_local_texts
 from cetech_pim.services.locales import primary_locale
-from cetech_pim.services.logistics import sent_abroad
+from cetech_pim.services.logistics import handling_answers, sent_abroad
 from cetech_pim.services.media import (
 	OTHER_PICTURE_ROLE,
 	PRIMARY_IMAGE_ROLE,
@@ -73,6 +73,7 @@ __all__ = [
 	"family_variant_dimensions",
 	"first_version_pictures",
 	"goes_with",
+	"handling_answers",
 	"has_main_picture",
 	"imported",
 	"index_exists",

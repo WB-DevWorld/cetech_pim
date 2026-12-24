@@ -444,7 +444,8 @@ ERPNext v16 Item owns `weight_per_unit` and `weight_uom`. It has no length, widt
 | Stock UOM, Item weight per unit, Item weight UOM | ERPNext Item. PIM SKU Logistics shows the weight read-only and does not save the Item |
 | Length, width, and height of one stock identity | PIM SKU Logistics. Any positive axis is stored. Frappe persists an empty Float as 0, and validation treats 0 as unset. A negative number is rejected. A Length UOM is required if any axis is set. A fastener may have a length without a width |
 | Carton length, width, height, and gross weight of one sellable package | PIM Offer Logistics. Dimensions are all blank or all set with a Length UOM. Gross weight, when set, is greater than zero and uses a Weight UOM |
-| Fragile, special handling, fulfillment class | PIM Offer Logistics. These are manual labels: Standard, Courier, Freight, or Pickup Only |
+| Fragile, lithium battery, flammable | PIM Product Family and PIM Offer Logistics, each answered Yes, No or not at all (D55). A Yes on the family holds for every pack. Each answer has a hidden box beside it, ticked while the answer is Yes: the sealed copy reads the boxes. Other apps read True, False or None with `cetech_pim.api.handling_answers` |
+| Special handling, fulfillment class | PIM Offer Logistics. These are manual labels: Standard, Courier, Freight, or Pickup Only |
 | Shipping fees, zones, carrier rates, and delivery ETAs | Future commerce or delivery engine |
 
 Offer gross weight is an explicit packaged weight. PIM does not multiply Item weight by offer quantity. Logistics does not change completeness. There is no quality warning for a product that simply has no package measurements yet.

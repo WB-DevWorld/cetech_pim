@@ -3,9 +3,11 @@
 ## Unreleased
 
 - **An id that lasts** (D54, 24 Dec 2026). Every product, version and pack now also has an id that is never changed, never copied and never given to another record, also after a backup is restored. Staff do not see it and nothing on the pages changes; it is for the shops, which can then keep hold of the same goods for years. It is not in the sealed copy, so nothing has to be sealed again. Upgrading: `bench migrate` (one new field on three record types; a patch fills it for existing records, about 12,000 a second on a test bench, and changes nothing else). Tests: `test_lasting_ids`.
+- **Fragile, battery and flammable: Yes, No, or nobody has looked** (D55, 24 Dec 2026; CETECH-ERPNext issue 157, P14). The three tick boxes on a product family and on a pack's Packed Size and Weight are now questions with Yes, No or no answer, so that "nobody has looked" is no longer the same as No. A ticked box becomes Yes, an empty one stays unanswered. A Yes on the family still holds for every pack, and only a Reviewer or Manager answers for battery and flammable on a pack. Ready-made kinds answer Yes where they ticked a box, and never No. The sealed copy stays exactly as it was, so nothing has to be sealed again. Upgrading: `bench migrate` (three new fields on two record types; a patch writes Yes where a box is ticked and changes nothing else). Tests: `test_delivery_handling`, `test_product_kinds`.
 
 ### Public surface
 
+- `cetech_pim.api` gains `handling_answers(listings)`: `{listing: {"fragile", "contains_battery", "flammable"}}`, each True, False, or None when nobody has looked. Additive.
 - `cetech_pim.api` gains `lasting_ids(listings)`: `{listing: {"product", "version", "pack"} or None}`, each a UUID as text, or None where there is none. Additive.
 
 ## 0.33.1 — 2026-12-24

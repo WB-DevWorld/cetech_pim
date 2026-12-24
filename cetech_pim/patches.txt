@@ -25,3 +25,4 @@ cetech_pim.patches.v0_20.backfill_proposal_values_waiting
 cetech_pim.patches.v0_20.search_words_in_quality_rules
 cetech_pim.patches.v0_20.run_started_by_name
 cetech_pim.patches.v0_34.give_lasting_ids
+cetech_pim.patches.v0_34.answer_ticked_marks

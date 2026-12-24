@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-24 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Offer Logistics",
@@ -89,8 +89,11 @@
   "measured_by",
   "measured_on",
   "handling_section",
+  "fragile_answer",
   "fragile",
+  "contains_battery_answer",
   "contains_battery",
+  "flammable_answer",
   "flammable",
   "sent_abroad",
   "fulfillment_class",
@@ -183,24 +186,49 @@
    "label": "Handling"
   },
   {
+   "fieldname": "fragile_answer",
+   "fieldtype": "Select",
+   "label": "Is It Fragile?",
+   "options": "\nYes\nNo",
+   "description": "Yes on the product's family holds for every pack, whatever is chosen here. Empty: nobody has looked at this pack, so the family's answer holds."
+  },
+  {
    "fieldname": "fragile",
    "fieldtype": "Check",
    "label": "Fragile",
-   "default": "0"
+   "default": "0",
+   "hidden": 1,
+   "description": "Ticked while the answer to Is It Fragile? is Yes. The sealed copy reads this box."
+  },
+  {
+   "fieldname": "contains_battery_answer",
+   "fieldtype": "Select",
+   "label": "Does It Contain a Lithium Battery?",
+   "options": "\nYes\nNo",
+   "description": "Yes on the product's family holds for every pack, whatever is chosen here. Empty: nobody has looked at this pack, so the family's answer holds. Set by a PIM Reviewer or Manager."
   },
   {
    "fieldname": "contains_battery",
    "fieldtype": "Check",
    "label": "Contains a Lithium Battery",
    "default": "0",
-   "description": "Set by a PIM Reviewer or Manager. Ticked on the product's family, it is ticked for every pack of the family whatever this box says."
+   "description": "Ticked while the answer to Does It Contain a Lithium Battery? is Yes. The sealed copy reads this box.",
+   "hidden": 1
+  },
+  {
+   "fieldname": "flammable_answer",
+   "fieldtype": "Select",
+   "label": "Is It Flammable?",
+   "options": "\nYes\nNo",
+   "description": "Yes on the product's family holds for every pack, whatever is chosen here. Empty: nobody has looked at this pack, so the family's answer holds. Set by a PIM Reviewer or Manager."
   },
   {
    "fieldname": "flammable",
    "fieldtype": "Check",
    "label": "Flammable",
    "default": "0",
-   "description": "Set by a PIM Reviewer or Manager. Ticked on the product's family, it is ticked for every pack of the family whatever this box says."
+   "description": "Ticked while the answer to Is It Flammable? is Yes. The sealed copy reads this box.",
+   "hidden": 1
   },
   {
    "fieldname": "sent_abroad",

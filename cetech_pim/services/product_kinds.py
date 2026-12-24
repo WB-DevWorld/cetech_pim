@@ -362,6 +362,7 @@ def _make_family(kind, rows):
 			"description": _description(kind),
 			"enabled": 1,
 			"logistics_profile": kind.get("logistics"),
+			# A tick makes the answer Yes. What the list does not tick stays unanswered, never No (D55).
 			"fragile": cint(kind.get("fragile")),
 			"contains_battery": cint(kind.get("contains_battery")),
 			"flammable": cint(kind.get("flammable")),

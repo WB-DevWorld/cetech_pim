@@ -9,12 +9,15 @@ they come from; only a PIM Reviewer or Manager ticks a pack's battery and flamma
 
 import frappe
 
-from cetech_pim.publication.contract import handling
+from cetech_pim.api import canonical_json, handling_answers, payload_hash
+from cetech_pim.patches.v0_34 import answer_ticked_marks
+from cetech_pim.publication.contract import build_publication_contract, handling
 from cetech_pim.services.logistics import set_handling_flags
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	ensure_measured_uom,
 	make_attribute,
+	make_catalogue_complete,
 	make_family,
 	make_group,
 	make_instance,
@@ -137,6 +140,150 @@ class TestDeliveryHandling(PIMTestCase):
 				make_offer_logistics(self.offer.name, sent_abroad="Yes")
 		finally:
 			frappe.set_user("Administrator")
+
+
+class TestThreeAnswers(PIMTestCase):
+	"""Fragile, battery and flammable are answered Yes, No or not at all (D55)."""
+
+	def setUp(self):
+		super().setUp()
+		note = make_attribute("ta_note", "Note", make_group("ta_group", "Three answers").name, "Text")
+		self.family = make_family("ta_family", "Three Answers", [{"attribute": note.name}])
+		self.model = make_model(
+			"ta_model", "Three Answers", self.family.name, [{"attribute": note.name, "value_text": "x"}]
+		)
+		sku = make_sku(self.model.name, make_item("TA-ITEM-1", item_name="Three answers").name)
+		self.offer = make_offer("TA-OFFER-1", sku.name, "Single", quantity=1).name
+		instance = make_instance("ta_store_live", "Store", make_system("ta_store", "Store").name)
+		surface = make_surface("ta_surface", "Shop", instance.name)
+		self.listing = make_listing(self.offer, surface.name, audiences=["retail"]).name
+		self.editor = make_user("ta.editor@example.com", "PIM Editor").name
+		self.reviewer = make_user("ta.reviewer@example.com", "PIM Reviewer").name
+
+	def told(self, mark="fragile"):
+		return handling_answers([self.listing])[self.listing][mark]
+
+	def test_the_box_follows_the_answer(self):
+		for answer, box in (("Yes", 1), ("No", 0), ("Yes", 1), ("", 0)):
+			self.family.fragile_answer = answer
+			self.family.save()
+			self.family.reload()
+			self.assertEqual((self.family.fragile_answer or "", self.family.fragile), (answer, box))
+		self.family.fragile_answer = "Perhaps"
+		with self.assertRaises(frappe.ValidationError):
+			self.family.save()
+
+	def test_a_box_set_by_itself_is_yes_or_not_answered_and_never_no(self):
+		pack = make_offer_logistics(self.offer, fragile=1)
+		self.assertEqual((pack.fragile_answer, pack.flammable_answer or ""), ("Yes", ""))
+		pack.fragile = 0
+		pack.save()
+		self.assertEqual(pack.fragile_answer or "", "")
+		pack.fragile_answer = "No"
+		pack.save()
+		# Saving the sizes from the product page sends the empty box again: No stays.
+		pack.fragile = 0
+		pack.save()
+		self.assertEqual(pack.fragile_answer, "No")
+		pack.fragile = 1
+		pack.save()
+		self.assertEqual((pack.fragile_answer, pack.fragile), ("Yes", 1))
+
+	def test_a_shop_is_told_yes_no_or_that_nobody_looked(self):
+		self.assertEqual(
+			handling_answers([self.listing, "not here"]),
+			{
+				self.listing: {"fragile": None, "contains_battery": None, "flammable": None},
+				"not here": {"fragile": None, "contains_battery": None, "flammable": None},
+			},
+		)
+		# family, pack, what the shop is told
+		for family, pack, told in (
+			("No", "", False),
+			("", "No", False),
+			("No", "Yes", True),
+			("Yes", "", True),
+			("Yes", "No", True),
+			("", "", None),
+		):
+			with self.subTest(family=family, pack=pack):
+				self.family.reload()
+				self.family.fragile_answer = family
+				self.family.save()
+				if frappe.db.exists("PIM Offer Logistics", self.offer):
+					row = frappe.get_doc("PIM Offer Logistics", self.offer)
+					row.fragile_answer = pack
+					row.save()
+				else:
+					row = make_offer_logistics(self.offer, fragile_answer=pack)
+				self.assertIs(self.told(), told)
+				# A shop is never told anything but Yes where the sealed copy says so.
+				self.assertEqual(handling(self.family, {"fragile": row.fragile})["fragile"], told is True)
+
+	def test_only_a_reviewer_or_manager_answers_for_battery_and_flammable_on_a_pack(self):
+		frappe.set_user(self.editor)
+		try:
+			for answer in ("Yes", "No"):
+				with self.assertRaises(frappe.PermissionError):
+					make_offer_logistics(self.offer, contains_battery_answer=answer)
+			pack = make_offer_logistics(self.offer, fragile_answer="No")
+			pack.flammable_answer = "No"
+			with self.assertRaises(frappe.PermissionError):
+				pack.save()
+			frappe.set_user(self.reviewer)
+			set_handling_flags(self.offer, contains_battery=1)
+		finally:
+			frappe.set_user("Administrator")
+		pack.reload()
+		self.assertEqual(
+			(pack.contains_battery_answer, pack.flammable_answer or "", pack.fragile_answer),
+			("Yes", "", "No"),
+		)
+
+	def test_ticked_boxes_become_yes_and_nothing_else_changes(self):
+		self.family.update({"fragile": 1, "flammable_answer": "No"})
+		self.family.save()
+		make_offer_logistics(self.offer, contains_battery=1)
+		records = (("PIM Product Family", self.family.name), ("PIM Offer Logistics", self.offer))
+		# As they were before the answers existed.
+		for doctype, name in records:
+			fields = ["fragile_answer", "contains_battery_answer"]
+			frappe.db.set_value(doctype, name, dict.fromkeys(fields), update_modified=False)
+		before = [frappe.db.get_value(*record, "*", as_dict=True) for record in records]
+		for _time in range(2):
+			answer_ticked_marks.execute()
+			after = [frappe.db.get_value(*record, "*", as_dict=True) for record in records]
+			self.assertEqual(after[0], {**before[0], "fragile_answer": "Yes"})
+			self.assertEqual(after[1], {**before[1], "contains_battery_answer": "Yes"})
+
+	def test_the_sealed_copy_changes_only_when_a_yes_does(self):
+		make_catalogue_complete(self.model)
+		self.family.fragile = 1
+		self.family.save()
+		pack = make_offer_logistics(self.offer, flammable=1)
+
+		def sealed():
+			payload = build_publication_contract(self.listing)
+			self.assertNotIn("_answer", canonical_json(payload))
+			return payload_hash(payload)
+
+		answered = sealed()
+		# As they were before the answers existed, and then after the patch.
+		for doc in (self.family, pack):
+			for mark in ("fragile", "contains_battery", "flammable"):
+				frappe.db.set_value(doc.doctype, doc.name, f"{mark}_answer", None, update_modified=False)
+		frappe.clear_document_cache("PIM Product Family", self.family.name)
+		self.assertEqual(sealed(), answered)
+		answer_ticked_marks.execute()
+		self.assertEqual(sealed(), answered)
+		# Saying No where nobody had looked is not a change to what was sealed.
+		pack.reload()
+		pack.contains_battery_answer = "No"
+		pack.save()
+		self.assertEqual(sealed(), answered)
+		pack.contains_battery_answer = "Yes"
+		pack.save()
+		self.assertNotEqual(sealed(), answered)
 
 
 class TestSearchKeyword(PIMTestCase):

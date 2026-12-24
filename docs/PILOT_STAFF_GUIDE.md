@@ -124,6 +124,8 @@ For a PIM Manager, on **Product Families**: press **Ready-made kinds**.
 
 Specifications you already have are used again. If one is set up differently here, the page says that it is left out. Where a note speaks of the law, ask whoever is responsible: the PIM reminds and does not decide.
 
+**Is It Fragile?, Does It Contain a Lithium Battery?, Is It Flammable?** are on the family under **Stock and Delivery**, and on a pack's **Packed Size and Weight** under **Handling**. Choose Yes or No only when somebody has looked. Leave the box empty when nobody has: an empty box never counts as No. A Yes on the family holds for every pack. For one pack, a Reviewer or Manager answers for battery and flammable.
+
 ## Example products, for showing or trying
 
 For a PIM Manager, in the Product Model list, menu (three dots): **Example products**.

@@ -238,6 +238,17 @@ class TestAddingAKind(PIMTestCase):
 		self.assertIn("flammable", family.description)
 		self.assertNotIn("condition", rows)
 
+	def test_what_the_list_ticks_is_yes_and_the_rest_is_not_answered(self):
+		"""No is never guessed: a person says it (D55)."""
+		marks = ("fragile", "contains_battery", "flammable")
+		self.assertTrue(any(kind.get(mark) for kind in kinds().values() for mark in marks))
+		for code in ("paint", "phones", "shoes"):
+			family = frappe.get_doc("PIM Product Family", add_kind(code)["family"])
+			self.assertEqual(
+				[family.get(f"{mark}_answer") or "" for mark in marks],
+				["Yes" if kinds()[code].get(mark) else "" for mark in marks],
+			)
+
 	def test_goods_sold_used_must_say_their_condition(self):
 		add_kind("phones", used=1)
 		rows = {
