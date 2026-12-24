@@ -95,6 +95,8 @@ doctype_list_js = {
 		"public/js/pim_ai_writeup_list.js",
 		"public/js/pim_list_words.js",
 	],
+	# The button Ready-made kinds.
+	"PIM Product Family": "public/js/pim_product_kinds.js",
 	"PIM Publication Snapshot": "public/js/pim_history_list.js",
 	"PIM Sync Log": "public/js/pim_history_list.js",
 	# Staff words in the Name Of column and filter (public/js/pim_name_translations.js), and for
