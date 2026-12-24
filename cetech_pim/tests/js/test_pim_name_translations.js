@@ -46,14 +46,14 @@ function services(canRead, routes) {
 test("the step is bound once to each record that can be named, and to the name's own form", () => {
 	assert.deepEqual(
 		registered.map((row) => row.doctype),
-		["PIM Attribute", "PIM Attribute Option", "UOM", "PIM Sellable Offer", "PIM Name Translation"]
+		["PIM Attribute", "PIM Attribute Group", "PIM Attribute Option", "UOM", "PIM Sellable Offer", "PIM Name Translation"]
 	);
-	const own = registered[4].events;
+	const own = registered[5].events;
 	assert.equal(typeof own.refresh, "function");
 	assert.equal(typeof own.record_type, "function");
 	delete require.cache[require.resolve("../../public/js/pim_name_translations.js")];
 	require("../../public/js/pim_name_translations.js");
-	assert.equal(registered.length, 5);
+	assert.equal(registered.length, 6);
 });
 
 // W29: Name Of shows the staff guide's words; what is stored stays the record type.
@@ -71,9 +71,10 @@ function nameForm(recordType) {
 
 const base = { baseDescription: () => "As a customer should read it on the store." };
 
-test("Name Of offers specification, choice, unit and offer, and stores the record type", () => {
+test("Name Of offers specification, group, choice, unit and offer, and stores the record type", () => {
 	assert.deepEqual(api.kindOptions(), [
 		{ value: "PIM Attribute", label: "Specification" },
+		{ value: "PIM Attribute Group", label: "Group of specifications" },
 		{ value: "PIM Attribute Option", label: "Choice" },
 		{ value: "UOM", label: "Unit" },
 		{ value: "PIM Sellable Offer", label: "Offer" },
@@ -104,7 +105,7 @@ test("for an offer the form says before saving that its approved listings need a
 
 test("the list's Name Of filter uses the same words and keeps the chosen value", () => {
 	let refreshed = 0;
-	const field = { df: { options: "\nPIM Attribute\nPIM Attribute Option\nUOM\nPIM Sellable Offer" }, set_options(value) {
+	const field = { df: { options: "\nPIM Attribute\nPIM Attribute Group\nPIM Attribute Option\nUOM\nPIM Sellable Offer" }, set_options(value) {
 		refreshed += 1;
 		assert.equal(value, undefined);
 	} };
@@ -117,7 +118,7 @@ test("the list's Name Of filter uses the same words and keeps the chosen value",
 	assert.equal(api.listSettings.refresh, api.dressList);
 });
 
-test("the name's own form, its list and the four named forms load the script", () => {
+test("the name's own form, its list and the five named forms load the script", () => {
 	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
 	const doctypeJs = hooks.split("doctype_list_js")[0];
 	const listJs = hooks.split("doctype_list_js")[1];
@@ -130,7 +131,7 @@ test("the name's own form, its list and the four named forms load the script", (
 		fs.readFileSync(path.join(root, "pim", "doctype", "pim_name_translation", "pim_name_translation.json"), "utf8")
 	);
 	const nameOf = meta.fields.find((row) => row.fieldname === "record_type");
-	assert.equal(nameOf.description, "What is named: a specification, one of its choices, a unit or an offer.");
+	assert.equal(nameOf.description, "What is named: a specification, a group of specifications, a choice, a unit or an offer.");
 });
 
 test("a saved record offers its names in other languages and opens them", () => {
@@ -154,9 +155,9 @@ test("nothing is offered on a new record, to a login that may not read the names
 	assert.equal(api.mount(form("PIM Product Model", "PIM-PM-00001"), services(true, [])), false);
 });
 
-test("the four forms load the script", () => {
+test("the five forms load the script", () => {
 	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
-	for (const doctype of ["PIM Attribute", "PIM Attribute Option", "PIM Sellable Offer", "UOM"]) {
+	for (const doctype of ["PIM Attribute", "PIM Attribute Group", "PIM Attribute Option", "PIM Sellable Offer", "UOM"]) {
 		assert.match(hooks, new RegExp('"' + doctype + '": "public/js/pim_name_translations\\.js"'));
 	}
 });

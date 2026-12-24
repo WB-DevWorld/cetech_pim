@@ -9,3 +9,9 @@ from cetech_pim.services.attributes import validate_attribute_group
 class PIMAttributeGroup(Document):
 	def validate(self):
 		validate_attribute_group(self)
+
+	def on_trash(self):
+		from cetech_pim.services.name_translations import delete_translations_of
+
+		# Its names in other languages go with it.
+		delete_translations_of(self.doctype, self.name)

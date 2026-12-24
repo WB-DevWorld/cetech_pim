@@ -72,7 +72,7 @@ ERPNext Item
 
 | DocType | Role |
 | --- | --- |
-| PIM Attribute Group | Stable group such as `electrical` or `dimensions` |
+| PIM Attribute Group | Stable group such as `electrical` or `dimensions`. Other apps read it with `cetech_pim.api.specification_groups`; it is not in the sealed copy (D50) |
 | PIM Attribute | Reusable typed attribute. Codes are lowercase identifiers (`voltage`, `flow_rate`) |
 | PIM Attribute Option | One option row for a Select or Multi Select attribute. Options are not a comma-separated string |
 | PIM Product Family | Schema for a family such as water pumps or safety boots |

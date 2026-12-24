@@ -3,6 +3,11 @@
 ## Unreleased
 
 - **Documents** (24 Dec 2026): the README is short and true again; its long description of every part is now `docs/HOW_IT_WORKS.md`. `docs/DELIVERY.md` describes today's route, and the route of November is in `docs/history/`. New: `CONTRIBUTING.md` and `SECURITY.md`. No change to the app.
+- **Shops can show specifications under their groups** (D50, for the CETECH shop's product page). The group a specification has in the PIM, such as Electrical, can now be read by the store app, and a PIM Manager can write its name in French or another language like the other names. Nothing changes until a store app asks: the group is not in the sealed copy, so nothing has to be sealed again. Upgrading: `bench migrate` (one more choice in a list, no patch). Tests: `test_name_translations`.
+
+### Public surface
+
+- `cetech_pim.api` gains `specification_groups(attribute_codes, language=None)`: `{code: {"code", "name", "order"} or None}`. Additive.
 
 ## 0.31.0 — 2026-12-24
 

@@ -1,5 +1,5 @@
-// Names in other languages, from the record that is named: a specification, a choice, a unit or
-// an offer. The button opens the list of that record's names in other languages, where a new
+// Names in other languages, from the record that is named: a specification, a group of them, a
+// choice, a unit or an offer. The button opens the list of that record's names in other languages, where a new
 // one starts with the record and French filled in. The server decides who may write one
 // (cetech_pim.services.name_translations); this file only offers the way there.
 //
@@ -37,11 +37,12 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var DOCTYPE = "PIM Name Translation";
 	var LABEL = "Names in other languages";
-	var NAMED = ["PIM Attribute", "PIM Attribute Option", "UOM", "PIM Sellable Offer"];
+	var NAMED = ["PIM Attribute", "PIM Attribute Group", "PIM Attribute Option", "UOM", "PIM Sellable Offer"];
 	var OFFER = "PIM Sellable Offer";
 	// The words of the staff guide for what Name Of stores.
 	var KIND_WORDS = {
 		"PIM Attribute": "Specification",
+		"PIM Attribute Group": "Group of specifications",
 		"PIM Attribute Option": "Choice",
 		UOM: "Unit",
 		"PIM Sellable Offer": "Offer",
