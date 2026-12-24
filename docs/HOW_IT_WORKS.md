@@ -418,6 +418,10 @@ One Item is often sold several ways: by the piece, by the box, by the carton. Ea
 
 Staff type no code. A product is `PIM-PM-00001` and up, an offer `PIM-OFFER-00001` and up, both given in `before_naming` when the field is empty (`services.products.assign_product_code`, `services.offers.assign_offer_code`) and both hidden on the form. A code that is sent, as older sheets, scripts and tests do, is kept. Neither number is given again after a delete. A product is found by its name and an offer by its label and Store SKU.
 
+### Lasting ids (D54)
+
+A product, a version (PIM SKU) and a pack (PIM Sellable Offer) each also have `lasting_id`, a UUID version 7 that no counter makes, so a restored backup cannot give it out twice. It is given on insert, kept on rename, never copied and never changed on save (`services/lasting_ids.py`). It is hidden on the forms and not in the sealed copy; the store app reads it with `cetech_pim.api.lasting_ids`. A record that was deleted and is restored from Frappe's Deleted Documents gets a new one.
+
 ## Variants (pilot/0.9)
 
 A family marks some attributes as variant dimensions, for example Volume and Colour for paint. Up to 0.8.2 those values could only be typed once on the product, `PIM SKU.variant_label` was free text that nothing read, and a variable WooCommerce plan used one selector named after the first dimension with the offer labels as its options.

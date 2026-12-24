@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **An id that lasts** (D54, 24 Dec 2026). Every product, version and pack now also has an id that is never changed, never copied and never given to another record, also after a backup is restored. Staff do not see it and nothing on the pages changes; it is for the shops, which can then keep hold of the same goods for years. It is not in the sealed copy, so nothing has to be sealed again. Upgrading: `bench migrate` (one new field on three record types; a patch fills it for existing records, about 12,000 a second on a test bench, and changes nothing else). Tests: `test_lasting_ids`.
+
+### Public surface
+
+- `cetech_pim.api` gains `lasting_ids(listings)`: `{listing: {"product", "version", "pack"} or None}`, each a UUID as text, or None where there is none. Additive.
+
 ## 0.33.1 — 2026-12-24
 
 Upgrading: nothing to migrate since 0.33.0. Needs nothing new.

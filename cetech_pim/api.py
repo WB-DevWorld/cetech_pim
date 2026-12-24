@@ -37,6 +37,7 @@ from cetech_pim.services.imported import (
 )
 from cetech_pim.services.items import create_sku_with_item, remove_item_made_by_pim
 from cetech_pim.services.items import settings as item_settings
+from cetech_pim.services.lasting_ids import lasting_ids
 from cetech_pim.services.local_text import approved_local_texts
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.logistics import sent_abroad
@@ -78,6 +79,7 @@ __all__ = [
 	"is_not_yet_refined",
 	"item_owner",
 	"item_settings",
+	"lasting_ids",
 	"latest_snapshot",
 	"mark_imported",
 	"may_be_sold_on",
