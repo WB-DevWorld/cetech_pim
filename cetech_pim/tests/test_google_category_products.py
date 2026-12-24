@@ -10,10 +10,11 @@ from cetech_pim.services.google_categories import confirm, propose
 from cetech_pim.tests.base import PIMTestCase, validation_errors
 from cetech_pim.tests.factories import make_category, make_family, make_model, make_user
 
-HARDWARE = "632"
-TOOLS = "1167"
+# Four end categories of Google's list (D58).
+HAMMERS = "2208"
+GRINDERS = "1219"
 ANVILS = "1169"
-TOOL_ACCESSORIES = "3650"
+POWER_DRILLS = "2629"
 
 
 class GoogleCategoryCase(PIMTestCase):
@@ -69,11 +70,11 @@ class TestTheCategoryMap(GoogleCategoryCase):
 	code = "gmap"
 
 	def test_a_new_product_gets_its_category_s_google_category_as_a_proposal(self):
-		tools = make_category("gmap_tools", "Tools", google_category=TOOLS)
-		self.assertEqual(tools.google_category, TOOLS)
+		tools = make_category("gmap_tools", "Tools", google_category=GRINDERS)
+		self.assertEqual(tools.google_category, GRINDERS)
 		product = self.product("drill", primary_category=tools.name)
 		row = self.row(product.name)
-		self.assertEqual((row.google_category, row.google_category_state), (TOOLS, "Proposed"))
+		self.assertEqual((row.google_category, row.google_category_state), (GRINDERS, "Proposed"))
 		self.assertEqual(row.google_category_source, "Category map")
 		self.assertIsNone(row.google_category_confirmed_by)
 		self.assertTrue(row.google_category_proposed_on)
@@ -94,31 +95,31 @@ class TestTheCategoryMap(GoogleCategoryCase):
 			"PIM Product Model",
 			from_map.name,
 			{
-				"google_category": HARDWARE,
+				"google_category": HAMMERS,
 				"google_category_state": "Proposed",
 				"google_category_source": "Category map",
 			},
 		)
 		by_ai = self.product("byai", primary_category=tools.name)
 		propose(by_ai.name, ANVILS, "AI proposal")
-		chosen = self.product("chosen", primary_category=tools.name, google_category=TOOL_ACCESSORIES)
+		chosen = self.product("chosen", primary_category=tools.name, google_category=POWER_DRILLS)
 		self.assertEqual(self.row(chosen.name).google_category_state, "Confirmed")
 
 		tools.reload()
-		tools.google_category = TOOLS
+		tools.google_category = GRINDERS
 		tools.save()
 		self.assertEqual(
 			(self.row(empty.name).google_category, self.row(empty.name).google_category_state),
-			(TOOLS, "Proposed"),
+			(GRINDERS, "Proposed"),
 		)
-		self.assertEqual(self.row(from_map.name).google_category, TOOLS)
+		self.assertEqual(self.row(from_map.name).google_category, GRINDERS)
 		self.assertEqual(
 			(self.row(by_ai.name).google_category, self.row(by_ai.name).google_category_source),
 			(ANVILS, "AI proposal"),
 		)
 		self.assertEqual(
 			(self.row(chosen.name).google_category, self.row(chosen.name).google_category_state),
-			(TOOL_ACCESSORIES, "Confirmed"),
+			(POWER_DRILLS, "Confirmed"),
 		)
 		# Emptied in the map: the map's proposals go, the others stay.
 		tools.reload()
@@ -127,17 +128,17 @@ class TestTheCategoryMap(GoogleCategoryCase):
 		self.assertIsNone(self.row(empty.name).google_category)
 		self.assertIsNone(self.row(from_map.name).google_category_state)
 		self.assertEqual(self.row(by_ai.name).google_category, ANVILS)
-		self.assertEqual(self.row(chosen.name).google_category, TOOL_ACCESSORIES)
+		self.assertEqual(self.row(chosen.name).google_category, POWER_DRILLS)
 
 	def test_a_new_primary_category_brings_its_map_entry_with_it(self):
-		tools = make_category("gmap_tools3", "Tools", google_category=TOOLS)
-		hardware = make_category("gmap_hardware", "Hardware", google_category=HARDWARE)
+		tools = make_category("gmap_tools3", "Tools", google_category=GRINDERS)
+		hardware = make_category("gmap_hardware", "Hardware", google_category=HAMMERS)
 		bare = make_category("gmap_bare", "Bare")
 		product = self.product("moving", primary_category=tools.name)
 		doc = frappe.get_doc("PIM Product Model", product.name)
 		doc.primary_category = hardware.name
 		doc.save()
-		self.assertEqual(self.row(product.name).google_category, HARDWARE)
+		self.assertEqual(self.row(product.name).google_category, HAMMERS)
 		doc.reload()
 		doc.primary_category = bare.name
 		doc.save()
@@ -149,20 +150,20 @@ class TestTheCategoryMap(GoogleCategoryCase):
 		first = self.product("bulk1", primary_category=tools.name)
 		second = self.product("bulk2", primary_category=tools.name)
 		left = self.product("bulk3", primary_category=plain.name)
-		chosen = self.product("bulk4", primary_category=tools.name, google_category=HARDWARE)
+		chosen = self.product("bulk4", primary_category=tools.name, google_category=HAMMERS)
 		# The map entry is written behind the record's back, as an import of categories might.
-		frappe.db.set_value("PIM Category", tools.name, "google_category", TOOLS, update_modified=False)
+		frappe.db.set_value("PIM Category", tools.name, "google_category", GRINDERS, update_modified=False)
 		result = self.as_user(self.editor.name, google.propose_from_category_map)
 		self.assertGreaterEqual(result["proposed"], 2)
 		for name in (first.name, second.name):
 			row = self.row(name)
 			self.assertEqual(
 				(row.google_category, row.google_category_state, row.google_category_source),
-				(TOOLS, "Proposed", "Category map"),
+				(GRINDERS, "Proposed", "Category map"),
 			)
 		self.assertIsNone(self.row(left.name).google_category)
 		self.assertGreaterEqual(result["without"], 1)
-		self.assertEqual(self.row(chosen.name).google_category, HARDWARE)
+		self.assertEqual(self.row(chosen.name).google_category, HAMMERS)
 		# A second run finds nothing more to do for these.
 		again = self.as_user(self.editor.name, google.propose_missing_from_map)
 		self.assertEqual(again["proposed"], 0)
@@ -181,7 +182,7 @@ class TestProposeAndConfirm(GoogleCategoryCase):
 	code = "gprop"
 
 	def test_an_ai_proposal_takes_the_place_of_a_proposal_and_changes_nothing_else(self):
-		tools = make_category("gprop_tools", "Tools", google_category=TOOLS)
+		tools = make_category("gprop_tools", "Tools", google_category=GRINDERS)
 		product = self.product("ai", primary_category=tools.name)
 		self.set_stage(product.name, "Approved")
 		frappe.db.set_value("PIM Product Model", product.name, "approval_current", 1, update_modified=False)
@@ -204,12 +205,12 @@ class TestProposeAndConfirm(GoogleCategoryCase):
 		self.assertFalse(self.as_user(self.editor.name, propose, product.name, "1169", "ai")["changed"])
 
 	def test_a_confirmed_category_is_not_replaced_by_a_proposal(self):
-		product = self.product("kept", google_category=HARDWARE)
-		answer = propose(product.name, TOOLS, "AI proposal")
+		product = self.product("kept", google_category=HAMMERS)
+		answer = propose(product.name, GRINDERS, "AI proposal")
 		self.assertEqual(
-			(answer["changed"], answer["state"], answer["google_category"]), (False, "Confirmed", HARDWARE)
+			(answer["changed"], answer["state"], answer["google_category"]), (False, "Confirmed", HAMMERS)
 		)
-		self.assertEqual(self.row(product.name).google_category, HARDWARE)
+		self.assertEqual(self.row(product.name).google_category, HAMMERS)
 
 	def test_propose_refuses_what_is_not_google_s_or_not_a_proposal(self):
 		product = self.product("refused")
@@ -217,23 +218,23 @@ class TestProposeAndConfirm(GoogleCategoryCase):
 			with self.assertRaises(validation_errors()):
 				propose(product.name, wrong, "AI proposal")
 		with self.assertRaises(validation_errors()):
-			propose(product.name, TOOLS, "a person")
+			propose(product.name, GRINDERS, "a person")
 		with self.assertRaises(validation_errors()):
-			propose("PIM-PM-NOT-THERE", TOOLS, "AI proposal")
+			propose("PIM-PM-NOT-THERE", GRINDERS, "AI proposal")
 		frappe.db.set_value("PIM Google Category", ANVILS, "in_current_list", 0, update_modified=False)
 		with self.assertRaises(validation_errors()):
 			propose(product.name, ANVILS, "AI proposal")
 		with self.assertRaises(frappe.PermissionError):
-			self.as_user(self.viewer.name, propose, product.name, TOOLS, "AI proposal")
+			self.as_user(self.viewer.name, propose, product.name, GRINDERS, "AI proposal")
 		self.assertIsNone(self.row(product.name).google_category)
 
 	def test_an_editor_and_a_manager_confirm_and_the_revision_moves(self):
-		tools = make_category("gprop_tools2", "Tools", google_category=TOOLS)
+		tools = make_category("gprop_tools2", "Tools", google_category=GRINDERS)
 		for user in (self.editor.name, self.manager.name):
 			product = self.product(f"confirm_{user.split('.')[1]}", primary_category=tools.name)
 			self.set_stage(product.name, "Enrichment")
 			answer = self.as_user(user, confirm, product.name)
-			self.assertEqual(answer, {"product": product.name, "google_category": TOOLS, "changed": True})
+			self.assertEqual(answer, {"product": product.name, "google_category": GRINDERS, "changed": True})
 			row = self.row(product.name)
 			self.assertEqual(
 				(row.google_category_state, row.google_category_confirmed_by), ("Confirmed", user)
@@ -242,13 +243,13 @@ class TestProposeAndConfirm(GoogleCategoryCase):
 			self.assertTrue(row.google_category_confirmed_on)
 			self.assertEqual(row.editorial_revision, 2)
 			doc = frappe.get_doc("PIM Product Model", product.name)
-			self.assertEqual(google.confirmed_google_category(doc), TOOLS)
+			self.assertEqual(google.confirmed_google_category(doc), GRINDERS)
 			# Confirming again leaves it as it is.
 			self.assertFalse(self.as_user(user, confirm, product.name)["changed"])
 			self.assertEqual(self.row(product.name).editorial_revision, 2)
 
 	def test_a_reviewer_and_a_viewer_cannot_confirm(self):
-		tools = make_category("gprop_tools3", "Tools", google_category=TOOLS)
+		tools = make_category("gprop_tools3", "Tools", google_category=GRINDERS)
 		product = self.product("noreview", primary_category=tools.name)
 		for user in (self.reviewer.name, self.viewer.name):
 			with self.assertRaises(frappe.PermissionError):
@@ -261,15 +262,15 @@ class TestProposeAndConfirm(GoogleCategoryCase):
 		frappe.set_user(self.reviewer.name)
 		try:
 			doc = frappe.get_doc("PIM Product Model", product.name)
-			doc.google_category = HARDWARE
+			doc.google_category = HAMMERS
 			with self.assertRaises(validation_errors()):
 				doc.save()
 		finally:
 			frappe.set_user("Administrator")
-		self.assertEqual(self.row(product.name).google_category, TOOLS)
+		self.assertEqual(self.row(product.name).google_category, GRINDERS)
 
 	def test_confirming_waits_while_the_product_is_in_review_or_approved(self):
-		tools = make_category("gprop_tools4", "Tools", google_category=TOOLS)
+		tools = make_category("gprop_tools4", "Tools", google_category=GRINDERS)
 		for state in ("Ready for Review", "Reviewed", "Approved"):
 			product = self.product(f"locked_{state.split()[0].lower()}", primary_category=tools.name)
 			self.set_stage(product.name, state)
@@ -293,7 +294,7 @@ class TestThePersonOnTheForm(GoogleCategoryCase):
 		frappe.set_user(self.editor.name)
 		try:
 			doc = frappe.get_doc("PIM Product Model", product.name)
-			doc.google_category = TOOLS
+			doc.google_category = GRINDERS
 			doc.save()
 		finally:
 			frappe.set_user("Administrator")
@@ -305,7 +306,7 @@ class TestThePersonOnTheForm(GoogleCategoryCase):
 				row.google_category_source,
 				row.google_category_confirmed_by,
 			),
-			(TOOLS, "Confirmed", "Chosen by a person", self.editor.name),
+			(GRINDERS, "Confirmed", "Chosen by a person", self.editor.name),
 		)
 		self.assertEqual(row.editorial_revision, 2)
 		# A change of a confirmed category is a change of the product: a new revision.
@@ -325,7 +326,7 @@ class TestThePersonOnTheForm(GoogleCategoryCase):
 		self.assertEqual(row.editorial_revision, 4)
 
 	def test_the_status_cannot_be_written_from_the_form(self):
-		tools = make_category("gform_tools", "Tools", google_category=TOOLS)
+		tools = make_category("gform_tools", "Tools", google_category=GRINDERS)
 		product = self.product("forged", primary_category=tools.name)
 		doc = frappe.get_doc("PIM Product Model", product.name)
 		doc.google_category_state = "Confirmed"
@@ -347,9 +348,9 @@ class TestManyAtOnceAndTheCounts(GoogleCategoryCase):
 	code = "gbulk"
 
 	def test_ticked_products_are_confirmed_each_on_its_own(self):
-		tools = make_category("gbulk_tools", "Tools", google_category=TOOLS)
+		tools = make_category("gbulk_tools", "Tools", google_category=GRINDERS)
 		ready = self.product("ready", primary_category=tools.name)
-		done = self.product("done", google_category=HARDWARE)
+		done = self.product("done", google_category=HAMMERS)
 		locked = self.product("locked", primary_category=tools.name)
 		self.set_stage(locked.name, "Approved")
 		empty = self.product("empty")
@@ -379,23 +380,19 @@ class TestManyAtOnceAndTheCounts(GoogleCategoryCase):
 	def test_catalogue_health_counts_the_missing_and_the_proposed(self):
 		from cetech_pim.pim.report.pim_catalogue_health.pim_catalogue_health import execute
 
-		tools = make_category("gbulk_tools2", "Tools", google_category=TOOLS)
+		tools = make_category("gbulk_tools2", "Tools", google_category=GRINDERS)
 		self.product("count1", primary_category=tools.name)
 		self.product("count2", primary_category=tools.name)
-		self.product("count3", google_category=HARDWARE)
+		self.product("count3", google_category=HAMMERS)
 		self.product("count4")
 		before = google.counts()
 		columns, rows, _message, _chart, summary = execute({"product_family": self.family.name})
 		self.assertIn("google_category", [column["fieldname"] for column in columns])
 		self.assertEqual(len(rows), 4)
-		self.assertEqual([item["value"] for item in summary], [1, 2])
-		self.assertEqual(
-			[item["label"] for item in summary],
-			[
-				"Products without a Google category",
-				"Google category proposed, not confirmed",
-			],
-		)
+		found = {item["label"]: item["value"] for item in summary}
+		self.assertEqual(found["Products without a Google category"], 1)
+		self.assertEqual(found["Google category proposed, not confirmed"], 2)
+		self.assertEqual(found["In an exact Google category"], 1)
 		states = sorted(row.google_category_state for row in rows)
 		self.assertEqual(states, ["Confirmed", "Not chosen", "Proposed", "Proposed"])
 		_columns, proposed_rows, *_rest = execute(

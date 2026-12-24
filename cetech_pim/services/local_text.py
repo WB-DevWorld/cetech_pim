@@ -38,6 +38,7 @@ from frappe.utils import cint, cstr, get_fullname, now_datetime, sanitize_html, 
 
 from cetech_pim.services import places
 from cetech_pim.services.content import plain_text, text_present
+from cetech_pim.services.description_html import advice, limits, refuse_longer, tidy_long
 from cetech_pim.services.locales import pim_locales, primary_locale
 
 DOCTYPE = "PIM Local Text"
@@ -91,6 +92,8 @@ def validate_local_text(doc):
 	# Only the steps below move the check on; a form or an import cannot.
 	for field in STEP_FIELDS:
 		doc.set(field, previous.get(field) if previous else (DRAFT if field == "check_state" else None))
+	tidy_long(doc)
+	refuse_longer(doc)
 	if not previous or not _words_changed(previous, doc):
 		return
 	if previous.check_state == WAITING:
@@ -327,7 +330,12 @@ def text(product, locale, place=None, shop=None):
 		_main_language(locale)
 		doc = None
 		words = (
-			frappe.db.get_value(CONTENT, {"product_model": product, "locale": locale}, FIELDS, as_dict=True)
+			frappe.db.get_value(
+				CONTENT,
+				{"product_model": product, "locale": locale},
+				[*FIELDS, "short_description_html"],
+				as_dict=True,
+			)
 			or frappe._dict()
 		)
 		state = "main" if words else "none"
@@ -352,6 +360,11 @@ def text(product, locale, place=None, shop=None):
 		},
 		"formatted": simple.is_formatted(html),
 		"long_html": sanitize_html(html, always_sanitize=True) if html else "",
+		# Words for a place or a shop have a plain short description; a language's main text may be formatted.
+		"short_html": "" if spot else simple.short_html(words),
+		"short_formatted": not spot,
+		"limits": limits(),
+		"advice": advice(words),
 		"suggested": _suggested(doc) if can_edit else {},
 		"suggest_state": _suggest_state(doc) if spot and can_edit else "",
 		"suggest_note": (json.loads(doc.suggested).get("note") or "") if doc and doc.suggested else "",
@@ -384,11 +397,13 @@ def save(product, locale, changes, place=None, shop=None):
 
 	model = _readable(product)
 	changes = frappe.parse_json(changes) or {}
-	if set(changes) - set(BOXES):
+	formatted = {"long_html"} if place or shop else set(simple.FORMATTED_BOXES)
+	if set(changes) - set(BOXES) - formatted:
 		frappe.throw(_("This box cannot be changed here. Use the full form."), frappe.ValidationError)
-	values = {box: cstr(value).strip() for box, value in changes.items()}
+	values = {box: cstr(value).strip() for box, value in changes.items() if box in BOXES}
 	if "long_description" in values:
 		values["long_description"] = simple.to_html(values["long_description"])
+	values.update(simple.formatted_values(changes))
 	if place or shop:
 		spot = _spot(place, locale, shop)
 		doc = _find(product, spot, locale) or frappe.get_doc(

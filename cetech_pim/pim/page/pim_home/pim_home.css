@@ -273,3 +273,8 @@
 .pim-voice audio { width: 100%; margin-bottom: 12px; }
 .pim-voice .pim-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pim-voice label:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+[data-google-box] p { margin-bottom: 6px; }
+[data-google-box] .pim-actions, .pim-card[data-google] .pim-actions { margin-top: 12px; }
+.pim-google-row { padding: 10px 0; border-top: 1px solid var(--border-color); }
+.pim-look > summary { min-height: 44px; padding: 10px 0; font-weight: 500; cursor: pointer; }
+.pim-look > summary { min-height: 44px; padding: 10px 0; font-weight: 500; cursor: pointer; }

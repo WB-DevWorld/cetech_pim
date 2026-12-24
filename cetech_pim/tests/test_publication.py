@@ -516,29 +516,33 @@ class TestPublicationContract(PIMTestCase):
 		ensure_google_categories()
 		built = self._catalogue("gpc")
 		model = frappe.get_doc("PIM Product Model", built["model"].name)
-		model.google_category = "1167"
+		model.google_category = "1169"
 		model.save()
 		built["listing"] = self._approve_pair(built)
 		payload = build_publication_contract(built["listing"].name)
 		self.assertEqual(payload["contract"]["contract_version"], "1.5")
-		expected = {"id": 1167, "path": "Hardware > Tools", "path_fr": "Quincaillerie > Outils"}
+		expected = {
+			"id": 1169,
+			"path": "Hardware > Tools > Anvils",
+			"path_fr": "Quincaillerie > Outils > Enclumes",
+		}
 		self.assertEqual(payload["product"]["google_product_category"], expected)
 		self.assertIs(type(payload["product"]["google_product_category"]["id"]), int)
 		snapshot = prepare_publication_snapshot(built["listing"].name)
 		self.assertEqual(snapshot.contract_version, "1.5")
 		self.assertEqual(google_product_category(snapshot.canonical_payload), expected)
-		self.assertIn('"google_product_category":{"id":1167,', snapshot.canonical_payload)
+		self.assertIn('"google_product_category":{"id":1169,', snapshot.canonical_payload)
 
 		# Only proposed: the payload says null, and the proposal changes nothing that was sealed.
 		other = self._catalogue("gpp")
-		propose(other["model"].name, "632", "AI proposal")
+		propose(other["model"].name, "1219", "AI proposal")
 		other["listing"] = self._approve_pair(other)
 		payload = build_publication_contract(other["listing"].name)
 		self.assertIn("google_product_category", payload["product"])
 		self.assertIsNone(payload["product"]["google_product_category"])
 		self.assertIsNone(google_product_category(payload))
 		sealed = prepare_publication_snapshot(other["listing"].name)
-		propose(other["model"].name, "1167", "AI proposal")
+		propose(other["model"].name, "2208", "AI proposal")
 		self.assertTrue(snapshot_is_current(sealed.name))
 
 	def test_snapshots_made_under_contracts_1_0_to_1_3_are_still_read(self):
@@ -549,7 +553,7 @@ class TestPublicationContract(PIMTestCase):
 		ensure_google_categories()
 		built = self._catalogue("oldc")
 		model = frappe.get_doc("PIM Product Model", built["model"].name)
-		model.google_category = "632"
+		model.google_category = "1219"
 		model.save()
 		built["listing"] = self._approve_pair(built)
 		listing = built["listing"].name
@@ -605,7 +609,7 @@ class TestPublicationContract(PIMTestCase):
 		fresh = prepare_publication_snapshot(listing)
 		self.assertEqual(fresh.contract_version, "1.5")
 		self.assertTrue(snapshot_is_current(fresh))
-		self.assertEqual(google_product_category(fresh.canonical_payload)["id"], 632)
+		self.assertEqual(google_product_category(fresh.canonical_payload)["id"], 1219)
 		self.assertEqual(latest_snapshot(listing).name, fresh.name)
 
 	def _approved(self, code):

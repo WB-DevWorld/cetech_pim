@@ -33,12 +33,12 @@ import frappe
 from frappe.utils import cstr
 
 from cetech_pim.services import evidence as evidence_service
-from cetech_pim.services import search_phrases
+from cetech_pim.services import google_chooser, search_phrases
 from cetech_pim.services.content import plain_text
 from cetech_pim.services.locales import primary_locale
 
 WRITE_UP = "product_write_up"
-WRITE_UP_VERSION = "2026-12-23.1"
+WRITE_UP_VERSION = "2026-12-24.1"
 
 ENGLISH_FIELDS = ("title", "short_description", "long_description", "seo_title", "meta_description")
 FRENCH_FIELDS = ("title_fr", "short_description_fr", "long_description_fr")
@@ -75,7 +75,7 @@ Rules:
 8. "seo_title" (at most 60 characters) and "meta_description" (at most 160 characters) are for search engines, from the same facts.
 9. French ("title_fr", "short_description_fr", "long_description_fr") are the only values in French, and only when asked for below. A faithful French version of the English values you propose, for French-speaking West African buyers: the same facts and the same evidence, nothing added; units in full in French.
 10. "specifications": only for the codes listed under SPECIFICATIONS, each at most once. Give the value as that specification expects it: a number alone for a number; for a measurement, the number in "value" and one of its listed units, exactly as written, in "unit"; for a choice, the code of one of its listed options; "yes" or "no" for yes or no; a date as YYYY-MM-DD; a web address in full. Leave "unit" empty where none applies.
-11. "google_category": the id of one category from the list under GOOGLE CATEGORIES, only if the evidence shows clearly that the product belongs there; otherwise an empty id and no evidence. Never an id that is not listed.
+11. "google_category": the id of one category from the list under GOOGLE CATEGORIES, the most specific one that is true, and only if the evidence shows clearly that the product belongs there; otherwise an empty id and no evidence, since none is better than a wrong one. Never an id that is not listed.
 12. "risk" on each value: "electrical" for an electrical rating (voltage, wattage, current, battery capacity, frequency, insulation, IP rating), "chemical" for chemicals and their hazards, "safety" for safety warnings and protective claims, "certificate" for certificates, approvals and standards, otherwise "none". A specialist checks every marked value.
 13. "questions": in Ghana English, one for each thing a buyer would want to know that the evidence does not say or that you could not read. "field" names what it is about: a text field name or a specification code.
 14. Prices, costs and stock are not your concern: never write an amount of money, even if the evidence shows one.
@@ -271,15 +271,9 @@ def google_category_doctype():
 
 
 def google_candidates(product, limit=GOOGLE_CANDIDATES):
-	"""A short list of Google categories whose words match the product's, id -> path."""
-	doctype = google_category_doctype()
-	if not doctype:
+	"""A short list of Google's end categories whose words match the product's, id -> path."""
+	if not google_category_doctype():
 		return {}
-	meta = frappe.get_meta(doctype)
-	text_fields = [df.fieldname for df in meta.fields if df.fieldtype in ("Data", "Small Text", "Text")]
-	if not text_fields:
-		return {}
-	path_field = next((f for f in text_fields if "path" in f and "fr" not in f), text_fields[0])
 	record = frappe.db.get_value(
 		"PIM Product Model", product, ["product_name", "product_family", "primary_category"], as_dict=True
 	)
@@ -292,22 +286,7 @@ def google_candidates(product, limit=GOOGLE_CANDIDATES):
 			and frappe.db.get_value("PIM Category", record.primary_category, "category_name"),
 		)
 	)
-	keywords = sorted({word for word in re.findall(r"[a-zA-Z]{4,}", words.lower())})[:12]
-	if not keywords:
-		return {}
-	scores = {}
-	paths = {}
-	for keyword in keywords:
-		for row in frappe.get_all(
-			doctype,
-			filters={path_field: ["like", f"%{keyword}%"]},
-			fields=["name", path_field],
-			limit=200,
-		):
-			scores[row.name] = scores.get(row.name, 0) + 1
-			paths[row.name] = row.get(path_field)
-	ranked = sorted(scores, key=lambda name: (-scores[name], len(cstr(paths[name])), cstr(name)))[:limit]
-	return {cstr(name): cstr(paths[name]) for name in ranked}
+	return google_chooser.closest(words, limit)
 
 
 # ---------------------------------------------------------------- the request

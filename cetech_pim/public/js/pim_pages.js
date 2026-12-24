@@ -110,7 +110,7 @@
 			empty: "No packed size yet",
 			none: "No packed size found",
 			add: "Add a packed size",
-			keep: ["contains_battery", "flammable", "sent_abroad"],
+			keep: ["contains_battery_answer", "flammable_answer", "sent_abroad"],
 		},
 		"PIM SKU Logistics": {
 			title: "Item Size and Weight",

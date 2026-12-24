@@ -7,6 +7,7 @@
  "field_order": [
   "offer_tab",
   "offer_code",
+  "lasting_id",
   "display_label",
   "sku",
   "enabled",
@@ -42,6 +43,17 @@
    "description": "The offer's record code, given by the PIM. Staff do not type it.",
    "hidden": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "lasting_id",
+   "fieldtype": "Data",
+   "label": "Lasting ID",
+   "length": 36,
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "Given once by the PIM and never changed or used again. Staff do not need it."
   },
   {
    "fieldname": "display_label",
@@ -204,7 +216,7 @@
    "link_fieldname": "sellable_offer"
   }
  ],
- "modified": "2026-12-23 23:59:00.000000",
+ "modified": "2026-12-24 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sellable Offer",

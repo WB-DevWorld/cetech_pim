@@ -24,6 +24,10 @@ LOGISTICS_PROFILES = ("", "Motorbike Parcel", "Car", "Bulky Truck Load")
 # Decision 6 of the integration plan (5 Dec 2026): the Reviewer sets every battery and flammable
 # flag, checked by the PIM Manager. An Editor enters sizes and weights, never these two.
 HANDLING_FLAGS = ("contains_battery", "flammable")
+# Yes, No, or nothing chosen: nobody has looked (D55). Each has its box beside it, ticked while the
+# answer is Yes, because the sealed copy reads the boxes and must stay as it is.
+HANDLING_MARKS = ("fragile", *HANDLING_FLAGS)
+MARK_ANSWERS = ("", "Yes", "No")
 # May it leave the country (D49, 24 Dec 2026)? Nothing chosen is "not decided", and is treated as No.
 SENT_ABROAD = ("", "Yes", "Ask First", "No")
 FLAG_SETTERS = frozenset({"PIM Reviewer", "PIM Manager", "System Manager"})
@@ -78,6 +82,7 @@ def validate_offer_logistics(doc):
 		)
 	doc.special_handling_notes = notes or None
 	_check_sent_abroad(doc)
+	_keep_answers_and_boxes_together(doc)
 	_check_flag_setter(doc)
 	_keep_who_measured(doc)
 
@@ -114,20 +119,23 @@ def _keep_who_measured(doc):
 
 
 def _check_flag_setter(doc):
-	"""Only a PIM Reviewer or Manager sets the battery and flammable flags and Can It Be Sent Abroad?."""
+	"""Only a PIM Reviewer or Manager answers for battery and flammable, and Can It Be Sent Abroad?."""
 	before = None if doc.is_new() else doc.get_doc_before_save()
 	changed = [
 		fieldname
 		for fieldname in HANDLING_FLAGS
 		if int(doc.get(fieldname) or 0) != int((before.get(fieldname) if before else 0) or 0)
 	]
-	if (doc.get("sent_abroad") or "") != ((before.get("sent_abroad") if before else "") or ""):
-		changed.append("sent_abroad")
+	changed += [
+		fieldname
+		for fieldname in ("sent_abroad", *(answer_field(mark) for mark in HANDLING_FLAGS))
+		if (doc.get(fieldname) or "") != ((before.get(fieldname) if before else "") or "")
+	]
 	if not changed or may_set_handling_flags():
 		return
 	frappe.throw(
 		_(
-			"A PIM Reviewer or PIM Manager sets Contains a Lithium Battery, Flammable and Can It Be Sent Abroad?. Leave them as they are and ask a Reviewer."
+			"A PIM Reviewer or PIM Manager answers these on a pack: Does It Contain a Lithium Battery?, Is It Flammable?, Can It Be Sent Abroad? Leave them as they are and ask a Reviewer."
 		),
 		frappe.PermissionError,
 	)
@@ -159,9 +167,36 @@ def set_handling_flags(sellable_offer, contains_battery=0, flammable=0):
 	return {"contains_battery": doc.contains_battery, "flammable": doc.flammable}
 
 
+def answer_field(mark):
+	return f"{mark}_answer"
+
+
+def _keep_answers_and_boxes_together(doc):
+	"""The answer decides its box. A box set by itself, as the product page, a sheet and older scripts
+	do, decides the answer: ticked is Yes, and a tick taken off is "nobody has looked", never No."""
+	before = None if doc.is_new() else doc.get_doc_before_save()
+	for mark in HANDLING_MARKS:
+		field = answer_field(mark)
+		answer = doc.get(field) or ""
+		if answer not in MARK_ANSWERS:
+			frappe.throw(
+				_("{0} is answered with Yes or No, or left empty. Pick one from the list.").format(
+					_(doc.meta.get_label(field))
+				),
+				frappe.ValidationError,
+			)
+		ticked = bool(int(doc.get(mark) or 0))
+		same_answer = answer == ((before.get(field) if before else "") or "")
+		if same_answer and ticked != (answer == "Yes"):
+			answer = "Yes" if ticked else ""
+		doc.set(field, answer or None)
+		doc.set(mark, int(answer == "Yes"))
+
+
 def validate_family_handling(doc):
-	"""Hooked from PIM Product Family's validate: the profile and Can It Be Sent Abroad? are from their lists."""
+	"""Hooked from PIM Product Family's validate: the profile and the answers are from their lists."""
 	_check_sent_abroad(doc)
+	_keep_answers_and_boxes_together(doc)
 	if (doc.get("logistics_profile") or "") not in LOGISTICS_PROFILES:
 		frappe.throw(
 			_("Logistics Profile is not one of the choices. Pick one from the list."), frappe.ValidationError
@@ -190,6 +225,33 @@ def sent_abroad(listings):
 			family = frappe.db.get_value("PIM Product Model", product, "product_family")
 			said = family and frappe.db.get_value("PIM Product Family", family, "sent_abroad")
 		found[listing] = said.lower().replace(" ", "_") if said else None
+	return found
+
+
+def handling_answers(listings):
+	"""``{listing: {"fragile", "contains_battery", "flammable"}}``, each True, False or None (D55).
+
+	True where the family or the pack says Yes, as in the sealed copy: a pack never takes a family's
+	Yes away. Else False where one of them says No. None: nobody has looked, which is never a No.
+	"""
+	found = {listing: dict.fromkeys(HANDLING_MARKS) for listing in listings}
+	fields = [*HANDLING_MARKS, *(answer_field(mark) for mark in HANDLING_MARKS)]
+	for listing, answers in found.items():
+		offer, product = frappe.db.get_value("PIM Listing", listing, ["sellable_offer", "product_model"]) or (
+			None,
+			None,
+		)
+		family = product and frappe.db.get_value("PIM Product Model", product, "product_family")
+		said = [
+			row
+			for doctype, name in (("PIM Product Family", family), ("PIM Offer Logistics", offer))
+			if name and (row := frappe.db.get_value(doctype, name, fields, as_dict=True))
+		]
+		for mark in HANDLING_MARKS:
+			if any(int(row[mark] or 0) for row in said):
+				answers[mark] = True
+			elif any(row[answer_field(mark)] == "No" for row in said):
+				answers[mark] = False
 	return found
 
 
