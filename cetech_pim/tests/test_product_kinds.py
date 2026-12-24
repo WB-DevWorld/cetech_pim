@@ -73,6 +73,36 @@ class TestTheLists(PIMTestCase):
 		)
 		self.assertEqual(kind_for_google_path("Hardware > Tools > Grinders", ids), "power_tools_corded")
 
+	def test_a_tool_is_never_asked_for_what_only_a_substance_has(self):
+		"""Matlao's team found nail clippers asked for a registration number (24 Dec 2026)."""
+		_version, rows = read_taxonomy_file(data_file("en"))
+		ids = {path: google_id for google_id, path in rows.items()}
+		of_substances = {"net_amount", "net_volume", "ingredients", "regulator_number", "shade"}
+		for name in (
+			"Nail Clippers",
+			"Makeup Brushes",
+			"Toothbrushes",
+			"Hair Shears",
+			"Travel Pillows",
+			"Brooms",
+			"Buckets",
+			"Ironing Boards",
+			"Fly Swatters",
+		):
+			path = next(path for path in ids if path.endswith(f" > {name}"))
+			with self.subTest(path):
+				kind = kinds()[kind_for_google_path(path, ids)]
+				self.assertEqual(of_substances & set(kind["required"]), set())
+
+	def test_what_goes_on_the_body_is_asked_for_its_ingredients(self):
+		_version, rows = read_taxonomy_file(data_file("en"))
+		ids = {path: google_id for google_id, path in rows.items()}
+		for name in ("Depilatories", "Shaving Cream", "Aftershave", "Lipstick", "Hair Color", "Bar Soap"):
+			path = next(path for path in ids if path.endswith(f" > {name}"))
+			with self.subTest(path):
+				kind = kinds()[kind_for_google_path(path, ids)]
+				self.assertLessEqual({"ingredients", "regulator_number"}, set(kind["required"]))
+
 	def test_details_are_well_formed(self):
 		groups = {group["code"] for group in product_kinds.detail_groups()}
 		with open(
@@ -118,7 +148,7 @@ class TestAddingAKind(PIMTestCase):
 			for unit in detail.get("units") or []:
 				ensure_uom(unit)
 
-	def test_samples_of_fourteen_kinds_are_complete(self):
+	def test_samples_of_many_kinds_are_complete(self):
 		"""A drill, a screw, a generator, food, a phone and so on: each kind asks enough and not too much."""
 		for number, sample in enumerate(samples()):
 			with self.subTest(sample["product"]):
