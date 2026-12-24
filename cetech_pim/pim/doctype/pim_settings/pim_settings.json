@@ -16,6 +16,11 @@
   "voice_notes",
   "voice_model",
   "voice_price",
+  "descriptions_section",
+  "short_description_limit",
+  "long_description_limit",
+  "descriptions_column",
+  "refuse_longer_descriptions",
   "review_tab",
   "different_person_approval",
   "media_requirements_seeded",
@@ -109,6 +114,38 @@
    "description": "From OpenAI's price page. When it is 0, US$0.0045 is counted, the price on 23 December 2026."
   },
   {
+   "fieldname": "descriptions_section",
+   "fieldtype": "Section Break",
+   "label": "Descriptions"
+  },
+  {
+   "fieldname": "short_description_limit",
+   "fieldtype": "Int",
+   "label": "Longest Short Description",
+   "default": "220",
+   "non_negative": 1,
+   "description": "In characters. 220 is what the shops show on a product card before they cut it. Empty or 0 means 220."
+  },
+  {
+   "fieldname": "long_description_limit",
+   "fieldtype": "Int",
+   "label": "Longest Long Description",
+   "default": "5000",
+   "non_negative": 1,
+   "description": "In characters, without the formatting. 5000 is where Google cuts a description. Empty or 0 means 5000."
+  },
+  {
+   "fieldname": "descriptions_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "refuse_longer_descriptions",
+   "fieldtype": "Check",
+   "label": "Refuse Longer Descriptions",
+   "default": "0",
+   "description": "Ticked: a description that is written or changed and is longer than this is not saved. Not ticked: the page only says so. Text that is already there stays as it is either way."
+  },
+  {
    "fieldname": "review_tab",
    "fieldtype": "Tab Break",
    "label": "Checking"
@@ -199,7 +236,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-24 08:20:00.000000",
+ "modified": "2026-12-24 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

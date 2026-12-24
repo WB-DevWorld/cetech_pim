@@ -32,6 +32,7 @@ from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
 from cetech_pim.services import bulk_items, check_in, goes_with, local_text, picture_copies, places
 from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.description_html import advice, as_paragraphs, limits, words_of
 from cetech_pim.services.in_shops import in_shops
 from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
 from cetech_pim.services.locales import primary_locale
@@ -61,7 +62,9 @@ PRODUCT_BOXES = (
 	"owning_business",
 	"shop_cost_centre",
 )
-TEXT_BOXES = ("title", "short_description", "long_description")
+TEXT_BOXES = ("title", "short_description", "long_description", "seo_title", "meta_description")
+# What the text editors send. The server tidies it (services/description_html.py).
+FORMATTED_BOXES = {"short_html": "short_description_html", "long_html": "long_description"}
 # Kinds of value the page has a box for. Any other kind is entered on the full form.
 BOX_KINDS = (
 	"Text",
@@ -596,12 +599,21 @@ def _text(name):
 		frappe.db.get_value(
 			CONTENT,
 			{"product_model": name, "locale": primary_locale()},
-			["title", "short_description", "long_description"],
+			[
+				"name",
+				"title",
+				"short_description",
+				"short_description_html",
+				"long_description",
+				"seo_title",
+				"meta_description",
+			],
 			as_dict=True,
 		)
 		or frappe._dict()
 	)
 	html = row.long_description or ""
+	features = key_features(row.name)
 	return {
 		"title": row.title or "",
 		"short_description": row.short_description or "",
@@ -610,7 +622,30 @@ def _text(name):
 		"long_html": sanitize_html(html, always_sanitize=True) if html else "",
 		# Lists, headings and bold would be lost in a plain box, so the page opens a text editor.
 		"formatted": is_formatted(html),
+		"short_html": short_html(row),
+		"features": features,
+		"seo_title": row.seo_title or "",
+		"meta_description": row.meta_description or "",
+		"limits": limits(),
+		"advice": advice(row, features),
 	}
+
+
+def short_html(row):
+	"""The short description as its text editor opens it."""
+	html = row.get("short_description_html") or as_paragraphs(row.get("short_description"))
+	return sanitize_html(html, always_sanitize=True) if html else ""
+
+
+def key_features(content):
+	if not content:
+		return []
+	return frappe.get_all(
+		"PIM Content Benefit",
+		filters={"parent": content, "parenttype": CONTENT, "parentfield": "benefits"},
+		order_by="sort_order asc, idx asc",
+		pluck="benefit_text",
+	)
 
 
 def is_formatted(html):
@@ -625,8 +660,7 @@ def to_plain(html):
 
 def to_html(text):
 	"""Typed text as the description is kept: one paragraph for each line."""
-	lines = [line.strip() for line in cstr(text).replace("\r\n", "\n").split("\n")]
-	return "".join(f"<p>{escape_html(line)}</p>" for line in lines if line)
+	return as_paragraphs(text)
 
 
 def _details(doc):
@@ -962,13 +996,19 @@ def _number(value):
 
 def _save_text(doc, boxes):
 	for box in boxes:
-		if box not in (*TEXT_BOXES, "long_html"):
+		if box not in (*TEXT_BOXES, *FORMATTED_BOXES, "features"):
 			frappe.throw(_("This box cannot be changed here. Use the full form."), frappe.ValidationError)
 	values = {box: cstr(boxes[box]).strip() for box in TEXT_BOXES if box in boxes}
 	if "long_description" in values:
 		values["long_description"] = to_html(values["long_description"])
-	if "long_html" in boxes:
-		values["long_description"] = cstr(boxes["long_html"])
+	values.update(formatted_values(boxes))
+	if "features" in boxes:
+		lines = boxes["features"] or []
+		lines = [words_of(line) for line in (lines.splitlines() if isinstance(lines, str) else lines)]
+		values["benefits"] = [
+			{"benefit_text": line, "sort_order": place}
+			for place, line in enumerate(dict.fromkeys(line for line in lines if line))
+		]
 	key = {"product_model": doc.name, "locale": primary_locale()}
 	existing = frappe.db.get_value(CONTENT, key, "name")
 	if existing:
@@ -977,6 +1017,17 @@ def _save_text(doc, boxes):
 		text.save()
 	else:
 		frappe.get_doc({"doctype": CONTENT, **key, "title": doc.product_name, **values}).insert()
+
+
+def formatted_values(boxes):
+	"""What the text editors sent, by the field that keeps it. An emptied editor empties the text."""
+	values = {field: cstr(boxes[box]) for box, field in FORMATTED_BOXES.items() if box in boxes}
+	long = values.get("long_description")
+	if long and not words_of(long) and "<img" not in long:
+		values["long_description"] = ""
+	if "short_description_html" in values and not words_of(values["short_description_html"]):
+		values.update(short_description_html="", short_description="")
+	return values
 
 
 @frappe.whitelist(methods=["POST"])
