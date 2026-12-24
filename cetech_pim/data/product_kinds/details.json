@@ -122,7 +122,7 @@
   {"code": "accuracy", "name": "Accuracy", "group": "performance", "type": "Text", "help": "Such as plus or minus 0.02 mm."},
   {"code": "works_on", "name": "Works on", "group": "use", "type": "Text", "help": "Such as wood, concrete or steel."},
   {"code": "used_for", "name": "What it is for", "group": "use", "type": "Text", "help": "In a customer's words."},
-  {"code": "fits", "name": "What it fits", "group": "fit", "type": "Long Text", "help": "Every make, model and year it fits, one on each line."},
+  {"code": "fits", "name": "What it fits", "group": "fit", "type": "Long Text", "help": "Every make and model it fits, one on each line. For a vehicle, the years too."},
   {"code": "part_number", "name": "Maker's part number", "group": "fit", "type": "Text", "help": "From the part or its box. It is how a mechanic searches.", "google": "mpn"},
   {"code": "replaces_numbers", "name": "Numbers it replaces", "group": "fit", "type": "Long Text", "help": "The original maker's and other makers' numbers."},
   {"code": "part_kind", "name": "Original or not", "group": "fit", "type": "Select", "help": "Buyers pay for the difference, so it must be true.", "options": [["original_from_the_vehicle_or_machine_maker", "Original from the vehicle or machine maker"], ["from_the_maker_s_own_supplier", "From the maker's own supplier"], ["other_maker", "Other maker"], ["taken_from_a_used_one", "Taken from a used one"]]},

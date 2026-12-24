@@ -39,7 +39,7 @@ from cetech_pim.tests.factories import (
 )
 
 # The edition in kinds.json, and the checksum of what its kinds ask.
-LAST_EDITION = ("2026-12-24", "6ea78f649d7923fb")
+LAST_EDITION = ("2026-12-24", "b532669597599396")
 
 
 def samples():
@@ -146,6 +146,14 @@ class TestTheLists(PIMTestCase):
 			with self.subTest(path):
 				kind = kinds()[kind_for_google_path(path, ids)]
 				self.assertLessEqual(must, set(kind["required"]))
+
+	def test_only_parts_must_say_what_they_fit(self):
+		"""A drill bit or a car polish has no make and model it fits (found in the rehearsal, 24 Dec 2026)."""
+		self.assertEqual(
+			{code for code, kind in kinds().items() if "fits" in kind["required"]},
+			{"hvac_parts", "ink_toner", "car_batteries", "vehicle_parts"},
+		)
+		self.assertIn("works_on", kinds()["tool_accessories"]["required"])
 
 	def test_the_battery_box_is_ticked_only_where_the_whole_kind_has_one(self):
 		"""A tick on the family counts for every product of it, and a pack cannot take it off."""
