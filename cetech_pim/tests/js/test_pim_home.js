@@ -457,3 +457,17 @@ test("a drawing is offered only while it is switched on and something was measur
 	assert.doesNotMatch(on({ possible: 1, missing: 0 }), /<button/);
 	assert.equal(page.drawingHtml(Object.assign({}, packs, { can_edit: false, drawings: { possible: 1, missing: 1, may_add: true } })), "");
 });
+
+test("white backgrounds are offered only while they are switched on, and a person chooses", () => {
+	const product = { can_edit: true, pictures: [{}] };
+	assert.equal(page.whiteHtml(product), "");
+	const on = (white, more) => page.whiteHtml(Object.assign({}, product, { white_backgrounds: Object.assign({ may: true, copies: [] }, white) }, more));
+	assert.match(on({}), /data-act="white"/);
+	assert.equal(on({ may: false }), "");
+	assert.equal(on({}, { can_edit: false }), "");
+	assert.equal(on({}, { pictures: [] }), "");
+	const waiting = on({ copies: [{ name: "C-1", original_url: "/a.jpg", copy_url: "/b.jpg" }] });
+	assert.match(waiting, /data-copy="C-1" data-decision="accept"/);
+	assert.match(waiting, /data-copy="C-1" data-decision="refuse"/);
+	assert.doesNotMatch(waiting, /data-act="white"/);
+});

@@ -12,6 +12,7 @@
   "extras_section",
   "check_in_many",
   "draw_measured_sizes",
+  "clean_backgrounds",
   "review_tab",
   "different_person_approval",
   "media_requirements_seeded",
@@ -71,6 +72,13 @@
    "label": "Drawings from Measured Sizes",
    "default": "0",
    "description": "When ticked, the product page offers to draw a box with the length, width and height that staff measured, as one of the product's pictures. Sizes from a label or an estimate are never drawn."
+  },
+  {
+   "fieldname": "clean_backgrounds",
+   "fieldtype": "Check",
+   "label": "White Backgrounds for Pictures",
+   "default": "0",
+   "description": "When ticked, the product page offers a copy of each picture with its background made white. It works for photos taken on a plain surface, on this site, without any outside service. A person compares each copy with the original and chooses."
   },
   {
    "fieldname": "review_tab",
@@ -163,7 +171,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-24 08:00:00.000000",
+ "modified": "2026-12-24 08:10:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

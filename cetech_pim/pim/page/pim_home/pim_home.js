@@ -25,6 +25,7 @@
 	var CHECK_IN = "cetech_pim.services.check_in.";
 	var AI = "cetech_pim.services.ai.page.";
 	var SIZES = "cetech_pim.services.pack_sizes.";
+	var WHITE = "cetech_pim.services.picture_copies.";
 	var DRAWINGS = "cetech_pim.services.size_drawings.";
 	var ITEMS = "cetech_pim.services.from_items.";
 	var SHOPS = "cetech_pim.services.shop_media.";
@@ -1426,6 +1427,21 @@
 		return order;
 	}
 
+	// D46, while a PIM Manager has switched it on: each clean copy beside its photo, to choose from.
+	function whiteHtml(p) {
+		var white = p.white_backgrounds;
+		if (!white || !white.may || !p.can_edit || !p.pictures.length) return "";
+		var html = "";
+		white.copies.forEach(function (copy) {
+			html +=
+				'<div class="pim-sub pim-white"><div class="pim-two"><img alt="' + esc(t("The photo as it is")) + '" src="' + esc(copy.original_url) + '"><img alt="' + esc(t("The copy with a white background")) + '" src="' + esc(copy.copy_url) + '"></div><p>' +
+				esc(t("Look at the edges. Is the whole product there?")) +
+				'</p><button class="pim-btn primary" data-act="white-choose" data-copy="' + esc(copy.name) + '" data-decision="accept">' + esc(t("Use the white one")) +
+				'</button> <button class="pim-btn" data-act="white-choose" data-copy="' + esc(copy.name) + '" data-decision="refuse">' + esc(t("Keep the photo")) + "</button></div>";
+		});
+		return html || '<div class="pim-sub"><button class="pim-btn" data-act="white">' + esc(t("Make the backgrounds white")) + '</button><div class="pim-error" role="alert" hidden></div></div>';
+	}
+
 	function pictureStrip(p) {
 		var html = '<div class="pim-pictures">';
 		p.pictures.forEach(function (picture, at) {
@@ -1628,7 +1644,7 @@
 				? '<p class="pim-help">' + esc(count(p.documents.length, "document or video", "documents and videos")) + "</p>"
 				: "";
 			return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see. Under Words, say in one sentence what a picture shows: people who cannot see it hear it, and Google reads it.")) + "</p>" : "") +
-				(p.can_edit && (p.picture_versions || []).length ? '<p class="pim-help">' + esc(t("Under Version, say which one a picture shows, so that a shop shows it when a customer chooses that one.")) + "</p>" : "") + extra;
+				(p.can_edit && (p.picture_versions || []).length ? '<p class="pim-help">' + esc(t("Under Version, say which one a picture shows, so that a shop shows it when a customer chooses that one.")) + "</p>" : "") + whiteHtml(p) + extra;
 		}
 		if (key === "words" && view.local) return wordsForHtml(view) + localHtml(view);
 		if (key === "words") {
@@ -2827,6 +2843,43 @@
 				redraw();
 				focus('form[data-offer="' + view.pack + '"] input');
 			},
+			white: function (button) {
+				var mine = view;
+				busy(button, true);
+				call(WHITE + "make_white_backgrounds", { product: view.id }).then(
+					function (answer) {
+						if (view !== mine) return;
+						took_product(answer.product);
+						if (answer.made) return focus(".pim-white button");
+						var again = el.querySelector('[data-act="white"]');
+						if (!again) return;
+						again.focus({ preventScroll: true });
+						var why = answer.not_cleared.map(function (row) {
+							return row.why;
+						});
+						complain(again, why.join(" ") || t("Every picture has a clean copy already, or could not be opened."));
+						again.scrollIntoView({ block: "center" });
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
+			"white-choose": function (button) {
+				var mine = view;
+				busy(button, true);
+				call(WHITE + "choose_white_background", { copy: button.dataset.copy, decision: button.dataset.decision }).then(
+					function (product) {
+						if (view !== mine) return;
+						took_product(product);
+						saved(t("Saved"));
+						focus(product.white_backgrounds && product.white_backgrounds.copies.length ? ".pim-white button" : '.pim-part[data-key="pictures"] .pim-part-head');
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
 			"draw-sizes": function (button) {
 				busy(button, true);
 				drawn(call(DRAWINGS + "make", { product: view.id })).then(null, function () {
@@ -3681,6 +3734,7 @@
 		itemsHtml: itemsHtml,
 		packsHtml: packsHtml,
 		drawingHtml: drawingHtml,
+		whiteHtml: whiteHtml,
 		pictureStrip: pictureStrip,
 		pictureOrder: pictureOrder,
 		photosHtml: photosHtml,

@@ -30,7 +30,7 @@ from frappe import _, _lt
 from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
-from cetech_pim.services import bulk_items, check_in, local_text, places
+from cetech_pim.services import bulk_items, check_in, local_text, picture_copies, places
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.in_shops import in_shops
 from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
@@ -526,6 +526,8 @@ def product(name):
 		"given_to": _given_to(doc.name),
 		"own_submission": _own_submission(doc),
 		"shop_copies": _shop_copies(doc),
+		# Only while PIM Settings has White Backgrounds for Pictures ticked (D46).
+		**picture_copies.for_page(doc.name),
 	}
 
 
