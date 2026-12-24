@@ -25,6 +25,7 @@
 	var CHECK_IN = "cetech_pim.services.check_in.";
 	var AI = "cetech_pim.services.ai.page.";
 	var SIZES = "cetech_pim.services.pack_sizes.";
+	var MEASURES = "cetech_pim.services.check_in_measures.";
 	var VOICE = "cetech_pim.services.voice_notes.";
 	var WHITE = "cetech_pim.services.picture_copies.";
 	var DRAWINGS = "cetech_pim.services.size_drawings.";
@@ -155,6 +156,7 @@
 	function summary(product, key, prices, packs) {
 		if (key === "packs") {
 			var known = filledPacks(packs);
+			if (!known && packs.rows.some((row) => row.waiting)) return t("Measured at check-in. Look at it, then save.");
 			if (!known) return t("Not filled in yet. Delivery is priced by it.");
 			return known === packs.rows.length ? packWords(packs.rows[0]) + (known > 1 ? " …" : "") : t("{0} of {1} filled in", [known, packs.rows.length]);
 		}
@@ -565,7 +567,7 @@
 			esc(page.taken_by ? t("{0} took these photos.", [page.taken_by]) : t("Take the ones that apply. Good light, no flash on shiny labels, one product at a time.")) +
 			"</p>" +
 			(page.many_at_once ? '<a class="pim-btn wide" href="/desk/pim-many-photos">' + esc(t("Photos of many products at once")) + "</a>" : "");
-		var photos = "";
+		var photos = barcodeHtml(view);
 		[
 			["pack", t("1. In its pack, still closed")],
 			["item", t("2. The product, out of its pack")],
@@ -583,10 +585,63 @@
 			});
 			photos += "</div></section>";
 		});
-		photos += voiceHtml(view);
+		photos += measuresHtml(view) + voiceHtml(view);
 		var step = '<div class="pim-photo-step">' + photoStepHtml(view) + "</div>";
 		// Once there is something to answer, it comes first and the photos follow.
 		return html + (asksWhat(view) ? step + photos : photos + step) + "</div>";
+	}
+
+	// D57, while a PIM Manager has switched it on: the barcode, read by the phone or typed. It comes
+	// before the photos, because goods that are here already need none.
+	function barcodeHtml(view) {
+		var measures = view.page.measures;
+		if (!measures) return "";
+		var html = '<section class="pim-card pim-barcode"><h2>' + esc(t("Barcode")) + '</h2><form data-form="barcode">';
+		html += field(t("The digits under the barcode"), barcodeBox("pim-pack-barcode", measures.barcode, ' name="barcode"'), {
+			id: "pim-pack-barcode",
+			help: t("Leave it empty if the pack has none."),
+		});
+		html += '<div class="pim-error" role="alert" hidden></div></form>';
+		// With photos, the same list stands beside the name (makeHtml).
+		if (!view.page.photos.length && measures.barcode && view.known) {
+			html += view.known.length ? sameHtml(view.known, true) : '<p class="pim-help" role="status">' + esc(t("No goods here have this barcode yet. Take the photos.")) + "</p>";
+		}
+		return html + "</section>";
+	}
+
+	function barcodeBox(id, value, extra) {
+		return (
+			'<span class="pim-typed"><input id="' + id + '" inputmode="numeric" autocomplete="off" maxlength="20" value="' + esc(value || "") + '"' + (extra || "") + ">" +
+			(canScan() ? '<button type="button" class="pim-btn" data-act="scan" data-into="' + id + '">' + esc(t("Scan")) + "</button>" : "") +
+			"</span>"
+		);
+	}
+
+	function canScan() {
+		return Boolean(root.frappe && root.frappe.ui && root.frappe.ui.Scanner && root.navigator && root.navigator.mediaDevices);
+	}
+
+	// A scanner gives a short UPC-E code as its 8 digits; the number the maker was given has 12.
+	function wholeBarcode(text, format) {
+		var code = String(text || "").trim();
+		if (format !== "UPC_E" || !/^[01]\d{7}$/.test(code)) return code;
+		var d = code.slice(1, 7);
+		var last = d.charAt(5);
+		var body = last <= "2" ? d.slice(0, 2) + last + "0000" + d.slice(2, 5) : last === "3" ? d.slice(0, 3) + "00000" + d.slice(3, 5) : last === "4" ? d.slice(0, 4) + "00000" + d.charAt(4) : d.slice(0, 5) + "0000" + last;
+		return code.charAt(0) + body + code.charAt(7);
+	}
+
+	// D57: the size and weight, measured while the pack is in hand.
+	function measuresHtml(view) {
+		var measures = view.page.measures;
+		if (!measures || !view.page.photos.length) return "";
+		return (
+			'<section class="pim-card pim-measures"><h2>' + esc(t("Size and weight of the pack")) + '</h2><p class="pim-help">' +
+			esc(t("Measure it closed, and weigh it, if you have a tape and a scale here. Whoever finishes the product finds it filled in.")) +
+			'</p><form data-form="measures">' + measureBoxes(measures, measures, "pim-m") +
+			(measures.measured ? '<p class="pim-help">' + esc(measures.measured) + "</p>" : "") +
+			'<div class="pim-error" role="alert" hidden></div><button class="pim-btn wide" type="submit">' + esc(t("Save size and weight")) + "</button></form></section>"
+		);
 	}
 
 	// D47, while a PIM Manager has switched it on: say what the photos do not show.
@@ -677,6 +732,22 @@
 		return makeHtml(view) + '<div class="pim-check-in-end">' + next + '<button class="pim-btn link" data-act="throw-away">' + esc(t("Remove these photos")) + "</button></div>";
 	}
 
+	// Goods that look the same. Before there are photos there is nothing to put with them, so it opens them.
+	function sameHtml(rows, open) {
+		var html = '<div class="pim-note"><strong>' + esc(t("It may be here already:")) + '</strong><ul class="pim-lines">';
+		rows.forEach(function (row) {
+			var why = row.product ? row.why : t("{0}. In stock, not in the PIM: go on, and choose it as the stock item.", [row.why]);
+			html += "<li><span><strong>" + esc(row.label) + '</strong><span class="pim-muted">' + esc(why) + "</span></span>";
+			if (row.product) {
+				html += open
+					? '<button type="button" class="pim-btn small" data-go="product" data-name="' + esc(row.product) + '">' + esc(t("Open it")) + "</button>"
+					: '<button type="button" class="pim-btn small" data-act="same-goods" data-product="' + esc(row.product) + '">' + esc(t("It is this one")) + "</button>";
+			}
+			html += "</li>";
+		});
+		return html + "</ul></div>";
+	}
+
 	function makeHtml(view) {
 		var page = view.page;
 		var form = view.form;
@@ -686,14 +757,7 @@
 			html += '<div class="pim-note"><strong>' + esc(t("The photos could not be read.")) + "</strong><p>" + esc(page.read_message) + "</p></div>";
 		}
 		if (page.same.length) {
-			html += '<div class="pim-note"><strong>' + esc(t("It may be here already:")) + '</strong><ul class="pim-lines">';
-			page.same.forEach(function (row) {
-				var why = row.product ? row.why : t("{0}. In stock, not in the PIM: go on, and choose it as the stock item.", [row.why]);
-				html += "<li><span><strong>" + esc(row.label) + '</strong><span class="pim-muted">' + esc(why) + "</span></span>";
-				if (row.product) html += '<button type="button" class="pim-btn small" data-act="same-goods" data-product="' + esc(row.product) + '">' + esc(t("It is this one")) + "</button>";
-				html += "</li>";
-			});
-			html += "</ul></div>";
+			html += sameHtml(page.same);
 		}
 		html += field(t("What is it called?"), '<input id="pim-new-name" name="product_name" autocomplete="off" maxlength="140" value="' + esc(form.product_name) + '">', {
 			id: "pim-new-name",
@@ -1046,7 +1110,7 @@
 		var missing = missingDimensions(p.differs_by, view.chosen);
 		if (rows.length && !missing.length) {
 			html += '<ul class="pim-lines pim-new">';
-			rows.forEach(function (row) {
+			rows.forEach(function (row, index) {
 				var item = view.items[row.label] || {};
 				html +=
 					"<li>" +
@@ -1059,6 +1123,7 @@
 						"",
 						' data-version="' + esc(row.label) + '"'
 					) +
+					(p.makes_items && p.item_barcode && !item.value ? newItemBarcode(view, row, rows.length, index) : "") +
 					"</li>";
 			});
 			html += "</ul>";
@@ -1095,6 +1160,23 @@
 		}
 		if (view.adding) html += ' <button class="pim-btn link" data-act="adding">' + esc(t("Cancel")) + "</button>";
 		return html + "</div>";
+	}
+
+	// D57. The barcode read at check-in is offered only for a product with one version: with more, the
+	// PIM cannot know whose it is.
+	function newItemBarcode(view, row, many, index) {
+		var id = "pim-item-barcode-" + index;
+		return field(t("Barcode on its pack"), barcodeBox(id, itemBarcode(view, row.label, many), ' data-act="item-barcode" data-label="' + esc(row.label) + '"'), {
+			id: id,
+			help: t("Leave it empty if there is none."),
+		});
+	}
+
+	function itemBarcode(view, label, many) {
+		var typed = (view.barcodes || {})[label];
+		if (typed !== undefined) return typed;
+		var p = view.product;
+		return many === 1 && !p.versions.length && p.item_barcode ? p.item_barcode.from_check_in : "";
 	}
 
 	function has(chosen, value) {
@@ -1419,7 +1501,7 @@
 					'<div class="pim-pack-row"><span><strong>' +
 					esc(row.label) +
 					'</strong><span class="pim-muted">' +
-					esc([known || t("Not filled in yet"), row.fragile ? t("Breaks easily") : ""].filter(Boolean).join(" · ")) +
+					esc([known || (row.waiting ? t("Measured at check-in, not saved here yet") : t("Not filled in yet")), row.fragile ? t("Breaks easily") : ""].filter(Boolean).join(" · ")) +
 					"</span></span>" +
 					(packs.can_edit
 						? '<button class="pim-btn small" data-act="pack-open" data-offer="' + esc(row.offer) + '" aria-label="' + esc(t("Size and weight of {0}", [row.label])) + '">' + esc(known ? t("Change") : t("Fill in")) + "</button>"
@@ -1441,11 +1523,12 @@
 		return '<div class="pim-sub"><p>' + esc(t("Customers like to see the size. The PIM can draw it from what was measured.")) + '</p><button class="pim-btn" data-act="draw-sizes">' + esc(t("Make a drawing with these sizes")) + "</button></div>";
 	}
 
-	function packForm(packs, row, id) {
-		function unit(name, units, chosen, label) {
+	// Length, width, height and weight, each with its unit. Used at check-in too.
+	function measureBoxes(units, row, id) {
+		function unit(name, all, chosen, label) {
 			return (
 				'<select name="' + name + '" aria-label="' + esc(label) + '">' +
-				units
+				all
 					.map(function (one) {
 						return "<option" + (one === chosen ? " selected" : "") + ">" + esc(one) + "</option>";
 					})
@@ -1453,17 +1536,28 @@
 				"</select>"
 			);
 		}
-		var names = [t("Length"), t("Width"), t("Height")];
-		var html = '<form class="pim-sub" data-form="size" data-offer="' + esc(row.offer) + '">' + (packs.rows.length > 1 ? "<strong>" + esc(row.label) + "</strong>" : "") + '<div class="pim-sizes">';
-		names.forEach(function (name, at) {
+		var html = '<div class="pim-sizes">';
+		[t("Length"), t("Width"), t("Height")].forEach(function (name, at) {
 			html += field(name, '<input id="' + id + at + '" name="s' + at + '" inputmode="decimal" autocomplete="off" value="' + esc(row.sizes[at] || "") + '">', { id: id + at });
 		});
-		html += field(t("Unit"), unit("size_unit", packs.size_units, row.size_unit, t("Unit of the size"))) + '</div><div class="pim-two">';
+		html += field(t("Unit"), unit("size_unit", units.size_units, row.size_unit, t("Unit of the size"))) + '</div><div class="pim-two">';
 		html += field(t("Weight"), '<input id="' + id + 'w" name="weight" inputmode="decimal" autocomplete="off" value="' + esc(row.weight || "") + '">', { id: id + "w" });
-		html += field(t("Unit"), unit("weight_unit", packs.weight_units, row.weight_unit, t("Unit of the weight"))) + "</div>";
+		return html + field(t("Unit"), unit("weight_unit", units.weight_units, row.weight_unit, t("Unit of the weight"))) + "</div>";
+	}
+
+	function measuredIn(form) {
+		var at = form.elements;
+		return { sizes: [at.s0.value, at.s1.value, at.s2.value], size_unit: at.size_unit.value, weight: at.weight.value, weight_unit: at.weight_unit.value };
+	}
+
+	function packForm(packs, row, id) {
+		var waiting = row.waiting;
+		var html = '<form class="pim-sub" data-form="size" data-offer="' + esc(row.offer) + '">' + (packs.rows.length > 1 ? "<strong>" + esc(row.label) + "</strong>" : "");
+		if (waiting) html += '<p class="pim-note">' + esc(t("Filled in from check-in. {0}. Look at it, then save.", [waiting.measured])) + "</p>";
+		html += measureBoxes(packs, waiting || row, id);
 		html += '<fieldset class="pim-field"><legend class="pim-label">' + esc(t("How do you know?")) + "</legend>";
 		sources().forEach(function (source) {
-			html += '<label class="pim-switch"><input type="radio" name="source" value="' + esc(source[0]) + '"' + (row.source === source[0] ? " checked" : "") + "><span>" + esc(source[1]) + "</span></label>";
+			html += '<label class="pim-switch"><input type="radio" name="source" value="' + esc(source[0]) + '"' + ((waiting ? "Measured" : row.source) === source[0] ? " checked" : "") + "><span>" + esc(source[1]) + "</span></label>";
 		});
 		html += "</fieldset>";
 		if (row.measured) html += '<p class="pim-help">' + esc(row.measured) + "</p>";
@@ -2376,7 +2470,66 @@
 				view.form.family = read.family || "";
 				view.form.family_label = read.family_label || "";
 			}
+			// Figures typed and not saved yet stay when a photo or the reading draws the page again.
+			var form = el.querySelector('[data-form="measures"]');
+			if (form && !view.measured) Object.assign(page.measures, measuredIn(form));
+			view.measured = false;
 			draw(photosHtml(view));
+		}
+
+		// Figures typed without pressing Save are saved before the page moves on, so none are lost.
+		function saveFigures() {
+			var mine = view;
+			if (!mine.figures) return Promise.resolve();
+			return call(MEASURES + "save_sizes", { check_in: mine.page.name, values: JSON.stringify(mine.figures) }).then(function (page) {
+				mine.figures = null;
+				return page;
+			});
+		}
+
+		// ---- The barcode at check-in (D57) ----------------------------------------------------
+
+		function keepBarcode(box) {
+			var mine = view;
+			var code = box.value.trim();
+			if (code === (mine.page.measures.barcode || "") || code === mine.asking) return;
+			mine.asking = code;
+			function answered() {
+				mine.asking = undefined;
+			}
+			function keep() {
+				mine.adding = (mine.adding || Promise.resolve())
+					.catch(function () {})
+					.then(function () {
+						return call(MEASURES + "save_barcode", { check_in: mine.page.name, barcode: code });
+					});
+				return mine.adding.then(function (page) {
+					answered();
+					if (mine !== view) return;
+					tookPhotos(page);
+					saved(t("Saved"));
+				}, answered);
+			}
+			if (mine.page.name) return keep();
+			// Nothing is kept before the first photo, so that looking a barcode up makes nothing.
+			if (!code) {
+				answered();
+				mine.page.measures.barcode = "";
+				mine.known = null;
+				return draw(photosHtml(mine));
+			}
+			call(MEASURES + "look_up", { barcode: code }).then(function (answer) {
+				answered();
+				if (mine !== view) return;
+				if (mine.page.name) return keep();
+				mine.page.measures.barcode = answer.barcode;
+				mine.known = answer.same;
+				keepPlace(function () {
+					draw(photosHtml(mine));
+				});
+				var own = el.querySelector("#pim-pack-barcode");
+				if (own) own.value = answer.barcode;
+			}, answered);
 		}
 
 		// ---- The voice note. Only its own card is drawn again: somebody may be typing beside it.
@@ -2486,7 +2639,12 @@
 						mine.page.name = page.name;
 						// The address now names these photos, so a reload finds them again.
 						scope.history.replaceState(scope.history.state, "", "/desk/pim-home/photos/" + encodeURIComponent(page.name));
-						return page.name;
+						// A barcode looked up before the first photo is kept with it.
+						var code = mine.page.measures && mine.page.measures.barcode;
+						if (!code) return page.name;
+						return call(MEASURES + "save_barcode", { check_in: page.name, barcode: code }).then(function () {
+							return page.name;
+						});
 					});
 				})
 				.then(function (name) {
@@ -3295,13 +3453,15 @@
 					item_unit: view.item_unit || view.product.item_unit || "",
 					versions: JSON.stringify(
 						rows.map(function (row) {
-							return { values: row.values, label: row.label, erp_item: (view.items[row.label] || {}).value || "" };
+							var item = (view.items[row.label] || {}).value || "";
+							return { values: row.values, label: row.label, erp_item: item, barcode: !item && p.item_barcode ? itemBarcode(view, row.label, rows.length) : "" };
 						})
 					),
 				}).then(function (answer) {
 					if (!answer.failed.length) {
 						view.chosen = {};
 						view.items = {};
+						view.barcodes = {};
 						view.adding = false;
 					}
 					var next = answer.failed.length ? null : firstNeeded(answer.product, "versions");
@@ -3395,15 +3555,33 @@
 				};
 				holder.after(save);
 			},
+			scan: function (button) {
+				var mine = view;
+				new frappe.ui.Scanner({
+					dialog: true,
+					multiple: false,
+					allow_keep_open: false,
+					on_scan: function (found) {
+						var result = found && found.result;
+						var box = el.querySelector("#" + button.dataset.into);
+						if (mine !== view || !box || !result || !result.text) return;
+						box.value = wholeBarcode(result.text, result.format && result.format.formatName);
+						box.dispatchEvent(new scope.Event("change", { bubbles: true }));
+					},
+				});
+			},
 			"next-photos": function () {
 				// Read while the next product is photographed, so nobody waits for it.
 				var page = view.page;
-				if (page.reads && page.read_state === "Not read") call(CHECK_IN + "read", { check_in: page.name }).catch(said);
-				frappe.show_alert({ message: esc(t("Kept under My Work")), indicator: "green" });
-				if (frappe.get_route()[2]) go("photos");
-				else show(["pim-home", "photos"]);
-				scope.history.replaceState(scope.history.state, "", "/desk/pim-home/photos");
-				el.scrollIntoView({ block: "start" });
+				saveFigures().then(function () {
+					if (view.page !== page) return;
+					if (page.reads && page.read_state === "Not read") call(CHECK_IN + "read", { check_in: page.name }).catch(said);
+					frappe.show_alert({ message: esc(t("Kept under My Work")), indicator: "green" });
+					if (frappe.get_route()[2]) go("photos");
+					else show(["pim-home", "photos"]);
+					scope.history.replaceState(scope.history.state, "", "/desk/pim-home/photos");
+					el.scrollIntoView({ block: "start" });
+				}, said);
 			},
 			"read-photos": function (button) {
 				busy(button, true);
@@ -3712,12 +3890,33 @@
 					brand: view.form.brand,
 					manufacturer_model: form.elements.manufacturer_model.value.trim(),
 				};
-				// The words of the voice note are saved first, so that they go to the product too.
-				Promise.resolve(view.wording).then(function () {
+				// The words of the voice note and the figures are saved first, so that they go to the product too.
+				Promise.resolve(view.wording).then(saveFigures).then(function () {
 					return call(CHECK_IN + "make_product", asked);
 				}).then(
 					function (made) {
 						go("product", made.name);
+					},
+					function () {
+						busy(button, false);
+					}
+				);
+			},
+			barcode: function (form) {
+				keepBarcode(form.elements.barcode);
+			},
+			measures: function (form) {
+				var mine = view;
+				var button = form.querySelector('[type="submit"]');
+				busy(button, true);
+				view.figures = measuredIn(form);
+				saveFigures().then(
+					function (page) {
+						if (view !== mine) return;
+						mine.measured = true;
+						tookPhotos(page);
+						saved(t("Saved"));
+						focus('[data-form="measures"] [type="submit"]');
 					},
 					function () {
 						busy(button, false);
@@ -3733,14 +3932,7 @@
 					product: view.id,
 					offer: form.dataset.offer,
 					every_version: at.every && at.every.checked ? 1 : 0,
-					values: JSON.stringify({
-						sizes: [at.s0.value, at.s1.value, at.s2.value],
-						size_unit: at.size_unit.value,
-						weight: at.weight.value,
-						weight_unit: at.weight_unit.value,
-						source: at.source.value,
-						fragile: at.fragile.checked ? 1 : 0,
-					}),
+					values: JSON.stringify(Object.assign(measuredIn(form), { source: at.source.value, fragile: at.fragile.checked ? 1 : 0 })),
 				}).then(
 					function (packs) {
 						if (view !== mine) return;
@@ -3824,6 +4016,17 @@
 				if (box.files && box.files[0]) sendPhoto(box.files[0], box.dataset.slot);
 				return;
 			}
+			if (box.id === "pim-pack-barcode") return void keepBarcode(box);
+			if (box.closest('[data-form="measures"]')) {
+				view.figures = measuredIn(box.form);
+				Object.assign(view.page.measures, view.figures);
+				return;
+			}
+			if (box.dataset.act === "item-barcode") {
+				view.barcodes = view.barcodes || {};
+				view.barcodes[box.dataset.label] = box.value.trim();
+				return;
+			}
 			if (box.dataset.act === "voice-file") {
 				if (box.files && box.files[0]) sendVoice(box.files[0], view.page.voice.most_seconds);
 				return;
@@ -3840,7 +4043,7 @@
 				call(CHECK_IN + "same", {
 					product_name: view.form.product_name,
 					manufacturer_model: view.form.manufacturer_model,
-					barcode: view.page.read.barcode || "",
+					barcode: (view.page.measures && view.page.measures.barcode) || view.page.read.barcode || "",
 				}).then(function (rows) {
 					if (view.name !== "photos" || JSON.stringify(rows) === JSON.stringify(view.page.same)) return;
 					view.page.same = rows;
@@ -4007,6 +4210,8 @@
 		pictureStrip: pictureStrip,
 		pictureOrder: pictureOrder,
 		photosHtml: photosHtml,
+		wholeBarcode: wholeBarcode,
+		addVersionsHtml: addVersionsHtml,
 		plainLetters: plainLetters,
 	};
 });

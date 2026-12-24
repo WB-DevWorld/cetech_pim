@@ -32,8 +32,10 @@ from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
 from cetech_pim.services import bulk_items, check_in, goes_with, local_text, picture_copies, places
 from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.check_in_measures import product_barcode
 from cetech_pim.services.in_shops import in_shops
 from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
+from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
 from cetech_pim.services.shop_media import shops
@@ -550,7 +552,14 @@ def _new_item_needs(doc):
 	if not may_make_items():
 		return {"shop_needed": False, "item_unit": ""}
 	making = read_item_making(doc.name)
-	return {"shop_needed": making["cost_centre_missing"], "item_unit": making["stock_uom"] or _erpnext_unit()}
+	needs = {
+		"shop_needed": making["cost_centre_missing"],
+		"item_unit": making["stock_uom"] or _erpnext_unit(),
+	}
+	if item_settings().barcodes:
+		# Only while PIM Settings has Barcode on New Items ticked (D57).
+		needs["item_barcode"] = {"from_check_in": product_barcode(doc.name)}
+	return needs
 
 
 def _approves(actions):
@@ -1047,7 +1056,10 @@ def add_versions(name, versions, sold_as=None, item_unit=None):
 		frappe.db.savepoint(point)
 		try:
 			made = create_sku_with_item(
-				doc.name, row.get("values") or {}, stock_uom=cstr(item_unit).strip() or None
+				doc.name,
+				row.get("values") or {},
+				stock_uom=cstr(item_unit).strip() or None,
+				barcode=row.get("barcode"),
 			)
 			frappe.get_doc(
 				{

@@ -14,6 +14,11 @@
 
 - `cetech_pim.api` gains `handling_answers(listings)`: `{listing: {"fragile", "contains_battery", "flammable"}}`, each True, False, or None when nobody has looked. Additive.
 - `cetech_pim.api` gains `lasting_ids(listings)`: `{listing: {"product", "version", "pack"} or None}`, each a UUID as text, or None where there is none. Additive.
+- **Barcode, size and weight at check-in** (D57). While the goods are in hand, staff scan or type the barcode, and see at once whether the goods are here already, before taking a photo. They may also measure and weigh the pack; whoever finishes the product finds the boxes filled in, with who measured it, and saves them. Where the PIM makes the stock item, it can put the barcode on it. Two ticks in PIM Settings, **Barcode and Size with Photos** and **Barcode on New Items**, both off; until then no page changes and nothing more is written to ERPNext. Upgrading: `bench migrate` (new fields, no patch). Tests: `test_check_in_measures` (10), `test_check_in_measures.js`.
+
+### Public surface
+
+- `cetech_pim.api.create_sku_with_item` takes an optional `barcode`. Refused while **Barcode on New Items** is off. Additive.
 
 ## 0.33.1 — 2026-12-24
 

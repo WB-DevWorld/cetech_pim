@@ -422,6 +422,8 @@ class TestPIMSafetyBoundary(PIMTestCase):
 				# Frank, 22 Dec 2026 (D35): the shop or business that earns its sales. One Item Defaults
 				# row: its company and Selling Cost Center, held by the test below.
 				"item_defaults",
+				# D57, 25 Dec 2026: the barcode of the pack, given by a person, behind a switch that starts off.
+				"barcodes",
 			},
 		)
 		self.assertFalse(set(items.ITEM_FIELDS_WRITTEN).intersection(items.COST_FIELDS))

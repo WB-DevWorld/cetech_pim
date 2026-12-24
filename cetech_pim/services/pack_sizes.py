@@ -14,7 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, format_date, get_fullname
 
-from cetech_pim.services import check_in, simple, size_drawings
+from cetech_pim.services import check_in, check_in_measures, simple, size_drawings
 from cetech_pim.services.logistics import LENGTH_CATEGORY, MEASUREMENT_SOURCES, WEIGHT_CATEGORIES
 
 DOCTYPE = "PIM Offer Logistics"
@@ -50,6 +50,12 @@ def read(product):
 			],
 		)
 	}
+	measured = check_in_measures.measured_pack(doc.name)
+	single = set(
+		frappe.get_all(OFFER, filters={"name": ["in", offers or [""]], "quantity": 1}, pluck="name")
+		if measured
+		else []
+	)
 	rows = []
 	for version in versions:
 		for offer in version["sold_as"]:
@@ -70,13 +76,19 @@ def read(product):
 					if row.measured_by
 					else "",
 					"fragile": cint(row.fragile),
+					# Measured at check-in and not saved on this pack yet (D57): the page fills its boxes.
+					**(
+						{"waiting": measured}
+						if offer["offer"] in single and not (row.gross_weight or row.get(SIZES[0]))
+						else {}
+					),
 				}
 			)
 	return {
 		"rows": rows,
 		"can_edit": simple._is_open(doc.editorial_state) and bool(frappe.has_permission(DOCTYPE, "write")),
-		"size_units": _units((LENGTH_CATEGORY,), LENGTH_UNITS),
-		"weight_units": _units(WEIGHT_CATEGORIES, WEIGHT_UNITS),
+		"size_units": usual_units("size"),
+		"weight_units": usual_units("weight"),
 		"photos": _ruler_photos(doc.name),
 		# Only while PIM Settings has Drawings from Measured Sizes ticked (D45).
 		**size_drawings.offer(doc.name),
@@ -102,10 +114,8 @@ def save(product, offer, values, every_version=0):
 			_("This is not one of the product's packs any more. Reload the page."), frappe.ValidationError
 		)
 	values = frappe._dict(frappe.parse_json(values) or {})
-	sizes = [_figure(size) for size in (list(values.sizes or []) + [None] * 3)[:3]]
-	if any(sizes) and not all(sizes):
-		frappe.throw(_("Give the length, the width and the height together."), frappe.ValidationError)
-	weight = _figure(values.weight)
+	figures = read_figures(values)
+	sizes, weight = figures["sizes"], figures["weight"]
 	source = cstr(values.source)
 	if source not in MEASUREMENT_SOURCES:
 		source = ""
@@ -113,12 +123,15 @@ def save(product, offer, values, every_version=0):
 		frappe.throw(_("Say how you know the size and weight."), frappe.ValidationError)
 	fields = {
 		**dict(zip(SIZES, sizes, strict=True)),
-		"dimension_uom": cstr(values.size_unit) if any(sizes) else None,
+		"dimension_uom": figures["size_unit"],
 		"gross_weight": weight,
-		"weight_uom": cstr(values.weight_unit) if weight else None,
+		"weight_uom": figures["weight_unit"],
 		"measurement_source": source if weight or any(sizes) else None,
 		"fragile": cint(values.fragile),
 	}
+	colleague = source == "Measured" and check_in_measures.who_measured(
+		doc.name, sizes, figures["size_unit"], weight, figures["weight_unit"]
+	)
 	same = [name for name, label in mine.items() if label == mine[offer]] if cint(every_version) else [offer]
 	for name in same:
 		if frappe.db.exists(DOCTYPE, name):
@@ -126,8 +139,24 @@ def save(product, offer, values, every_version=0):
 		else:
 			record = frappe.get_doc({"doctype": DOCTYPE, "sellable_offer": name})
 		record.update(fields)
+		record.flags.measured_at_check_in = colleague or None
 		record.save()
 	return read(doc.name)
+
+
+def read_figures(values):
+	"""Three sizes together or none, and a weight, as typed, each with its unit. Used at check-in too."""
+	values = frappe._dict(frappe.parse_json(values) or {})
+	sizes = [_figure(size) for size in (list(values.sizes or []) + [None] * 3)[:3]]
+	if any(sizes) and not all(sizes):
+		frappe.throw(_("Give the length, the width and the height together."), frappe.ValidationError)
+	weight = _figure(values.weight)
+	return {
+		"sizes": sizes,
+		"size_unit": cstr(values.size_unit) if any(sizes) else None,
+		"weight": weight,
+		"weight_unit": cstr(values.weight_unit) if weight else None,
+	}
 
 
 def _figure(value):
@@ -142,6 +171,12 @@ def _figure(value):
 	if not 0 < number < 1_000_000:
 		frappe.throw(_("Write the size and weight in figures, such as 12.5."), frappe.ValidationError)
 	return number
+
+
+def usual_units(of):
+	if of == "size":
+		return _units((LENGTH_CATEGORY,), LENGTH_UNITS)
+	return _units(WEIGHT_CATEGORIES, WEIGHT_UNITS)
 
 
 def _units(categories, usual):
