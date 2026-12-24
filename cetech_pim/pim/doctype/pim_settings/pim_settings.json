@@ -13,6 +13,9 @@
   "check_in_many",
   "draw_measured_sizes",
   "clean_backgrounds",
+  "voice_notes",
+  "voice_model",
+  "voice_price",
   "review_tab",
   "different_person_approval",
   "media_requirements_seeded",
@@ -79,6 +82,31 @@
    "label": "White Backgrounds for Pictures",
    "default": "0",
    "description": "When ticked, the product page offers a copy of each picture with its background made white. It works for photos taken on a plain surface, on this site, without any outside service. A person compares each copy with the original and chooses."
+  },
+  {
+   "fieldname": "voice_notes",
+   "fieldtype": "Check",
+   "label": "Voice Notes with Photos",
+   "default": "0",
+   "description": "When ticked, whoever photographs new goods can also say what they are, and the recording waits with the photos. If the AI is switched on and its provider is OpenAI, the words are written down as well: the recording is then sent to OpenAI. Otherwise a person listens and types."
+  },
+  {
+   "fieldname": "voice_model",
+   "fieldtype": "Data",
+   "label": "Model That Writes Down Voice Notes",
+   "default": "gpt-transcribe",
+   "depends_on": "eval:doc.voice_notes",
+   "description": "OpenAI's name for it; when empty, gpt-transcribe is used. It uses the key in PIM AI Settings and counts towards the spending limits there."
+  },
+  {
+   "fieldname": "voice_price",
+   "fieldtype": "Float",
+   "label": "Price per Minute of Voice (US$)",
+   "default": "0.0045",
+   "precision": "6",
+   "non_negative": 1,
+   "depends_on": "eval:doc.voice_notes",
+   "description": "From OpenAI's price page. When it is 0, US$0.0045 is counted, the price on 23 December 2026."
   },
   {
    "fieldname": "review_tab",
@@ -171,7 +199,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-24 08:10:00.000000",
+ "modified": "2026-12-24 08:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

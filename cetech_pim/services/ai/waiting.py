@@ -19,7 +19,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, get_datetime, now_datetime
 
-from cetech_pim.services.ai import key_check
+from cetech_pim.services import voice_notes
+from cetech_pim.services.ai import key_check, voice
 from cetech_pim.services.ai.settings import load_settings, may_start_runs, release_hold
 
 WAITING = "Waiting for the provider"
@@ -69,7 +70,9 @@ def for_staff():
 
 def _tell(row, message):
 	"""The page that waits for the answer says why it takes longer."""
-	if row.check_in:
+	if voice.is_voice_note(row):
+		voice_notes.waits(row.check_in, message)
+	elif row.check_in:
 		from cetech_pim.services.check_in import reading_waits
 
 		reading_waits(row.check_in, message)
@@ -120,7 +123,7 @@ def _carry_on(doc, settings):
 	doc.status = "Waiting"
 	# The settings may have changed meanwhile; the log says who answers now.
 	doc.provider = settings.provider
-	doc.model = settings.model
+	doc.model = proposals.model_for(doc.prompt_name, settings)
 	proposals._save(doc)
 	before = frappe.session.user
 	try:

@@ -471,3 +471,17 @@ test("white backgrounds are offered only while they are switched on, and a perso
 	assert.match(waiting, /data-copy="C-1" data-decision="refuse"/);
 	assert.doesNotMatch(waiting, /data-act="white"/);
 });
+
+test("a voice note is on the photo page only while it is switched on, and says who writes it down", () => {
+	const view = (voice, more) => Object.assign({ page: { photos: [{}], voice: voice && Object.assign({ url: "", state: "", message: "", words: "", most_seconds: 120, writes: false }, voice) } }, more);
+	assert.equal(page.voiceHtml(view(null)), "");
+	assert.doesNotMatch(page.voiceHtml(view({})), /OpenAI/);
+	assert.match(page.voiceHtml(view({ writes: true })), /OpenAI writes it down/);
+	assert.match(page.voiceHtml(view({}, { recording: { seconds: 65 } })), /data-act="voice-stop".*1:05/);
+	const kept = page.voiceHtml(view({ url: "/private/files/a.webm", words: "<b>Two</b>" }));
+	assert.match(kept, /<audio controls/);
+	assert.match(kept, /&lt;b&gt;Two/);
+	assert.doesNotMatch(kept, /voice-write/);
+	assert.match(page.voiceHtml(view({ url: "/a.webm", writes: true, state: "Could not write", message: "Why" })), /Why.*voice-write/s);
+	assert.doesNotMatch(page.voiceHtml(view({ url: "/a.webm", writes: true, state: "Writing" })), /voice-write/);
+});

@@ -24,7 +24,7 @@ from frappe import _, _lt
 from frappe.utils import cstr, get_fullname
 
 from cetech_pim.services import evidence as evidence_service
-from cetech_pim.services import media
+from cetech_pim.services import media, voice_notes
 from cetech_pim.services.ai.settings import load_settings, may_start_runs
 
 DOCTYPE = "PIM Check In"
@@ -200,6 +200,8 @@ def state(check_in=None):
 				"versions": [line for line in cstr(doc.read_versions).splitlines() if line],
 			},
 			"same": same_goods(doc.read_name, doc.read_model, doc.read_barcode),
+			# Only while PIM Settings has Voice Notes with Photos ticked (D47).
+			**voice_notes.for_page(doc),
 		}
 	)
 	return page
@@ -394,6 +396,7 @@ def make_product(check_in, product_name, product_family, brand=None, manufacture
 		simple.save(name, {"product": boxes})
 	_place_photos(doc, name)
 	_keep_words(doc, name)
+	voice_notes.keep_on_product(doc, name)
 	doc.check_in_state = MADE
 	doc.product_model = name
 	_save(doc)
@@ -409,6 +412,7 @@ def use_known_product(check_in, product):
 	if media.product_is_open(model.name):
 		_place_photos(doc, model.name, evidence_only=True)
 		_keep_words(doc, model.name)
+		voice_notes.keep_on_product(doc, model.name)
 	doc.check_in_state = KNOWN
 	doc.product_model = model.name
 	_save(doc)
