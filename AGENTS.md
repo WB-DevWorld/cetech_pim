@@ -1,11 +1,11 @@
 # AGENTS.md: CETECH-ERPNext-Pim (Frappe app `cetech_pim`)
 
-Read this, then `docs/ARCHITECTURE.md` in CETECH-ERPNext (being added there; until it is merged, the rules below and this repository's CLAUDE.md apply). Owner and only approver: Frank.
+Read this, then [`docs/ARCHITECTURE.md`](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/ARCHITECTURE.md) in CETECH-ERPNext. Everything else is found from its [PROJECT_KNOWLEDGE_INDEX.md](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/PROJECT_KNOWLEDGE_INDEX.md). Owner and only approver: Frank.
 
 Before you start: the [guide for agents](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/AI_AGENT_GUIDE.md) and the [lessons](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/LESSONS_LEARNED.md) of all three repositories say what went wrong before and how to avoid it. A new lesson goes there, not here.
 
 ## This app owns
-Product knowledge: families, attributes, products, items and CT codes, offers, listings, pictures, documents, videos, text and translations, review and approval, the sealed publication snapshot and its contract, AI write-ups, ERPNext Item identity (only through `services/items.py`, off by default), PIM roles. Product decisions D1 to D30 and the standing rules are in `docs/DECISIONS.md`; new decisions are D31 and up. The old progress log is kept as it was in `docs/history/`.
+Product knowledge: families, attributes, products, items and CT codes, offers, listings, pictures, documents, videos, text and translations, review and approval, the sealed publication snapshot and its contract, AI write-ups, ERPNext Item identity (only through `services/items.py`, off by default), PIM roles. Product decisions (D1 and up) and the standing rules are in `docs/DECISIONS.md`; a new one takes the next free number. The old progress log is kept as it was in `docs/history/`.
 
 ## Never here
 - Anything that names a store. The PIM never imports the Commerce Bridge.
@@ -18,7 +18,7 @@ Product knowledge: families, attributes, products, items and CT codes, offers, l
 
 ## Rules
 - This repository is public. No server addresses, keys, private emails, staff names or business figures in files, commit messages or pull requests; `scripts/check_public_safe.py` catches the first three in CI.
-1. Smallest change; tests, changelog line and guide line with every slice.
+1. Smallest change; tests, changelog line and guide line with every slice, and every other page the change makes untrue ([which ones](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/DOCUMENTATION_MAINTENANCE.md)).
 2. On-screen text follows the wording rules (`docs/WORDING.md`).
 3. Branch `pim/<topic>`, draft pull request, CI green. Merged automatically when every check is green and no gated path is touched (ARCHITECTURE.md §12); tags follow the changelog. Production and the gates of §12.3 stay with Frank.
 4. A release is a tag. The image is built in CETECH-ERPNext.

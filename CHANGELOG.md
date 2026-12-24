@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Documents** (24 Dec 2026): the README is short and true again; its long description of every part is now `docs/HOW_IT_WORKS.md`. `docs/DELIVERY.md` describes today's route, and the route of November is in `docs/history/`. New: `CONTRIBUTING.md` and `SECURITY.md`. No change to the app.
+
 ## 0.31.0 — 2026-12-24
 
 Works with cetech_commerce_bridge 0.18.0 or later. Upgrading: `bench migrate` (two new fields, no patch).
