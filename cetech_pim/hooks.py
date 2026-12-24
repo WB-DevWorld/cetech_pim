@@ -207,6 +207,8 @@ on_login = "cetech_pim.permissions.land_on_pim_after_sign_in"
 doc_events = {
 	# Catalogue-only staff land on the PIM after signing in. See permissions.pim_home_for_catalogue_staff.
 	"User": {"validate": "cetech_pim.permissions.pim_home_for_catalogue_staff"},
+	# The file of a private paper (D53) is never made public afterwards.
+	"File": {"before_validate": "cetech_pim.services.private_papers.keep_file_private"},
 	# A unit deleted in ERPNext takes its names in other languages (PIM Name Translation) with it.
 	"UOM": {"on_trash": "cetech_pim.services.name_translations.delete_unit_translations"},
 	# The code of an Item a PIM SKU holds is not renamed or merged in ERPNext (audit item E10).
