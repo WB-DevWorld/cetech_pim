@@ -144,6 +144,14 @@
 			keep: ["use_in_write_ups"],
 		},
 
+		"PIM Private Paper": {
+			title: "Private Papers",
+			about: "Proof that a product may be sold, such as a brand's permission or an invoice. Customers and the AI never get it.",
+			empty: "No private paper yet",
+			none: "No private paper found",
+			add: "Add a private paper",
+		},
+
 		// Set-up
 		"PIM Product Family": {
 			title: "Product Families",

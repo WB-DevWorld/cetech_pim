@@ -86,6 +86,7 @@ ERPNext Item
 | PIM Category | Nested internal catalogue taxonomy. Not an Item Group or a product family |
 | PIM Product Category | Additional category placement. The primary category is a field on the product |
 | PIM Product Goes With | One product a customer may also need with this one, picked by a person. Not in the sealed copy; other apps read it with `cetech_pim.api.goes_with` (D51) |
+| PIM Private Paper | Proof that a product may be sold, such as a supplier's invoice. Never in the sealed copy, never sent to the AI provider (D53) |
 | PIM Application | Controlled vocabulary of product use, such as drainage or agriculture |
 | PIM Product Application | One application assigned to a product |
 | PIM Localized Content | One locale of customer-facing copy for one product |

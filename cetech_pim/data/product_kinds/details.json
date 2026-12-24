@@ -58,7 +58,7 @@
   {"code": "size_label", "name": "Size on the label", "group": "size", "type": "Text", "help": "Such as S, M, XL, 42 or 6 to 9 months.", "google": "size"},
   {"code": "size_system", "name": "Whose sizes these are", "group": "size", "type": "Select", "help": "A UK 8 is not an EU 8.", "options": [["eu", "EU"], ["uk", "UK"], ["us", "US"], ["nigeria_and_ghana_tailor_sizes", "Nigeria and Ghana tailor sizes"], ["china", "China"], ["maker_s_own", "Maker's own"]], "google": "size_system"},
   {"code": "size_type", "name": "Cut", "group": "size", "type": "Select", "help": "Leave empty for regular.", "options": [["regular", "Regular"], ["petite", "Petite"], ["plus_size", "Plus size"], ["tall", "Tall"], ["big", "Big"], ["maternity", "Maternity"]], "google": "size_type"},
-  {"code": "size_chart", "name": "Size chart in centimetres", "group": "size", "type": "Long Text", "help": "One line for each size: chest, waist, hip, length. Measure one of each."},
+  {"code": "size_chart", "name": "Size chart in centimetres", "group": "size", "type": "Long Text", "help": "First line: Measured on: body, or Measured on: garment. Then one line for each size, such as S: chest 88, waist 70, length 100."},
   {"code": "model_wears", "name": "What the person in the picture wears", "group": "size", "type": "Text", "help": "Their height and the size they have on."},
   {"code": "gauge_thickness", "name": "Gauge", "group": "size", "type": "Text", "help": "As the trade says it, such as gauge 24, with the millimetres in Thickness."},
   {"code": "pieces_in_pack", "name": "Pieces in the pack", "group": "contents", "type": "Integer", "help": "Count them."},
