@@ -17,6 +17,7 @@ Before a product is made, the PIM looks for the same barcode, model number or na
 that came before are not entered twice.
 """
 
+import json
 import re
 
 import frappe
@@ -404,6 +405,16 @@ def make_product(check_in, product_name, product_family, brand=None, manufacture
 	_place_photos(doc, name)
 	_keep_words(doc, name)
 	voice_notes.keep_on_product(doc, name)
+	# What the person gave, beside what was read: the report PIM AI Answers compares the two (D59).
+	doc.made_with = json.dumps(
+		{
+			"product_name": " ".join(cstr(product_name).split()),
+			"product_family": product_family,
+			**boxes,
+			"barcode": doc.pack_barcode or "",
+		},
+		ensure_ascii=False,
+	)
 	doc.check_in_state = MADE
 	doc.product_model = name
 	_save(doc)

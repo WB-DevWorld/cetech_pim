@@ -39,7 +39,8 @@
   "pack_weight",
   "pack_weight_unit",
   "pack_measured_by",
-  "pack_measured_on"
+  "pack_measured_on",
+  "made_with"
  ],
  "fields": [
   {
@@ -281,11 +282,20 @@
    "fieldtype": "Date",
    "label": "Measured On",
    "read_only": 1
+  },
+  {
+   "fieldname": "made_with",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Made With",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 08:00:00.000000",
+ "modified": "2026-12-25 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Check In",

@@ -43,6 +43,8 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 
 **Suggestions.** Where AI is switched on, a suggestion can stand beside a box, with the photo it was read from. Compare it with the pack, then press **Use** or **Leave out**. A suggestion is never filled in without you. Some values, such as electrical ones, are for a PIM Manager.
 
+**Manager: is the AI any good?** Open **Write-ups by AI > How Good Its Answers Are**. A low figure under **Share Used as Written** shows which kind of answer needs better photos, or should not be trusted. It counts answers, not people.
+
 **Different words for a place or a shop.** The main words are shown everywhere, so do this only when customers in one place need something different. In the words part, choose the place, shop or language under **Words for**. Fill in only what is different and leave the rest empty; under an empty box the page says what customers see instead. Then send it for checking. A PIM Manager other than you approves it. Writing the same text again with another town's name, or a list of areas, is refused, because Google treats both as spam. Where AI is switched on, it can suggest such words for many products: tick them on the product list, choose **Actions > Words for a place**, and look at each suggestion on My Work. **Manager:** switch a place on, or add one, under **Setup > Places to Write For**.
 
 **Is it in the shop?** Once a product is approved, its page says for each shop whether it is there and, if not, what to do. A site without the store app does not show this part.

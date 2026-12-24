@@ -25,6 +25,10 @@
 			title: "Quality Issue Summary",
 			about: "The same things wrong, counted, so that the commonest can be put right first.",
 		},
+		"PIM AI Answers": {
+			title: "How Good the AI's Answers Are",
+			about: "What staff did with each kind of answer: used it as written, changed it first, or left it out.",
+		},
 		"Prices Below Floor": {
 			title: "Prices That Are Too Low",
 			about: "Selling prices under the lowest price allowed, and by how much. Press a name to open the item.",
