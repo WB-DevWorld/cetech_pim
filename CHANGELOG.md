@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.30.0 — 2026-12-24
+
+Works with cetech_commerce_bridge 0.18.0 or later; its page changes show fully with cetech_commerce_bridge 0.23.0. Every new function starts switched off.
+
 - **Report "Prices Below Floor"** (ItemProduct Pricing, 23 Dec 2026). Read only: every selling price under the floor of its price list, by how much, and whether an approved lower price allows it. Filters: owning business, price list, Item, and "Show Items With No Lowest Price" to find Items with a price but no cost or policy. For Pricing Approver, Accounts Manager, Purchase Manager and System Manager.
 
 - **ItemProduct Pricing: the floor put on as the price by itself** (requirement 6.5, 23 Dec 2026). New setting "Put the Floor On as the Price", starting at "Show the floors only" (as before: staff press Use as the price). "Where a list has no price": when an Item's floors are worked out, each price list of its policy with no price for it gets the floor. "Also raise a price that is below its floor": in addition, a lower price is lifted to the floor. A price at or above its floor is never lowered. Off, no price is made (tested).
