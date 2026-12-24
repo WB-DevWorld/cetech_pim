@@ -104,6 +104,23 @@ def ensure_cost_permissions():
 	frappe.clear_cache(doctype="Item")
 
 
+def fill_new_settings():
+	"""Give a settings choice added after a site was set up its starting value.
+
+	Frappe does not put a new field's default into a single record that already exists, so the
+	required box would stand empty and the page could not be saved until someone chose.
+	"""
+	from cetech_pim.itemproduct_pricing import engine
+
+	doctype = "ItemProduct Pricing Settings"
+	if not frappe.db.exists("DocType", doctype):
+		return
+	meta = frappe.get_meta(doctype)
+	for fieldname, start in (("cost_source", engine.TYPED_COST), ("apply_floor", engine.SHOW_ONLY)):
+		if meta.has_field(fieldname) and not frappe.db.get_single_value(doctype, fieldname):
+			frappe.db.set_single_value(doctype, fieldname, start)
+
+
 def may_see_cost(user=None):
 	"""Whether the person may see Landed Cost and the lowest selling prices on the Item."""
 	return COST_LEVEL in frappe.get_meta("Item").get_permlevel_access("read", user=user)
@@ -114,6 +131,7 @@ def ensure_pricing_setup():
 		return
 	ensure_role()
 	create_custom_fields(item_fields(), ignore_validate=True, update=True)
+	fill_new_settings()
 	ensure_cost_permissions()
 	from cetech_pim.itemproduct_pricing.engine import refresh_policy_titles
 

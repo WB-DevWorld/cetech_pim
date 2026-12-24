@@ -590,6 +590,79 @@ class TestCostFromPurchases(TestFloors):
 		self.assertEqual(frappe.db.get_value("Purchase Cost", "PRICING-PC1", "cost"), 240)
 
 
+def _apply_floor(value):
+	frappe.db.set_single_value("ItemProduct Pricing Settings", "apply_floor", value)
+	frappe.clear_document_cache("ItemProduct Pricing Settings", "ItemProduct Pricing Settings")
+
+
+class TestFloorAsPrice(TestFloors):
+	"""Requirement 6.5: the floor put on as the price by itself, when the settings ask (23 Dec)."""
+
+	def tearDown(self):
+		_apply_floor(engine.SHOW_ONLY)
+		super().tearDown()
+
+	def price(self, item_code, price_list):
+		return frappe.db.get_value(
+			"Item Price", {"item_code": item_code, "price_list": price_list}, "price_list_rate"
+		)
+
+	def test_a_site_set_up_before_these_choices_gets_their_starting_values(self):
+		from cetech_pim.itemproduct_pricing import setup
+
+		for fieldname in ("cost_source", "apply_floor"):
+			frappe.db.set_single_value("ItemProduct Pricing Settings", fieldname, None)
+		setup.fill_new_settings()
+		self.assertEqual(
+			frappe.db.get_single_value("ItemProduct Pricing Settings", "cost_source"), engine.TYPED_COST
+		)
+		self.assertEqual(
+			frappe.db.get_single_value("ItemProduct Pricing Settings", "apply_floor"), engine.SHOW_ONLY
+		)
+
+	def test_off_by_default_no_price_is_made(self):
+		self.assertEqual(engine.settings().apply_floor, engine.SHOW_ONLY)
+		self.make_policy()
+		item = make_item("PRICING-AP1", itemproduct_landed_cost=100)
+		self.assertIsNone(self.price("PRICING-AP1", self.wholesale))
+		# Off, a price below its floor is not changed either, nor is any Item Price written.
+		engine.put_price("PRICING-AP1", self.retail, 50)
+		modified = frappe.db.get_value(
+			"Item Price", {"item_code": "PRICING-AP1", "price_list": self.retail}, "modified"
+		)
+		engine.refresh_item_floors(item.name)
+		item.itemproduct_landed_cost = 120
+		item.save()
+		self.assertEqual(self.price("PRICING-AP1", self.retail), 50.0)
+		self.assertIsNone(self.price("PRICING-AP1", self.wholesale))
+		self.assertEqual(
+			frappe.db.get_value(
+				"Item Price", {"item_code": "PRICING-AP1", "price_list": self.retail}, "modified"
+			),
+			modified,
+		)
+		self.assertEqual(frappe.db.count("Item Price", {"item_code": "PRICING-AP1"}), 1)
+
+	def test_a_list_with_no_price_gets_the_floor(self):
+		_apply_floor(engine.APPLY_WHERE_NONE)
+		self.make_policy()
+		make_item("PRICING-AP2", itemproduct_landed_cost=100)
+		self.assertEqual(self.price("PRICING-AP2", self.wholesale), 115.0)
+
+	def test_a_price_below_the_floor_is_raised_only_when_asked_and_never_lowered(self):
+		self.make_policy()
+		item = make_item("PRICING-AP3", itemproduct_landed_cost=100)
+		engine.put_price("PRICING-AP3", self.wholesale, 90)
+		engine.put_price("PRICING-AP3", self.retail, 500)
+		_apply_floor(engine.APPLY_WHERE_NONE)
+		engine.refresh_item_floors(item.name)
+		self.assertEqual(self.price("PRICING-AP3", self.wholesale), 90.0)
+		_apply_floor(engine.APPLY_AND_RAISE)
+		engine.refresh_item_floors(item.name)
+		self.assertEqual(self.price("PRICING-AP3", self.wholesale), 115.0)
+		self.assertEqual(self.price("PRICING-AP3", self.retail), 500.0)
+
+
 class TestModuleStaysApart(PIMTestCase):
 	"""D34: the pricing module can move to an app of its own after launch."""
 
