@@ -17,12 +17,16 @@ from cetech_pim.tests.factories import (
 	make_attribute,
 	make_family,
 	make_group,
+	make_instance,
 	make_item,
+	make_listing,
 	make_model,
 	make_offer,
 	make_offer_logistics,
 	make_sku,
 	make_sku_logistics,
+	make_surface,
+	make_system,
 	make_user,
 )
 
@@ -101,6 +105,38 @@ class TestDeliveryHandling(PIMTestCase):
 		self.assertEqual((pack.contains_battery, pack.flammable, pack.fragile), (1, 0, 0))
 		with self.assertRaises(frappe.PermissionError):
 			self.as_user(self.editor, set_handling_flags, self.offer.name, 0, 1)
+
+	def test_sent_abroad_is_the_pack_s_answer_or_its_family_s_and_empty_is_not_decided(self):
+		from cetech_pim.api import sent_abroad
+
+		system = make_system("dh_store", "Store")
+		instance = make_instance("dh_store_live", "Store", system.name)
+		surface = make_surface("dh_surface", "Shop", instance.name)
+		listing = make_listing(self.offer.name, surface.name, audiences=["retail"]).name
+
+		def told():
+			return sent_abroad([listing])[listing]
+
+		self.assertIsNone(told())
+		self.family.sent_abroad = "No"
+		self.family.save()
+		self.assertEqual(told(), "no")
+		pack = make_offer_logistics(self.offer.name, sent_abroad="Ask First")
+		self.assertEqual(told(), "ask_first")
+		pack.sent_abroad = "Perhaps"
+		with self.assertRaises(frappe.ValidationError):
+			pack.save()
+		self.family.sent_abroad = "Perhaps"
+		with self.assertRaises(frappe.ValidationError):
+			self.family.save()
+
+	def test_an_editor_may_not_say_that_a_pack_can_be_sent_abroad(self):
+		frappe.set_user(self.editor)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				make_offer_logistics(self.offer.name, sent_abroad="Yes")
+		finally:
+			frappe.set_user("Administrator")
 
 
 class TestSearchKeyword(PIMTestCase):

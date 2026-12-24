@@ -37,6 +37,7 @@ from cetech_pim.services.items import create_sku_with_item, remove_item_made_by_
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.local_text import approved_local_texts
 from cetech_pim.services.locales import primary_locale
+from cetech_pim.services.logistics import sent_abroad
 from cetech_pim.services.media import (
 	OTHER_PICTURE_ROLE,
 	PRIMARY_IMAGE_ROLE,
@@ -87,6 +88,7 @@ __all__ = [
 	"remove_item_made_by_pim",
 	"safe_error_message",
 	"sale_bar",
+	"sent_abroad",
 	"snapshot_is_current",
 	"snapshot_metadata_readable",
 	"snapshot_permission_row",

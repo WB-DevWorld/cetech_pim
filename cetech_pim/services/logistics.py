@@ -24,6 +24,8 @@ LOGISTICS_PROFILES = ("", "Motorbike Parcel", "Car", "Bulky Truck Load")
 # Decision 6 of the integration plan (5 Dec 2026): the Reviewer sets every battery and flammable
 # flag, checked by the PIM Manager. An Editor enters sizes and weights, never these two.
 HANDLING_FLAGS = ("contains_battery", "flammable")
+# May it leave the country (D49, 24 Dec 2026)? Nothing chosen is "not decided", and is treated as No.
+SENT_ABROAD = ("", "Yes", "Ask First", "No")
 FLAG_SETTERS = frozenset({"PIM Reviewer", "PIM Manager", "System Manager"})
 
 
@@ -75,6 +77,7 @@ def validate_offer_logistics(doc):
 			frappe.ValidationError,
 		)
 	doc.special_handling_notes = notes or None
+	_check_sent_abroad(doc)
 	_check_flag_setter(doc)
 	_keep_who_measured(doc)
 
@@ -108,18 +111,20 @@ def _keep_who_measured(doc):
 
 
 def _check_flag_setter(doc):
-	"""Only a PIM Reviewer or Manager ticks or unticks the battery and flammable flags."""
+	"""Only a PIM Reviewer or Manager sets the battery and flammable flags and Can It Be Sent Abroad?."""
 	before = None if doc.is_new() else doc.get_doc_before_save()
 	changed = [
 		fieldname
 		for fieldname in HANDLING_FLAGS
 		if int(doc.get(fieldname) or 0) != int((before.get(fieldname) if before else 0) or 0)
 	]
+	if (doc.get("sent_abroad") or "") != ((before.get("sent_abroad") if before else "") or ""):
+		changed.append("sent_abroad")
 	if not changed or may_set_handling_flags():
 		return
 	frappe.throw(
 		_(
-			"A PIM Reviewer or PIM Manager sets Contains a Lithium Battery and Flammable. Leave them as they are and ask a Reviewer."
+			"A PIM Reviewer or PIM Manager sets Contains a Lithium Battery, Flammable and Can It Be Sent Abroad?. Leave them as they are and ask a Reviewer."
 		),
 		frappe.PermissionError,
 	)
@@ -152,11 +157,37 @@ def set_handling_flags(sellable_offer, contains_battery=0, flammable=0):
 
 
 def validate_family_handling(doc):
-	"""Hooked from PIM Product Family's validate: the profile is one of the list."""
+	"""Hooked from PIM Product Family's validate: the profile and Can It Be Sent Abroad? are from their lists."""
+	_check_sent_abroad(doc)
 	if (doc.get("logistics_profile") or "") not in LOGISTICS_PROFILES:
 		frappe.throw(
 			_("Logistics Profile is not one of the choices. Pick one from the list."), frappe.ValidationError
 		)
+
+
+def _check_sent_abroad(doc):
+	if (doc.get("sent_abroad") or "") not in SENT_ABROAD:
+		frappe.throw(
+			_("Can It Be Sent Abroad? is not one of the choices. Pick one from the list."),
+			frappe.ValidationError,
+		)
+
+
+def sent_abroad(listings):
+	"""``{listing: "yes" | "ask_first" | "no" | None}``: the pack's own answer, else its family's (D49).
+	None is not decided: the goods are not to be sold abroad."""
+	found = {}
+	for listing in listings:
+		offer, product = frappe.db.get_value("PIM Listing", listing, ["sellable_offer", "product_model"]) or (
+			None,
+			None,
+		)
+		said = offer and frappe.db.get_value("PIM Offer Logistics", offer, "sent_abroad")
+		if not said and product:
+			family = frappe.db.get_value("PIM Product Model", product, "product_family")
+			said = family and frappe.db.get_value("PIM Product Family", family, "sent_abroad")
+		found[listing] = said.lower().replace(" ", "_") if said else None
+	return found
 
 
 def _read_sku(sku_name):

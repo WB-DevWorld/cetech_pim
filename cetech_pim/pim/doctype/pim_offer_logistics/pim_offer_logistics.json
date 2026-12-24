@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 23:55:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Offer Logistics",
@@ -92,6 +92,7 @@
   "fragile",
   "contains_battery",
   "flammable",
+  "sent_abroad",
   "fulfillment_class",
   "special_handling",
   "special_handling_notes"
@@ -200,6 +201,13 @@
    "label": "Flammable",
    "default": "0",
    "description": "Set by a PIM Reviewer or Manager. Ticked on the product's family, it is ticked for every pack of the family whatever this box says."
+  },
+  {
+   "fieldname": "sent_abroad",
+   "fieldtype": "Select",
+   "label": "Can It Be Sent Abroad?",
+   "options": "\nYes\nAsk First\nNo",
+   "description": "Only when this pack differs from the rest of its family. Empty: the family's answer holds. Set by a PIM Reviewer or Manager."
   },
   {
    "fieldname": "fulfillment_class",
