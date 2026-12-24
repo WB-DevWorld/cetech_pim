@@ -11,6 +11,7 @@
   "path",
   "name_en",
   "level",
+  "has_children",
   "parent_google_category",
   "french_section",
   "path_fr",
@@ -54,6 +55,17 @@
    "description": "1 for a category at the top of Google's list, 2 for one under it, and so on.",
    "in_standard_filter": 1,
    "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "has_children",
+   "fieldtype": "Check",
+   "label": "Has Categories Below It",
+   "description": "Ticked for a category that is divided further. Products are given one that is not: the most exact category there is.",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "parent_google_category",
@@ -108,7 +120,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-04 12:00:00.000000",
+ "modified": "2026-12-24 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Google Category",

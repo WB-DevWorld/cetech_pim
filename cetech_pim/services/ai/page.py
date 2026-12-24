@@ -86,6 +86,20 @@ def suggestions(product):
 	return result
 
 
+def google_waiting(product):
+	"""The Google category the newest proposal for this product gives, while nobody has answered it."""
+	if not may_decide():
+		return []
+	name = frappe.db.get_value(
+		proposals.PROPOSAL, {"product_model": product}, "name", order_by="creation desc"
+	)
+	return frappe.get_all(
+		"PIM AI Proposed Value",
+		filters={"parent": name or "", "target": proposals.GOOGLE, "decision": decisions.WAITING},
+		pluck="proposed_value",
+	)
+
+
 @frappe.whitelist(methods=["POST"])
 def ask(product):
 	"""Write suggestions from everything the product has: its pictures, documents and notes."""

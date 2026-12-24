@@ -3,7 +3,7 @@
 // the ordinary records with the person's own rights. The full forms stay where they are.
 //
 // Addresses: pim-home (my work), pim-home/add, pim-home/photos, pim-home/photos/<check-in>,
-// pim-home/products, pim-home/product/<name>.
+// pim-home/products, pim-home/product/<name>, pim-home/google (a PIM Manager's list, D58).
 
 (function (root, factory) {
 	var api = factory(root);
@@ -32,6 +32,8 @@
 	var ITEMS = "cetech_pim.services.from_items.";
 	var SHOPS = "cetech_pim.services.shop_media.";
 	var GOES_WITH = "cetech_pim.services.goes_with.";
+	var GOOGLE = "cetech_pim.services.google_categories.";
+	var CHOOSER = "cetech_pim.services.google_chooser.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -320,7 +322,9 @@
 		data.groups.forEach(function (group) {
 			html += '<section class="pim-card"><h2>' + esc(group.title) + ' <span class="pim-count">' + group.count + "</span></h2>";
 			html += group.rows.map(rowHtml).join("");
-			if (group.count > group.rows.length) {
+			if (group.opens) {
+				html += '<button class="pim-btn" data-go="' + esc(group.opens) + '">' + esc(t("Read the reasons and decide")) + "</button>";
+			} else if (group.count > group.rows.length) {
 				html += '<button class="pim-btn link" data-go="products">' + esc(t("See all products")) + "</button>";
 			}
 			html += "</section>";
@@ -354,6 +358,59 @@
 				'<button data-go="products" data-stage="' + stage[0] + '"><strong>' + stage[2] + "</strong>" + esc(stage[1]) + "</button>";
 		});
 		return html + "</section>";
+	}
+
+	// ---- Google's category (D58) --------------------------------------------------------------
+
+	function googleHtml(p) {
+		var g = p.google;
+		if (!g) return "";
+		var html = "<p>" + (g.path ? esc(g.path) + " " : "") + pill(g.mark) + "</p>";
+		if (g.path_fr) html += '<p class="pim-help" lang="fr">' + esc(g.path_fr) + "</p>";
+		if (g.reason) html += '<p class="pim-help">' + esc(g.reason) + "</p>";
+		if (g.note) html += "<p>" + (g.sent_back ? "<strong>" + esc(t("A PIM Manager asks for another one:")) + "</strong> " : "") + esc(g.note) + "</p>";
+		if (g.waiting && !g.can_decide) html += '<p class="pim-help">' + esc(t("A PIM Manager will check this. You can carry on with the product.")) + "</p>";
+		var buttons = "";
+		if (g.can_decide) {
+			buttons += '<button type="button" class="pim-btn primary" data-act="google-confirm">' + esc(t("Confirm")) + "</button>";
+			buttons += '<button type="button" class="pim-btn" data-act="google-back">' + esc(t("Send back")) + "</button>";
+		} else if (g.can_confirm) buttons += '<button type="button" class="pim-btn primary" data-act="google-confirm">' + esc(t("Yes, use it")) + "</button>";
+		if (g.can_choose) buttons += '<button type="button" class="pim-btn" data-act="google-choose">' + esc(g.path ? t("Choose another one") : t("Choose")) + "</button>";
+		return html + (buttons ? '<div class="pim-actions">' + buttons + "</div>" : "");
+	}
+
+	// The PIM Manager's list: broad categories to decide on, then what is worth a look.
+	function googleListHtml(data) {
+		var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-go="home">' + esc(t("Back")) + '</button></div><div class="pim-top"><h1>' + esc(t("Google categories to decide on")) + "</h1></div>";
+		html += '<p class="pim-muted">' + esc(t("Each of these has a category with more exact ones below it, and a reason. A broad category is not sent to Google. The product can be checked and sold meanwhile.")) + "</p>";
+		if (!data.waiting.length) html += '<section class="pim-card"><p>' + esc(t("Nothing is waiting for you.")) + "</p></section>";
+		data.waiting.forEach(function (row) {
+			var data_name = ' data-name="' + esc(row.name) + '"';
+			html += '<section class="pim-card" data-google="' + esc(row.name) + '">' + googleRowHtml(row);
+			html += '<div class="pim-actions"><button type="button" class="pim-btn primary" data-act="google-confirm"' + data_name + ">" + esc(t("Confirm")) + "</button>";
+			html += '<button type="button" class="pim-btn" data-act="google-choose"' + data_name + ">" + esc(t("Choose a better one")) + "</button>";
+			html += '<button type="button" class="pim-btn" data-act="google-back"' + data_name + ">" + esc(t("Send back")) + "</button></div></section>";
+		});
+		data.look.forEach(function (group) {
+			html += '<details class="pim-look"><summary>' + esc(group.title) + " (" + group.rows.length + ")</summary>";
+			html += group.rows.map(function (row) {
+				return '<div class="pim-google-row">' + googleRowHtml(row) + "</div>";
+			}).join("") + "</details>";
+		});
+		return html;
+	}
+
+	function googleRowHtml(row) {
+		var html = '<h2><a href="/desk/pim-home/product/' + encodeURIComponent(row.name) + '" data-go="product" data-name="' + esc(row.name) + '">' + esc(row.product_name) + "</a></h2>";
+		if (row.path) html += "<p>" + esc(row.path) + "</p>";
+		var why = [row.reason, row.note].filter(Boolean).join(": ");
+		if (why) html += '<p class="pim-muted">' + esc(why) + "</p>";
+		if (row.alone) html += '<p class="pim-help">' + esc(t("Chosen and confirmed by {0}. Nobody else has looked.", [row.by])) + "</p>";
+		else {
+			if (row.by) html += '<p class="pim-help">' + esc(t("Asked for by {0}", [row.by])) + "</p>";
+			if (row.confirmed_by) html += '<p class="pim-help">' + esc(t("Confirmed by {0}", [row.confirmed_by])) + "</p>";
+		}
+		return html;
 	}
 
 	function searchHtml(value, label) {
@@ -1866,6 +1923,9 @@
 					needed: true,
 					help: t("Where customers find it in the shop."),
 				}) +
+				(p.google
+					? '<div class="pim-field"><span class="pim-label">' + esc(t("Google's category")) + '</span><div data-google-box>' + googleHtml(p) + '</div><p class="pim-help">' + esc(t("Where Google Shopping shows it: the most exact one in Google's own list.")) + "</p></div>"
+					: "") +
 				field(t("Brand"), pickHtml("brand", p.brand, p.brand, t("Choose a brand, or leave empty"), "product.brand")) +
 				field(t("Kind of product"), pickHtml("family", p.product_family, p.family_name, "", "product.product_family"), {
 					help: t("This decides which details are asked for."),
@@ -2119,6 +2179,7 @@
 		facts.forEach(function (fact) {
 			if (fact[1]) html += "<div><dt>" + esc(fact[0]) + "</dt><dd>" + esc(fact[1]) + "</dd></div>";
 		});
+		if (p.google && (p.google.path || p.google.note)) html += "<div><dt>" + esc(t("Google's category")) + "</dt><dd>" + googleHtml(p) + "</dd></div>";
 		html += '</dl></section><section class="pim-part pim-read"><h2>' + esc(p.differs_by.length ? t("Sizes, colours and stock") : t("Stock item")) + "</h2>" + versionsHtml(view) + "</section>";
 		var on = p.places.filter(function (place) {
 			return place.on;
@@ -2276,6 +2337,12 @@
 						if (product.can_edit) askSuggestions(0);
 					}
 				);
+			} else if (where === "google") {
+				view = { name: "google" };
+				open(call(CHOOSER + "exceptions", {}, { type: "GET" }), function (data) {
+					view.data = data;
+					draw(googleListHtml(data));
+				});
 			} else {
 				view = { name: "home" };
 				open(call("home"), function (data) {
@@ -2395,6 +2462,9 @@
 			if (head) head.innerHTML = headHtml(product);
 			var next = el.querySelector(".pim-next");
 			if (next) next.innerHTML = nextHtml(view);
+			// A new category may bring the category map's suggestion with it.
+			var google = el.querySelector("[data-google-box]");
+			if (google) google.innerHTML = googleHtml(product);
 			parts(product, view.prices, view.ai, view.packs).forEach(function (part) {
 				var section = el.querySelector('.pim-part[data-key="' + part.key + '"]');
 				if (!section) return;
@@ -2415,6 +2485,37 @@
 		function took_product(product) {
 			view.product = product;
 			redraw();
+		}
+
+		// One step on a Google category, from the product's page or from the Manager's list.
+		function googleStep(button, method, args, done) {
+			var listed = button.dataset.name;
+			busy(button, true);
+			return flush()
+				.then(function () {
+					return call(GOOGLE + method, Object.assign({ product: listed || view.id }, args));
+				})
+				.then(function () {
+					return listed ? call(CHOOSER + "exceptions", {}, { type: "GET" }) : call("product", { name: view.id });
+				})
+				.then(
+					function (answer) {
+						if (listed) {
+							view.data = answer;
+							draw(googleListHtml(answer));
+							frappe.show_alert({ message: esc(done), indicator: "green" });
+							return;
+						}
+						took_product(answer);
+						saved(done);
+						var again = el.querySelector('[data-act="google-choose"]');
+						if (again) again.focus({ preventScroll: true });
+					},
+					function (error) {
+						busy(button, false);
+						throw error;
+					}
+				);
 		}
 
 		function chooseForShop(surface, change) {
@@ -3648,6 +3749,24 @@
 					}
 				);
 			},
+			"google-choose": function (button) {
+				var g = view.product && view.product.google;
+				root.pimGoogleChooser
+					.open({ product: button.dataset.name || view.id, exceptions: true, note: g && g.sent_back ? g.note : "" })
+					.then(function (choice) {
+						if (!choice) return;
+						var args = { category: choice.category, reason: choice.reason, note: choice.note, none_fits: choice.none_fits };
+						googleStep(button, "choose_google_category", args, t("Saved")).catch(said);
+					});
+			},
+			"google-confirm": function (button) {
+				googleStep(button, "confirm_google_category", {}, t("Confirmed")).catch(said);
+			},
+			"google-back": function (button) {
+				askWords(t("What should be chosen instead?"), t("In a few words, such as: look under Hammers"), t("Send back"), function (note) {
+					return googleStep(button, "send_back_google_category", { note: note }, t("Sent back"));
+				});
+			},
 			answer: function (button) {
 				var row = view.ai.rows.filter(function (tip) {
 					return tip.row === button.dataset.row;
@@ -4199,6 +4318,8 @@
 		productsHtml: productsHtml,
 		addHtml: addHtml,
 		productHtml: productHtml,
+		googleHtml: googleHtml,
+		googleListHtml: googleListHtml,
 		nextHtml: nextHtml,
 		detailHtml: detailHtml,
 		localHtml: localHtml,

@@ -17,6 +17,14 @@ the AI write-up calls). A PIM Editor or Manager confirms it (``confirm``), on th
 ticked products in the list; a person who chooses one on the form confirms it at once. Only a
 confirmed category goes into the catalogue snapshot, and changing it is a change of the product
 like any other: it needs the product in Draft or Enrichment and makes an approval out of date.
+
+Which categories may be chosen (D58). An end category, one with no category below it, is the rule
+for everybody: person, category map and AI. A broader one is an exception: a person gives a reason
+and a note, and a PIM Manager confirms it; the 21 at the top of the list are never taken. "No
+category fits" is an answer of its own, so that it is not mistaken for "nobody has looked". A
+broader category is not in the catalogue snapshot, so nothing about it holds up checking, approval
+or sale. What a product already had before the rule stays until somebody changes it. Every way of
+choosing goes through ``checked_choice``.
 """
 
 import os
@@ -24,11 +32,13 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import now
+from frappe.utils import cint, cstr, now
 
 DOCTYPE = "PIM Google Category"
 TAXONOMY_VERSION = "2021-09-21"
 CATEGORY_COUNT = 5595
+# How many of them have categories below them.
+PARENT_COUNT = 876
 DATA_FOLDER = ("data", "google_product_taxonomy")
 FILES = {"en": "taxonomy-with-ids.en-US.txt", "fr": "taxonomy-with-ids.fr-FR.txt"}
 SEPARATOR = " > "
@@ -37,9 +47,9 @@ _LINE = re.compile(r"^(\d+) - (.+)$")
 LOADING_FLAG = "pim_loading_google_categories"
 
 
-def data_file(language):
+def data_file(language, folder=None):
 	# Not through get_app_path for the file itself: it would turn the dashes of the name into underscores.
-	return os.path.join(frappe.get_app_path("cetech_pim", *DATA_FOLDER), FILES[language])
+	return os.path.join(folder or frappe.get_app_path("cetech_pim", *DATA_FOLDER), FILES[language])
 
 
 def read_taxonomy_file(path):
@@ -75,10 +85,13 @@ def read_taxonomy_file(path):
 	return header.group(1), rows
 
 
-def taxonomy_rows():
-	"""Google's list in both languages, checked: one version, the same numbers, every parent there."""
-	version, english = read_taxonomy_file(data_file("en"))
-	version_fr, french = read_taxonomy_file(data_file("fr"))
+def taxonomy_rows(folder=None):
+	"""Google's list in both languages, checked: one version, the same numbers, every parent there.
+
+	Read from the app's own copy, or from another ``folder`` with the same two file names.
+	"""
+	version, english = read_taxonomy_file(data_file("en", folder))
+	version_fr, french = read_taxonomy_file(data_file("fr", folder))
 	if version != version_fr:
 		frappe.throw(
 			_("Google's English and French category files are of different versions: {0} and {1}.").format(
@@ -117,10 +130,14 @@ def taxonomy_rows():
 				"name_fr": path_fr.split(SEPARATOR)[-1],
 				"parent_google_category": str(parent) if parent is not None else None,
 				"level": len(parts),
+				"has_children": 0,
 				"taxonomy_version": version,
 				"in_current_list": 1,
 			}
 		)
+	above = {row["parent_google_category"] for row in rows}
+	for row in rows:
+		row["has_children"] = int(row["name"] in above)
 	return version, rows
 
 
@@ -132,18 +149,24 @@ LOADED_FIELDS = (
 	"name_fr",
 	"parent_google_category",
 	"level",
+	"has_children",
 	"taxonomy_version",
 	"in_current_list",
 )
 
 
-def google_categories_loaded(version=TAXONOMY_VERSION, count=CATEGORY_COUNT):
-	"""True when exactly this version is loaded, with this many categories in its current list."""
+def google_categories_loaded(version=TAXONOMY_VERSION, count=CATEGORY_COUNT, parents=PARENT_COUNT):
+	"""True when exactly this version is loaded, with this many categories in its current list.
+
+	``parents`` are those with categories below them. A site that had the list before the PIM kept
+	that has none marked, and is brought in line at its next migrate.
+	"""
 	if not frappe.db.table_exists(DOCTYPE):
 		return False
 	current = frappe.db.count(DOCTYPE, {"in_current_list": 1})
 	of_version = frappe.db.count(DOCTYPE, {"in_current_list": 1, "taxonomy_version": version})
-	return current == count and of_version == count
+	above = frappe.db.count(DOCTYPE, {"in_current_list": 1, "has_children": 1})
+	return current == count and of_version == count and above == parents
 
 
 def ensure_google_categories():
@@ -216,13 +239,64 @@ def load_google_categories():
 	}
 
 
+def compare_google_list(folder=None):
+	"""What a newer list from Google would change here. Nothing is written.
+
+	Run before a new list is put into the app, with the folder that holds Google's two new files::
+
+	        bench --site <site> execute cetech_pim.services.google_categories.compare_google_list --args '["/folder"]'
+
+	Returns the categories added, renamed, moved and withdrawn, the end categories that now have
+	categories below them (``became_parents``) and the other way round (``became_ends``), and
+	``products``: those whose own Google category was withdrawn or is no longer an end category.
+	"""
+	version, rows = taxonomy_rows(folder)
+	fields = ["name", "path", "name_en", "parent_google_category", "has_children", "in_current_list"]
+	stored = {row.name: row for row in frappe.get_all(DOCTYPE, fields=fields, limit=0)}
+	answer = {key: [] for key in ("added", "renamed", "moved", "withdrawn", "became_parents", "became_ends")}
+	for row in rows:
+		old = stored.get(row["name"])
+		if not old or not cint(old.in_current_list):
+			answer["added"].append({"id": row["name"], "path": row["path"]})
+			continue
+		change = {"id": row["name"], "path": row["path"], "before": old.path}
+		if (old.parent_google_category or None) != row["parent_google_category"]:
+			answer["moved"].append(change)
+		if old.name_en != row["name_en"]:
+			answer["renamed"].append(change)
+		if row["has_children"] and not cint(old.has_children):
+			answer["became_parents"].append(change)
+		if cint(old.has_children) and not row["has_children"]:
+			answer["became_ends"].append(change)
+	kept = {row["name"] for row in rows}
+	answer["withdrawn"] = [
+		{"id": name, "path": old.path}
+		for name, old in stored.items()
+		if name not in kept and cint(old.in_current_list)
+	]
+	look = [row["id"] for row in answer["withdrawn"] + answer["became_parents"]]
+	answer["products"] = (
+		frappe.get_all(
+			PRODUCT,
+			filters={"google_category": ["in", look]},
+			fields=["name", "product_name", "google_category"],
+			order_by="product_name asc",
+			limit=0,
+		)
+		if look
+		else []
+	)
+	answer["version"] = version
+	return answer
+
+
 def _differs(stored, wanted):
 	if stored in (None, "") and wanted in (None, ""):
 		return False
 	if isinstance(wanted, int):
 		try:
 			return int(stored or 0) != wanted
-		except (TypeError, ValueError):
+		except TypeError, ValueError:
 			return True
 	return str(stored) != str(wanted)
 
@@ -235,22 +309,42 @@ PRODUCT = "PIM Product Model"
 CATEGORY = "PIM Category"
 PROPOSED = "Proposed"
 CONFIRMED = "Confirmed"
+# A person looked and Google's list has nothing for it; the box is empty on purpose.
+NO_CATEGORY_FITS = "No category fits"
+# A PIM Manager did not take a broader category; somebody chooses again.
+SENT_BACK = "Sent back"
+EXACT = "Exact"
+BROADER = "Broader"
+REASONS = (
+	"Google has no category for this kind of thing",
+	"A set of several kinds, with no category for the set",
+)
+LONGEST_NOTE = 200
 SOURCE_MAP = "Category map"
 SOURCE_AI = "AI proposal"
 SOURCE_PERSON = "Chosen by a person"
 # What `propose` accepts as its source, written any of these ways (case, spaces, - and _ aside).
 _SOURCES = {"category map": SOURCE_MAP, "map": SOURCE_MAP, "ai proposal": SOURCE_AI, "ai": SOURCE_AI}
 CONFIRM_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
+# Who confirms a broader category.
+EXCEPTION_ROLES = frozenset({"PIM Manager", "System Manager"})
 # Set by `confirm` on the product it saves, so that the rules for a person's own choice on the
 # form are not applied to it.
 SERVICE_FLAG = "pim_google_category_service"
+# Set by `choose` on the product it saves: the person answered that no category fits.
+NONE_FITS_FLAG = "pim_google_category_none_fits"
 STATE_FIELDS = (
 	"google_category_state",
+	"google_category_fit",
 	"google_category_source",
+	"google_category_before",
+	"google_category_proposed_by",
 	"google_category_proposed_on",
 	"google_category_confirmed_by",
 	"google_category_confirmed_on",
 )
+# What a person gives with a broader category, or with "no category fits".
+REASON_FIELDS = ("google_category_reason", "google_category_note")
 # How many ticked products one step from the product list confirms.
 PRODUCTS_AT_ONCE = 100
 
@@ -260,10 +354,15 @@ def has_google_category_field():
 
 
 def confirmed_google_category(doc):
-	"""The product's Google category when a person has confirmed it, else None. What the snapshot carries."""
+	"""The product's Google category when a person has confirmed it, else None. What the snapshot carries.
+
+	One confirmed as broader (D58) is not carried: Google is better told nothing than something
+	vague, and a PIM Manager can then confirm it at any stage without a new approval. A parent
+	confirmed before D58 has no such mark and is still carried, so no approval changed with the rule.
+	"""
 	if not doc or not doc.get("google_category"):
 		return None
-	if doc.get("google_category_state") != CONFIRMED:
+	if doc.get("google_category_state") != CONFIRMED or doc.get("google_category_fit") == BROADER:
 		return None
 	return doc.get("google_category")
 
@@ -301,6 +400,52 @@ def google_category_name(category_id, *, current=True):
 	return name
 
 
+def checked_choice(category_id, reason=None, note=None, *, exceptions=True):
+	"""The one rule for which Google category may be chosen (D58), for every way of choosing.
+
+	Returns ``{"category", "fit", "reason", "note"}``. An end category is taken as it is. One with
+	categories below it is refused, unless ``exceptions`` and a reason and a note come with it. One
+	at the top of Google's list is always refused.
+	"""
+	name = google_category_name(category_id)
+	row = frappe.db.get_value(DOCTYPE, name, ["path", "level", "has_children"], as_dict=True)
+	if not cint(row.has_children):
+		return {"category": name, "fit": EXACT, "reason": None, "note": None}
+	if cint(row.level) <= 1:
+		frappe.throw(
+			_(
+				"{0} is at the top of Google's list and holds many different kinds of products. Choose one of the categories below it."
+			).format(row.path),
+			frappe.ValidationError,
+		)
+	if not exceptions:
+		frappe.throw(
+			_("{0} has more exact categories below it. Choose one of those.").format(row.path),
+			frappe.ValidationError,
+		)
+	if cstr(reason).strip() not in REASONS:
+		frappe.throw(
+			_("Choose one of the categories below {0}, or say why none of them fits.").format(row.path),
+			frappe.ValidationError,
+		)
+	return {"category": name, "fit": BROADER, "reason": cstr(reason).strip(), "note": _note(note)}
+
+
+def _note(note):
+	text = " ".join(cstr(note).split())
+	if not text:
+		frappe.throw(
+			_("Say in a few words what the product is, so that a PIM Manager can check it."),
+			frappe.ValidationError,
+		)
+	if len(text) > LONGEST_NOTE:
+		frappe.throw(
+			_("Keep the note under {0} letters. It has {1}.").format(LONGEST_NOTE, len(text)),
+			frappe.ValidationError,
+		)
+	return text
+
+
 def normalise_source(source):
 	key = " ".join(str(source or "").strip().lower().replace("-", " ").replace("_", " ").split())
 	if key in _SOURCES:
@@ -314,10 +459,22 @@ def normalise_source(source):
 
 
 def map_default(category):
-	"""The Google category the category map gives a PIM Category, or None."""
+	"""The Google category the category map gives a PIM Category, or None.
+
+	A broader one, put into the map before D58, is not given to products.
+	"""
 	if not category or not frappe.get_meta(CATEGORY).has_field("google_category"):
 		return None
-	return frappe.db.get_value(CATEGORY, category, "google_category") or None
+	google = frappe.db.get_value(CATEGORY, category, "google_category")
+	if not google or not is_end_category(google):
+		return None
+	return google
+
+
+def is_end_category(name):
+	"""True for a category in Google's current list with none below it."""
+	row = frappe.db.get_value(DOCTYPE, name, ["has_children", "in_current_list"], as_dict=True)
+	return bool(row and cint(row.in_current_list) and not cint(row.has_children))
 
 
 def apply_google_category(doc):
@@ -335,21 +492,24 @@ def apply_google_category(doc):
 	if doc.flags.get(SERVICE_FLAG):
 		return
 	previous = doc.get_doc_before_save()
-	for field in STATE_FIELDS:
+	given = {field: doc.get(field) for field in REASON_FIELDS}
+	for field in (*STATE_FIELDS, *REASON_FIELDS):
 		doc.set(field, previous.get(field) if previous else None)
 	before = (previous.get("google_category") if previous else None) or None
+	if doc.flags.get(NONE_FITS_FLAG):
+		_set_none_fits(doc, before, given["google_category_note"])
+		return
 	chosen = doc.get("google_category") or None
-	if chosen != before:
+	if chosen != before or (chosen and _gives_missing_reason(doc, given)):
 		if chosen:
-			doc.google_category = google_category_name(chosen)
-			_set_confirmed(doc, frappe.session.user, SOURCE_PERSON)
+			_set_chosen(doc, checked_choice(chosen, *given.values()), before)
 		else:
-			_clear(doc)
+			_clear(doc, before)
 		return
 	primary_changed = not previous or (previous.get("primary_category") or None) != (
 		doc.get("primary_category") or None
 	)
-	if not primary_changed or doc.get("google_category_state") == CONFIRMED:
+	if not primary_changed or doc.get("google_category_state") in (CONFIRMED, NO_CATEGORY_FITS):
 		return
 	from_map = doc.get("google_category_source") == SOURCE_MAP
 	if doc.get("google_category") and not from_map:
@@ -357,27 +517,62 @@ def apply_google_category(doc):
 	default = map_default(doc.get("primary_category"))
 	if default:
 		if default != doc.get("google_category"):
+			_clear(doc, before)
 			doc.google_category = default
 			doc.google_category_state = PROPOSED
+			doc.google_category_fit = EXACT
 			doc.google_category_source = SOURCE_MAP
 			doc.google_category_proposed_on = now()
 	elif doc.get("google_category"):
-		_clear(doc)
+		_clear(doc, before)
 
 
-def _set_confirmed(doc, user, source=None):
+def _gives_missing_reason(doc, given):
+	"""A reason for a broader category the product had before one was asked for, or a changed reason."""
+	if not given["google_category_reason"] or doc.get("google_category_fit") == EXACT:
+		return False
+	return any((doc.get(field) or None) != (value or None) for field, value in given.items())
+
+
+def _set_chosen(doc, choice, before):
+	"""A person's own choice: an end category is confirmed with it, a broader one waits for a Manager."""
+	user = frappe.session.user
+	_clear(doc, before)
+	doc.google_category = choice["category"]
+	doc.google_category_fit = choice["fit"]
+	doc.google_category_source = SOURCE_PERSON
+	doc.google_category_reason = choice["reason"]
+	doc.google_category_note = choice["note"]
+	if choice["fit"] == BROADER:
+		doc.google_category_proposed_by = user
+		doc.google_category_proposed_on = now()
+		if not may_confirm_exceptions(user):
+			doc.google_category_state = PROPOSED
+			return
+	_set_confirmed(doc, user)
+
+
+def _set_none_fits(doc, before, note):
+	_clear(doc, before)
+	doc.google_category_note = _note(note)
+	doc.google_category_source = SOURCE_PERSON
+	_set_confirmed(doc, frappe.session.user)
+	doc.google_category_state = NO_CATEGORY_FITS
+
+
+def _set_confirmed(doc, user):
 	doc.google_category_state = CONFIRMED
-	if source:
-		doc.google_category_source = source
-		doc.google_category_proposed_on = None
 	doc.google_category_confirmed_by = user
 	doc.google_category_confirmed_on = now()
 
 
-def _clear(doc):
+def _clear(doc, before=None):
+	"""Empty the box and everything said about it, and keep what was in it before."""
+	kept = before or doc.get("google_category_before")
 	doc.google_category = None
-	for field in STATE_FIELDS:
+	for field in (*STATE_FIELDS, *REASON_FIELDS):
 		doc.set(field, None)
+	doc.google_category_before = kept
 
 
 def propose(product, category_id, source, *, ignore_permissions=False):
@@ -386,7 +581,7 @@ def propose(product, category_id, source, *, ignore_permissions=False):
 	``category_id`` is Google's number (632 or "632"); ``source`` is "Category map" or "AI
 	proposal" (also "map" or "ai"). A product whose Google category a person has confirmed keeps
 	it: the proposal is not taken, and the answer says so (``changed`` False, ``state``
-	Confirmed). A proposal takes the place of an earlier proposal. A proposal is not a change of
+	Confirmed). Only an end category can be proposed (D58). A proposal takes the place of an earlier proposal. A proposal is not a change of
 	the product: it makes no approval out of date and is allowed at every stage, since only a
 	confirmed category goes into the snapshot. The signed-in person must be allowed to change the
 	product, unless ``ignore_permissions``.
@@ -394,7 +589,7 @@ def propose(product, category_id, source, *, ignore_permissions=False):
 	Returns ``{"product", "google_category", "state", "source", "changed"}``.
 	"""
 	name = _product_name(product)
-	category = google_category_name(category_id)
+	category = checked_choice(category_id, exceptions=False)["category"]
 	source = normalise_source(source)
 	if not ignore_permissions and not frappe.has_permission(PRODUCT, "write", doc=name):
 		frappe.throw(
@@ -409,6 +604,9 @@ def propose(product, category_id, source, *, ignore_permissions=False):
 		for_update=True,
 	)
 	answer = {"product": name, "changed": False}
+	if row.google_category_state == NO_CATEGORY_FITS and source == SOURCE_MAP:
+		answer.update(google_category=None, state=NO_CATEGORY_FITS, source=row.google_category_source)
+		return answer
 	if row.google_category_state == CONFIRMED and row.google_category:
 		answer.update(google_category=row.google_category, state=CONFIRMED, source=row.google_category_source)
 		return answer
@@ -425,7 +623,12 @@ def propose(product, category_id, source, *, ignore_permissions=False):
 		{
 			"google_category": category,
 			"google_category_state": PROPOSED,
+			"google_category_fit": EXACT,
 			"google_category_source": source,
+			"google_category_before": row.google_category or None,
+			"google_category_reason": None,
+			"google_category_note": None,
+			"google_category_proposed_by": frappe.session.user,
 			"google_category_proposed_on": now(),
 			"google_category_confirmed_by": None,
 			"google_category_confirmed_on": None,
@@ -443,6 +646,19 @@ def may_confirm(user=None):
 	return bool(CONFIRM_ROLES.intersection(frappe.get_roles(user)))
 
 
+def may_confirm_exceptions(user=None):
+	user = user or frappe.session.user
+	return user == "Administrator" or bool(EXCEPTION_ROLES.intersection(frappe.get_roles(user)))
+
+
+def require_exception_confirmer(user=None):
+	if not may_confirm_exceptions(user):
+		frappe.throw(
+			_("This category is broader than the rule allows, so a PIM Manager decides on it."),
+			frappe.PermissionError,
+		)
+
+
 def require_confirmer(user=None):
 	if not may_confirm(user):
 		frappe.throw(
@@ -453,13 +669,15 @@ def require_confirmer(user=None):
 		)
 
 
-def confirm(product, user=None):
+def confirm(product, user=None, *, one_of_many=False):
 	"""Confirm the product's proposed Google category in the name of ``user`` (the signed-in person).
 
 	Only a PIM Editor or a PIM Manager may. Confirming is a change of the product, like a change
 	of its brand: it is refused while the product is with a Reviewer or approved (the message says
 	to reopen it), and it moves the product's revision, so an approval goes out of date. A product
-	that is already confirmed is left as it is. Returns ``{"product", "google_category", "changed"}``.
+	that is already confirmed is left as it is. A broader category (D58) needs its reason and a PIM
+	Manager, one product at a time; it is not in the snapshot, so it is confirmed at every stage.
+	Returns ``{"product", "google_category", "changed"}``.
 	"""
 	user = user or frappe.session.user
 	require_confirmer(user)
@@ -475,6 +693,19 @@ def confirm(product, user=None):
 	answer = {"product": name, "google_category": doc.google_category, "changed": False}
 	if doc.get("google_category_state") == CONFIRMED:
 		return answer
+	choice = checked_choice(
+		doc.google_category, doc.get("google_category_reason"), doc.get("google_category_note")
+	)
+	if choice["fit"] == BROADER:
+		require_exception_confirmer(user)
+		if one_of_many:
+			frappe.throw(
+				_(
+					"It has a broader category with a reason. Open the product, read the reason and confirm it there."
+				),
+				frappe.ValidationError,
+			)
+	doc.google_category_fit = choice["fit"]
 	_set_confirmed(doc, user)
 	doc.flags[SERVICE_FLAG] = True
 	doc.save()
@@ -486,6 +717,52 @@ def confirm(product, user=None):
 def confirm_google_category(product):
 	"""The button Confirm Google category on a product."""
 	return confirm(product)
+
+
+@frappe.whitelist(methods=["POST"])
+def choose_google_category(product, category=None, reason=None, note=None, none_fits=0):
+	"""The person's own choice from the chooser: a category, or that none fits, with a note."""
+	require_confirmer()
+	doc = frappe.get_doc(PRODUCT, _product_name(product))
+	doc.check_permission("write")
+	if cint(none_fits):
+		doc.flags[NONE_FITS_FLAG] = True
+	elif category and doc.google_category == cstr(category) and doc.google_category_state == PROPOSED:
+		choice = checked_choice(category, reason, note)
+		if choice["fit"] == EXACT:
+			confirm(doc.name)
+			return
+	else:
+		doc.google_category = category or None
+	doc.google_category_reason = reason or None
+	doc.google_category_note = note or None
+	doc.save()
+
+
+@frappe.whitelist(methods=["POST"])
+def send_back_google_category(product, note):
+	"""A PIM Manager does not take a broader category: the box is emptied and the note says why."""
+	require_exception_confirmer()
+	doc = frappe.get_doc(PRODUCT, _product_name(product))
+	doc.check_permission("write")
+	if doc.google_category_state != PROPOSED or doc.google_category_fit != BROADER:
+		frappe.throw(
+			_("This product has no broader category waiting any more. Reload the page."),
+			frappe.ValidationError,
+		)
+	text = " ".join(cstr(note).split())
+	if not text or len(text) > LONGEST_NOTE:
+		frappe.throw(
+			_("Say in a few words what to choose instead, in at most {0} letters.").format(LONGEST_NOTE),
+			frappe.ValidationError,
+		)
+	asked = doc.google_category_proposed_by
+	_clear(doc, doc.google_category)
+	doc.google_category_state = SENT_BACK
+	doc.google_category_note = text
+	doc.google_category_proposed_by = asked
+	doc.flags[SERVICE_FLAG] = True
+	doc.save()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -517,7 +794,7 @@ def confirm_google_categories(products):
 	for name in cleaned:
 		row = {"product": name, "title": _product_title(name), "ok": False, "already": False, "message": ""}
 		try:
-			result = confirm(name)
+			result = confirm(name, one_of_many=True)
 		except (frappe.ValidationError, frappe.PermissionError) as exc:
 			frappe.clear_messages()
 			row["message"] = " ".join(frappe.utils.strip_html(str(exc)).split())
@@ -556,30 +833,44 @@ def propose_from_category_map():
 def propose_missing_from_map():
 	"""The bulk proposal: one statement for all products without a Google category."""
 	stamp = now()
-	proposed = frappe.db.sql(
-		"""
-		select count(*)
-		from `tabPIM Product Model` product
+	# A person's "no category fits" is an answer, and a broader category in the map is not given on.
+	wanted = """
+		`tabPIM Product Model` product
 		join `tabPIM Category` category on category.name = product.primary_category
-		where ifnull(product.google_category, '') = '' and ifnull(category.google_category, '') != ''
-		"""
-	)[0][0]
+		join `tabPIM Google Category` google on google.name = category.google_category
+			and google.has_children = 0 and google.in_current_list = 1
+	"""
+	empty = """
+		ifnull(product.google_category, '') = '' and ifnull(product.google_category_state, '') != %(none_fits)s
+	"""
+	values = {
+		"proposed": PROPOSED,
+		"none_fits": NO_CATEGORY_FITS,
+		"exact": EXACT,
+		"source": SOURCE_MAP,
+		"stamp": stamp,
+		"user": frappe.session.user,
+	}
+	proposed = frappe.db.sql(f"select count(*) from {wanted} where {empty}", values)[0][0]
 	if proposed:
 		frappe.db.sql(
-			"""
-			update `tabPIM Product Model` product
-			join `tabPIM Category` category on category.name = product.primary_category
+			f"""
+			update {wanted}
 			set product.google_category = category.google_category,
 				product.google_category_state = %(proposed)s,
+				product.google_category_fit = %(exact)s,
+				product.google_category_reason = null,
+				product.google_category_note = null,
+				product.google_category_proposed_by = %(user)s,
 				product.google_category_source = %(source)s,
 				product.google_category_proposed_on = %(stamp)s,
 				product.google_category_confirmed_by = null,
 				product.google_category_confirmed_on = null,
 				product.modified = %(stamp)s,
 				product.modified_by = %(user)s
-			where ifnull(product.google_category, '') = '' and ifnull(category.google_category, '') != ''
+			where {empty}
 			""",
-			{"proposed": PROPOSED, "source": SOURCE_MAP, "stamp": stamp, "user": frappe.session.user},
+			values,
 		)
 	return {"proposed": int(proposed), "without": counts()["without"]}
 
@@ -603,6 +894,8 @@ def apply_category_map_change(category_doc):
 		"proposed": PROPOSED,
 		"source": SOURCE_MAP,
 		"google": after,
+		"exact": EXACT,
+		"none_fits": NO_CATEGORY_FITS,
 		"stamp": now(),
 		"user": frappe.session.user,
 	}
@@ -611,11 +904,12 @@ def apply_category_map_change(category_doc):
 			"""
 			update `tabPIM Product Model`
 			set google_category = %(google)s, google_category_state = %(proposed)s,
+				google_category_fit = %(exact)s, google_category_reason = null, google_category_note = null,
 				google_category_source = %(source)s, google_category_proposed_on = %(stamp)s,
-				google_category_confirmed_by = null, google_category_confirmed_on = null,
+				google_category_proposed_by = %(user)s, google_category_confirmed_by = null, google_category_confirmed_on = null,
 				modified = %(stamp)s, modified_by = %(user)s
 			where primary_category = %(category)s
-				and (ifnull(google_category, '') = ''
+				and ((ifnull(google_category, '') = '' and ifnull(google_category_state, '') != %(none_fits)s)
 					or (google_category_state = %(proposed)s and google_category_source = %(source)s))
 			""",
 			values,
@@ -625,6 +919,7 @@ def apply_category_map_change(category_doc):
 			"""
 			update `tabPIM Product Model`
 			set google_category = null, google_category_state = null, google_category_source = null,
+				google_category_fit = null, google_category_proposed_by = null,
 				google_category_proposed_on = null, modified = %(stamp)s, modified_by = %(user)s
 			where primary_category = %(category)s
 				and google_category_state = %(proposed)s and google_category_source = %(source)s
@@ -634,30 +929,82 @@ def apply_category_map_change(category_doc):
 
 
 def validate_category_map(doc):
-	"""A category's Google category must be in Google's current list when it is chosen."""
+	"""A category's Google category must be an end category of Google's current list when it is chosen."""
 	if not doc.get("google_category"):
 		return
 	previous = doc.get_doc_before_save()
 	if previous and previous.get("google_category") == doc.get("google_category"):
 		return
-	doc.google_category = google_category_name(doc.google_category)
+	doc.google_category = checked_choice(doc.google_category, exceptions=False)["category"]
+
+
+# Where a product stands with Google's list, each product in exactly one, in the order looked at.
+# `product` and `google` are the two tables; the words are those of Catalogue Health.
+ANSWERS = {
+	"No category fits": "ifnull(product.google_category, '') = '' and product.google_category_state = 'No category fits'",
+	"Not chosen": "ifnull(product.google_category, '') = ''",
+	"Taken out of Google's list": "ifnull(google.in_current_list, 0) = 0",
+	"Broad, with no reason": "google.has_children = 1 and ifnull(product.google_category_reason, '') = ''",
+	"Broad, waiting for a Manager": "google.has_children = 1 and product.google_category_state = 'Proposed'",
+	"Broad, confirmed": "google.has_children = 1",
+	"Proposed": "product.google_category_state = 'Proposed'",
+	"Confirmed": "1 = 1",
+}
+
+
+def answer_sql():
+	"""The SQL that says which of ANSWERS a product is in. Fixed words only, nothing from a person."""
+	cases = " ".join(
+		f"when {condition} then {frappe.db.escape(answer)}" for answer, condition in ANSWERS.items()
+	)
+	return f"case {cases} end"
+
+
+def answers():
+	"""How many products are in each of ANSWERS."""
+	found = dict(
+		frappe.db.sql(
+			f"""
+			select {answer_sql()} answer, count(*)
+			from `tabPIM Product Model` product
+			left join `tabPIM Google Category` google on google.name = product.google_category
+			group by answer
+			"""
+		)
+	)
+	return {answer: cint(found.get(answer)) for answer in ANSWERS}
 
 
 def counts():
-	"""For Catalogue Health: products with no Google category, with one only proposed, and confirmed."""
+	"""Products nobody has given a Google category, those with one only proposed, and confirmed."""
 	if not has_google_category_field():
 		return {"without": 0, "proposed": 0, "confirmed": 0}
 	row = frappe.db.sql(
 		"""
 		select
-			sum(case when ifnull(google_category, '') = '' then 1 else 0 end),
+			sum(case when ifnull(google_category, '') = '' and ifnull(google_category_state, '') != %s
+				then 1 else 0 end),
 			sum(case when ifnull(google_category, '') != '' and google_category_state = %s then 1 else 0 end),
 			sum(case when ifnull(google_category, '') != '' and google_category_state = %s then 1 else 0 end)
 		from `tabPIM Product Model`
 		""",
-		(PROPOSED, CONFIRMED),
+		(NO_CATEGORY_FITS, PROPOSED, CONFIRMED),
 	)[0]
 	return {"without": int(row[0] or 0), "proposed": int(row[1] or 0), "confirmed": int(row[2] or 0)}
+
+
+def broad_google_categories(ids):
+	"""Those of these Google category numbers that have categories below them, as a set of numbers.
+
+	For whoever writes a file for Google from a sealed copy: such a one is better left out (D58).
+	"""
+	names = [str(cint(value)) for value in ids or [] if cint(value)]
+	if not names:
+		return set()
+	return {
+		cint(name)
+		for name in frappe.get_all(DOCTYPE, filters={"name": ["in", names], "has_children": 1}, pluck="name")
+	}
 
 
 def _product_name(product):
