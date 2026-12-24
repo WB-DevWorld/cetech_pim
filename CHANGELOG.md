@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Descriptions keep their formatting, and staff see how long they are** (D59, 24 Dec 2026). On a product's page, on the full forms and in other languages, the full description now has buttons for headings, bold, italic, underline, lists, links, tables and alignment, and a paste from Word, Google Docs or a web page keeps those and leaves fonts and colours behind. The short description has bold and italic. Under each box stands how many characters a customer reads, out of 220 and 5,000. What is saved is tidied into plain HTML every shop can show. Pictures are not taken into the words: they belong under Pictures. New on the product's page: **Key features**, and **How Google shows it** with the title and description for Google. **PIM Settings > Descriptions** (Manager): the two limits, and **Refuse Longer Descriptions**, off. No product changes by itself: a text is tidied only when somebody changes it, and approved ones stay as they are. Upgrading: `bench migrate` (new fields, no patch). Code: `services/description_html.py`, `public/js/pim_text_editor.js`. Tests: `test_descriptions`, `test_pim_text_editor.js`, `test_pim_home.js`.
+
+### Public surface
+
+- The sealed copy's `content` has `short_description_html` (`p`, `br`, `strong` and `em` only) when a short description has bold or italic. `short_description` stays plain words. A copy without it is unchanged and stays current; the contract stays 1.5.
+
 ## 0.33.1 — 2026-12-24
 
 Upgrading: nothing to migrate since 0.33.0. Needs nothing new.
