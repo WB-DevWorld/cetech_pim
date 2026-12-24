@@ -1,4 +1,4 @@
-// Product list: the AI suggests words for one place or shop, for the ticked products (D58).
+// Product list: the AI suggests words for one place or shop, for the ticked products (D60).
 //
 // Nothing is filled in. Each suggestion waits on My Work of the person who asked, and they use it or
 // leave it out on the product's page.
