@@ -114,6 +114,16 @@ Where the Item for an item is not in ERPNext yet, a Manager can have the PIM mak
 
 An approved product or listing cannot be deleted, so who sent, reviewed and approved it is kept. To take it out of use, **Actions > Reopen**, then on a product set Lifecycle Status to Discontinued or Archived, or on a listing untick Enabled. What was never approved can still be deleted.
 
+## A new kind of product, ready made
+
+For a PIM Manager, on **Product Families**: press **Ready-made kinds**.
+
+1. Type what you sell, such as drill, rice, wig or phone, and press the kind that fits.
+2. Read what staff will be asked: what must be filled in, what versions can differ by, and what is good to have. Tick **We also sell these used or refurbished** where that is so.
+3. Press **Add this kind**. Its family opens. Change what does not suit you, and choose the **ERPNext Item Group** and the **Shop or Business Cost Centre**, which the list cannot know.
+
+Specifications you already have are used again. If one is set up differently here, the page says that it is left out. Where a note speaks of the law, ask whoever is responsible: the PIM reminds and does not decide.
+
 ## Example products, for showing or trying
 
 For a PIM Manager, in the Product Model list, menu (three dots): **Example products**.

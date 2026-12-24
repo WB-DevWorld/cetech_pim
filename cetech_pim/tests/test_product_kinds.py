@@ -1,0 +1,264 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Ready-made kinds of product (D52): the lists hold together, and one press makes a usable family."""
+
+import json
+import os
+
+import frappe
+
+from cetech_pim.services import product_kinds
+from cetech_pim.services.attributes import CODE_PATTERN, DATA_TYPES, OPTION_CODE_PATTERN, VALUE_FIELDS
+from cetech_pim.services.completeness import build_context, family_attribute_requirements
+from cetech_pim.services.google_categories import data_file, read_taxonomy_file
+from cetech_pim.services.product_kinds import (
+	add_kind,
+	details,
+	kind_details,
+	kind_for_google_path,
+	kinds,
+	preview_kind,
+	search_kinds,
+)
+from cetech_pim.tests.base import PIMTestCase
+from cetech_pim.tests.factories import (
+	ensure_uom,
+	make_attribute,
+	make_family,
+	make_group,
+	make_item,
+	make_model,
+	make_option,
+	make_sku,
+	make_user,
+)
+
+
+def samples():
+	with open(
+		os.path.join(os.path.dirname(__file__), "product_kind_samples.json"), encoding="utf-8"
+	) as handle:
+		return json.load(handle)
+
+
+def value_rows(code, value):
+	"""The rows a product or an item keeps for one detail of a sample."""
+	detail = details()[code]
+	if detail["type"] == "Measurement":
+		return [{"attribute": code, "measurement_value": value[0], "measurement_uom": value[1]}]
+	if detail["type"] in ("Select", "Multi Select"):
+		chosen = value if isinstance(value, list) else [value]
+		return [{"attribute": code, "value_option": f"{code}-{option}"} for option in chosen]
+	return [{"attribute": code, VALUE_FIELDS[detail["type"]][0]: value}]
+
+
+class TestTheLists(PIMTestCase):
+	def test_every_google_category_belongs_to_a_kind(self):
+		_version, rows = read_taxonomy_file(data_file("en"))
+		ids = {path: google_id for google_id, path in rows.items()}
+		self.assertEqual([path for path in ids if not kind_for_google_path(path, ids)], [])
+
+	def test_a_google_category_is_named_by_one_kind_only(self):
+		_version, rows = read_taxonomy_file(data_file("en"))
+		named = [google_id for kind in kinds().values() for google_id in kind["google"]]
+		self.assertEqual(len(named), len(set(named)))
+		self.assertEqual([google_id for google_id in named if google_id not in rows], [])
+
+	def test_the_nearest_category_above_decides(self):
+		_version, rows = read_taxonomy_file(data_file("en"))
+		ids = {path: google_id for google_id, path in rows.items()}
+		self.assertEqual(
+			kind_for_google_path("Hardware > Tools > Drills > Hammer Drills", ids), "power_tools_cordless"
+		)
+		self.assertEqual(kind_for_google_path("Hardware > Tools > Grinders", ids), "power_tools_corded")
+
+	def test_details_are_well_formed(self):
+		groups = {group["code"] for group in product_kinds.detail_groups()}
+		with open(
+			frappe.get_app_path("erpnext", "setup", "setup_wizard", "data", "uom_data.json"), encoding="utf-8"
+		) as handle:
+			units = {unit["uom_name"] for unit in json.load(handle)}
+		names = [detail["name"].casefold() for detail in details().values()]
+		self.assertEqual(sorted({name for name in names if names.count(name) > 1}), [])
+		for code, detail in details().items():
+			with self.subTest(code):
+				self.assertTrue(CODE_PATTERN.match(code))
+				self.assertIn(detail["type"], DATA_TYPES)
+				self.assertIn(detail["group"], groups)
+				self.assertTrue(detail["help"].endswith("."))
+				self.assertEqual(bool(detail.get("options")), detail["type"] in ("Select", "Multi Select"))
+				self.assertEqual(bool(detail.get("units")), detail["type"] == "Measurement")
+				self.assertLessEqual(set(detail.get("units") or []), units)
+				for option, _label in detail.get("options") or []:
+					self.assertTrue(OPTION_CODE_PATTERN.match(option), option)
+
+	def test_kinds_name_only_known_details_and_media(self):
+		roles = {"dimension_diagram", "datasheet", "manual", "sds", "certificate", "installation_guide"}
+		for code, kind in kinds().items():
+			with self.subTest(code):
+				self.assertTrue(CODE_PATTERN.match(code))
+				named = [
+					*kind["required"],
+					*kind["recommended"],
+					*kind["versions"],
+					*(kind.get("used") or []),
+				]
+				self.assertEqual([name for name in named if name not in details()], [])
+				self.assertLessEqual(set(kind.get("documents") or []), roles)
+				for name in kind["versions"]:
+					# One item has one value for what tells it from the others.
+					self.assertNotIn(details()[name]["type"], ("Multi Select", "Long Text"))
+
+
+class TestAddingAKind(PIMTestCase):
+	def setUp(self):
+		super().setUp()
+		for detail in details().values():
+			for unit in detail.get("units") or []:
+				ensure_uom(unit)
+
+	def test_samples_of_fourteen_kinds_are_complete(self):
+		"""A drill, a screw, a generator, food, a phone and so on: each kind asks enough and not too much."""
+		for number, sample in enumerate(samples()):
+			with self.subTest(sample["product"]):
+				frappe.db.savepoint("kind_sample")
+				self._check_sample(f"KIND-{number}", sample)
+				frappe.db.rollback(save_point="kind_sample")
+
+	def _check_sample(self, code, sample):
+		family = add_kind(sample["kind"], used=sample["used"])["family"]
+		asked = kind_details(kinds()[family], sample["used"])
+		given = {*sample["values"], *sample["versions"]}
+		self.assertEqual([row["code"] for row in asked if row["required"] and row["code"] not in given], [])
+		product = make_model(
+			code.lower().replace("-", "_"),
+			sample["product"],
+			family,
+			values=[row for name, value in sample["values"].items() for row in value_rows(name, value)],
+		)
+		count = max((len(values) for values in sample["versions"].values()), default=1)
+		for index in range(count):
+			make_sku(
+				product.name,
+				make_item(f"{code}-{index}").name,
+				variant_values=[
+					row
+					for name, values in sample["versions"].items()
+					for row in value_rows(name, values[index])
+				],
+			)
+		requirements = family_attribute_requirements(product, build_context(product))
+		self.assertEqual([row.label for row in requirements if not row.is_satisfied], [])
+
+	def test_the_family_carries_what_the_list_says(self):
+		result = add_kind("paint")
+		family = frappe.get_doc("PIM Product Family", result["family"])
+		rows = {row.attribute: row for row in family.family_attributes}
+		self.assertEqual(family.sent_abroad, "Ask First")
+		self.assertTrue(rows["colour"].required and rows["colour"].variant_dimension)
+		self.assertTrue(rows["coverage"].required and not rows["coverage"].variant_dimension)
+		self.assertFalse(rows["touch_dry"].required)
+		self.assertIn("flammable", family.description)
+		self.assertNotIn("condition", rows)
+
+	def test_goods_sold_used_must_say_their_condition(self):
+		add_kind("phones", used=1)
+		rows = {
+			row.attribute: row for row in frappe.get_doc("PIM Product Family", "phones").family_attributes
+		}
+		self.assertTrue(rows["condition"].required)
+		self.assertIn("battery_health", rows)
+
+	def test_used_is_ignored_where_goods_are_never_sold_used(self):
+		self.assertFalse(preview_kind("medicines", used=1)["can_be_used"])
+		self.assertNotIn("Condition", [row["label"] for row in preview_kind("medicines", used=1)["details"]])
+
+	def test_a_second_kind_shares_the_details_of_the_first(self):
+		add_kind("shoes")
+		before = frappe.db.count("PIM Attribute", {"attribute_code": "colour"})
+		result = add_kind("clothing")
+		self.assertEqual((before, frappe.db.count("PIM Attribute", {"attribute_code": "colour"})), (1, 1))
+		self.assertLess(result["made"], result["details"])
+
+	def test_the_same_kind_is_not_made_twice(self):
+		add_kind("shoes")
+		self.assertTrue(preview_kind("shoes")["added"])
+		with self.assertRaises(frappe.ValidationError):
+			add_kind("shoes")
+
+	def test_what_is_here_is_kept_and_only_added_to(self):
+		group = make_group("own_group", "Own").name
+		make_attribute("net_volume", "Contents", group, "Measurement", allowed_units=[{"uom": "Litre"}])
+		make_attribute("finish", "Finish", group, "Select")
+		make_option("finish", "shiny", "Gloss")
+		row = {row["label"]: row for row in preview_kind("paint")["details"]}["Contents"]
+		self.assertEqual(row["state"], "used")
+		self.assertIn("Millilitre", row["adds"])
+		add_kind("paint")
+		kept = frappe.get_doc("PIM Attribute", "net_volume")
+		self.assertEqual((kept.attribute_name, kept.attribute_group), ("Contents", group))
+		self.assertEqual(kept.allowed_units[0].uom, "Litre")
+		self.assertIn("Millilitre", [unit.uom for unit in kept.allowed_units])
+		labels = frappe.get_all("PIM Attribute Option", {"attribute": "finish"}, pluck="option_label")
+		self.assertEqual(labels.count("Gloss"), 1)
+		self.assertIn("Matt", labels)
+
+	def test_a_detail_set_up_another_way_is_left_out_and_named(self):
+		make_attribute("coverage", "Coverage", make_group("own_group", "Own").name, "Decimal")
+		self.assertEqual([row["label"] for row in preview_kind("paint")["left_out"]], ["Coverage"])
+		result = add_kind("paint")
+		self.assertEqual([row["label"] for row in result["left_out"]], ["Coverage"])
+		self.assertEqual(frappe.db.get_value("PIM Attribute", "coverage", "data_type"), "Decimal")
+		family = frappe.get_doc("PIM Product Family", "paint")
+		self.assertNotIn("coverage", [row.attribute for row in family.family_attributes])
+
+	def test_a_unit_erpnext_does_not_have_is_named_and_not_made(self):
+		frappe.db.set_value("UOM", "Centilitre", "enabled", 0)
+		self.assertEqual(preview_kind("paint")["missing_units"], ["Centilitre"])
+		add_kind("paint")
+		units = [unit.uom for unit in frappe.get_doc("PIM Attribute", "net_volume").allowed_units]
+		self.assertNotIn("Centilitre", units)
+		self.assertIn("Litre", units)
+
+	def test_looking_saves_nothing(self):
+		before = frappe.db.count("PIM Attribute"), frappe.db.count("PIM Product Family")
+		search_kinds("paint")
+		preview_kind("paint")
+		self.assertEqual(before, (frappe.db.count("PIM Attribute"), frappe.db.count("PIM Product Family")))
+
+	def test_a_failure_leaves_nothing_behind(self):
+		before = frappe.db.count("PIM Attribute")
+		make = product_kinds._make_family
+		product_kinds._make_family = lambda *args: frappe.throw("stop")
+		try:
+			with self.assertRaises(frappe.ValidationError):
+				add_kind("paint")
+		finally:
+			product_kinds._make_family = make
+		self.assertEqual(frappe.db.count("PIM Attribute"), before)
+
+	def test_search_finds_a_kind_by_its_name_its_words_and_googles(self):
+		self.assertEqual(search_kinds("generators")[0]["code"], "generators")
+		self.assertIn("phones", [row["code"] for row in search_kinds("tecno")])
+		self.assertIn("musical_instruments", [row["code"] for row in search_kinds("saxophones")])
+		self.assertEqual(search_kinds("zzzz"), [])
+		self.assertEqual(len(search_kinds()), len(kinds()))
+
+	def test_only_a_manager_may(self):
+		editor = make_user("kinds-editor@example.com", "PIM Editor").name
+		frappe.set_user(editor)
+		for call in (search_kinds, lambda: preview_kind("paint"), lambda: add_kind("paint")):
+			with self.assertRaises(frappe.PermissionError):
+				call()
+
+	def test_a_manager_may(self):
+		frappe.set_user(make_user("kinds-manager@example.com", "PIM Manager").name)
+		self.assertEqual(add_kind("paint")["family"], "paint")
+
+	def test_an_own_family_with_the_code_is_not_touched(self):
+		own = make_attribute("own_detail", "Own", make_group("own_group", "Own").name, "Text").name
+		make_family("paint", "Our Paint", [{"attribute": own}])
+		with self.assertRaises(frappe.ValidationError):
+			add_kind("paint")
+		self.assertEqual(len(frappe.get_doc("PIM Product Family", "paint").family_attributes), 1)
