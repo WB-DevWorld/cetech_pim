@@ -3,10 +3,12 @@
 ## Unreleased
 
 - **Documents** (24 Dec 2026): the README is short and true again; its long description of every part is now `docs/HOW_IT_WORKS.md`. `docs/DELIVERY.md` describes today's route, and the route of November is in `docs/history/`. New: `CONTRIBUTING.md` and `SECURITY.md`. No change to the app.
+- **Goes well with** (D51, for "You May Also Need" on the CETECH shop's product page). On a product's page, and on the **Selling** tab of the full form, a person picks up to twelve other products a customer may also need, in order. It needs no new approval and is not in the sealed copy. Empty until somebody picks one, and nothing else changes. Upgrading: `bench migrate` (one new table, no patch). Tests: `test_goes_with`, `test_pim_home.js`.
 - **Shops can show specifications under their groups** (D50, for the CETECH shop's product page). The group a specification has in the PIM, such as Electrical, can now be read by the store app, and a PIM Manager can write its name in French or another language like the other names. Nothing changes until a store app asks: the group is not in the sealed copy, so nothing has to be sealed again. Upgrading: `bench migrate` (one more choice in a list, no patch). Tests: `test_name_translations`.
 
 ### Public surface
 
+- `cetech_pim.api` gains `goes_with(products)`: `{product: [product codes]}`, in order, without products no longer sold. Additive.
 - `cetech_pim.api` gains `specification_groups(attribute_codes, language=None)`: `{code: {"code", "name", "order"} or None}`. Additive.
 
 ## 0.31.0 — 2026-12-24

@@ -424,6 +424,35 @@ test("the part says which shops differ, and offers Kept only where it can be", (
 	assert.match(html, /data-act="share-file" data-file="a"[^>]*disabled/);
 });
 
+const goes = (changes) => Object.assign({ rows: [
+	{ name: "hose", product_name: "Gas hose", brand: "", picture: "", in_use: true },
+	{ name: "clip", product_name: "Hose <clip>", brand: "Acme", picture: "", in_use: false },
+], can_choose: true, full: false }, changes);
+
+test("what goes well with a product is added at the end, moved earlier and taken off", () => {
+	assert.deepEqual(page.goesWithOrder(goes(), "spray", "on"), ["hose", "clip", "spray"]);
+	assert.deepEqual(page.goesWithOrder(goes(), "hose", "on"), ["hose", "clip"]);
+	assert.deepEqual(page.goesWithOrder(goes(), "clip", "earlier"), ["clip", "hose"]);
+	assert.deepEqual(page.goesWithOrder(goes(), "hose", "earlier"), ["hose", "clip"]);
+	assert.deepEqual(page.goesWithOrder(goes(), "hose", "off"), ["clip"]);
+});
+
+test("the part lists what goes well with it, and says when one is no longer sold", () => {
+	const seen = view({ goes_with: goes() });
+	seen.open = "goes_with";
+	const html = page.productHtml(seen);
+	assert.match(html, /Gas hose · Hose &lt;clip&gt;/);
+	assert.match(html, /No longer sold, so shops do not show it/);
+	assert.equal((html.match(/data-act="goes-earlier"/g) || []).length, 1);
+	assert.match(html, /data-kind="product"[^>]*data-goes/);
+	seen.product.goes_with = goes({ full: true });
+	assert.doesNotMatch(page.productHtml(seen), /data-kind="product"/);
+	const reader = page.productHtml(view({ can_edit: false, goes_with: goes({ can_choose: false }) }));
+	assert.match(reader, /Goes well with/);
+	assert.doesNotMatch(reader, /data-act="goes-|data-goes/);
+	assert.doesNotMatch(page.productHtml(view({ can_edit: false, goes_with: goes({ rows: [], can_choose: false }) })), /Goes well with/);
+});
+
 test("somebody who may only look sees each shop without boxes", () => {
 	const shops = { files, rows: [shop()], can_choose: false, can_share: false };
 	const html = page.productHtml(view({ shops, can_edit: false }));
