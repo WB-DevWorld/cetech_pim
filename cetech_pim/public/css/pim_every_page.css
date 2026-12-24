@@ -13,3 +13,5 @@
 	.frappe-list.pim-list .result.result { display: block; min-width: 0; width: 100%; }
 	.frappe-list.pim-list .list-row-container .list-row .level-left { min-width: 0; }
 }
+/* Frappe lays the cross that closes a form's message over the end of the message's first line. */
+.pim-form .form-message { padding-right: 36px; }
