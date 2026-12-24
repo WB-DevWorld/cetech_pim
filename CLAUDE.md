@@ -2,7 +2,7 @@
 
 Read `AGENTS.md` first: it holds the working rules, and where anything here or in the history says otherwise, `AGENTS.md` wins. The architecture, the repositories and the release route are in CETECH-ERPNext's `docs/` (ARCHITECTURE.md, MIGRATION.md, adr/). Owner and only approver: Frank.
 
-- Decisions D1 to D48 and the standing rules: `docs/DECISIONS.md`.
+- Decisions D1 to D49 and the standing rules: `docs/DECISIONS.md`.
 - Wording rules for on-screen text (rule 12): `docs/WORDING.md`.
 - Everything this file said up to 16 Dec 2026 (verified facts, step results, every release, the full progress log): `docs/history/CLAUDE_2026-11-11_to_2026-12-16.md`, kept word for word. Search it rather than reading it whole.
 - Site scripts, image recipes and the ERPNext set-up now live in CETECH-ERPNext (`sites/`, `image/`, `base/`, `erpnext/`); the copies under `dev/` here are removed once staging has run from there.
@@ -22,3 +22,4 @@ One short entry per session, newest last: date, who, what was done, what is next
 - 2026-12-23 (Claude, "Build AI product check-in and local-market content"): D48, photos of many products at once (`services/check_in_many.py`, page `pim-many-photos`), off by default. Next: switch it on on staging and try it with the photos of a real delivery.
 - 2026-12-24 (Claude, "Make the PIM easy to use"): every PIM page made plainer (PR 85: tabs, reports, lists, "Is it in the shop?"), then the report Prices Below Floor. New pages: describe them in `public/js/pim_pages.js` and use `pimReports.settings` for a report. Unreleased. Next: look again on staging; real staff try the pages (EA-015).
 - 2026-12-24 (Claude, "Finish remaining PIM work"): D45 drawings from measured sizes (`services/size_drawings.py`), D46 white backgrounds (`services/cut_out.py`), D47 voice notes at check-in (`services/voice_notes.py`, `services/ai/voice.py`). Each has a switch in PIM Settings that starts off. Next: try voice notes with a real OpenAI key, and all three with real goods on staging.
+- 2026-12-24 (Claude, "Get CETECH shop ready to open"): D49, Can It Be Sent Abroad? on the family and the pack (`services/logistics.py`, `api.sent_abroad`). Next: a person answers it for each family; the Bridge sends it with its PR 83.

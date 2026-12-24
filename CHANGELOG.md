@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Can It Be Sent Abroad?** (D49, 24 Dec 2026; asked for by the delivery and storefront teams). Yes, Ask First or No on a product family, with an answer of its own on a pack that differs. Empty means not decided, and counts as not sold abroad. Nothing changes until somebody chooses: it is not in the sealed copy, so nothing has to be sealed again. Upgrading: `bench migrate` (two new fields, no patch). Tests: `test_delivery_handling`.
+
+### Public surface
+
+- `cetech_pim.api` gains `sent_abroad(listings)`: `{listing: "yes", "ask_first", "no" or None}`. Additive.
+
 ## 0.30.0 — 2026-12-24
 
 Works with cetech_commerce_bridge 0.18.0 or later; its page changes show fully with cetech_commerce_bridge 0.23.0. Every new function starts switched off.

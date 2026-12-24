@@ -106,7 +106,7 @@
 			empty: "No packed size yet",
 			none: "No packed size found",
 			add: "Add a packed size",
-			keep: ["contains_battery", "flammable"],
+			keep: ["contains_battery", "flammable", "sent_abroad"],
 		},
 		"PIM SKU Logistics": {
 			title: "Item Size and Weight",
@@ -151,7 +151,7 @@
 			empty: "No family yet",
 			none: "No family found",
 			add: "Add a family",
-			keep: ["shop_cost_centre", "erp_item_group"],
+			keep: ["shop_cost_centre", "erp_item_group", "sent_abroad"],
 		},
 		"PIM Attribute": {
 			title: "Specifications",

@@ -22,7 +22,8 @@
   "delivery_column",
   "fragile",
   "contains_battery",
-  "flammable"
+  "flammable",
+  "sent_abroad"
  ],
  "fields": [
   {
@@ -134,11 +135,18 @@
    "label": "Flammable",
    "default": "0",
    "description": "Paint, solvents, gas."
+  },
+  {
+   "fieldname": "sent_abroad",
+   "fieldtype": "Select",
+   "label": "Can It Be Sent Abroad?",
+   "options": "\nYes\nAsk First\nNo",
+   "description": "Paint, gas, batteries and many chemicals are refused or restricted by carriers. Ask First: a person asks the carrier before it is sold abroad. Empty: not decided, so it is not sold abroad."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 23:20:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Family",
