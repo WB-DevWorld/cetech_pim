@@ -2,7 +2,7 @@
 
 A local bench in Docker for running the suite and looking at screens. It never points at the practice site or a store.
 
-Versions match `.github/workflows/ci.yml`: Frappe 16.52.0 and ERPNext 16.51.1 from the official `frappe/erpnext:v16.51.1` image (Python 3.14, Node 24), MariaDB 11.8, Redis 8.6.
+These versions are older than the ones CI tests now (Frappe 16.60.2, ERPNext 16.60.0 on 24 December 2026); moving the stack up is still to do. It is built on Frappe 16.52.0 and ERPNext 16.51.1 from the official `frappe/erpnext:v16.51.1` image (Python 3.14, Node 24), MariaDB 11.8, Redis 8.6.
 
 ## What it creates
 
@@ -99,6 +99,6 @@ docker compose --env-file <private>/stack.env -f dev/laptop/compose.yml stop
 
 - Services do not restart with Docker Desktop. Start them when you need them.
 - The network uses the fixed subnet 10.209.9.0/24, because Docker's default address pools were used up on the laptop this was first built on.
-- There is no scheduler service. The app has no scheduled jobs.
+- There is no scheduler service. The app's one scheduled job (AI work that waits, every five minutes) does not run here by itself.
 - If the site answers 502 after `backend` was restarted, restart `frontend` as well: its proxy keeps the backend's old address.
 - Realtime is not wired for this stack: the browser console shows a refused socket connection (HTTP 400) on each page. Forms, lists, reports, and workflow actions work without it.
