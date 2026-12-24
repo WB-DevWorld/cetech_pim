@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Private papers** (D53, 24 Dec 2026, from the discussion with the other teams in DonLoft issue 122). A supplier's invoice, a brand's permission or a test report had no right place: on a product as a document it went to the shops, and as evidence to the AI provider. Now a product's **Documents and videos > Private papers** keeps them. PIM Managers and Reviewers see them all, an Editor adds papers and sees their own, and nobody else sees that there are any. The same file is refused as a picture, a document or evidence, and cannot be made public afterwards. Nothing of it is in the sealed copy. **Add a document** now says that customers see a PDF whole, also its hidden details such as the author's name. Upgrading: `bench migrate` (one new record type, no patch). Code: `services/private_papers.py`. Tests: `test_private_papers`.
+- **A picture can be a size guide**: one more kind under **Pictures > Add pictures of another kind** (media role `size_guide`), so that a shop can show it beside the size choice. The numbers go in the detail Size chart.
+- **A photo whose file says it was made with AI keeps saying so**: in cleaned copies and white backgrounds, and it is uploaded as it is, not made smaller first. Google asks for the mark to stay.
 - **Barcode, size and weight at check-in** (D57). While the goods are in hand, staff scan or type the barcode, and see at once whether the goods are here already, before taking a photo. They may also measure and weigh the pack; whoever finishes the product finds the boxes filled in, with who measured it, and saves them. Where the PIM makes the stock item, it can put the barcode on it. Two ticks in PIM Settings, **Barcode and Size with Photos** and **Barcode on New Items**, both off; until then no page changes and nothing more is written to ERPNext. Upgrading: `bench migrate` (new fields, no patch). Tests: `test_check_in_measures` (10), `test_check_in_measures.js`.
 
 ### Public surface
