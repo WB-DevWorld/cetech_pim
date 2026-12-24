@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Eight more goods are asked what can hurt somebody** (D52, 24 Dec 2026; found by the Tool Tracker team on CETECH-ERPNext issue 157). Extension cords are asked for voltage, amperes and standard, like power strips. Pool and sauna heaters, electric knives, wood stoves, diving regulators and rugby headgear moved to kinds that ask for theirs. One new kind, Lighters and matches, asks for the dangers and the warnings. 154 kinds, 307 details. **A family that was already added is not changed.** No migration. Tests: `test_product_kinds`.
 - **Ready-made kinds ask what can hurt somebody when it is missing** (D52, second round, 24 Dec 2026; found by the AccessLobby, Tool Tracker, POII and Delivery Engine teams on CETECH-ERPNext issue 157). Seven new kinds: gas parts, batteries, chargers and power strips, fire extinguishers and alarms, electric shavers and dryers, condoms, needles and home tests, and collectible weapons; sports helmets joined Safety gear. Drinks must name allergens. New details: which gas or liquid it is for, colour family (for filters), registered with (which office), can be charged again. A chassis number is asked for its last 6 characters only, because every shop shows it. The battery box is ticked only for kinds where every product has a lithium battery, since a pack cannot take the family's tick off. Three wrong hints to Google's fields are gone. 153 kinds, 307 details. **A family that was already added is not changed.** No migration. Tests: `test_product_kinds` (25).
 
 ## 0.33.0 — 2026-12-24
