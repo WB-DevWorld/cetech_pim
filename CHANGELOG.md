@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Report "Prices Below Floor"** (ItemProduct Pricing, 23 Dec 2026). Read only: every selling price under the floor of its price list, by how much, and whether an approved lower price allows it. Filters: owning business, price list, Item, and "Show Items With No Floor" to find Items with a price but no cost or policy. For Pricing Approver, Accounts Manager, Purchase Manager and System Manager.
+- **Report "Prices Below Floor"** (ItemProduct Pricing, 23 Dec 2026). Read only: every selling price under the floor of its price list, by how much, and whether an approved lower price allows it. Filters: owning business, price list, Item, and "Show Items With No Lowest Price" to find Items with a price but no cost or policy. For Pricing Approver, Accounts Manager, Purchase Manager and System Manager.
 
 - **ItemProduct Pricing: the floor put on as the price by itself** (requirement 6.5, 23 Dec 2026). New setting "Put the Floor On as the Price", starting at "Show the floors only" (as before: staff press Use as the price). "Where a list has no price": when an Item's floors are worked out, each price list of its policy with no price for it gets the floor. "Also raise a price that is below its floor": in addition, a lower price is lifted to the floor. A price at or above its floor is never lowered. Off, no price is made (tested).
 
@@ -12,6 +12,7 @@
 - **"Is it in the shop?" on the product page.** For each shop, whether the product is there and what to do if it is not, as the store app tells it (new hook `pim_product_in_shops`; the Bridge answers it). Nothing shows where no store app answers.
 - **The five reports in staff words.** The product or listing by name comes first and opens it, then what is wrong; codes are last. Three filters are in sight and the rest are behind **More filters**. Yes and No in place of 1 and 0. On a phone the search boxes over the columns are gone.
 - **Every list and report says what it is for**, in one sentence, with a plain title and plain words when it is empty (`public/js/pim_pages.js`). Lists no longer show a column of ticks or a code beside the name; a product that is switched off shows **Not in use**. Quality findings are listed by what is wrong.
+- **"Prices Below Floor" reads like the other reports**: titled "Prices That Are Too Low", the Item's name first and opening it, then the price, the lowest price and what to do; the code is last.
 - **Catalogue Numbers** shows what waits for somebody first, then what has to be put right, in staff words.
 - **For apps beside the PIM:** New hook `pim_product_in_shops`: a method that takes a PIM Product Model's name and returns, for each shop, `shop`, `title`, `key`, `label`, `tone` and `note`. Additive. `window.pimEveryPage.describe(name, words)`, on every page of the Desk, for apps to describe their lists, forms and reports. Additive.
 - **Fixed: sales, stock and accounts staff could read an Item's cost on its Price Floor.** 0.24.1 hid the cost on the Item, but the Price Floor record still showed the landed cost, the margin and the working to everyone who may read floors. Those three are now for a Pricing Approver, Accounts Manager, Purchase Manager and System Manager only; the lowest price itself is shown as before. Upgrading: `bench migrate`.
