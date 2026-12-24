@@ -259,7 +259,7 @@ def _content(content):
 		((int(row.sort_order or 0), row.benefit_text or "") for row in content.benefits or []),
 		key=lambda item: (item[0], item[1]),
 	)
-	return {
+	copy = {
 		"locale": content.locale,
 		"title": content.title or None,
 		"short_description": content.short_description or None,
@@ -271,6 +271,11 @@ def _content(content):
 		"search_keyword": content.get("search_keyword") or None,
 		"slug": content.slug or None,
 	}
+	# The short description with its bold and italic, only where it has some, so that older sealed
+	# copies stay current. `short_description` is always the plain words (D59).
+	if content.get("short_description_html"):
+		copy["short_description_html"] = content.short_description_html
+	return copy
 
 
 def _taxonomy(product):
@@ -418,7 +423,7 @@ def _option_sort_order(row):
 	option = read_authorized("PIM Attribute Option", row.value_option)
 	try:
 		return int(option.sort_order or 0) if option else 0
-	except (TypeError, ValueError):
+	except TypeError, ValueError:
 		return 0
 
 

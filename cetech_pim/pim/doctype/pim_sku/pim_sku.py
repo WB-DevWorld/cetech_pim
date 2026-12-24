@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from cetech_pim.services.health import refresh_product
+from cetech_pim.services.lasting_ids import keep_lasting_id
 from cetech_pim.services.sku import copy_item_snapshot, validate_sku
 
 
@@ -18,6 +19,7 @@ class PIMSKU(Document):
 		super()._validate_links()
 
 	def validate(self):
+		keep_lasting_id(self)
 		validate_sku(self)
 
 	def insert(self, *args, **kwargs):

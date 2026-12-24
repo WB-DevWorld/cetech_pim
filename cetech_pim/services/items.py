@@ -15,6 +15,8 @@ What this module writes, and nothing more:
   or PIM Settings' group for a family that has none (`item_group_for`);
 - the shop or business that earns its sales, as Selling Cost Center in one Item Defaults row (D35,
   Frank, 22 Dec 2026): the product's choice, or its family's (`item_cost_centre.cost_centre_for`);
+- its barcode, when a person gave one with the item and PIM Settings has "Barcode on New Items"
+  ticked (D57): one Item Barcode row, checked digit by digit, and refused when another Item has it;
 - for the undo of an import, the removal of an Item it made, once no SKU links it and nothing in
   ERPNext uses it: no price, no Bin, no variant, no other record (`remove_item_made_by_pim`).
 
@@ -64,6 +66,8 @@ ITEM_FIELDS_WRITTEN = (
 	# One Item Defaults row, and of it only the company and its Selling Cost Center (D35; Frank, 22 Dec
 	# 2026). ERPNext itself adds the item group's defaults to a new Item, as it does for any Item.
 	"item_defaults",
+	# One Item Barcode row, off until Barcode on New Items is ticked in PIM Settings (D57).
+	"barcodes",
 )
 
 OWNER_FIELD = "owning_company"
@@ -76,6 +80,10 @@ COST_FIELDS = (
 	"opening_stock",
 	"last_purchase_rate",
 )
+
+BARCODE_FIELD = "barcode_on_new_items"
+# ERPNext's names for barcodes of each length.
+BARCODE_TYPES = {8: "EAN-8", 12: "UPC-A", 13: "EAN-13", 14: "GTIN-14"}
 
 ITEM_NAME_LENGTH = 140
 MAX_CODES_STEPPED_OVER = 50
@@ -105,6 +113,7 @@ def settings():
 		stock_uom=value("new_item_stock_uom") or None,
 		is_stock_item=1 if stock is None else cint(stock),
 		owning_business=value("default_owning_business") or None,
+		barcodes=bool(cint(value(BARCODE_FIELD))),
 	)
 
 
@@ -293,6 +302,10 @@ def make_item_for_sku(doc):
 	owner = owner_for(doc.product_model)
 	if owner and frappe.get_meta("Item").has_field(OWNER_FIELD):
 		values[OWNER_FIELD] = owner
+	if barcode := _new_barcode(doc.flags.get("new_item_barcode")):
+		values["barcodes"] = [
+			{"barcode": barcode, "barcode_type": BARCODE_TYPES[len(barcode)], "uom": stock_uom}
+		]
 	# A guard against a later edit here: nothing but the agreed fields reaches the Item.
 	if set(values) - {"doctype", *ITEM_FIELDS_WRITTEN}:
 		raise AssertionError("services/items.py may only write ITEM_FIELDS_WRITTEN on an Item.")
@@ -314,6 +327,30 @@ def make_item_for_sku(doc):
 
 	doc.erp_item = item.name
 	doc.item_made_by_pim = 1
+
+
+def _new_barcode(code):
+	"""The barcode for a new Item, checked, or "" when none was given."""
+	from cetech_pim.services.check_in_measures import clean_barcode, ways_to_write
+
+	barcode = clean_barcode(code)
+	if not barcode:
+		return ""
+	if not settings().barcodes:
+		frappe.throw(
+			_(
+				"The PIM does not put barcodes on ERPNext Items on this site. A PIM Manager can switch it on in PIM Settings, under ERPNext Items."
+			),
+			frappe.ValidationError,
+		)
+	if other := frappe.db.get_value("Item Barcode", {"barcode": ["in", ways_to_write(barcode)]}, "parent"):
+		frappe.throw(
+			_(
+				"Barcode {0} is already on stock item {1}. Choose that item, or check the barcode on the pack."
+			).format(barcode, other),
+			frappe.ValidationError,
+		)
+	return barcode
 
 
 def _free_code():
@@ -354,6 +391,7 @@ def create_sku_with_item(
 	item_group=None,
 	variant_label=None,
 	enabled=1,
+	barcode=None,
 ):
 	"""Take a product in as new: make one PIM SKU and its ERPNext Item, all or nothing.
 
@@ -368,6 +406,8 @@ def create_sku_with_item(
 	- ``item_group``: the new Item's item group; the family's group when left out, else PIM Settings'.
 	- ``variant_label``: only for a family with no variant dimensions; otherwise written from the values.
 	- ``enabled``: 1 by default.
+	- ``barcode``: the barcode on the pack of one stock unit, where PIM Settings has Barcode on New
+	  Items ticked; refused where it is not.
 
 	Runs under the signed-in person's own permissions: they need create on PIM SKU and must be
 	allowed to have the PIM make Items (`may_make_items`). Returns
@@ -408,6 +448,7 @@ def create_sku_with_item(
 	)
 	if item_group:
 		sku.flags.new_item_group = item_group
+	sku.flags.new_item_barcode = barcode
 	sku.insert()
 	return {"sku": sku.name, "sku_code": sku.sku_code, "erp_item": sku.erp_item}
 

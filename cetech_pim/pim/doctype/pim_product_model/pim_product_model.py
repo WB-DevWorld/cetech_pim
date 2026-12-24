@@ -9,6 +9,7 @@ from cetech_pim.services.health import (
 	apply_product_health,
 	persist_product_findings,
 )
+from cetech_pim.services.lasting_ids import keep_lasting_id
 from cetech_pim.services.products import assign_product_code, validate_product_model
 
 
@@ -19,6 +20,7 @@ class PIMProductModel(Document):
 	def validate(self):
 		from cetech_pim.services.google_categories import apply_google_category
 
+		keep_lasting_id(self)
 		# First, so that the review below sees a confirmed Google category as the change it is.
 		apply_google_category(self)
 		validate_product_model(self)

@@ -207,8 +207,8 @@ class TestPIMTaxonomy(PIMTestCase):
 			"warehouse": frappe.db.count("Warehouse"),
 		}
 		model = self._model("taxon_safe", "Taxonomy Safe Pump")
-		category = make_category("taxon_pumps", "Pumps", is_group=1)
-		child = make_category("taxon_surface", "Surface", parent=category.name)
+		category = make_category("taxon_pumps", "Pumps")
+		child = make_category("taxon_surface", "Surface")
 		application = make_application("taxon_drainage", "Drainage")
 		model.primary_category = child.name
 		model.append("additional_categories", {"category": category.name})

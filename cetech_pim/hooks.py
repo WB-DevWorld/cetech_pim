@@ -33,6 +33,8 @@ add_to_apps_screen = [
 app_include_css = [
 	"/assets/cetech_pim/css/pim_form_guidance.css",
 	"/assets/cetech_pim/css/pim_every_page.css",
+	"/assets/cetech_pim/css/pim_google_chooser.css",
+	"/assets/cetech_pim/css/pim_text_editor.css",
 ]
 app_include_js = [
 	"/assets/cetech_pim/js/pim_form_guidance.js",
@@ -46,6 +48,10 @@ app_include_js = [
 	"/assets/cetech_pim/js/pim_reports.js",
 	# What each page says about itself, for pim_every_page.js.
 	"/assets/cetech_pim/js/pim_pages.js",
+	# The window for choosing a Google category, on the simple page, the product form and the category map.
+	"/assets/cetech_pim/js/pim_google_chooser.js",
+	# The text editor of the descriptions, on the simple page and on the full forms (D59).
+	"/assets/cetech_pim/js/pim_text_editor.js",
 ]
 
 # include js, css files in header of web template
@@ -80,6 +86,8 @@ doctype_js = {
 	"PIM Attribute Group": "public/js/pim_name_translations.js",
 	"PIM Attribute Option": "public/js/pim_name_translations.js",
 	"PIM Sellable Offer": "public/js/pim_name_translations.js",
+	# The button Compare with the newest list, on a family added from a ready-made kind (D56).
+	"PIM Product Family": "public/js/pim_product_kind_compare.js",
 	"UOM": "public/js/pim_name_translations.js",
 	# Staff words for Name Of, and the line about an offer's listings (same file).
 	"PIM Name Translation": "public/js/pim_name_translations.js",

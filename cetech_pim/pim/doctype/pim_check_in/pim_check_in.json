@@ -28,7 +28,18 @@
   "voice_seconds",
   "voice_state",
   "voice_message",
-  "voice_words"
+  "voice_words",
+  "pack_section",
+  "pack_barcode",
+  "pack_length",
+  "pack_width",
+  "pack_height",
+  "pack_size_unit",
+  "col3",
+  "pack_weight",
+  "pack_weight_unit",
+  "pack_measured_by",
+  "pack_measured_on"
  ],
  "fields": [
   {
@@ -203,11 +214,78 @@
    "fieldtype": "Small Text",
    "label": "What Was Said",
    "read_only": 1
+  },
+  {
+   "fieldname": "pack_section",
+   "fieldtype": "Section Break",
+   "label": "Barcode and Size"
+  },
+  {
+   "fieldname": "pack_barcode",
+   "fieldtype": "Data",
+   "label": "Barcode Scanned or Typed",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "pack_length",
+   "fieldtype": "Float",
+   "label": "Length",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pack_width",
+   "fieldtype": "Float",
+   "label": "Width",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pack_height",
+   "fieldtype": "Float",
+   "label": "Height",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pack_size_unit",
+   "fieldtype": "Link",
+   "label": "Unit of the Size",
+   "read_only": 1,
+   "options": "UOM"
+  },
+  {
+   "fieldname": "col3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pack_weight",
+   "fieldtype": "Float",
+   "label": "Weight",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pack_weight_unit",
+   "fieldtype": "Link",
+   "label": "Unit of the Weight",
+   "read_only": 1,
+   "options": "UOM"
+  },
+  {
+   "fieldname": "pack_measured_by",
+   "fieldtype": "Link",
+   "label": "Measured By",
+   "read_only": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "pack_measured_on",
+   "fieldtype": "Date",
+   "label": "Measured On",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 23:50:00.000000",
+ "modified": "2026-12-25 08:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Check In",

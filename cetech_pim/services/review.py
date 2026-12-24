@@ -50,6 +50,7 @@ LISTING_FIELDS = ("sellable_offer", "sales_surface", "locale", "enabled")
 CONTENT_FIELDS = (
 	"title",
 	"short_description",
+	"short_description_html",
 	"long_description",
 	"applications_text",
 	"seo_title",

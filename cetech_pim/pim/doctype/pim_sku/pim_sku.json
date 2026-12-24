@@ -8,6 +8,7 @@
   "item_tab",
   "naming_series",
   "sku_code",
+  "lasting_id",
   "product_model",
   "variant_values",
   "variant_label",
@@ -51,6 +52,17 @@
    "in_global_search": 1,
    "length": 20,
    "description": "The permanent code for this item, given by the PIM. The shop uses it as the SKU."
+  },
+  {
+   "fieldname": "lasting_id",
+   "fieldtype": "Data",
+   "label": "Lasting ID",
+   "length": 36,
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "Given once by the PIM and never changed or used again. Staff do not need it."
   },
   {
    "fieldname": "product_model",
@@ -169,7 +181,7 @@
    "link_fieldname": "sku"
   }
  ],
- "modified": "2026-12-23 23:20:00.000000",
+ "modified": "2026-12-24 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM SKU",

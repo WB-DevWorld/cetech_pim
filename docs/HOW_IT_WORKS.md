@@ -342,7 +342,9 @@ Localized content is one row per product and Frappe Language. The V1 required lo
 
 Slug normalization transliterates Latin accents with Unicode NFKD and then keeps `a-z`, digits, and hyphens. `Pompe Électrique` becomes `pompe-electrique`, `Crème Blanche` becomes `creme-blanche`, and `Surface Pump 2"` becomes `surface-pump-2`. Characters that do not decompose into ASCII are removed. Unicode slugs are not stored, so a later public URL does not depend on percent-encoding. Saving a document again does not rebuild a slug from the title.
 
-`slug_key` is `locale|slug` when a slug is set. Frappe v16 writes a blank unique Data value as SQL NULL, and MariaDB allows many NULLs in a unique index, so several products can omit a slug. The unique index is the concurrency backstop. Application code still raises a validation error for the ordinary duplicate. The same slug may exist in another language. SEO title and meta description are stored in full. PIM does not truncate them and does not enforce a search-engine length limit.
+`slug_key` is `locale|slug` when a slug is set. Frappe v16 writes a blank unique Data value as SQL NULL, and MariaDB allows many NULLs in a unique index, so several products can omit a slug. The unique index is the concurrency backstop. Application code still raises a validation error for the ordinary duplicate. The same slug may exist in another language. SEO title and meta description are stored in full. PIM does not truncate them and does not enforce a search-engine length limit; the product's page counts them and says when Google may cut them (60 and 160 characters).
+
+**Formatted descriptions (D59).** `services/description_html.py` tidies a description when somebody changes it. The long one keeps `h2` to `h4`, `p`, `br`, `strong`, `em`, `u`, `sub`, `sup`, lists, `blockquote`, links to http, https, mailto and tel, tables with `thead` and `th scope="col"`, a picture already there at an https address, and `text-align` center or right. The short one keeps `p`, `br`, `strong` and `em`, in the hidden field `short_description_html`, and only when it has bold or italic; `short_description` always holds its plain words, and whoever writes only those (a sheet, the AI, a script) takes the old formatting away. The editor is Frappe's own (`public/js/pim_text_editor.js`). The limits count the characters a customer reads and come from PIM Settings.
 
 ## Media
 
@@ -419,6 +421,10 @@ One Item is often sold several ways: by the piece, by the box, by the carton. Ea
 
 Staff type no code. A product is `PIM-PM-00001` and up, an offer `PIM-OFFER-00001` and up, both given in `before_naming` when the field is empty (`services.products.assign_product_code`, `services.offers.assign_offer_code`) and both hidden on the form. A code that is sent, as older sheets, scripts and tests do, is kept. Neither number is given again after a delete. A product is found by its name and an offer by its label and Store SKU.
 
+### Lasting ids (D54)
+
+A product, a version (PIM SKU) and a pack (PIM Sellable Offer) each also have `lasting_id`, a UUID version 7 that no counter makes, so a restored backup cannot give it out twice. It is given on insert, kept on rename, never copied and never changed on save (`services/lasting_ids.py`). It is hidden on the forms and not in the sealed copy; the store app reads it with `cetech_pim.api.lasting_ids`. A record that was deleted and is restored from Frappe's Deleted Documents gets a new one.
+
 ## Variants (pilot/0.9)
 
 A family marks some attributes as variant dimensions, for example Volume and Colour for paint. Up to 0.8.2 those values could only be typed once on the product, `PIM SKU.variant_label` was free text that nothing read, and a variable WooCommerce plan used one selector named after the first dimension with the offer labels as its options.
@@ -441,7 +447,8 @@ ERPNext v16 Item owns `weight_per_unit` and `weight_uom`. It has no length, widt
 | Stock UOM, Item weight per unit, Item weight UOM | ERPNext Item. PIM SKU Logistics shows the weight read-only and does not save the Item |
 | Length, width, and height of one stock identity | PIM SKU Logistics. Any positive axis is stored. Frappe persists an empty Float as 0, and validation treats 0 as unset. A negative number is rejected. A Length UOM is required if any axis is set. A fastener may have a length without a width |
 | Carton length, width, height, and gross weight of one sellable package | PIM Offer Logistics. Dimensions are all blank or all set with a Length UOM. Gross weight, when set, is greater than zero and uses a Weight UOM |
-| Fragile, special handling, fulfillment class | PIM Offer Logistics. These are manual labels: Standard, Courier, Freight, or Pickup Only |
+| Fragile, lithium battery, flammable | PIM Product Family and PIM Offer Logistics, each answered Yes, No or not at all (D55). A Yes on the family holds for every pack. Each answer has a hidden box beside it, ticked while the answer is Yes: the sealed copy reads the boxes. Other apps read True, False or None with `cetech_pim.api.handling_answers` |
+| Special handling, fulfillment class | PIM Offer Logistics. These are manual labels: Standard, Courier, Freight, or Pickup Only |
 | Shipping fees, zones, carrier rates, and delivery ETAs | Future commerce or delivery engine |
 
 Offer gross weight is an explicit packaged weight. PIM does not multiply Item weight by offer quantity. Logistics does not change completeness. There is no quality warning for a product that simply has no package measurements yet.
@@ -629,10 +636,18 @@ Each raise added keys and, once, took one away. A snapshot keeps the version it 
 `product.google_product_category` is the product's Google category once a person has confirmed it:
 
 ```json
-"google_product_category": {"id": 1167, "path": "Hardware > Tools", "path_fr": "Quincaillerie > Outils"}
+"google_product_category": {"id": 1169, "path": "Hardware > Tools > Anvils", "path_fr": "Quincaillerie > Outils > Enclumes"}
 ```
 
-`id` is Google's number (an integer), `path` and `path_fr` the path as Google writes it in English and in French, from Google's list version 2021-09-21 (PIM Google Category). It is `null` while the product has no Google category or has one that is only proposed: a proposal from the category map or from the AI is not the catalogue's word until a PIM Editor or Manager has confirmed it. A payload made under 1.0 to 1.3 has no such key and is read as having none; `cetech_pim.publication.contract.google_product_category(payload)` reads it from a payload of any version and returns the dict or `None`.
+`id` is Google's number (an integer), `path` and `path_fr` the path as Google writes it in English and in French, from Google's list version 2021-09-21 (PIM Google Category). It is `null` while the product has no Google category or has one that is only proposed: a proposal from the category map or from the AI is not the catalogue's word until a PIM Editor or Manager has confirmed it. It is `null` too for a broader category taken as an exception (D58). One that a product had from before D58 is still carried; `cetech_pim.api.broad_google_categories(ids)` says which numbers have categories below them, and a file for Google leaves those out. A payload made under 1.0 to 1.3 has no such key and is read as having none; `cetech_pim.publication.contract.google_product_category(payload)` reads it from a payload of any version and returns the dict or `None`.
+
+**A new list from Google.** Google's list is version 2021-09-21 and rarely changes. Before a newer one is put into `cetech_pim/data/google_product_taxonomy/`, put its two files into a folder and compare; nothing is written:
+
+```bash
+bench --site <site> execute cetech_pim.services.google_categories.compare_google_list --args '["/path/to/folder"]'
+```
+
+It names what was added, renamed, moved and withdrawn, the end categories that now have others below them, and the products to look at. Then change the files with `TAXONOMY_VERSION`, `CATEGORY_COUNT` and `PARENT_COUNT` in `services/google_categories.py`; the next migrate loads the list. A withdrawn category stays on the products that have it and is shown to the PIM Manager.
 
 Names in the listing's language (1.4, decision D20). In a payload the names are given in the listing's language where a PIM Name Translation holds one, and in English (the name on the record itself) where none does: `attributes[].attribute_name` and `attributes[].option_label`, the same in `variant.values[]`, and `offer.display_label`. Every attribute entry also has `unit_name`, the unit in the listing's language, beside `unit`, which stays the ERPNext UOM name and is the unit's identity. Codes never change with the language (`attribute_code`, `option_code`, `unit`, `offer_code`). A listing in `fr-FR` uses the names written for `fr-FR`, then those for `fr`. The new top-level part `names` says which language the names are in and which fell back to English:
 

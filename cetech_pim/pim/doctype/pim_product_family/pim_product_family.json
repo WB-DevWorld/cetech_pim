@@ -11,6 +11,8 @@
   "family_name",
   "description",
   "enabled",
+  "ready_made_kind",
+  "ready_made_edition",
   "family_attributes",
   "pictures_tab",
   "media_requirements",
@@ -20,8 +22,11 @@
   "delivery_section",
   "logistics_profile",
   "delivery_column",
+  "fragile_answer",
   "fragile",
+  "contains_battery_answer",
   "contains_battery",
+  "flammable_answer",
   "flammable",
   "sent_abroad"
  ],
@@ -57,6 +62,25 @@
    "label": "Enabled",
    "default": "1",
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ready_made_kind",
+   "fieldtype": "Data",
+   "label": "Added from the Ready-made Kind",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.ready_made_kind",
+   "description": "The kind this family was added from. What you changed here since is your own."
+  },
+  {
+   "fieldname": "ready_made_edition",
+   "fieldtype": "Data",
+   "label": "Date of That List",
+   "length": 20,
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.ready_made_kind",
+   "description": "A newer list never changes this family by itself. Press Compare with the newest list to see what is different."
   },
   {
    "fieldname": "family_attributes",
@@ -116,25 +140,49 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "fragile_answer",
+   "fieldtype": "Select",
+   "label": "Is It Fragile?",
+   "options": "\nYes\nNo",
+   "description": "Tiles, glass, WCs. Empty: nobody has looked, so shops are not told No."
+  },
+  {
    "fieldname": "fragile",
    "fieldtype": "Check",
    "label": "Fragile",
    "default": "0",
-   "description": "Tiles, glass, WCs."
+   "description": "Ticked while the answer to Is It Fragile? is Yes. The sealed copy reads this box.",
+   "hidden": 1
+  },
+  {
+   "fieldname": "contains_battery_answer",
+   "fieldtype": "Select",
+   "label": "Does It Contain a Lithium Battery?",
+   "options": "\nYes\nNo",
+   "description": "Inverters, solar batteries, cordless tools. Empty: nobody has looked, so shops are not told No."
   },
   {
    "fieldname": "contains_battery",
    "fieldtype": "Check",
    "label": "Contains a Lithium Battery",
    "default": "0",
-   "description": "Inverters, solar batteries, cordless tools."
+   "description": "Ticked while the answer to Does It Contain a Lithium Battery? is Yes. The sealed copy reads this box.",
+   "hidden": 1
+  },
+  {
+   "fieldname": "flammable_answer",
+   "fieldtype": "Select",
+   "label": "Is It Flammable?",
+   "options": "\nYes\nNo",
+   "description": "Paint, solvents, gas. Empty: nobody has looked, so shops are not told No."
   },
   {
    "fieldname": "flammable",
    "fieldtype": "Check",
    "label": "Flammable",
    "default": "0",
-   "description": "Paint, solvents, gas."
+   "description": "Ticked while the answer to Is It Flammable? is Yes. The sealed copy reads this box.",
+   "hidden": 1
   },
   {
    "fieldname": "sent_abroad",
@@ -146,7 +194,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-24 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Family",
