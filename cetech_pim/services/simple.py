@@ -30,7 +30,15 @@ from frappe import _, _lt
 from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
-from cetech_pim.services import bulk_items, check_in, goes_with, local_text, picture_copies, places
+from cetech_pim.services import (
+	bulk_items,
+	check_in,
+	goes_with,
+	google_chooser,
+	local_text,
+	picture_copies,
+	places,
+)
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.in_shops import in_shops
 from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
@@ -136,6 +144,21 @@ def home():
 				"changed",
 				_("Changed after approval"),
 				{"editorial_state": "Approved", "approval_current": 0},
+			)
+		)
+		if google_chooser.waiting_count():
+			broad = _group(
+				"google",
+				_("Google categories for you to decide"),
+				{"google_category_state": "Proposed", "google_category_fit": "Broader"},
+			)
+			groups.append(broad | {"opens": "google"})
+	if edits:
+		groups.append(
+			_group(
+				"google_back",
+				_("Choose another Google category"),
+				{"google_category_state": "Sent back", "google_category_proposed_by": user},
 			)
 		)
 	groups.append(_local_texts_group())
@@ -479,7 +502,7 @@ def usual_category(product_family):
 	for row in rows:
 		count[row.primary_category] = count.get(row.primary_category, 0) + 1
 	for category in sorted(count, key=count.get, reverse=True):
-		if cint(frappe.db.get_value("PIM Category", category, "enabled")):
+		if frappe.db.exists("PIM Category", {"name": category, "enabled": 1, "is_group": 0}):
 			return category
 	return None
 
@@ -505,6 +528,7 @@ def product(name):
 		"product_family": doc.product_family,
 		"family_name": _title("PIM Product Family", "family_name", doc.product_family),
 		"primary_category": doc.primary_category or "",
+		"google": google_chooser.shown(doc, can_edit),
 		"category_name": _title("PIM Category", "category_name", doc.primary_category),
 		"brand": doc.brand or "",
 		"manufacturer_model": doc.manufacturer_model or "",
@@ -854,6 +878,8 @@ def _still_needed(doc, versions, places):
 		add(later, "versions", _("Say how each version is sold"))
 	if places and not any(place["on"] for place in places):
 		add(later, "places", _("Choose where it is sold"))
+	if doc.get("google_category_state") == "Sent back":
+		add(later, "basics", _("Choose another Google category"))
 	return left, later
 
 

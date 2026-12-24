@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 
 from cetech_pim.pim.report._queries import add_equals, require_report
+from cetech_pim.services.google_categories import ANSWERS, answer_sql
 
 
 def execute(filters=None):
@@ -62,7 +63,7 @@ def execute(filters=None):
 			"label": _("Google Category Status"),
 			"fieldname": "google_category_state",
 			"fieldtype": "Data",
-			"width": 140,
+			"width": 200,
 		},
 		{
 			"label": _("Family"),
@@ -96,12 +97,12 @@ def execute(filters=None):
 	conditions = []
 	values = {}
 	for key, column in (
-		("product_family", "product_family"),
-		("primary_category", "primary_category"),
-		("completeness_state", "completeness_state"),
-		("base_publication_readiness", "base_publication_readiness"),
-		("editorial_state", "editorial_state"),
-		("approval_current", "approval_current"),
+		("product_family", "product.product_family"),
+		("primary_category", "product.primary_category"),
+		("completeness_state", "product.completeness_state"),
+		("base_publication_readiness", "product.base_publication_readiness"),
+		("editorial_state", "product.editorial_state"),
+		("approval_current", "product.approval_current"),
 	):
 		add_equals(conditions, values, column, key, filters)
 	_google_condition(conditions, values, filters)
@@ -111,55 +112,57 @@ def execute(filters=None):
 	data = frappe.db.sql(
 		f"""
 		select
-			name, product_name, product_family, primary_category,
-			completeness_score, completeness_state, base_publication_readiness,
-			open_quality_issue_count, blocking_quality_issue_count,
-			editorial_state, approval_current, google_category, google_category_state, modified
-		from `tabPIM Product Model`
+			product.name, product.product_name, product.product_family, product.primary_category,
+			product.completeness_score, product.completeness_state, product.base_publication_readiness,
+			product.open_quality_issue_count, product.blocking_quality_issue_count,
+			product.editorial_state, product.approval_current, product.google_category,
+			{answer_sql()} google_category_state, product.modified
+		from `tabPIM Product Model` product
+		left join `tabPIM Google Category` google on google.name = product.google_category
 		{where}
-		order by modified desc, name asc
+		order by product.modified desc, product.name asc
 		""",
 		values,
 		as_dict=True,
 	)
+	summary = _google_summary(data)
 	for row in data:
-		if not row.google_category:
-			row.google_category_state = _("Not chosen")
-	return columns, data, None, None, _google_summary(data)
-
-
-# The Google category filter: "Not chosen" means no Google category at all.
-GOOGLE_STATES = ("Not chosen", "Proposed", "Confirmed")
+		row.google_category_state = _(row.google_category_state)
+	return columns, data, None, None, summary
 
 
 def _google_condition(conditions, values, filters):
+	"""The Google category filter: one of the answers of `google_categories.ANSWERS` (D58)."""
 	state = (filters or {}).get("google_category_state")
-	if state not in GOOGLE_STATES:
-		return
-	if state == "Not chosen":
-		conditions.append("ifnull(google_category, '') = ''")
-		return
-	conditions.append(
-		"ifnull(google_category, '') != '' and google_category_state = %(google_category_state)s"
-	)
-	values["google_category_state"] = state
+	if state in ANSWERS:
+		conditions.append(f"{answer_sql()} = %(google_category_state)s")
+		values["google_category_state"] = state
 
 
 def _google_summary(data):
 	"""Counted from the products the report shows, so the numbers agree with the rows."""
-	without = sum(1 for row in data if not row.google_category)
-	proposed = sum(1 for row in data if row.google_category and row.google_category_state == "Proposed")
+	found = {answer: 0 for answer in ANSWERS}
+	for row in data:
+		found[row.google_category_state] += 1
+
+	# The words, the answer they count, the colour when there are some, and whether 0 is worth saying.
+	figures = (
+		(_("In an exact Google category"), "Confirmed", "Green", True),
+		(_("Products without a Google category"), "Not chosen", "Red", True),
+		(_("Google category proposed, not confirmed"), "Proposed", "Orange", True),
+		(_("Broad, waiting for a Manager"), "Broad, waiting for a Manager", "Orange", False),
+		(_("Broad, confirmed"), "Broad, confirmed", "Blue", False),
+		(_("Broad, with no reason"), "Broad, with no reason", "Orange", False),
+		(_("No category fits"), "No category fits", "Blue", False),
+		(_("Taken out of Google's list"), "Taken out of Google's list", "Red", False),
+	)
 	return [
 		{
-			"value": without,
-			"label": _("Products without a Google category"),
+			"value": found[answer],
+			"label": label,
 			"datatype": "Int",
-			"indicator": "Red" if without else "Green",
-		},
-		{
-			"value": proposed,
-			"label": _("Google category proposed, not confirmed"),
-			"datatype": "Int",
-			"indicator": "Orange" if proposed else "Green",
-		},
+			"indicator": colour if found[answer] else "Green",
+		}
+		for label, answer, colour, always in figures
+		if always or found[answer]
 	]

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Google's most exact category, and a clear answer when none fits** (D58, 24 Dec 2026). Staff choose a Google category in a new window: suggestions, a search in English or French, and Google's list one level at a time. Only an end category, one with none below it, is chosen by pressing it. A broader one needs a reason and a note, and a PIM Manager confirms it, changes it or sends it back in one list (**My Work > Google categories for you to decide**); the 21 at the top of the list are never taken. **No category fits** is an answer of its own. None of this holds up checking, approval or sale, and a broader category is not in the sealed copy. The category map and the AI give end categories only, and our own categories follow the same rule: a group is not newly chosen. What a product already has stays, with the word that it is broad. Catalogue Health counts each case apart. Before a new list from Google is taken, `compare_google_list` says what it changes.
+  - Migrate: no patch. The first migrate marks which of Google's categories have others below them (876 rows of *PIM Google Category*, once). No product, approval or sealed copy is written.
+  - Code: `services/google_categories.py`, `services/google_chooser.py`, `services/taxonomy.py`, `services/ai/prompts.py`, `public/js/pim_google_chooser.js`. Tests: `test_google_category_rule`, `test_google_category_products`, `test_pim_google_chooser.js`.
+
+### Public surface
+
+- `cetech_pim.api` gains `broad_google_categories(ids)`: those of the numbers that have categories below them. Additive. The sealed copy's contract is unchanged (1.5).
+
 ## 0.33.1 — 2026-12-24
 
 Upgrading: nothing to migrate since 0.33.0. Needs nothing new.

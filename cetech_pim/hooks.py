@@ -33,6 +33,7 @@ add_to_apps_screen = [
 app_include_css = [
 	"/assets/cetech_pim/css/pim_form_guidance.css",
 	"/assets/cetech_pim/css/pim_every_page.css",
+	"/assets/cetech_pim/css/pim_google_chooser.css",
 ]
 app_include_js = [
 	"/assets/cetech_pim/js/pim_form_guidance.js",
@@ -46,6 +47,8 @@ app_include_js = [
 	"/assets/cetech_pim/js/pim_reports.js",
 	# What each page says about itself, for pim_every_page.js.
 	"/assets/cetech_pim/js/pim_pages.js",
+	# The window for choosing a Google category, on the simple page, the product form and the category map.
+	"/assets/cetech_pim/js/pim_google_chooser.js",
 ]
 
 # include js, css files in header of web template

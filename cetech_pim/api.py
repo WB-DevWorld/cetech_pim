@@ -27,6 +27,7 @@ from cetech_pim.services.attributes import specification_groups
 from cetech_pim.services.content import normalize_slug, plain_text
 from cetech_pim.services.examples import REMOVAL_FLAG
 from cetech_pim.services.goes_with import goes_with
+from cetech_pim.services.google_categories import broad_google_categories
 from cetech_pim.services.imported import (
 	IMPORTED,
 	ItemNotTakenIn,
@@ -66,6 +67,7 @@ __all__ = [
 	"append_sync_log",
 	"approved_local_texts",
 	"assert_no_secrets",
+	"broad_google_categories",
 	"canonical_json",
 	"create_sku_with_item",
 	"evaluate_publication_eligibility",

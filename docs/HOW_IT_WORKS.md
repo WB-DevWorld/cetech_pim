@@ -628,10 +628,18 @@ Each raise added keys and, once, took one away. A snapshot keeps the version it 
 `product.google_product_category` is the product's Google category once a person has confirmed it:
 
 ```json
-"google_product_category": {"id": 1167, "path": "Hardware > Tools", "path_fr": "Quincaillerie > Outils"}
+"google_product_category": {"id": 1169, "path": "Hardware > Tools > Anvils", "path_fr": "Quincaillerie > Outils > Enclumes"}
 ```
 
-`id` is Google's number (an integer), `path` and `path_fr` the path as Google writes it in English and in French, from Google's list version 2021-09-21 (PIM Google Category). It is `null` while the product has no Google category or has one that is only proposed: a proposal from the category map or from the AI is not the catalogue's word until a PIM Editor or Manager has confirmed it. A payload made under 1.0 to 1.3 has no such key and is read as having none; `cetech_pim.publication.contract.google_product_category(payload)` reads it from a payload of any version and returns the dict or `None`.
+`id` is Google's number (an integer), `path` and `path_fr` the path as Google writes it in English and in French, from Google's list version 2021-09-21 (PIM Google Category). It is `null` while the product has no Google category or has one that is only proposed: a proposal from the category map or from the AI is not the catalogue's word until a PIM Editor or Manager has confirmed it. It is `null` too for a broader category taken as an exception (D58). One that a product had from before D58 is still carried; `cetech_pim.api.broad_google_categories(ids)` says which numbers have categories below them, and a file for Google leaves those out. A payload made under 1.0 to 1.3 has no such key and is read as having none; `cetech_pim.publication.contract.google_product_category(payload)` reads it from a payload of any version and returns the dict or `None`.
+
+**A new list from Google.** Google's list is version 2021-09-21 and rarely changes. Before a newer one is put into `cetech_pim/data/google_product_taxonomy/`, put its two files into a folder and compare; nothing is written:
+
+```bash
+bench --site <site> execute cetech_pim.services.google_categories.compare_google_list --args '["/path/to/folder"]'
+```
+
+It names what was added, renamed, moved and withdrawn, the end categories that now have others below them, and the products to look at. Then change the files with `TAXONOMY_VERSION`, `CATEGORY_COUNT` and `PARENT_COUNT` in `services/google_categories.py`; the next migrate loads the list. A withdrawn category stays on the products that have it and is shown to the PIM Manager.
 
 Names in the listing's language (1.4, decision D20). In a payload the names are given in the listing's language where a PIM Name Translation holds one, and in English (the name on the record itself) where none does: `attributes[].attribute_name` and `attributes[].option_label`, the same in `variant.values[]`, and `offer.display_label`. Every attribute entry also has `unit_name`, the unit in the listing's language, beside `unit`, which stays the ERPNext UOM name and is the unit's identity. Codes never change with the language (`attribute_code`, `option_code`, `unit`, `offer_code`). A listing in `fr-FR` uses the names written for `fr-FR`, then those for `fr`. The new top-level part `names` says which language the names are in and which fell back to English:
 

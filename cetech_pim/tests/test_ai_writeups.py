@@ -624,7 +624,7 @@ class TestLanguage(WriteUpCase):
 	"""Values are in Ghana English except the French fields, and so are questions (trial of 30 Nov)."""
 
 	def test_the_prompt_asks_for_english_except_the_french_fields(self):
-		self.assertEqual(prompts.WRITE_UP_VERSION, "2026-12-23.1")
+		self.assertEqual(prompts.WRITE_UP_VERSION, "2026-12-24.1")
 		self.assertIn("Write every question in Ghana English", prompts.SYSTEM_PROMPT)
 		self.assertIn("are the only values in French", prompts.SYSTEM_PROMPT)
 

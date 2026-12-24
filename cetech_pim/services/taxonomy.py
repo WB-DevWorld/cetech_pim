@@ -135,12 +135,22 @@ def _refresh_named(names):
 
 
 def _assert_category(name, *, newly_assigned):
-	row = frappe.db.get_value("PIM Category", name, ["name", "enabled"], as_dict=True)
+	row = frappe.db.get_value(
+		"PIM Category", name, ["name", "category_name", "enabled", "is_group"], as_dict=True
+	)
 	if not row:
 		frappe.throw(_("PIM Category {0} does not exist.").format(name), frappe.ValidationError)
 	if newly_assigned and not int(row.enabled or 0):
 		frappe.throw(
 			_("PIM Category {0} is disabled and cannot be newly assigned.").format(name),
+			frappe.ValidationError,
+		)
+	# The same rule as for Google's list (D58). A product that already has a group keeps it.
+	if newly_assigned and int(row.is_group or 0):
+		frappe.throw(
+			_("{0} is a group of categories. Choose one of the categories inside it.").format(
+				row.category_name or name
+			),
 			frappe.ValidationError,
 		)
 
