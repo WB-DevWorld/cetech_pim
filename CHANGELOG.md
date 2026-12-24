@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Compare a family with the newest ready-made list** (D56, 24 Dec 2026). A product family added from a ready-made kind now remembers which kind and which date of the list it came from. When the list has changed since, a PIM Manager opens the family and presses **Compare with the newest list** to see what is asked for as well, what is no longer asked, and what became must-have. Nothing is changed by itself. Families added before this have no date, and no button. Upgrading: `bench migrate` (two new fields, no patch). Whoever changes what a kind asks raises `edition` in `kinds.json`; a test says so. Tests: `test_product_kinds`, `test_pim_product_kind_compare.js`.
+- **Eight more goods are asked what can hurt somebody** (D52, 24 Dec 2026; found by the Tool Tracker team on CETECH-ERPNext issue 157). Extension cords are asked for voltage, amperes and standard, like power strips. Pool and sauna heaters, electric knives, wood stoves, diving regulators and rugby headgear moved to kinds that ask for theirs. One new kind, Lighters and matches, asks for the dangers and the warnings. 154 kinds, 307 details. **A family that was already added is not changed.** No migration. Tests: `test_product_kinds`.
 
 ## 0.33.1 — 2026-12-24
 

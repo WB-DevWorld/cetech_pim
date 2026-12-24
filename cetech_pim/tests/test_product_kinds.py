@@ -39,7 +39,7 @@ from cetech_pim.tests.factories import (
 )
 
 # The edition in kinds.json, and the checksum of what its kinds ask.
-LAST_EDITION = ("2026-12-24", "5e8bf50cb231630d")
+LAST_EDITION = ("2026-12-24", "6ea78f649d7923fb")
 
 
 def samples():
@@ -133,6 +133,14 @@ class TestTheLists(PIMTestCase):
 			"HIV Tests": {"regulator_number", "best_before_on_pack"},
 			"Condoms": {"regulator_number", "best_before_on_pack"},
 			"Collectible Swords": {"age_limit"},
+			"Extension Cords": {"mains_voltage", "rated_current", "standards_mark"},
+			"Diving Regulators": {"standards_mark"},
+			"Pool Heaters": {"mains_voltage", "power"},
+			"Sauna Heaters": {"mains_voltage", "power"},
+			"Electric Knives": {"mains_voltage"},
+			"Wood Stoves": {"fuel_type", "safety_words"},
+			"Lighters & Matches": {"hazards", "safety_words"},
+			"Rugby Headgear": {"standards_mark"},
 		}.items():
 			path = next(path for path in ids if path.endswith(f" > {name}"))
 			with self.subTest(path):
