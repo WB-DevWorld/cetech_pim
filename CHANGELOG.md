@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.33.0 — 2026-12-24
+
+Upgrading: nothing to migrate since 0.32.0. Needs nothing new.
+
 - **Ready-made kinds of product** (D52, 24 Dec 2026). On **Product Families**, a PIM Manager presses **Ready-made kinds**, types what is sold, such as drill, rice, wig or phone, looks at what staff would be asked, and adds it: the family with its specifications, units and choices in one press. 146 kinds, which together stand for every one of Google's 5,595 categories, with 303 details to draw on, each with a line for staff. A tick adds what used goods must say. What a site already has is used and not changed, apart from units and choices it lacks. Nothing changes until a Manager adds a kind. No migration. Code: `services/product_kinds.py`, `data/product_kinds/`. Tests: `test_product_kinds` (22), `test_pim_product_kinds.js`.
 
 ## 0.32.0 — 2026-12-24
