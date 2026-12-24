@@ -2,6 +2,8 @@
 
 Read this, then `docs/ARCHITECTURE.md` in CETECH-ERPNext (being added there; until it is merged, the rules below and this repository's CLAUDE.md apply). Owner and only approver: Frank.
 
+Before you start: the [guide for agents](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/AI_AGENT_GUIDE.md) and the [lessons](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/LESSONS_LEARNED.md) of all three repositories say what went wrong before and how to avoid it. A new lesson goes there, not here.
+
 ## This app owns
 Product knowledge: families, attributes, products, items and CT codes, offers, listings, pictures, documents, videos, text and translations, review and approval, the sealed publication snapshot and its contract, AI write-ups, ERPNext Item identity (only through `services/items.py`, off by default), PIM roles. Product decisions D1 to D30 and the standing rules are in `docs/DECISIONS.md`; new decisions are D31 and up. The old progress log is kept as it was in `docs/history/`.
 

@@ -25,6 +25,10 @@
 			title: "Quality Issue Summary",
 			about: "The same things wrong, counted, so that the commonest can be put right first.",
 		},
+		"Prices Below Floor": {
+			title: "Prices That Are Too Low",
+			about: "Selling prices under the lowest price allowed, and by how much. Press a name to open the item.",
+		},
 
 		// Products and what belongs to them. The words of an empty product list are in pim_list_words.js.
 		"PIM Product Model": {
@@ -272,7 +276,7 @@
 
 		// Prices. Their help is about money, so all of it stays in sight.
 		"ItemProduct Pricing Settings": {
-			keep: ["enforcement", "default_company", "refuse_without_floor", "cost_source"],
+			keep: ["enforcement", "default_company", "refuse_without_floor", "cost_source", "apply_floor"],
 		},
 		"Pricing Policy": {
 			title: "Pricing Policies",
