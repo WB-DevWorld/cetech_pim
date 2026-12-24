@@ -11,6 +11,8 @@
   "family_name",
   "description",
   "enabled",
+  "ready_made_kind",
+  "ready_made_edition",
   "family_attributes",
   "pictures_tab",
   "media_requirements",
@@ -57,6 +59,25 @@
    "label": "Enabled",
    "default": "1",
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ready_made_kind",
+   "fieldtype": "Data",
+   "label": "Added from the Ready-made Kind",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.ready_made_kind",
+   "description": "The kind this family was added from. What you changed here since is your own."
+  },
+  {
+   "fieldname": "ready_made_edition",
+   "fieldtype": "Data",
+   "label": "Date of That List",
+   "length": 20,
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.ready_made_kind",
+   "description": "A newer list never changes this family by itself. Press Compare with the newest list to see what is different."
   },
   {
    "fieldname": "family_attributes",
@@ -146,7 +167,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-24 21:45:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Family",

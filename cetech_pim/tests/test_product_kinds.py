@@ -3,8 +3,10 @@
 
 """Ready-made kinds of product (D52): the lists hold together, and one press makes a usable family."""
 
+import hashlib
 import json
 import os
+from unittest.mock import patch
 
 import frappe
 
@@ -14,7 +16,9 @@ from cetech_pim.services.completeness import build_context, family_attribute_req
 from cetech_pim.services.google_categories import data_file, read_taxonomy_file
 from cetech_pim.services.product_kinds import (
 	add_kind,
+	compare_with_newest,
 	details,
+	edition,
 	kind_details,
 	kind_for_google_path,
 	kinds,
@@ -33,6 +37,9 @@ from cetech_pim.tests.factories import (
 	make_sku,
 	make_user,
 )
+
+# The edition in kinds.json, and the checksum of what its kinds ask.
+LAST_EDITION = ("2026-12-24", "6ea78f649d7923fb")
 
 
 def samples():
@@ -126,6 +133,14 @@ class TestTheLists(PIMTestCase):
 			"HIV Tests": {"regulator_number", "best_before_on_pack"},
 			"Condoms": {"regulator_number", "best_before_on_pack"},
 			"Collectible Swords": {"age_limit"},
+			"Extension Cords": {"mains_voltage", "rated_current", "standards_mark"},
+			"Diving Regulators": {"standards_mark"},
+			"Pool Heaters": {"mains_voltage", "power"},
+			"Sauna Heaters": {"mains_voltage", "power"},
+			"Electric Knives": {"mains_voltage"},
+			"Wood Stoves": {"fuel_type", "safety_words"},
+			"Lighters & Matches": {"hazards", "safety_words"},
+			"Rugby Headgear": {"standards_mark"},
 		}.items():
 			path = next(path for path in ids if path.endswith(f" > {name}"))
 			with self.subTest(path):
@@ -185,6 +200,21 @@ class TestTheLists(PIMTestCase):
 				for name in kind["versions"]:
 					# One item has one value for what tells it from the others.
 					self.assertNotIn(details()[name]["type"], ("Multi Select", "Long Text"))
+
+	def test_the_edition_is_raised_when_a_kind_asks_something_else(self):
+		"""A family remembers the edition it came from, so another list needs another edition (D56)."""
+		asked = {
+			code: [kind["required"], kind["recommended"], kind["versions"], kind.get("used") or []]
+			for code, kind in kinds().items()
+		}
+		checksum = hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()[:16]
+		self.assertRegex(edition(), r"^\d{4}-\d{2}-\d{2}(\.\d+)?$")
+		self.assertEqual(
+			(edition(), checksum),
+			LAST_EDITION,
+			"What a kind asks has changed. Give kinds.json a new edition (today's date, or .2 after it "
+			"for a second one on the same day), and put it here with the new checksum.",
+		)
 
 
 class TestAddingAKind(PIMTestCase):
@@ -338,3 +368,81 @@ class TestAddingAKind(PIMTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			add_kind("paint")
 		self.assertEqual(len(frappe.get_doc("PIM Product Family", "paint").family_attributes), 1)
+
+
+class TestComparingWithTheNewestList(PIMTestCase):
+	"""A family remembers its kind and edition, and a Manager can see what a newer list asks (D56)."""
+
+	def setUp(self):
+		super().setUp()
+		for unit in {unit for detail in details().values() for unit in detail.get("units") or []}:
+			ensure_uom(unit)
+
+	def newer(self, **changes):
+		"""The lists as a later release would have them."""
+		later = {code: {**kind} for code, kind in kinds().items()}
+		later["paint"].update(changes)
+		self.enterContext(patch.object(product_kinds, "edition", lambda: "2027-01-31"))
+		self.enterContext(patch.object(product_kinds, "kinds", lambda: later))
+		return later
+
+	def test_the_family_remembers_where_it_came_from_and_a_copy_does_not(self):
+		add_kind("paint")
+		family = frappe.get_doc("PIM Product Family", "paint")
+		self.assertEqual((family.ready_made_kind, family.ready_made_edition), ("paint", edition()))
+		for field in ("ready_made_kind", "ready_made_edition"):
+			self.assertTrue(family.meta.get_field(field).no_copy)
+		self.assertEqual(
+			compare_with_newest("paint"),
+			{"added_from": edition(), "newest": edition(), "state": "same"},
+		)
+
+	def test_a_newer_list_is_shown_and_changes_nothing(self):
+		add_kind("paint")
+		own = make_attribute("own_detail", "Our Own", make_group("own_group", "Own").name, "Text").name
+		family = frappe.get_doc("PIM Product Family", "paint")
+		family.append("family_attributes", {"attribute": own})
+		family.save()
+		paint = kinds()["paint"]
+		self.newer(
+			required=[code for code in paint["required"] if code not in ("coverage", "finish")]
+			+ ["touch_dry", "alcohol_percent"],
+			recommended=[code for code in paint["recommended"] if code != "touch_dry"]
+			+ ["finish", "vehicle_make"],
+		)
+		before = frappe.get_doc("PIM Product Family", "paint").as_dict()
+		names = {code: detail["name"] for code, detail in details().items()}
+		result = compare_with_newest("paint")
+		self.assertEqual((result["state"], result["newest"]), ("newer", "2027-01-31"))
+		self.assertEqual(result["must_have"], [names["alcohol_percent"]])
+		self.assertEqual(result["good_to_have"], [names["vehicle_make"]])
+		self.assertEqual(result["now_must_have"], [names["touch_dry"]])
+		self.assertEqual(result["now_good_to_have"], [names["finish"]])
+		self.assertEqual(result["not_asked"], [names["coverage"], "Our Own"])
+		self.assertEqual(frappe.get_doc("PIM Product Family", "paint").as_dict(), before)
+		self.assertFalse(frappe.db.exists("PIM Attribute", "vehicle_make"))
+
+	def test_used_goods_are_compared_with_what_used_goods_are_asked(self):
+		add_kind("phones", used=1)
+		self.newer()
+		result = compare_with_newest("phones")
+		self.assertEqual([result[key] for key in result if isinstance(result[key], list)], [[]] * 5)
+
+	def test_a_kind_that_left_the_list_is_said_to_be_gone(self):
+		add_kind("paint")
+		del self.newer()["paint"]
+		self.assertEqual(compare_with_newest("paint")["state"], "gone")
+
+	def test_a_family_whose_kind_is_not_known_is_not_guessed(self):
+		own = make_attribute("own_detail", "Own", make_group("own_group", "Own").name, "Text").name
+		make_family("paint", "Our Paint", [{"attribute": own}])
+		with self.assertRaises(frappe.ValidationError):
+			compare_with_newest("paint")
+
+	def test_only_a_manager_compares(self):
+		add_kind("paint")
+		frappe.set_user(make_user("compare-editor@example.com", "PIM Editor").name)
+		with self.assertRaises(frappe.PermissionError):
+			compare_with_newest("paint")
+		frappe.set_user(make_user("compare-manager@example.com", "PIM Manager").name)
+		self.assertEqual(compare_with_newest("paint")["state"], "same")

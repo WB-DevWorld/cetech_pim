@@ -80,6 +80,8 @@ doctype_js = {
 	"PIM Attribute Group": "public/js/pim_name_translations.js",
 	"PIM Attribute Option": "public/js/pim_name_translations.js",
 	"PIM Sellable Offer": "public/js/pim_name_translations.js",
+	# The button Compare with the newest list, on a family added from a ready-made kind (D56).
+	"PIM Product Family": "public/js/pim_product_kind_compare.js",
 	"UOM": "public/js/pim_name_translations.js",
 	# Staff words for Name Of, and the line about an offer's listings (same file).
 	"PIM Name Translation": "public/js/pim_name_translations.js",
