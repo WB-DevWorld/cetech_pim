@@ -46,7 +46,7 @@
    "fieldname": "kind",
    "fieldtype": "Select",
    "label": "Kind of Paper",
-   "options": "\nBrand's permission\nSupplier's invoice\nTest report\nRegistration or permit\nVehicle papers\nOther",
+   "options": "\nBrand's permission\nSupplier's invoice\nTest report\nBattery test summary (UN 38.3)\nRegistration or permit\nVehicle papers\nOther",
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1

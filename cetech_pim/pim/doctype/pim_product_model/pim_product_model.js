@@ -1063,7 +1063,7 @@
 							return { label: kind.name, value: kind.media_role };
 						})
 					),
-					description: translate("The file has to be a PDF. Customers can see it: an invoice, a brand's permission or other proof goes under Private papers."),
+					description: translate("The file has to be a PDF. Customers can see all of it, also hidden details such as the author's name. An invoice, a brand's permission or other proof goes under Private papers."),
 				},
 			],
 			primary_action_label: translate("Choose the file"),

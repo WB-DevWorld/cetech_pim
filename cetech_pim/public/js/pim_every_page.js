@@ -303,7 +303,7 @@
 	// file, and a browser that makes a photo smaller drops it, so such a photo is sent as it is.
 	// The mark stands near the beginning of the file.
 	function saysAI(file) {
-		var start = file && file.slice ? file.slice(0, 262144) : null;
+		var start = file && file.slice ? file.slice(0, 1048576) : null;
 		if (!start || !start.text) return Promise.resolve(false);
 		return start.text().then(
 			function (text) {
