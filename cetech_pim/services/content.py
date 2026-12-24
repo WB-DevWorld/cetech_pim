@@ -15,6 +15,7 @@ import unicodedata
 import frappe
 from frappe import _
 
+from cetech_pim.services.description_html import keep_short_pair, refuse_longer, tidy_long
 from cetech_pim.services.locales import assert_assignable_locale
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -44,6 +45,9 @@ def validate_localized_content(doc):
 	_reject_duplicate_slug(doc)
 	_validate_benefits(doc)
 	_clean_search_keyword(doc)
+	keep_short_pair(doc)
+	tidy_long(doc)
+	refuse_longer(doc)
 
 
 SEARCH_KEYWORD_LENGTH = 100

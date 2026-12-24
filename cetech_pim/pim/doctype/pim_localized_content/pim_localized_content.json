@@ -10,6 +10,7 @@
   "locale",
   "title",
   "short_description",
+  "short_description_html",
   "long_description",
   "more_words_section",
   "benefits",
@@ -59,7 +60,14 @@
    "fieldname": "short_description",
    "fieldtype": "Small Text",
    "label": "Short Description",
-   "description": "One or two sentences. Plain words only."
+   "description": "What it is and what it is for, in one or two sentences."
+  },
+  {
+   "fieldname": "short_description_html",
+   "fieldtype": "Text Editor",
+   "label": "Short Description with Formatting",
+   "hidden": 1,
+   "description": "The short description with its bold and italic, kept by the PIM. Empty when there is none."
   },
   {
    "fieldname": "long_description",
@@ -130,7 +138,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 22:58:00.000000",
+ "modified": "2026-12-24 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Localized Content",

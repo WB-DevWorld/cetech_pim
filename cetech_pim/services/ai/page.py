@@ -20,6 +20,8 @@ BOXES = {
 	"title": ("words", "text.title"),
 	"short_description": ("words", "text.short_description"),
 	"long_description": ("words", "text.long_description"),
+	"seo_title": ("words", "text.seo_title"),
+	"meta_description": ("words", "text.meta_description"),
 	proposals.GOOGLE: ("basics", ""),
 }
 

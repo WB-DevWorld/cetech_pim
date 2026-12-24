@@ -34,6 +34,7 @@ app_include_css = [
 	"/assets/cetech_pim/css/pim_form_guidance.css",
 	"/assets/cetech_pim/css/pim_every_page.css",
 	"/assets/cetech_pim/css/pim_google_chooser.css",
+	"/assets/cetech_pim/css/pim_text_editor.css",
 ]
 app_include_js = [
 	"/assets/cetech_pim/js/pim_form_guidance.js",
@@ -49,6 +50,8 @@ app_include_js = [
 	"/assets/cetech_pim/js/pim_pages.js",
 	# The window for choosing a Google category, on the simple page, the product form and the category map.
 	"/assets/cetech_pim/js/pim_google_chooser.js",
+	# The text editor of the descriptions, on the simple page and on the full forms (D59).
+	"/assets/cetech_pim/js/pim_text_editor.js",
 ]
 
 # include js, css files in header of web template
