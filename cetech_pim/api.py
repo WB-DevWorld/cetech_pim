@@ -27,6 +27,7 @@ from cetech_pim.services.attributes import specification_groups
 from cetech_pim.services.content import normalize_slug, plain_text
 from cetech_pim.services.examples import REMOVAL_FLAG
 from cetech_pim.services.goes_with import goes_with
+from cetech_pim.services.google_categories import broad_google_categories
 from cetech_pim.services.imported import (
 	IMPORTED,
 	ItemNotTakenIn,
@@ -37,9 +38,10 @@ from cetech_pim.services.imported import (
 )
 from cetech_pim.services.items import create_sku_with_item, remove_item_made_by_pim
 from cetech_pim.services.items import settings as item_settings
+from cetech_pim.services.lasting_ids import lasting_ids
 from cetech_pim.services.local_text import approved_local_texts
 from cetech_pim.services.locales import primary_locale
-from cetech_pim.services.logistics import sent_abroad
+from cetech_pim.services.logistics import handling_answers, sent_abroad
 from cetech_pim.services.media import (
 	OTHER_PICTURE_ROLE,
 	PRIMARY_IMAGE_ROLE,
@@ -66,18 +68,21 @@ __all__ = [
 	"append_sync_log",
 	"approved_local_texts",
 	"assert_no_secrets",
+	"broad_google_categories",
 	"canonical_json",
 	"create_sku_with_item",
 	"evaluate_publication_eligibility",
 	"family_variant_dimensions",
 	"first_version_pictures",
 	"goes_with",
+	"handling_answers",
 	"has_main_picture",
 	"imported",
 	"index_exists",
 	"is_not_yet_refined",
 	"item_owner",
 	"item_settings",
+	"lasting_ids",
 	"latest_snapshot",
 	"mark_imported",
 	"may_be_sold_on",

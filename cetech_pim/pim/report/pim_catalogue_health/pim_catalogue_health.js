@@ -29,7 +29,8 @@ frappe.query_reports["PIM Catalogue Health"] = pimReports.settings({
 			fieldname: "google_category_state",
 			label: __("Google Category"),
 			fieldtype: "Select",
-			options: "\nNot chosen\nProposed\nConfirmed",
+			options:
+				"\nNot chosen\nProposed\nConfirmed\nNo category fits\nBroad, waiting for a Manager\nBroad, confirmed\nBroad, with no reason\nTaken out of Google's list",
 		},
 		{
 			fieldname: "completeness_state",

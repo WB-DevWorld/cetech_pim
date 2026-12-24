@@ -213,7 +213,8 @@ class TestMakingTheProduct(CheckInCase):
 		self.assertIn(BARCODE, note)
 		held = ai_page.suggestions(made["name"])
 		self.assertEqual(
-			{row["box"] for row in held["rows"]}, {"text.title", "", f"details.{'aiw_material'}"}
+			{row["box"] for row in held["rows"]},
+			{"text.title", "text.seo_title", f"details.{'aiw_material'}"},
 		)
 		self.assertEqual(held["rows"][0]["read_from"][0]["label"], "Front of the pack")
 		# Nothing is filled in until someone says so.

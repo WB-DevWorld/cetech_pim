@@ -45,6 +45,7 @@ from cetech_pim.services.ai.proposals import (
 )
 from cetech_pim.services.ai.settings import is_specialist, may_decide
 from cetech_pim.services.content import IN_REVIEW_STATES
+from cetech_pim.services.description_html import TEXT_TAGS
 from cetech_pim.services.review import EDITABLE_STATES, may_send_back
 
 ACCEPT = "accept"
@@ -57,36 +58,7 @@ SHORT_FIELDS = frozenset({"title", "seo_title"})
 SHORT_LENGTH = 140
 # What a formatted long description may hold on the proposal page: paragraphs, lists, emphasis,
 # headings and tables. No picture, link or style: nothing is loaded from elsewhere.
-RICH_TAGS = frozenset(
-	{
-		"p",
-		"br",
-		"ul",
-		"ol",
-		"li",
-		"strong",
-		"b",
-		"em",
-		"i",
-		"u",
-		"h2",
-		"h3",
-		"h4",
-		"h5",
-		"h6",
-		"table",
-		"thead",
-		"tbody",
-		"tr",
-		"th",
-		"td",
-		"blockquote",
-		"div",
-		"span",
-		"sub",
-		"sup",
-	}
-)
+RICH_TAGS = TEXT_TAGS | {"b", "i", "h5", "h6", "div", "span"}
 
 
 def rich_html(text):

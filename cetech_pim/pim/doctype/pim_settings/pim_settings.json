@@ -17,6 +17,11 @@
   "voice_model",
   "voice_price",
   "measure_at_check_in",
+  "descriptions_section",
+  "short_description_limit",
+  "long_description_limit",
+  "descriptions_column",
+  "refuse_longer_descriptions",
   "review_tab",
   "different_person_approval",
   "media_requirements_seeded",
@@ -116,6 +121,38 @@
    "fieldtype": "Check",
    "label": "Barcode and Size with Photos",
    "description": "When ticked, whoever photographs new goods can also scan or type the barcode, and measure and weigh the pack. The barcode finds goods that are here already. The size and weight then stand ready on the product's page. The phone reads the barcode itself; nothing is sent to an outside service."
+   },
+   {
+   "fieldname": "descriptions_section",
+   "fieldtype": "Section Break",
+   "label": "Descriptions"
+  },
+  {
+   "fieldname": "short_description_limit",
+   "fieldtype": "Int",
+   "label": "Longest Short Description",
+   "default": "220",
+   "non_negative": 1,
+   "description": "In characters. 220 is what the shops show on a product card before they cut it. Empty or 0 means 220."
+  },
+  {
+   "fieldname": "long_description_limit",
+   "fieldtype": "Int",
+   "label": "Longest Long Description",
+   "default": "5000",
+   "non_negative": 1,
+   "description": "In characters, without the formatting. 5000 is where Google cuts a description. Empty or 0 means 5000."
+  },
+  {
+   "fieldname": "descriptions_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "refuse_longer_descriptions",
+   "fieldtype": "Check",
+   "label": "Refuse Longer Descriptions",
+   "default": "0",
+   "description": "Ticked: a description that is written or changed and is longer than this is not saved. Not ticked: the page only says so. Text that is already there stays as it is either way."
   },
   {
    "fieldname": "review_tab",

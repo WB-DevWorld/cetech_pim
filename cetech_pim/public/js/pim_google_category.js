@@ -17,8 +17,12 @@
 	if (root.frappe && root.frappe.ui && root.frappe.ui.form && !root.pimGoogleCategoryFormBound) {
 		root.pimGoogleCategoryFormBound = true;
 		root.frappe.ui.form.on("PIM Product Model", {
+			setup: function (frm) {
+				root.pimGoogleCategory.offerEndCategories(frm);
+			},
 			refresh: function (frm) {
 				root.pimGoogleCategory.mountForm(frm);
+				root.pimGoogleCategory.mountChooser(frm);
 				root.pimGoogleCategory.showFrenchPath(frm);
 			},
 			google_category: function (frm) {
@@ -27,7 +31,11 @@
 		});
 		// The category map: the same box on a category, with its French path under it.
 		root.frappe.ui.form.on("PIM Category", {
+			setup: function (frm) {
+				root.pimGoogleCategory.offerEndCategories(frm);
+			},
 			refresh: function (frm) {
+				root.pimGoogleCategory.mountMapChooser(frm);
 				root.pimGoogleCategory.showFrenchPath(frm);
 			},
 			google_category: function (frm) {
@@ -39,10 +47,17 @@
 	var CONFIRM_METHOD = "cetech_pim.services.google_categories.confirm_google_category";
 	var CONFIRM_MANY_METHOD = "cetech_pim.services.google_categories.confirm_google_categories";
 	var PROPOSE_METHOD = "cetech_pim.services.google_categories.propose_from_category_map";
+	var CHOOSE_METHOD = "cetech_pim.services.google_categories.choose_google_category";
+	var SEND_BACK_METHOD = "cetech_pim.services.google_categories.send_back_google_category";
 	var CONFIRM_LABEL = "Confirm Google category";
+	var CHOOSE_LABEL = "Choose Google category";
+	var SEND_BACK_LABEL = "Send back Google category";
 	var CONFIRM_MANY_LABEL = "Confirm Google categories";
 	var PROPOSE_LABEL = "Propose Google categories from the category map";
 	var CONFIRM_ROLES = ["PIM Editor", "PIM Manager", "System Manager"];
+	// A category with others below it is an exception (D58): a PIM Manager decides on it.
+	var EXCEPTION_ROLES = ["PIM Manager", "System Manager"];
+	var BROADER = "Broader";
 	var AT_ONCE = 100;
 	var GOOGLE_DOCTYPE = "PIM Google Category";
 	var GOOGLE_FIELD = "google_category";
@@ -90,6 +105,12 @@
 			confirm: function (message, yes) {
 				return frappe.confirm(message, yes);
 			},
+			choose: function (options) {
+				return root.pimGoogleChooser.open(options);
+			},
+			prompt: function (field, done, title, press) {
+				return frappe.prompt([field], done, title, press);
+			},
 			alert: function (message) {
 				frappe.show_alert({ message: message, indicator: "green" });
 			},
@@ -97,10 +118,14 @@
 	}
 
 	function mayConfirm(user) {
+		return hasOne(user, CONFIRM_ROLES);
+	}
+
+	function hasOne(user, wanted) {
 		if (!user || !user.name) return false;
 		if (user.name === "Administrator") return true;
 		var roles = user.roles || [];
-		return CONFIRM_ROLES.some(function (role) {
+		return wanted.some(function (role) {
 			return roles.indexOf(role) !== -1;
 		});
 	}
@@ -109,7 +134,89 @@
 	function confirmWanted(doc, user, isNew) {
 		if (!doc || isNew) return false;
 		if (!doc.google_category || doc.google_category_state !== "Proposed") return false;
-		return mayConfirm(user);
+		return doc.google_category_fit === BROADER ? hasOne(user, EXCEPTION_ROLES) : mayConfirm(user);
+	}
+
+	// The box offers end categories of Google's current list, and our own that are not groups.
+	function offerEndCategories(frm) {
+		frm.set_query(GOOGLE_FIELD, function () {
+			return { filters: { has_children: 0, in_current_list: 1 } };
+		});
+		if (frm.doctype !== "PIM Product Model") return;
+		var inside = function () {
+			return { filters: { is_group: 0, enabled: 1 } };
+		};
+		frm.set_query("primary_category", inside);
+		frm.set_query("category", "additional_categories", inside);
+	}
+
+	function unsaved(frm, services, words) {
+		if (typeof frm.is_dirty !== "function" || !frm.is_dirty()) return false;
+		services.msgprint({ message: translate(words) });
+		return true;
+	}
+
+	function saveStep(frm, services, method, args, done) {
+		return services.call({
+			method: method,
+			type: "POST",
+			args: Object.assign({ product: frm.doc.name }, args),
+			freeze: true,
+			callback: function () {
+				services.alert(translate(done));
+				if (typeof frm.reload_doc === "function") frm.reload_doc();
+			},
+		});
+	}
+
+	// Choose Google category, for whoever may; and Send back, for a Manager who does not take a broad one.
+	function mountChooser(frm, services) {
+		services = services || desk();
+		var doc = frm.doc || {};
+		var isNew = typeof frm.is_new === "function" ? frm.is_new() : !!doc.__islocal;
+		var draft = !doc.editorial_state || doc.editorial_state === "Draft" || doc.editorial_state === "Enrichment";
+		if (isNew || !mayConfirm(services.user())) return false;
+		if (confirmWanted(doc, services.user(), isNew) && doc.google_category_fit === BROADER) {
+			frm.add_custom_button(translate(SEND_BACK_LABEL), function () {
+				if (unsaved(frm, services, "Save the product first.")) return;
+				services.prompt(
+					{ fieldtype: "Data", fieldname: "note", label: translate("What to choose instead"), length: 200, reqd: 1 },
+					function (values) {
+						saveStep(frm, services, SEND_BACK_METHOD, { note: values.note }, "Sent back.");
+					},
+					translate(SEND_BACK_LABEL),
+					translate("Send back")
+				);
+			});
+		}
+		if (!draft) return false;
+		frm.add_custom_button(translate(CHOOSE_LABEL), function () {
+			if (unsaved(frm, services, "Save the product first, then choose its Google category.")) return;
+			var note = doc.google_category_state === "Sent back" ? doc.google_category_note : "";
+			services.choose({ product: doc.name, exceptions: true, note: note }).then(function (choice) {
+				if (!choice) return;
+				saveStep(
+					frm,
+					services,
+					CHOOSE_METHOD,
+					{ category: choice.category, reason: choice.reason, note: choice.note, none_fits: choice.none_fits },
+					choice.reason ? "Saved. A PIM Manager checks a broad category." : "Saved."
+				);
+			});
+		});
+		return true;
+	}
+
+	// On the category map there are no exceptions: a category gives its products an exact one or none.
+	function mountMapChooser(frm, services) {
+		services = services || desk();
+		if (frm.perm && frm.perm[0] && !frm.perm[0].write) return false;
+		frm.add_custom_button(translate(CHOOSE_LABEL), function () {
+			services.choose({ exceptions: false }).then(function (choice) {
+				if (choice) frm.set_value(GOOGLE_FIELD, choice.category);
+			});
+		});
+		return true;
 	}
 
 	function mountForm(frm, services) {
@@ -322,6 +429,11 @@
 		mayConfirm: mayConfirm,
 		confirmWanted: confirmWanted,
 		mountForm: mountForm,
+		mountChooser: mountChooser,
+		mountMapChooser: mountMapChooser,
+		offerEndCategories: offerEndCategories,
+		chooseLabel: CHOOSE_LABEL,
+		sendBackLabel: SEND_BACK_LABEL,
 		frenchPathLine: frenchPathLine,
 		showFrenchPath: showFrenchPath,
 		confirmOne: confirmOne,

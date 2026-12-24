@@ -13,6 +13,8 @@
 Together the kinds stand for every category in Google's list. Nothing of them is on a site until a
 Manager adds one: that makes a PIM Product Family with its specifications and choices. From then on
 they are ordinary records, changed like any other, and a later release of the lists never touches them.
+The family remembers which kind and which edition of the list it came from, so that a Manager can
+compare it with a newer one (`compare_with_newest`, D56).
 
 A specification the site already has is used as it is. Only units and choices it lacks are added.
 One with the same code but another type is left alone, and the kind is made without it: the preview
@@ -49,6 +51,11 @@ def detail_groups():
 def details():
 	"""``{code: detail}`` for every detail in the list."""
 	return {row["code"]: row for row in _read("details.json")["details"]}
+
+
+def edition():
+	"""The date of the list of kinds, raised by whoever changes what a kind asks (test_product_kinds)."""
+	return _read("kinds.json")["edition"]
 
 
 def kinds():
@@ -93,7 +100,9 @@ def kind_details(kind, used=False):
 def _require_manager():
 	roles = set(frappe.get_roles())
 	if frappe.session.user != "Administrator" and not roles.intersection({"PIM Manager", "System Manager"}):
-		frappe.throw(_("Only a PIM Manager can add a kind of product."), frappe.PermissionError)
+		frappe.throw(
+			_("Only a PIM Manager can use the ready-made kinds. Ask a PIM Manager."), frappe.PermissionError
+		)
 
 
 def _kind(code):
@@ -361,7 +370,10 @@ def _make_family(kind, rows):
 			"family_name": kind["name"],
 			"description": _description(kind),
 			"enabled": 1,
+			"ready_made_kind": kind["code"],
+			"ready_made_edition": edition(),
 			"logistics_profile": kind.get("logistics"),
+			# A tick makes the answer Yes. What the list does not tick stays unanswered, never No (D55).
 			"fragile": cint(kind.get("fragile")),
 			"contains_battery": cint(kind.get("contains_battery")),
 			"flammable": cint(kind.get("flammable")),
@@ -384,3 +396,49 @@ def _description(kind):
 	if kind.get("photos"):
 		parts.append(_("Also photograph: {0}.").format("; ".join(kind["photos"])))
 	return "\n".join(part for part in parts if part)
+
+
+@frappe.whitelist()
+def compare_with_newest(family):
+	"""What the newest list asks for this family's kind, beside what the family asks now. Saves nothing.
+
+	``state`` is "same" when the family was added from the newest list, "gone" when its kind is no
+	longer in the list, else "newer" with what is different. What the Manager took away or added by
+	hand is among the differences: the family does not remember who asked for what.
+	"""
+	_require_manager()
+	doc = frappe.get_doc("PIM Product Family", family)
+	doc.check_permission("read")
+	if not doc.get("ready_made_kind") or not doc.get("ready_made_edition"):
+		frappe.throw(
+			_("The PIM does not know which ready-made kind this family came from, so it cannot compare it."),
+			frappe.ValidationError,
+		)
+	result = {"added_from": doc.ready_made_edition, "newest": edition(), "state": "same"}
+	if result["added_from"] == result["newest"]:
+		return result
+	kind = kinds().get(doc.ready_made_kind)
+	if not kind:
+		return {**result, "state": "gone"}
+	asked = {row.attribute: cint(row.required) for row in doc.family_attributes}
+	# Used goods were ticked when the family was added, if it asks for the condition.
+	wanted = {row["code"]: row["required"] for row in kind_details(kind, used=CONDITION in asked)}
+	names = {code: detail["name"] for code, detail in details().items() if code in wanted}
+	names.update(
+		frappe.get_all(
+			"PIM Attribute",
+			filters={"name": ["in", [*asked, *wanted]]},
+			fields=["name", "attribute_name"],
+			as_list=True,
+		)
+	)
+	both = [code for code in wanted if code in asked]
+	return {
+		**result,
+		"state": "newer",
+		"must_have": [names[code] for code in wanted if code not in asked and wanted[code]],
+		"good_to_have": [names[code] for code in wanted if code not in asked and not wanted[code]],
+		"now_must_have": [names[code] for code in both if wanted[code] and not asked[code]],
+		"now_good_to_have": [names[code] for code in both if asked[code] and not wanted[code]],
+		"not_asked": [names[code] for code in asked if code not in wanted],
+	}

@@ -1,0 +1,22 @@
+/* The text editor of the descriptions (public/js/pim_text_editor.js) and what it writes. */
+.pim-editor .form-group { margin: 0; }
+.pim-editor .form-group > .clearfix, .pim-editor .help-box { display: none; }
+.pim-editor .ql-toolbar.ql-snow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-radius: 8px 8px 0 0; }
+.pim-editor .ql-container.ql-snow { height: auto; border-radius: 0 0 8px 8px; }
+.pim-editor .ql-snow .ql-editor { height: auto; min-height: 180px; max-height: 60vh; overflow-y: auto; font-size: 16px; line-height: 1.6; }
+.pim-editor-short .ql-snow .ql-editor { min-height: 72px; }
+.pim-editor .ql-container:focus-within { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pim-length { margin: 6px 0 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pim-length.over { color: var(--red-600, #b52a2a); font-weight: 600; }
+.pim-advice p { margin: 4px 0 0; color: var(--orange-700, #9a4b00); font-size: 13px; }
+.pim-on-form { margin-bottom: 16px; }
+.pim-google { display: grid; gap: 2px; margin: 12px 0; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; overflow-wrap: anywhere; }
+.pim-google strong { color: #1a0dab; font-size: 18px; font-weight: 400; }
+[data-theme="dark"] .pim-google strong { color: #8ab4f8; }
+/* The formatted text as a customer reads it: a wide table scrolls by itself, not the page. */
+.pim-formatted table, .pim-editor .ql-editor table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.pim-formatted th, .pim-formatted td { padding: 8px 12px; border: 1px solid var(--border-color); text-align: left; vertical-align: top; }
+.pim-formatted h2 { font-size: 20px; } .pim-formatted h3 { font-size: 17px; } .pim-formatted h4 { font-size: 15px; }
+.pim-features { padding-left: 20px; }
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) { .pim-editor .ql-toolbar.ql-snow button, .pim-editor .ql-toolbar.ql-snow .ql-picker-label { display: flex; align-items: center; min-width: 40px; min-height: 40px; } .pim-editor .ql-toolbar.ql-snow .ql-picker { height: auto; } }

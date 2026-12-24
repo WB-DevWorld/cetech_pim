@@ -8,6 +8,7 @@
   "product_tab",
   "pim_working_guidance",
   "product_model_code",
+  "lasting_id",
   "product_name",
   "product_family",
   "primary_category",
@@ -36,10 +37,15 @@
   "goes_with",
   "google_category_section",
   "google_category",
+  "google_category_fit",
+  "google_category_reason",
+  "google_category_note",
   "google_category_state",
   "google_category_source",
+  "google_category_before",
   "google_category_proposed_on",
   "google_confirmed_column",
+  "google_category_proposed_by",
   "google_category_confirmed_by",
   "google_category_confirmed_on",
   "owner_section",
@@ -96,6 +102,17 @@
    "description": "The product's record code, given by the PIM. Staff do not type it.",
    "hidden": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "lasting_id",
+   "fieldtype": "Data",
+   "label": "Lasting ID",
+   "length": 36,
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "Given once by the PIM and never changed or used again. Staff do not need it."
   },
   {
    "fieldname": "product_name",
@@ -285,7 +302,7 @@
    "fieldtype": "Section Break",
    "label": "Google Category",
    "collapsible": 1,
-   "collapsible_depends_on": "eval:doc.google_category_state === 'Proposed'"
+   "collapsible_depends_on": "eval:['Proposed', 'Sent back'].includes(doc.google_category_state)"
   },
   {
    "fieldname": "google_category",
@@ -293,17 +310,42 @@
    "label": "Google Category",
    "options": "PIM Google Category",
    "search_index": 1,
-   "description": "Where this product sits in Google's own list, for Google Shopping. Type a word in English or French to find it. A proposed one is checked by a PIM Editor or Manager, who confirms it with the button Confirm Google category."
+   "description": "Where this product sits in Google's own list, for Google Shopping: the most exact category there is. Press Choose Google Category to look through the list or to say that none fits, or type a word here in English or French. A proposed one is checked by a PIM Editor or Manager, who confirms it with the button Confirm Google category."
+  },
+  {
+   "fieldname": "google_category_fit",
+   "fieldtype": "Select",
+   "label": "How Well It Fits",
+   "options": "\nExact\nBroader",
+   "read_only": 1,
+   "depends_on": "eval:doc.google_category_fit",
+   "description": "Exact: the most exact category in Google's list. Broader: a category with others below it, taken because none of those fits; it is not sent to Google."
+  },
+  {
+   "fieldname": "google_category_reason",
+   "fieldtype": "Select",
+   "label": "Why a Broader Category",
+   "options": "\nGoogle has no category for this kind of thing\nA set of several kinds, with no category for the set",
+   "read_only": 1,
+   "depends_on": "eval:doc.google_category_reason"
+  },
+  {
+   "fieldname": "google_category_note",
+   "fieldtype": "Data",
+   "length": 200,
+   "label": "Note on the Google Category",
+   "read_only": 1,
+   "depends_on": "eval:doc.google_category_note"
   },
   {
    "fieldname": "google_category_state",
    "fieldtype": "Select",
    "label": "Google Category Status",
-   "options": "\nProposed\nConfirmed",
+   "options": "\nProposed\nConfirmed\nNo category fits\nSent back",
    "read_only": 1,
    "in_standard_filter": 1,
    "search_index": 1,
-   "description": "Proposed: suggested, and nobody has checked it yet. Confirmed: a person checked it. Only a confirmed one is sent to shops."
+   "description": "Proposed: suggested, and nobody has checked it yet. Confirmed: a person checked it. No category fits: a person looked, and Google's list has nothing for it. Sent back: a PIM Manager asks for another one."
   },
   {
    "fieldname": "google_category_source",
@@ -314,6 +356,14 @@
    "description": "Category map: the Google category given to the product's primary category, under Setup > Category."
   },
   {
+   "fieldname": "google_category_before",
+   "fieldtype": "Link",
+   "options": "PIM Google Category",
+   "label": "Google Category Before This One",
+   "read_only": 1,
+   "depends_on": "eval:doc.google_category_before"
+  },
+  {
    "fieldname": "google_category_proposed_on",
    "fieldtype": "Datetime",
    "label": "Google Category Proposed On",
@@ -322,6 +372,13 @@
   {
    "fieldname": "google_confirmed_column",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "google_category_proposed_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Google Category Proposed By",
+   "read_only": 1
   },
   {
    "fieldname": "google_category_confirmed_by",
@@ -582,7 +639,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-24 17:30:00.000000",
+ "modified": "2026-12-24 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

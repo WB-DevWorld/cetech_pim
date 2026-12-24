@@ -5,6 +5,7 @@ import frappe
 from frappe.model.document import Document
 
 from cetech_pim.services.health import refresh_product
+from cetech_pim.services.lasting_ids import keep_lasting_id
 from cetech_pim.services.offers import assign_offer_code, validate_offer
 
 
@@ -13,6 +14,7 @@ class PIMSellableOffer(Document):
 		assign_offer_code(self)
 
 	def validate(self):
+		keep_lasting_id(self)
 		validate_offer(self)
 
 	def on_update(self):
