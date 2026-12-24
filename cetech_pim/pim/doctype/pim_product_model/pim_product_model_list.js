@@ -12,6 +12,8 @@ frappe.listview_settings["PIM Product Model"] = {
 		if (window.pimGoogleCategory) window.pimGoogleCategory.mountList(listview);
 		// Actions: Pictures in a shop (public/js/pim_shop_media_list.js).
 		if (window.pimShopMediaList) window.pimShopMediaList.mount(listview);
+		// Actions: Words for a place (public/js/pim_local_words_list.js).
+		if (window.pimLocalWordsList) window.pimLocalWordsList.mount(listview);
 		// Actions: Write proposals for the ticked products (public/js/pim_ai_writeup_list.js).
 		if (window.pimAiWriteupList) window.pimAiWriteupList.mount(listview);
 	},

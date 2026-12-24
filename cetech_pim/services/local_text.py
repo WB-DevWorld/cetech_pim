@@ -46,6 +46,8 @@ PRODUCT = "PIM Product Model"
 DRAFT = "Draft"
 WAITING = "Being checked"
 SENT_BACK = "Sent back"
+# Never a state of the record: how My Work shows a text whose suggestion waits for an answer.
+SUGGESTED = "Suggested"
 APPROVED = "Approved"
 FIELDS = ("title", "short_description", "long_description", "seo_title", "meta_description")
 # What the simple page has a box for.
@@ -303,6 +305,7 @@ def _stage(state):
 		"main": {"key": "main", "label": _("Written"), "tone": "gray"},
 		DRAFT: {"key": "draft", "label": _("Draft"), "tone": "gray"},
 		WAITING: {"key": "check", "label": _("Being checked"), "tone": "blue"},
+		SUGGESTED: {"key": "suggested", "label": _("Words suggested"), "tone": "blue"},
 		SENT_BACK: {"key": "sent_back", "label": _("Sent back"), "tone": "orange"},
 		APPROVED: {"key": "approved", "label": _("Approved"), "tone": "green"},
 	}[state]
@@ -435,8 +438,8 @@ def suggest(product, locale, place=None, shop=None):
 	if doc.check_state == WAITING:
 		_moved_on()
 	if json.loads(doc.suggested or "{}").get("state") != "writing":
-		_keep(doc, {"state": "writing"})
-		start_local_words(doc.name)
+		mark_writing(doc)
+		start_local_words([doc.name])
 	return text(product, locale, place, shop)
 
 
@@ -483,7 +486,15 @@ def suggestion_failed(name, message):
 		_keep(frappe.get_doc(DOCTYPE, name), {"state": "failed", "note": message})
 
 
+def mark_writing(doc):
+	"""The words are asked for. Who asked is kept: the suggestion then waits on their My Work."""
+	_keep(doc, {"state": "writing", "by": frappe.session.user})
+
+
 def _keep(doc, held):
+	by = json.loads(doc.suggested or "{}").get("by")
+	if by:
+		held.setdefault("by", by)
 	doc.db_set("suggested", json.dumps(held, ensure_ascii=False), update_modified=False)
 
 
@@ -703,7 +714,26 @@ def waiting_for_me(limit=6):
 		order_by="modified desc",
 		limit=50,
 	)
+	rows += _suggested_for_me(fields)
 	return rows[:limit], len(rows)
+
+
+def _suggested_for_me(fields):
+	"""Words the AI suggested for this person and nobody has answered."""
+	found = frappe.get_all(
+		DOCTYPE,
+		filters={"suggested": ["like", '%"state": "ready"%'], "check_state": ["!=", WAITING]},
+		fields=[*fields, "suggested"],
+		order_by="modified desc",
+		limit=500,
+	)
+	rows = []
+	for row in found:
+		held = json.loads(row.pop("suggested"))
+		if held.get("words") and held.get("by") == frappe.session.user:
+			row.check_state = SUGGESTED
+			rows.append(row)
+	return rows
 
 
 # ---------------------------------------------------------------- small helpers

@@ -92,6 +92,7 @@ doctype_list_js = {
 		"public/js/pim_product_import.js",
 		"public/js/pim_google_category.js",
 		"public/js/pim_shop_media_list.js",
+		"public/js/pim_local_words_list.js",
 		"public/js/pim_ai_writeup_list.js",
 		"public/js/pim_list_words.js",
 	],

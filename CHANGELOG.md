@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Barcode, size and weight at check-in** (D57). While the goods are in hand, staff scan or type the barcode, and see at once whether the goods are here already, before taking a photo. They may also measure and weigh the pack; whoever finishes the product finds the boxes filled in, with who measured it, and saves them. Where the PIM makes the stock item, it can put the barcode on it. Two ticks in PIM Settings, **Barcode and Size with Photos** and **Barcode on New Items**, both off; until then no page changes and nothing more is written to ERPNext. Upgrading: `bench migrate` (new fields, no patch). Tests: `test_check_in_measures` (10), `test_check_in_measures.js`.
+- **Words for a place, for many products at once** (D58). On the product list, tick up to 50 products and choose **Actions > Words for a place**. The AI suggests words for the chosen place or shop, and each suggestion waits on My Work of the person who asked. Products that have such words, or no main text yet, are left out with the reason. Works only where the AI is switched on. A suggestion made on one product's page now waits on My Work too. No migration. Tests: `test_local_words_many` (4), `test_pim_local_words_list.js`.
 
 ### Public surface
 
