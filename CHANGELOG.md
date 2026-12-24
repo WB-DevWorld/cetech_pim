@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.31.0 — 2026-12-24
+
+Works with cetech_commerce_bridge 0.18.0 or later. Upgrading: `bench migrate` (two new fields, no patch).
+
 - **Can It Be Sent Abroad?** (D49, 24 Dec 2026; asked for by the delivery and storefront teams). Yes, Ask First or No on a product family, with an answer of its own on a pack that differs. Empty means not decided, and counts as not sold abroad. Nothing changes until somebody chooses: it is not in the sealed copy, so nothing has to be sealed again. Upgrading: `bench migrate` (two new fields, no patch). Tests: `test_delivery_handling`.
 - **Fixed: on a phone the cross that closes a form's message lay over the end of its first line.** On the forms described for `pim_every_page.js`, in both apps. Screens only.
 
