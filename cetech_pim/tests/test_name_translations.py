@@ -5,6 +5,7 @@
 
 import frappe
 
+from cetech_pim.api import specification_groups
 from cetech_pim.publication.contract import build_publication_contract
 from cetech_pim.publication.snapshots import prepare_publication_snapshot, snapshot_is_current
 from cetech_pim.services.name_translations import name_in, translated_name
@@ -66,6 +67,7 @@ class TestNamesInAnotherLanguage(FrenchCatalogue, PIMTestCase):
 		viewer = make_user("pim.viewer.nmrole@example.com", "PIM Viewer")
 		for record_type, record_name in (
 			("PIM Attribute", built.voltage.name),
+			("PIM Attribute Group", built.voltage.attribute_group),
 			("PIM Attribute Option", built.red.name),
 			("UOM", built.volt),
 		):
@@ -88,6 +90,22 @@ class TestNamesInAnotherLanguage(FrenchCatalogue, PIMTestCase):
 		name_row("PIM Attribute Option", blue, "Bleu")
 		frappe.delete_doc("PIM Attribute Option", blue)
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"record_name": blue}))
+
+	def test_a_shop_is_told_which_group_a_specification_is_in(self):
+		"""D50: in the language asked for, and never from the sealed copy."""
+		built = self.french_catalogue("nmgroup")
+		code, group = built.voltage.attribute_code, built.voltage.attribute_group
+		frappe.db.set_value("PIM Attribute Group", group, {"group_name": "Electrical", "sort_order": 30})
+		english = {"code": group, "name": "Electrical", "order": 30}
+		self.assertEqual(
+			specification_groups([code, "not_known"], "en-GH"), {code: english, "not_known": None}
+		)
+		self.assertEqual(specification_groups([code], "fr")[code], english)
+		name_row("PIM Attribute Group", group, "Électricité")
+		self.assertEqual(specification_groups([code], "fr-FR")[code]["name"], "Électricité")
+		self.assertEqual(specification_groups([code])[code]["name"], "Electrical")
+		frappe.db.set_value("PIM Attribute Group", group, "enabled", 0)
+		self.assertEqual(specification_groups([code]), {code: None})
 
 	def as_user(self, user, function, *args, **kwargs):
 		frappe.set_user(user)

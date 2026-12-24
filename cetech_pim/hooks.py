@@ -77,6 +77,7 @@ doctype_js = {
 	"PIM Category": "public/js/pim_google_category.js",
 	# The button Names in other languages (public/js/pim_name_translations.js).
 	"PIM Attribute": "public/js/pim_name_translations.js",
+	"PIM Attribute Group": "public/js/pim_name_translations.js",
 	"PIM Attribute Option": "public/js/pim_name_translations.js",
 	"PIM Sellable Offer": "public/js/pim_name_translations.js",
 	"UOM": "public/js/pim_name_translations.js",

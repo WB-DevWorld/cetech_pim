@@ -23,6 +23,7 @@ from cetech_pim.publication.snapshots import latest_snapshot, snapshot_is_curren
 from cetech_pim.publication.sync_log import append_sync_log, safe_error_message
 from cetech_pim.services import imported
 from cetech_pim.services.ai.written import written_with_ai
+from cetech_pim.services.attributes import specification_groups
 from cetech_pim.services.content import normalize_slug, plain_text
 from cetech_pim.services.examples import REMOVAL_FLAG
 from cetech_pim.services.imported import (
@@ -92,6 +93,7 @@ __all__ = [
 	"snapshot_is_current",
 	"snapshot_metadata_readable",
 	"snapshot_permission_row",
+	"specification_groups",
 	"sync_log",
 	"table_exists",
 	"take_in_item",

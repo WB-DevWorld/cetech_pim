@@ -188,7 +188,7 @@
 			none: "No Google category found",
 		},
 		"PIM Name Translation": {
-			about: "Names of specifications, choices, units and offers in French and other languages.",
+			about: "Names of specifications, groups, choices, units and offers in French and other languages.",
 		},
 		"PIM Place": {
 			title: "Places to Write For",

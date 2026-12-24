@@ -5,7 +5,9 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import validate_url
+from frappe.utils import cint, validate_url
+
+from cetech_pim.services.name_translations import name_in
 
 CODE_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 OPTION_CODE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_]*$")
@@ -64,6 +66,34 @@ ZERO_DEFAULT_FIELDS = frozenset({"value_integer", "value_decimal", "value_boolea
 def validate_attribute_group(doc):
 	_validate_code(doc.group_code, "Group Code")
 	_validate_sort_order(doc.sort_order)
+
+
+def specification_groups(attribute_codes, language=None):
+	"""``{attribute code: {"code", "name", "order"} | None}``: the heading a specification stands under (D50).
+
+	The name is in ``language`` where one is written, else in English. None for a code the PIM does
+	not know, and while the group is switched off. Not in the sealed copy: it says where a shop shows
+	a specification, not what the product is.
+	"""
+	found = {}
+	for code in attribute_codes:
+		name = frappe.db.get_value("PIM Attribute", {"attribute_code": code}, "attribute_group")
+		group = name and frappe.db.get_value(
+			"PIM Attribute Group",
+			{"name": name, "enabled": 1},
+			["name", "group_code", "group_name", "sort_order"],
+			as_dict=True,
+		)
+		found[code] = (
+			{
+				"code": group.group_code,
+				"name": name_in("PIM Attribute Group", group.name, language, english=group.group_name),
+				"order": cint(group.sort_order),
+			}
+			if group
+			else None
+		)
+	return found
 
 
 def validate_attribute(doc):

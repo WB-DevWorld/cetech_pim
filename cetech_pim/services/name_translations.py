@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""Names in another language (decision D20): specifications, choices, units and offers.
+"""Names in another language (decision D20): specifications, their groups (D50), choices, units and offers.
 
 The English name stays on the record itself: a PIM Attribute's name, a PIM Attribute Option's
 label, a UOM's name (the unit in full, as staff read it on the store, D23) and an offer's name.
@@ -28,12 +28,13 @@ DOCTYPE = "PIM Name Translation"
 # Each record type that can be named in another language, and the field that holds its English name.
 NAME_FIELDS = {
 	"PIM Attribute": "attribute_name",
+	"PIM Attribute Group": "group_name",
 	"PIM Attribute Option": "option_label",
 	"UOM": "uom_name",
 	"PIM Sellable Offer": "display_label",
 }
 # Their English names are changed by a PIM Manager only, and so are their names in another language.
-MANAGER_KINDS = frozenset({"PIM Attribute", "PIM Attribute Option", "UOM"})
+MANAGER_KINDS = frozenset({"PIM Attribute", "PIM Attribute Group", "PIM Attribute Option", "UOM"})
 MANAGER_ROLES = frozenset({"PIM Manager", "System Manager"})
 
 
@@ -124,7 +125,7 @@ def validate_name_translation(doc):
 	if doc.record_type not in NAME_FIELDS:
 		frappe.throw(
 			_(
-				"A name in another language is kept for a specification, a choice, a unit or an offer only. Choose one of these under Name Of."
+				"A name in another language is kept for a specification, a group of specifications, a choice, a unit or an offer only. Choose one of these under Name Of."
 			),
 			frappe.ValidationError,
 		)
@@ -167,6 +168,7 @@ def validate_name_translation(doc):
 def _kind(record_type):
 	return {
 		"PIM Attribute": _("specification"),
+		"PIM Attribute Group": _("group of specifications"),
 		"PIM Attribute Option": _("choice"),
 		"UOM": _("unit"),
 		"PIM Sellable Offer": _("offer"),
@@ -181,7 +183,7 @@ def _require_writer(doc):
 			return
 		frappe.throw(
 			_(
-				"The name of a specification, a choice or a unit in another language is written by a PIM Manager, as its English name is. Ask a PIM Manager to write it."
+				"The name of a specification, a group, a choice or a unit in another language is written by a PIM Manager, as its English name is. Ask a PIM Manager to write it."
 			),
 			frappe.PermissionError,
 		)
