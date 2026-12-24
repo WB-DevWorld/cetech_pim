@@ -103,6 +103,52 @@ class TestTheLists(PIMTestCase):
 				kind = kinds()[kind_for_google_path(path, ids)]
 				self.assertLessEqual({"ingredients", "regulator_number"}, set(kind["required"]))
 
+	def test_a_gap_that_can_hurt_somebody_stops_the_product(self):
+		"""Found by the AccessLobby and Tool Tracker teams (24 Dec 2026)."""
+		_version, rows = read_taxonomy_file(data_file("en"))
+		ids = {path: google_id for google_id, path in rows.items()}
+		for name, must in {
+			"Gas Hoses": {"made_for", "pressure", "standards_mark", "safety_words"},
+			"Plumbing Regulators": {"made_for", "pressure", "standards_mark", "safety_words"},
+			"Portable Cooking Stoves": {"fuel_type", "safety_words"},
+			"Milk": {"allergens"},
+			"Non-Dairy Milk": {"allergens"},
+			"Emergency Food Kits": {"allergens", "best_before_on_pack"},
+			"Hair Dryers": {"mains_voltage"},
+			"Coffee Grinders": {"mains_voltage"},
+			"Power Strips & Surge Suppressors": {"mains_voltage", "rated_current", "standards_mark"},
+			"Laptop Batteries": {"works_with", "battery_volts"},
+			"Motor Vehicle Power & Electrical Systems": {"hazards"},
+			"Fire Extinguishers": {"standards_mark"},
+			"Carbon Monoxide Detectors": {"standards_mark"},
+			"Equestrian Helmets": {"standards_mark"},
+			"Cricket Helmets": {"standards_mark"},
+			"HIV Tests": {"regulator_number", "best_before_on_pack"},
+			"Condoms": {"regulator_number", "best_before_on_pack"},
+			"Collectible Swords": {"age_limit"},
+		}.items():
+			path = next(path for path in ids if path.endswith(f" > {name}"))
+			with self.subTest(path):
+				kind = kinds()[kind_for_google_path(path, ids)]
+				self.assertLessEqual(must, set(kind["required"]))
+
+	def test_the_battery_box_is_ticked_only_where_the_whole_kind_has_one(self):
+		"""A tick on the family counts for every product of it, and a pack cannot take it off."""
+		ticked = {code for code, kind in kinds().items() if kind.get("contains_battery")}
+		self.assertEqual(
+			ticked, {"power_tools_cordless", "phones", "tablets", "computers", "cameras", "device_batteries"}
+		)
+		for code, kind in kinds().items():
+			with self.subTest(code):
+				self.assertNotIn("off the pack", kind.get("note") or "")
+
+	def test_colours_can_be_filtered_and_a_chassis_number_is_never_asked_in_full(self):
+		for code, kind in kinds().items():
+			with self.subTest(code):
+				named = {*kind["required"], *kind["recommended"], *kind["versions"]}
+				self.assertEqual("colour" in named, "colour_family" in named)
+		self.assertIn("last 6", details()["vin"]["name"])
+
 	def test_details_are_well_formed(self):
 		groups = {group["code"] for group in product_kinds.detail_groups()}
 		with open(
