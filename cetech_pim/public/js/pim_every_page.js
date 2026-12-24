@@ -166,6 +166,7 @@
 	function dressForm(frm) {
 		var words = frm && pages[frm.doctype];
 		if (!words || !frm.wrapper) return;
+		(frm.wrapper.classList ? frm.wrapper : frm.wrapper[0]).classList.add("pim-form");
 		watchButtons(frm, words);
 		// Frappe writes the help while it refreshes the fields, which is after this event.
 		[0, 400].forEach(function (wait) {
