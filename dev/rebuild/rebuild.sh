@@ -69,7 +69,7 @@ rehearse)
 	DBP="$(openssl rand -hex 16)"
 	ADM="$(openssl rand -hex 16)"
 	cleanup() {
-		docker rm -f $P-bench $P-db $P-redis >/dev/null 2>&1
+		docker rm -fv $P-bench $P-db $P-redis >/dev/null 2>&1
 		docker volume rm $P-sites >/dev/null 2>&1
 		docker network rm $P-net >/dev/null 2>&1
 		say "cleaned up: $(docker ps -a --format '{{.Names}}' | grep -c $P) containers, $(docker volume ls --format '{{.Name}}' | grep -c $P) volumes left"
@@ -172,7 +172,7 @@ fi
 	docker cp $P-bench:/tmp/out/. "$(win "$WORK/rehearsals/$STAMP")/" >/dev/null 2>&1 && say "counts and the list of what was switched off: $WORK/rehearsals/$STAMP/"
 	if [ "${KEEP:-0}" = "1" ]; then
 		docker exec -d $P-bench bash -c "cd $BENCH/sites && ../env/bin/python -m frappe.utils.bench_helper frappe --site copy.local serve --port 8000 --noreload > /tmp/serve.log 2>&1"
-		say "kept: the copy is served on 127.0.0.1:${PORT:-8299}. Remove it with: docker rm -f $P-bench $P-db $P-redis; docker volume rm $P-sites; docker network rm $P-net"
+		say "kept: the copy is served on 127.0.0.1:${PORT:-8299}. Remove it with: docker rm -fv $P-bench $P-db $P-redis; docker volume rm $P-sites; docker network rm $P-net"
 	fi
 	;;
 swap)
