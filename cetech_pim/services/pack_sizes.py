@@ -14,7 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, format_date, get_fullname
 
-from cetech_pim.services import check_in, simple
+from cetech_pim.services import check_in, simple, size_drawings
 from cetech_pim.services.logistics import LENGTH_CATEGORY, MEASUREMENT_SOURCES, WEIGHT_CATEGORIES
 
 DOCTYPE = "PIM Offer Logistics"
@@ -78,6 +78,8 @@ def read(product):
 		"size_units": _units((LENGTH_CATEGORY,), LENGTH_UNITS),
 		"weight_units": _units(WEIGHT_CATEGORIES, WEIGHT_UNITS),
 		"photos": _ruler_photos(doc.name),
+		# Only while PIM Settings has Drawings from Measured Sizes ticked (D45).
+		**size_drawings.offer(doc.name),
 	}
 
 
