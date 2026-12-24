@@ -25,6 +25,9 @@ class PIMProductModel(Document):
 		from cetech_pim.services.where_sold import validate_not_sold_on
 
 		validate_not_sold_on(self)
+		from cetech_pim.services.goes_with import validate_goes_with
+
+		validate_goes_with(self)
 		from cetech_pim.services.item_cost_centre import validate_choice
 
 		validate_choice(self)
@@ -45,9 +48,10 @@ class PIMProductModel(Document):
 		from cetech_pim.services.review import refuse_deleting_approved
 
 		refuse_deleting_approved(self)
-		from cetech_pim.services.shop_media import forget_product
+		from cetech_pim.services import goes_with, shop_media
 
-		forget_product(self.name)
+		shop_media.forget_product(self.name)
+		goes_with.forget_product(self.name)
 		# Findings point back at this product. Remove them before Frappe's link check, as a
 		# listing does. Without this a product with an open finding could not be deleted at all.
 		for name in frappe.get_all(

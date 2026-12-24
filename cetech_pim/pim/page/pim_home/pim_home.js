@@ -30,6 +30,7 @@
 	var DRAWINGS = "cetech_pim.services.size_drawings.";
 	var ITEMS = "cetech_pim.services.from_items.";
 	var SHOPS = "cetech_pim.services.shop_media.";
+	var GOES_WITH = "cetech_pim.services.goes_with.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -122,6 +123,7 @@
 		list.push({ key: "versions", title: product.differs_by.length ? t("Sizes, colours and stock") : t("Stock item") });
 		if (product.places.length) list.push({ key: "places", title: t("Where it is sold") });
 		if (product.shops && product.shops.rows.length && product.shops.files.length) list.push({ key: "shops", title: t("Pictures in each shop") });
+		if (product.goes_with) list.push({ key: "goes_with", title: t("Goes well with") });
 		if (packs && packs.rows.length) list.push({ key: "packs", title: t("Packed size and weight") });
 		if (prices && prices.rows.length) list.push({ key: "prices", title: t("Selling price") });
 		return list.map(function (part) {
@@ -193,6 +195,15 @@
 			return on.length ? on.join(" · ") : t("Nowhere yet");
 		}
 		if (key === "shops") return shopsSummary(product.shops);
+		if (key === "goes_with") {
+			return product.goes_with.rows.length
+				? product.goes_with.rows
+						.map(function (row) {
+							return row.product_name;
+						})
+						.join(" · ")
+				: t("Nothing chosen. You can leave it empty.");
+		}
 		if (key === "prices") {
 			var priced = prices.rows.filter(function (row) {
 				return row.price;
@@ -1331,6 +1342,50 @@
 		return order;
 	}
 
+	// ---- Goes well with (D51) -----------------------------------------------------------------
+
+	function goesWithHtml(p) {
+		var goes = p.goes_with;
+		var html = '<p class="pim-help">' + esc(t("Other products a customer may also need, such as a hose and clips for a gas regulator. A shop shows the ones it sells, in this order.")) + "</p>";
+		if (goes.rows.length) html += '<ul class="pim-lines">';
+		goes.rows.forEach(function (row, at) {
+			var data = ' data-product="' + esc(row.name) + '" aria-label="';
+			html +=
+				'<li class="pim-goes">' +
+				thumb(row.picture) +
+				'<span class="pim-row-main"><strong>' +
+				esc(row.product_name) +
+				'</strong><span class="pim-muted">' +
+				esc(row.in_use ? row.brand : t("No longer sold, so shops do not show it. Choose another.")) +
+				"</span></span>";
+			if (goes.can_choose) {
+				html += '<span class="pim-goes-acts">';
+				if (at) html += '<button class="pim-btn small" data-act="goes-earlier"' + data + esc(t("Earlier: {0}", [row.product_name])) + '">' + esc(t("Earlier")) + "</button>";
+				html += '<button class="pim-btn small" data-act="goes-off"' + data + esc(t("Remove {0}", [row.product_name])) + '">' + esc(t("Remove")) + "</button></span>";
+			}
+			html += "</li>";
+		});
+		if (goes.rows.length) html += "</ul>";
+		else if (!goes.can_choose) html += '<p class="pim-muted">' + esc(t("Nothing chosen.")) + "</p>";
+		if (!goes.can_choose) return html;
+		return html + (goes.full ? '<p class="pim-muted">' + esc(t("The list is full. Remove one to add another.")) + "</p>" : pickHtml("product", "", "", t("Add a product"), "", " data-goes"));
+	}
+
+	// The whole list after one is added, taken off or moved one place earlier.
+	function goesWithOrder(goes, name, how) {
+		var list = goes.rows.map(function (row) {
+			return row.name;
+		});
+		var at = list.indexOf(name);
+		if (how === "on" && at === -1) list.push(name);
+		if (how === "off" && at !== -1) list.splice(at, 1);
+		if (how === "earlier" && at > 0) {
+			list.splice(at, 1);
+			list.splice(at - 1, 0, name);
+		}
+		return list;
+	}
+
 	// ---- Packed size and weight (D40) ---------------------------------------------------------
 
 	// The words the record keeps, and what they are called on the page.
@@ -1763,6 +1818,7 @@
 		if (key === "versions") return versionsHtml(view);
 		if (key === "places") return placesHtml(p);
 		if (key === "shops") return shopsHtml(p);
+		if (key === "goes_with") return goesWithHtml(p);
 		if (key === "packs") return packsHtml(view);
 		if (key === "prices") return pricesHtml(view);
 		return "";
@@ -1984,6 +2040,9 @@
 		html += "</p></section>";
 		if (p.shops && p.shops.rows.length && p.shops.files.length) {
 			html += '<section class="pim-part pim-read" data-key="shops"><h2>' + esc(t("Pictures in each shop")) + "</h2>" + shopsHtml(p) + "</section>";
+		}
+		if (p.goes_with && (p.goes_with.rows.length || p.goes_with.can_choose)) {
+			html += '<section class="pim-part pim-read" data-key="goes_with"><h2>' + esc(t("Goes well with")) + "</h2>" + goesWithHtml(p) + "</section>";
 		}
 		if (view.packs && view.packs.rows.length) {
 			html += '<section class="pim-part pim-read"><h2>' + esc(t("Packed size and weight")) + "</h2>" + packsHtml(view) + "</section>";
@@ -2273,6 +2332,23 @@
 				},
 				redraw
 			);
+		}
+
+		function chooseGoesWith(name, how) {
+			saved(t("Saving…"));
+			return flush()
+				.then(function () {
+					return call(GOES_WITH + "choose", { name: view.id, products: JSON.stringify(goesWithOrder(view.product.goes_with, name, how)) });
+				})
+				.then(function (product) {
+					took_product(product);
+					saved(t("Saved"));
+					// The button pressed is drawn again or gone: the person stays at this list.
+					var mine = '.pim-part[data-key="goes_with"] ';
+					var at = how === "earlier" && el.querySelector(mine + '[data-act="goes-earlier"][data-product="' + scope.CSS.escape(name) + '"]');
+					at = at || el.querySelector(mine + "[data-goes]") || el.querySelector(mine + "[data-act]");
+					if (at) at.focus({ preventScroll: true });
+				}, redraw);
 		}
 
 		function openPart(key, move) {
@@ -2787,6 +2863,7 @@
 				shop: t("Shop or business"),
 				unit: t("Unit"),
 				person: t("Give it to someone"),
+				product: t("Goes well with"),
 			};
 			return new Promise(function (resolve) {
 				var sheet = scope.document.createElement("dialog");
@@ -2828,6 +2905,13 @@
 							: call("choices", { kind: kind, search: box.value, attribute: button.dataset.unitOf || "" });
 					asking.then(function (rows) {
 						if (mine !== turn) return;
+						// The product itself, and what is on its list already, are not offered again.
+						if (kind === "product") {
+							var there = goesWithOrder(view.product.goes_with, view.id, "on");
+							rows = rows.filter(function (row) {
+								return there.indexOf(row.value) === -1;
+							});
+						}
 						var html = "";
 						if (button.dataset.value && (kind === "brand" || kind === "item")) {
 							html += '<button role="option" data-clear>' + esc(kind === "brand" ? t("No brand") : t("None of these")) + "</button>";
@@ -3068,6 +3152,7 @@
 						view.items[button.dataset.version] = choice.value ? choice : {};
 						return redraw();
 					}
+					if (button.dataset.goes !== undefined) return chooseGoesWith(choice.value, "on");
 					if (button.dataset.itemUnit !== undefined) {
 						view.item_unit = choice.value;
 						return redraw();
@@ -3261,6 +3346,12 @@
 					},
 					picture.alt_text
 				);
+			},
+			"goes-earlier": function (button) {
+				chooseGoesWith(button.dataset.product, "earlier");
+			},
+			"goes-off": function (button) {
+				chooseGoesWith(button.dataset.product, "off");
 			},
 			"shop-earlier": function (button) {
 				var surface = button.dataset.surface;
@@ -3888,6 +3979,7 @@
 		esc: esc,
 		combinations: combinations,
 		shopOrder: shopOrder,
+		goesWithOrder: goesWithOrder,
 		newVersions: newVersions,
 		missingDimensions: missingDimensions,
 		parts: parts,

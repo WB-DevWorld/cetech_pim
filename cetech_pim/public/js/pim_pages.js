@@ -33,7 +33,7 @@
 		// Products and what belongs to them. The words of an empty product list are in pim_list_words.js.
 		"PIM Product Model": {
 			about: "Every product. To add or change one product, My Work is quicker.",
-			keep: ["enabled", "not_sold_online", "not_sold_on", "where_sold_section"],
+			keep: ["enabled", "not_sold_online", "not_sold_on", "where_sold_section", "goes_with", "goes_with_section"],
 		},
 		"PIM SKU": {
 			title: "Items (SKU)",

@@ -1,0 +1,35 @@
+{
+ "actions": [],
+ "creation": "2026-12-24 17:30:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "goes_with"
+ ],
+ "fields": [
+  {
+   "fieldname": "goes_with",
+   "fieldtype": "Link",
+   "label": "Product",
+   "options": "PIM Product Model",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "description": "The product a customer may also need, such as a hose for a gas regulator."
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-24 17:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Product Goes With",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "description": "One product a customer may also need with this one."
+}

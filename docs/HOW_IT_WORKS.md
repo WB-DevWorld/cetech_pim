@@ -85,6 +85,7 @@ ERPNext Item
 | PIM Sellable Offer | Package or unit of that SKU. Not a price, variant, or second stock identity |
 | PIM Category | Nested internal catalogue taxonomy. Not an Item Group or a product family |
 | PIM Product Category | Additional category placement. The primary category is a field on the product |
+| PIM Product Goes With | One product a customer may also need with this one, picked by a person. Not in the sealed copy; other apps read it with `cetech_pim.api.goes_with` (D51) |
 | PIM Application | Controlled vocabulary of product use, such as drainage or agriculture |
 | PIM Product Application | One application assigned to a product |
 | PIM Localized Content | One locale of customer-facing copy for one product |

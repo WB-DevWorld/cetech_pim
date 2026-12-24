@@ -32,6 +32,8 @@
   "where_sold_section",
   "not_sold_online",
   "not_sold_on",
+  "goes_with_section",
+  "goes_with",
   "google_category_section",
   "google_category",
   "google_category_state",
@@ -264,6 +266,19 @@
    "label": "Not Sold On",
    "options": "PIM Product Not Sold On",
    "description": "The shops where it must not be sold, each with the reason. No new approval is needed."
+  },
+  {
+   "fieldname": "goes_with_section",
+   "fieldtype": "Section Break",
+   "label": "Goes Well With",
+   "description": "Other products a customer may also need, in the order a shop shows them."
+  },
+  {
+   "fieldname": "goes_with",
+   "fieldtype": "Table",
+   "label": "Goes Well With",
+   "options": "PIM Product Goes With",
+   "description": "Such as a hose and clips for a gas regulator. No new approval is needed."
   },
   {
    "fieldname": "google_category_section",
@@ -567,7 +582,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-23 23:20:00.000000",
+ "modified": "2026-12-24 17:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

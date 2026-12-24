@@ -26,6 +26,7 @@ from cetech_pim.services.ai.written import written_with_ai
 from cetech_pim.services.attributes import specification_groups
 from cetech_pim.services.content import normalize_slug, plain_text
 from cetech_pim.services.examples import REMOVAL_FLAG
+from cetech_pim.services.goes_with import goes_with
 from cetech_pim.services.imported import (
 	IMPORTED,
 	ItemNotTakenIn,
@@ -70,6 +71,7 @@ __all__ = [
 	"evaluate_publication_eligibility",
 	"family_variant_dimensions",
 	"first_version_pictures",
+	"goes_with",
 	"has_main_picture",
 	"imported",
 	"index_exists",

@@ -30,7 +30,7 @@ from frappe import _, _lt
 from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
-from cetech_pim.services import bulk_items, check_in, local_text, picture_copies, places
+from cetech_pim.services import bulk_items, check_in, goes_with, local_text, picture_copies, places
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.in_shops import in_shops
 from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
@@ -408,6 +408,16 @@ def choices(kind, search=None, attribute=None):
 
 		rows = unit_query("UOM", text, "name", 0, CHOICES_SHOWN, {"attribute": attribute})
 		return [_choice(row[0], row[0]) for row in rows]
+	if kind == "product":
+		rows = frappe.get_list(
+			PRODUCT,
+			filters={"enabled": 1, "lifecycle_status": ["not in", goes_with.RETIRED]},
+			or_filters=[["product_name", "like", like], ["brand", "like", like]] if text else None,
+			fields=["name", "product_name", "brand"],
+			order_by="product_name asc",
+			limit=CHOICES_SHOWN,
+		)
+		return [_choice(row.name, row.product_name, row.brand) for row in rows]
 	frappe.throw(_("There is nothing to choose from here. Reload the page."), frappe.ValidationError)
 
 
@@ -507,6 +517,7 @@ def product(name):
 		"documents": documents,
 		"shops": shops(doc.name, pictures, documents),
 		"in_shops": in_shops(doc.name),
+		"goes_with": goes_with.for_page(doc),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
 		"picture_versions": picture_versions(doc.name),
