@@ -127,7 +127,7 @@
   {"code": "connection", "name": "Connection", "group": "fit", "type": "Text", "help": "Such as 1/2 inch BSP, USB-C or E27."},
   {"code": "coverage", "name": "How far it goes", "group": "performance", "type": "Text", "help": "With its unit, such as 10 to 12 m² a litre for each coat."},
   {"code": "coats_needed", "name": "Coats needed", "group": "use", "type": "Integer", "help": "From the tin."},
-  {"code": "touch_dry", "name": "Dry to touch", "group": "use", "type": "Text", "help": "Such as 1 hour."},
+  {"code": "touch_dry", "name": "Touch dry after, in minutes", "group": "use", "type": "Integer", "help": "From the tin, such as 60 for one hour."},
   {"code": "recoat_after", "name": "Next coat after", "group": "use", "type": "Text", "help": "Such as 4 hours."},
   {"code": "full_cure", "name": "Fully hard after", "group": "use", "type": "Text", "help": "Such as 7 days."},
   {"code": "paint_base", "name": "Base", "group": "material", "type": "Select", "help": "From the tin. It decides the thinner and the brush.", "options": [["water", "Water"], ["oil_or_solvent", "Oil or solvent"], ["acrylic", "Acrylic"], ["epoxy", "Epoxy"], ["polyurethane", "Polyurethane"], ["cement", "Cement"], ["bitumen", "Bitumen"], ["silicone", "Silicone"], ["other", "Other"]]},
