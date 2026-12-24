@@ -262,3 +262,6 @@
 	.pim-row-end .pim-pill { font-size: 12px; padding: 2px 8px; }
 }
 .pim-simple [tabindex="-1"]:focus { outline: none; }
+/* Is it in the shop? The note goes under the shop, over the whole width. */
+.pim-in-shops > li { flex-wrap: wrap; }
+.pim-in-shops > li > p { flex-basis: 100%; margin: 0; }

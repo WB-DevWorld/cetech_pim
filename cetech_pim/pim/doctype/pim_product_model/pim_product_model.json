@@ -5,20 +5,54 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "product_tab",
   "pim_working_guidance",
   "product_model_code",
   "product_name",
   "product_family",
+  "primary_category",
+  "product_column",
   "brand",
-  "owning_business",
-  "shop_cost_centre",
   "manufacturer_model",
   "no_manufacturer_model",
+  "more_product_section",
+  "additional_categories",
+  "applications",
   "lifecycle_status",
   "enabled",
   "imported_state",
   "imported_from",
   "imported_on",
+  "details_tab",
+  "values_section",
+  "pim_specification_guidance",
+  "attribute_values",
+  "pictures_tab",
+  "selling_tab",
+  "where_sold_section",
+  "not_sold_online",
+  "not_sold_on",
+  "google_category_section",
+  "google_category",
+  "google_category_state",
+  "google_category_source",
+  "google_category_proposed_on",
+  "google_confirmed_column",
+  "google_category_confirmed_by",
+  "google_category_confirmed_on",
+  "owner_section",
+  "owning_business",
+  "shop_cost_centre",
+  "checking_tab",
+  "health_section",
+  "open_quality_findings",
+  "open_quality_issue_count",
+  "blocking_quality_issue_count",
+  "health_column",
+  "completeness_score",
+  "completeness_state",
+  "base_publication_readiness",
+  "last_quality_evaluation",
   "editorial_section",
   "editorial_state",
   "approval_current",
@@ -34,35 +68,14 @@
   "approved_on",
   "changes_requested_by",
   "changes_requested_on",
-  "changes_requested_reason",
-  "classification_section",
-  "primary_category",
-  "additional_categories",
-  "applications",
-  "where_sold_section",
-  "not_sold_online",
-  "not_sold_on",
-  "google_category_section",
-  "google_category",
-  "google_category_state",
-  "google_category_source",
-  "google_category_proposed_on",
-  "google_category_column",
-  "google_category_confirmed_by",
-  "google_category_confirmed_on",
-  "health_section",
-  "completeness_score",
-  "completeness_state",
-  "open_quality_issue_count",
-  "blocking_quality_issue_count",
-  "open_quality_findings",
-  "base_publication_readiness",
-  "last_quality_evaluation",
-  "values_section",
-  "pim_specification_guidance",
-  "attribute_values"
+  "changes_requested_reason"
  ],
  "fields": [
+  {
+   "fieldname": "product_tab",
+   "fieldtype": "Tab Break",
+   "label": "Product"
+  },
   {
    "fieldname": "pim_working_guidance",
    "fieldtype": "HTML",
@@ -101,26 +114,23 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "primary_category",
+   "fieldtype": "Link",
+   "label": "Primary Category",
+   "options": "PIM Category",
+   "in_standard_filter": 1,
+   "description": "The main place where customers find this product. You can save without it, but it is needed before checking."
+  },
+  {
+   "fieldname": "product_column",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "brand",
    "fieldtype": "Link",
    "label": "Brand",
    "options": "Brand",
-   "description": "ERPNext Brand master. CETECH PIM does not keep a separate brand list. If the brand is not offered, ask whoever looks after ERPNext to add it."
-  },
-  {
-   "fieldname": "owning_business",
-   "fieldtype": "Link",
-   "label": "Owning Business",
-   "options": "Company",
-   "description": "The company that owns this product's goods and supplies them to the shop. Empty: the Owning Business of New Items in PIM Settings (CETECH Ghana to start). Given to each ERPNext Item the PIM makes for this product; an Item already made keeps its own, changed on the Item in ERPNext."
-  },
-  {
-   "fieldname": "shop_cost_centre",
-   "fieldtype": "Link",
-   "label": "Shop or Business Cost Centre",
-   "options": "Cost Center",
-   "link_filters": "[[\"Cost Center\",\"is_group\",\"=\",0],[\"Cost Center\",\"disabled\",\"=\",0]]",
-   "description": "The shop or business that earns this product's sales, such as Paint Shop. Empty: the one of its family, when the family's shop is part of the company that owns the goods. Given to each ERPNext Item the PIM makes for this product; an Item already made keeps its own, changed in ERPNext."
+   "description": "Not in the list? Ask whoever looks after ERPNext to add the brand."
   },
   {
    "fieldname": "manufacturer_model",
@@ -133,7 +143,28 @@
    "fieldtype": "Check",
    "label": "Has No Manufacturer Model",
    "default": "0",
-   "description": "Tick when the maker gives this product no model number, as with loose screws or hose sold by the yard. The warning about a missing manufacturer model is then not raised."
+   "description": "Tick when the maker gives it no model number, as with loose screws or hose sold by the yard."
+  },
+  {
+   "fieldname": "more_product_section",
+   "fieldtype": "Section Break",
+   "label": "More about the product",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:(doc.additional_categories||[]).length||(doc.applications||[]).length||['Discontinued','Archived'].includes(doc.lifecycle_status)||!doc.enabled||doc.imported_state==='Imported, not yet refined'"
+  },
+  {
+   "fieldname": "additional_categories",
+   "fieldtype": "Table",
+   "label": "Additional Categories",
+   "options": "PIM Product Category",
+   "description": "Other places where customers can find it. Do not repeat the main category."
+  },
+  {
+   "fieldname": "applications",
+   "fieldtype": "Table",
+   "label": "Applications",
+   "options": "PIM Product Application",
+   "description": "What the product is used for."
   },
   {
    "fieldname": "lifecycle_status",
@@ -143,16 +174,15 @@
    "default": "Draft",
    "reqd": 1,
    "in_standard_filter": 1,
-   "description": "Catalogue life, separate from editorial review."
+   "description": "Whether CETECH still sells it. This has nothing to do with checking."
   },
   {
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Local availability. This switch does not update external shops."
+   "description": "Untick to stop using this product in the PIM. A shop that already shows it is not changed by this alone."
   },
   {
    "fieldname": "imported_state",
@@ -162,7 +192,7 @@
    "read_only": 1,
    "no_copy": 1,
    "in_standard_filter": 1,
-   "description": "Set when the product was taken in from a store. Imported, not yet refined: nobody has worked on it yet, so its name, text and values are as the store wrote them. It becomes Refined after import when the product is first sent for review."
+   "description": "Only for a product that came from a shop. Imported, not yet refined: nobody has worked on it here yet. It changes by itself when the product is first sent for checking."
   },
   {
    "fieldname": "imported_from",
@@ -182,10 +212,221 @@
    "depends_on": "eval:doc.imported_state"
   },
   {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
+  {
+   "fieldname": "values_section",
+   "fieldtype": "Section Break",
+   "label": "Attribute Values"
+  },
+  {
+   "fieldname": "pim_specification_guidance",
+   "fieldtype": "HTML",
+   "label": "Specification guidance",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "attribute_values",
+   "fieldtype": "Table",
+   "label": "Attribute Values",
+   "options": "PIM Product Attribute Value"
+  },
+  {
+   "fieldname": "pictures_tab",
+   "fieldtype": "Tab Break",
+   "label": "Pictures and Items",
+   "show_dashboard": 1
+  },
+  {
+   "fieldname": "selling_tab",
+   "fieldtype": "Tab Break",
+   "label": "Selling"
+  },
+  {
+   "fieldname": "where_sold_section",
+   "fieldtype": "Section Break",
+   "label": "Where It Is Sold",
+   "description": "Leave empty to sell this product wherever it has a listing. Fill it in only for places where it must not be sold."
+  },
+  {
+   "fieldname": "not_sold_online",
+   "fieldtype": "Check",
+   "label": "Not Sold Online",
+   "default": "0",
+   "description": "Tick for goods that may be sold only in person, at the till. No new approval is needed."
+  },
+  {
+   "fieldname": "not_sold_on",
+   "fieldtype": "Table",
+   "label": "Not Sold On",
+   "options": "PIM Product Not Sold On",
+   "description": "The shops where it must not be sold, each with the reason. No new approval is needed."
+  },
+  {
+   "fieldname": "google_category_section",
+   "fieldtype": "Section Break",
+   "label": "Google Category",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.google_category_state === 'Proposed'"
+  },
+  {
+   "fieldname": "google_category",
+   "fieldtype": "Link",
+   "label": "Google Category",
+   "options": "PIM Google Category",
+   "search_index": 1,
+   "description": "Where this product sits in Google's own list, for Google Shopping. Type a word in English or French to find it. A proposed one is checked by a PIM Editor or Manager, who confirms it with the button Confirm Google category."
+  },
+  {
+   "fieldname": "google_category_state",
+   "fieldtype": "Select",
+   "label": "Google Category Status",
+   "options": "\nProposed\nConfirmed",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "Proposed: suggested, and nobody has checked it yet. Confirmed: a person checked it. Only a confirmed one is sent to shops."
+  },
+  {
+   "fieldname": "google_category_source",
+   "fieldtype": "Select",
+   "label": "Google Category From",
+   "options": "\nCategory map\nAI proposal\nChosen by a person",
+   "read_only": 1,
+   "description": "Category map: the Google category given to the product's primary category, under Setup > Category."
+  },
+  {
+   "fieldname": "google_category_proposed_on",
+   "fieldtype": "Datetime",
+   "label": "Google Category Proposed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "google_confirmed_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "google_category_confirmed_by",
+   "fieldtype": "Link",
+   "label": "Google Category Confirmed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "google_category_confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Google Category Confirmed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "owner_section",
+   "fieldtype": "Section Break",
+   "label": "Who Owns and Sells It"
+  },
+  {
+   "fieldname": "owning_business",
+   "fieldtype": "Link",
+   "label": "Owning Business",
+   "options": "Company",
+   "description": "The company that owns these goods. Leave it empty to use the one in PIM Settings. An ERPNext Item that was already made keeps its own."
+  },
+  {
+   "fieldname": "shop_cost_centre",
+   "fieldtype": "Link",
+   "label": "Shop or Business Cost Centre",
+   "options": "Cost Center",
+   "link_filters": "[[\"Cost Center\",\"is_group\",\"=\",0],[\"Cost Center\",\"disabled\",\"=\",0]]",
+   "description": "The shop or business that earns the sales, such as Paint Shop. Leave it empty to use the one of its family. An ERPNext Item that was already made keeps its own."
+  },
+  {
+   "fieldname": "checking_tab",
+   "fieldtype": "Tab Break",
+   "label": "Checking"
+  },
+  {
+   "fieldname": "health_section",
+   "fieldtype": "Section Break",
+   "label": "Catalogue Health",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.blocking_quality_issue_count",
+   "description": "What is still missing or needs a look, and where to enter it."
+  },
+  {
+   "fieldname": "open_quality_findings",
+   "fieldtype": "HTML",
+   "label": "Open quality findings"
+  },
+  {
+   "fieldname": "open_quality_issue_count",
+   "fieldtype": "Int",
+   "label": "Open Quality Issues",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "blocking_quality_issue_count",
+   "fieldtype": "Int",
+   "label": "Blocking Quality Issues",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "health_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "completeness_score",
+   "fieldtype": "Percent",
+   "label": "Completeness Score",
+   "read_only": 1,
+   "no_copy": 1,
+   "precision": "2",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "How much of what is needed has been filled in."
+  },
+  {
+   "fieldname": "completeness_state",
+   "fieldtype": "Select",
+   "label": "Completeness State",
+   "options": "Incomplete\nComplete",
+   "default": "Incomplete",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "base_publication_readiness",
+   "fieldtype": "Select",
+   "label": "Base Catalogue Readiness",
+   "options": "Not Ready\nReady",
+   "default": "Not Ready",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "Whether everything the PIM needs has been filled in. Ready is not a live publication: the product must still be approved and sent to a shop."
+  },
+  {
+   "fieldname": "last_quality_evaluation",
+   "fieldtype": "Datetime",
+   "label": "Last Quality Evaluation",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "editorial_section",
    "fieldtype": "Section Break",
    "label": "Editorial Review",
-   "description": "Human review state. This is not catalogue readiness and it is not publication."
+   "description": "How far the product is in checking and approval."
   },
   {
    "fieldname": "editorial_state",
@@ -193,7 +434,6 @@
    "label": "Editorial State",
    "options": "Workflow State",
    "default": "Draft",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "no_copy": 1
   },
@@ -204,16 +444,15 @@
    "read_only": 1,
    "no_copy": 1,
    "default": "0",
-   "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Approved, the approved revision matches the current revision, and base readiness is Ready."
+   "description": "Ticked while nothing has changed since the product was approved."
   },
   {
    "fieldname": "review_record_section",
    "fieldtype": "Section Break",
    "label": "Review record",
    "collapsible": 1,
-   "description": "Who reviewed or approved this working copy, and which revision they saw. These fields stay available."
+   "description": "Who sent, reviewed and approved this product, and when."
   },
   {
    "fieldname": "editorial_revision",
@@ -231,7 +470,7 @@
    "options": "User",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Who last sent this record for review. Written by the PIM. While the rule in PIM Settings is on, this person cannot also review or approve it."
+   "description": "Who last sent it for checking. When PIM Settings asks for a different person, someone else must review and approve it."
   },
   {
    "fieldname": "submitted_on",
@@ -308,203 +547,6 @@
    "label": "What Has To Change",
    "no_copy": 1,
    "read_only": 1
-  },
-  {
-   "fieldname": "classification_section",
-   "fieldtype": "Section Break",
-   "label": "Classification",
-   "description": "PIM Category and PIM Application. These are not an ERPNext Item Group."
-  },
-  {
-   "fieldname": "primary_category",
-   "fieldtype": "Link",
-   "label": "Primary Category",
-   "options": "PIM Category",
-   "in_standard_filter": 1,
-   "description": "Canonical internal category. Optional at save time. Missing category is incomplete, not invalid."
-  },
-  {
-   "fieldname": "additional_categories",
-   "fieldtype": "Table",
-   "label": "Additional Categories",
-   "options": "PIM Product Category",
-   "description": "Other browsing placements. Must not repeat the primary category."
-  },
-  {
-   "fieldname": "applications",
-   "fieldtype": "Table",
-   "label": "Applications",
-   "options": "PIM Product Application",
-   "description": "What this product is used for. Not a category and not customer-facing narrative."
-  },
-  {
-   "fieldname": "where_sold_section",
-   "fieldtype": "Section Break",
-   "label": "Where It Is Sold",
-   "collapsible": 1,
-   "description": "Leave empty to sell this product wherever it has a listing. These say only where it may not be sold; nothing here puts it anywhere."
-  },
-  {
-   "fieldname": "not_sold_online",
-   "fieldtype": "Check",
-   "label": "Not Sold Online",
-   "default": "0",
-   "description": "Tick for goods that may be sold only in person. The product is then kept off every sales surface except the shop till (POS) and the internal catalogue. It does not need a new approval."
-  },
-  {
-   "fieldname": "not_sold_on",
-   "fieldtype": "Table",
-   "label": "Not Sold On",
-   "options": "PIM Product Not Sold On",
-   "description": "Sales surfaces this product may not be sold on, each with the reason, for example the Matlao app. Its listings there are Not Ready and the store app stops sending it there. It does not need a new approval."
-  },
-  {
-   "fieldname": "google_category_section",
-   "fieldtype": "Section Break",
-   "label": "Google Category",
-   "collapsible": 1,
-   "collapsible_depends_on": "eval:doc.google_category_state === 'Proposed'"
-  },
-  {
-   "fieldname": "google_category",
-   "fieldtype": "Link",
-   "label": "Google Category",
-   "options": "PIM Google Category",
-   "search_index": 1,
-   "description": "Where this product sits in Google's list of product categories, for a Google product feed. Type a word in English or in French to find it. Choosing one here confirms it in your name. One proposed by the category map or by the AI is checked by a PIM Editor or Manager, who confirms it with the button Confirm Google category."
-  },
-  {
-   "fieldname": "google_category_state",
-   "fieldtype": "Select",
-   "label": "Google Category Status",
-   "options": "\nProposed\nConfirmed",
-   "read_only": 1,
-   "in_standard_filter": 1,
-   "search_index": 1,
-   "description": "Proposed: suggested, and not yet checked by a person. Confirmed: a person checked it. Only a confirmed Google category goes into the catalogue snapshot."
-  },
-  {
-   "fieldname": "google_category_source",
-   "fieldtype": "Select",
-   "label": "Google Category From",
-   "options": "\nCategory map\nAI proposal\nChosen by a person",
-   "read_only": 1,
-   "description": "Category map: the Google category given to the product's primary category, under Setup > Category."
-  },
-  {
-   "fieldname": "google_category_proposed_on",
-   "fieldtype": "Datetime",
-   "label": "Google Category Proposed On",
-   "read_only": 1
-  },
-  {
-   "fieldname": "google_category_column",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "google_category_confirmed_by",
-   "fieldtype": "Link",
-   "label": "Google Category Confirmed By",
-   "options": "User",
-   "read_only": 1
-  },
-  {
-   "fieldname": "google_category_confirmed_on",
-   "fieldtype": "Datetime",
-   "label": "Google Category Confirmed On",
-   "read_only": 1
-  },
-  {
-   "fieldname": "health_section",
-   "fieldtype": "Section Break",
-   "label": "Catalogue Health",
-   "collapsible": 1,
-   "collapsible_depends_on": "eval:doc.blocking_quality_issue_count",
-   "description": "Server-maintained base catalogue summary. This is not WooCommerce or channel readiness."
-  },
-  {
-   "fieldname": "completeness_score",
-   "fieldtype": "Percent",
-   "label": "Completeness Score",
-   "read_only": 1,
-   "no_copy": 1,
-   "precision": "2",
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "description": "Share of the applicable catalogue requirements that is satisfied."
-  },
-  {
-   "fieldname": "completeness_state",
-   "fieldtype": "Select",
-   "label": "Completeness State",
-   "options": "Incomplete\nComplete",
-   "default": "Incomplete",
-   "read_only": 1,
-   "no_copy": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "search_index": 1
-  },
-  {
-   "fieldname": "open_quality_issue_count",
-   "fieldtype": "Int",
-   "label": "Open Quality Issues",
-   "read_only": 1,
-   "no_copy": 1,
-   "default": "0",
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "blocking_quality_issue_count",
-   "fieldtype": "Int",
-   "label": "Blocking Quality Issues",
-   "read_only": 1,
-   "no_copy": 1,
-   "default": "0"
-  },
-  {
-   "fieldname": "open_quality_findings",
-   "fieldtype": "HTML",
-   "label": "Open quality findings",
-   "description": "Read-only messages for this saved product. Opening the form does not recalculate them."
-  },
-  {
-   "fieldname": "base_publication_readiness",
-   "fieldtype": "Select",
-   "label": "Base Catalogue Readiness",
-   "options": "Not Ready\nReady",
-   "default": "Not Ready",
-   "read_only": 1,
-   "no_copy": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "search_index": 1,
-   "description": "Whether the base catalogue requirements implemented today are satisfied. This is not editorial approval, not approval freshness, and not a live publication."
-  },
-  {
-   "fieldname": "last_quality_evaluation",
-   "fieldtype": "Datetime",
-   "label": "Last Quality Evaluation",
-   "read_only": 1,
-   "no_copy": 1
-  },
-  {
-   "fieldname": "values_section",
-   "fieldtype": "Section Break",
-   "label": "Attribute Values"
-  },
-  {
-   "fieldname": "pim_specification_guidance",
-   "fieldtype": "HTML",
-   "label": "Specification guidance",
-   "read_only": 1,
-   "no_copy": 1
-  },
-  {
-   "fieldname": "attribute_values",
-   "fieldtype": "Table",
-   "label": "Attribute Values",
-   "options": "PIM Product Attribute Value"
   }
  ],
  "index_web_pages_for_search": 0,
@@ -525,7 +567,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-22 22:30:00.000000",
+ "modified": "2026-12-23 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

@@ -1,7 +1,7 @@
 {
  "app": "cetech_pim",
  "charts": [],
- "content": "[{\"id\": \"card_incomplete_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Incomplete Products\", \"col\": 4}}, {\"id\": \"card_open_blocking_quality_issues\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Blocking Quality Issues\", \"col\": 4}}, {\"id\": \"card_products_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Ready for Review\", \"col\": 4}}, {\"id\": \"card_products_waiting_for_approval\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Waiting for Approval\", \"col\": 4}}, {\"id\": \"card_stale_product_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Stale Product Approvals\", \"col\": 4}}, {\"id\": \"card_listings_not_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Not Ready\", \"col\": 4}}, {\"id\": \"card_listings_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Ready for Review\", \"col\": 4}}, {\"id\": \"card_listings_waiting_for_approval\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Waiting for Approval\", \"col\": 4}}, {\"id\": \"section_products\", \"type\": \"card\", \"data\": {\"card_name\": \"Products\", \"col\": 4}}, {\"id\": \"section_needs_attention\", \"type\": \"card\", \"data\": {\"card_name\": \"Needs attention\", \"col\": 4}}, {\"id\": \"section_review\", \"type\": \"card\", \"data\": {\"card_name\": \"Review\", \"col\": 4}}, {\"id\": \"section_listings\", \"type\": \"card\", \"data\": {\"card_name\": \"Listings\", \"col\": 4}}, {\"id\": \"section_write_ups\", \"type\": \"card\", \"data\": {\"card_name\": \"Write-ups by AI\", \"col\": 4}}]",
+ "content": "[{\"id\": \"header_waiting\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Waiting for somebody</b></span>\", \"col\": 12}}, {\"id\": \"card_products_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products to Check\", \"col\": 3}}, {\"id\": \"card_products_waiting_for_approval\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products to Approve\", \"col\": 3}}, {\"id\": \"card_listings_ready_for_review\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings to Check\", \"col\": 3}}, {\"id\": \"card_listings_waiting_for_approval\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings to Approve\", \"col\": 3}}, {\"id\": \"header_fix\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>To put right</b></span>\", \"col\": 12}}, {\"id\": \"card_incomplete_products\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Products Not Finished\", \"col\": 3}}, {\"id\": \"card_open_blocking_quality_issues\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Things to Fix\", \"col\": 3}}, {\"id\": \"card_stale_product_approvals\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Changed After Approval\", \"col\": 3}}, {\"id\": \"card_listings_not_ready\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Listings Not Finished\", \"col\": 3}}, {\"id\": \"header_more\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Lists and reports</b></span>\", \"col\": 12}}, {\"id\": \"section_products\", \"type\": \"card\", \"data\": {\"card_name\": \"Products\", \"col\": 4}}, {\"id\": \"section_needs_attention\", \"type\": \"card\", \"data\": {\"card_name\": \"Needs attention\", \"col\": 4}}, {\"id\": \"section_review\", \"type\": \"card\", \"data\": {\"card_name\": \"Review\", \"col\": 4}}, {\"id\": \"section_listings\", \"type\": \"card\", \"data\": {\"card_name\": \"Listings\", \"col\": 4}}, {\"id\": \"section_write_ups\", \"type\": \"card\", \"data\": {\"card_name\": \"Write-ups by AI\", \"col\": 4}}]",
  "creation": "2026-10-17 00:00:00",
  "docstatus": 0,
  "doctype": "Workspace",
@@ -13,7 +13,7 @@
  "label": "Product Information Management",
  "links": [
   {
-   "description": "Product models. Stock links, copy, and Product Media open from the product.",
+   "description": "Every product, with its items, words and pictures.",
    "hidden": 0,
    "is_query_report": 0,
    "label": "Products",
@@ -32,7 +32,7 @@
    "type": "Link"
   },
   {
-   "description": "Open findings and catalogue health. These are not a channel status.",
+   "description": "What is missing or wrong, and on which product.",
    "hidden": 0,
    "is_query_report": 0,
    "label": "Needs attention",
@@ -71,7 +71,7 @@
    "type": "Link"
   },
   {
-   "description": "Editorial queues. Approval is separate from catalogue readiness and from listing readiness.",
+   "description": "What waits to be checked, and why a listing is not ready.",
    "hidden": 0,
    "is_query_report": 0,
    "label": "Review",
@@ -100,7 +100,7 @@
    "type": "Link"
   },
   {
-   "description": "An offer on a surface in a locale. A listing is not a sent publication.",
+   "description": "One line for each offer in each shop.",
    "hidden": 0,
    "is_query_report": 0,
    "label": "Listings",
@@ -119,7 +119,7 @@
    "type": "Link"
   },
   {
-   "description": "What an AI provider proposed from a product's evidence. Nothing reaches the product until a person accepts a value.",
+   "description": "What the AI suggests. Nothing is used until a person accepts it.",
    "hidden": 0,
    "is_query_report": 0,
    "label": "Write-ups by AI",
@@ -158,42 +158,42 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-01 10:00:00",
+ "modified": "2026-12-23 23:50:00",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "Product Information Management",
  "number_cards": [
   {
-   "label": "Incomplete Products",
-   "number_card_name": "Incomplete Products"
-  },
-  {
-   "label": "Open Blocking Quality Issues",
-   "number_card_name": "Open Blocking Quality Issues"
-  },
-  {
-   "label": "Products Ready for Review",
+   "label": "Products to Check",
    "number_card_name": "Products Ready for Review"
   },
   {
-   "label": "Products Waiting for Approval",
+   "label": "Products to Approve",
    "number_card_name": "Products Waiting for Approval"
   },
   {
-   "label": "Stale Product Approvals",
-   "number_card_name": "Stale Product Approvals"
-  },
-  {
-   "label": "Listings Not Ready",
-   "number_card_name": "Listings Not Ready"
-  },
-  {
-   "label": "Listings Ready for Review",
+   "label": "Listings to Check",
    "number_card_name": "Listings Ready for Review"
   },
   {
-   "label": "Listings Waiting for Approval",
+   "label": "Listings to Approve",
    "number_card_name": "Listings Waiting for Approval"
+  },
+  {
+   "label": "Products Not Finished",
+   "number_card_name": "Incomplete Products"
+  },
+  {
+   "label": "Things to Fix",
+   "number_card_name": "Open Blocking Quality Issues"
+  },
+  {
+   "label": "Changed After Approval",
+   "number_card_name": "Stale Product Approvals"
+  },
+  {
+   "label": "Listings Not Finished",
+   "number_card_name": "Listings Not Ready"
   }
  ],
  "owner": "Administrator",

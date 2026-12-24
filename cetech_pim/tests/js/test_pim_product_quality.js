@@ -61,7 +61,7 @@ test("renders severity, escaped message, and a correction control", () => {
 		truncated: true,
 	});
 	assert.match(html, /Error\./);
-	assert.match(html, /Blocks base catalogue readiness/);
+	assert.match(html, /Needed before checking/);
 	assert.match(html, /Add localized content/);
 	assert.match(html, /Additional open findings exist/);
 	assert.doesNotMatch(html, /<script>/);

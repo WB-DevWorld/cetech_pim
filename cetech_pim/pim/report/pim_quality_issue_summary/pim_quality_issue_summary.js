@@ -1,22 +1,21 @@
-frappe.query_reports["PIM Quality Issue Summary"] = {
+frappe.query_reports["PIM Quality Issue Summary"] = pimReports.settings({
+	more: ["severity", "quality_rule"],
 	filters: [
 		{
+			fieldname: "blocks_readiness",
+			label: __("Must Be Fixed"),
+			fieldtype: "Select",
+			options: pimReports.yesNo(),
+		},
+		{
 			fieldname: "entity_doctype",
-			label: __("Entity Type"),
+			label: __("About"),
 			fieldtype: "Select",
-			options: "\nPIM Product Model\nPIM Listing",
-		},
-		{
-			fieldname: "quality_rule",
-			label: __("Rule"),
-			fieldtype: "Link",
-			options: "PIM Quality Rule",
-		},
-		{
-			fieldname: "severity",
-			label: __("Severity"),
-			fieldtype: "Select",
-			options: "\nInfo\nWarning\nError\nBlocking",
+			options: [
+				{ value: "", label: "" },
+				{ value: "PIM Product Model", label: pimReports.kindWord("PIM Product Model") },
+				{ value: "PIM Listing", label: pimReports.kindWord("PIM Listing") },
+			],
 		},
 		{
 			fieldname: "status",
@@ -25,10 +24,18 @@ frappe.query_reports["PIM Quality Issue Summary"] = {
 			options: "\nOpen\nResolved",
 		},
 		{
-			fieldname: "blocks_readiness",
-			label: __("Blocks Readiness"),
+			fieldname: "severity",
+			label: __("How Serious"),
 			fieldtype: "Select",
-			options: "\n1\n0",
+			options: "\nInfo\nWarning\nError\nBlocking",
+		},
+		{
+			fieldname: "quality_rule",
+			label: __("Rule"),
+			fieldtype: "Link",
+			options: "PIM Quality Rule",
 		},
 	],
-};
+	words: { entity_doctype: pimReports.kindWord },
+	yes_no: ["blocks_readiness"],
+});

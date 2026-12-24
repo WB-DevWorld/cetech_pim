@@ -13,66 +13,44 @@ def execute(filters=None):
 	require_report("PIM Product Model")
 	filters = filters or {}
 	columns = [
+		{"label": _("Product"), "fieldname": "product_name", "fieldtype": "Data", "width": 220},
 		{
-			"label": _("Product Model"),
-			"fieldname": "name",
-			"fieldtype": "Link",
-			"options": "PIM Product Model",
-			"width": 160,
-		},
-		{"label": _("Product Name"), "fieldname": "product_name", "fieldtype": "Data", "width": 180},
-		{
-			"label": _("Family"),
-			"fieldname": "product_family",
-			"fieldtype": "Link",
-			"options": "PIM Product Family",
-			"width": 140,
-		},
-		{
-			"label": _("Primary Category"),
-			"fieldname": "primary_category",
-			"fieldtype": "Link",
-			"options": "PIM Category",
-			"width": 140,
-		},
-		{
-			"label": _("Completeness Score"),
-			"fieldname": "completeness_score",
-			"fieldtype": "Int",
-			"width": 120,
-		},
-		{
-			"label": _("Completeness State"),
-			"fieldname": "completeness_state",
-			"fieldtype": "Data",
-			"width": 140,
-		},
-		{
-			"label": _("Base Readiness"),
+			"label": _("Ready for Checking"),
 			"fieldname": "base_publication_readiness",
 			"fieldtype": "Data",
-			"width": 120,
+			"width": 150,
 		},
 		{
-			"label": _("Open Issues"),
-			"fieldname": "open_quality_issue_count",
-			"fieldtype": "Int",
-			"width": 110,
-		},
-		{
-			"label": _("Blocking Issues"),
+			"label": _("Must Be Fixed"),
 			"fieldname": "blocking_quality_issue_count",
 			"fieldtype": "Int",
 			"width": 120,
 		},
 		{
-			"label": _("Editorial State"),
+			"label": _("Everything Found"),
+			"fieldname": "open_quality_issue_count",
+			"fieldtype": "Int",
+			"width": 140,
+		},
+		{
+			"label": _("Filled In (%)"),
+			"fieldname": "completeness_score",
+			"fieldtype": "Int",
+			"width": 120,
+		},
+		{
+			"label": _("Stage"),
 			"fieldname": "editorial_state",
 			"fieldtype": "Link",
 			"options": "Workflow State",
-			"width": 140,
+			"width": 130,
 		},
-		{"label": _("Approval Current"), "fieldname": "approval_current", "fieldtype": "Check", "width": 120},
+		{
+			"label": _("Approval Still Good"),
+			"fieldname": "approval_current",
+			"fieldtype": "Check",
+			"width": 150,
+		},
 		{
 			"label": _("Google Category"),
 			"fieldname": "google_category",
@@ -86,7 +64,34 @@ def execute(filters=None):
 			"fieldtype": "Data",
 			"width": 140,
 		},
-		{"label": _("Modified"), "fieldname": "modified", "fieldtype": "Datetime", "width": 160},
+		{
+			"label": _("Family"),
+			"fieldname": "product_family",
+			"fieldtype": "Link",
+			"options": "PIM Product Family",
+			"width": 140,
+		},
+		{
+			"label": _("Category"),
+			"fieldname": "primary_category",
+			"fieldtype": "Link",
+			"options": "PIM Category",
+			"width": 140,
+		},
+		{
+			"label": _("Everything Filled In"),
+			"fieldname": "completeness_state",
+			"fieldtype": "Data",
+			"width": 160,
+		},
+		{"label": _("Last Changed"), "fieldname": "modified", "fieldtype": "Datetime", "width": 160},
+		{
+			"label": _("Product Code"),
+			"fieldname": "name",
+			"fieldtype": "Link",
+			"options": "PIM Product Model",
+			"width": 160,
+		},
 	]
 	conditions = []
 	values = {}

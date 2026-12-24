@@ -5,25 +5,31 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "switch_tab",
   "who_may",
   "enabled",
   "provider",
   "model",
   "api_key",
-  "money_section",
-  "price_in",
-  "price_out",
+  "money_tab",
   "monthly_limit",
   "run_limit",
-  "money_column",
   "spent_this_month",
-  "max_output_tokens",
   "spending_section",
   "spending",
-  "pictures_section",
+  "prices_section",
+  "price_in",
+  "price_out",
+  "max_output_tokens",
+  "pictures_tab",
   "picture_size"
  ],
  "fields": [
+  {
+   "fieldname": "switch_tab",
+   "fieldtype": "Tab Break",
+   "label": "Switch and Key"
+  },
   {
    "fieldname": "who_may",
    "fieldtype": "HTML",
@@ -61,25 +67,9 @@
    "description": "The key the provider gave CETECH. It is kept encrypted and is not shown again."
   },
   {
-   "fieldname": "money_section",
-   "fieldtype": "Section Break",
-   "label": "Prices and limits"
-  },
-  {
-   "fieldname": "price_in",
-   "fieldtype": "Float",
-   "label": "Price per Million Tokens Sent (US$)",
-   "default": "0.10",
-   "precision": "4",
-   "description": "From the provider's price page, for the model above. A token is the provider's measure of text and pictures."
-  },
-  {
-   "fieldname": "price_out",
-   "fieldtype": "Float",
-   "label": "Price per Million Tokens Received (US$)",
-   "default": "0.50",
-   "precision": "4",
-   "description": "From the same price page. What the provider writes back usually costs more than what it is sent."
+   "fieldname": "money_tab",
+   "fieldtype": "Tab Break",
+   "label": "Spending"
   },
   {
    "fieldname": "monthly_limit",
@@ -98,10 +88,6 @@
    "description": "A run is one start of Write a proposal, for one product or for several ticked in the product list."
   },
   {
-   "fieldname": "money_column",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "spent_this_month",
    "fieldtype": "Float",
    "label": "Spent This Month (US$)",
@@ -109,13 +95,6 @@
    "read_only": 1,
    "is_virtual": 1,
    "description": "What the runs of this calendar month cost, as counted from each provider's answer."
-  },
-  {
-   "fieldname": "max_output_tokens",
-   "fieldtype": "Int",
-   "label": "Longest Answer (tokens)",
-   "default": "8000",
-   "description": "The most the provider may write back for one product. It bounds the cost of each product."
   },
   {
    "fieldname": "spending_section",
@@ -128,9 +107,37 @@
    "label": "Spending by Use"
   },
   {
-   "fieldname": "pictures_section",
+   "fieldname": "prices_section",
    "fieldtype": "Section Break",
-   "label": "Cleaned pictures"
+   "label": "What the Provider Charges"
+  },
+  {
+   "fieldname": "price_in",
+   "fieldtype": "Float",
+   "label": "Price per Million Tokens Sent (US$)",
+   "default": "0.10",
+   "precision": "4",
+   "description": "From the provider's price page, for the model above. A token is the provider's measure of text and pictures."
+  },
+  {
+   "fieldname": "price_out",
+   "fieldtype": "Float",
+   "label": "Price per Million Tokens Received (US$)",
+   "default": "0.50",
+   "precision": "4",
+   "description": "From the same price page. What the provider writes back usually costs more than what it is sent."
+  },
+  {
+   "fieldname": "max_output_tokens",
+   "fieldtype": "Int",
+   "label": "Longest Answer (tokens)",
+   "default": "8000",
+   "description": "The most the provider may write back for one product. It bounds the cost of each product."
+  },
+  {
+   "fieldname": "pictures_tab",
+   "fieldtype": "Tab Break",
+   "label": "Pictures"
   },
   {
    "fieldname": "picture_size",
@@ -142,7 +149,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 01:00:00.000000",
+ "modified": "2026-12-23 22:45:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Settings",

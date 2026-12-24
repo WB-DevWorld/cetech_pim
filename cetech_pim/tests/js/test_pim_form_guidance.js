@@ -689,7 +689,7 @@ test("the listing form names a stale product approval as the reason preparation 
 		lines: ["This listing does not have a current approval."],
 	});
 	assert.doesNotMatch(lastIntro(other), /Product approval stale/);
-	assert.match(lastIntro(other), /Local catalogue snapshot preparation is blocked\./);
+	assert.match(lastIntro(other), /It cannot be prepared for the shop yet\./);
 });
 
 test("the product form says which values are entered on each SKU instead", () => {

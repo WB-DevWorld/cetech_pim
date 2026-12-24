@@ -106,9 +106,10 @@
 			parts.push("<ul>");
 			findings.forEach(function (finding, index) {
 				parts.push("<li><strong>" + escapeHtml(finding.severity || "") + ".</strong> ");
-				parts.push(escapeHtml(finding.message || ""));
+				var message = String(finding.message || "").trim();
+				parts.push(escapeHtml(message && !/[.!?]$/.test(message) ? message + "." : message));
 				if (finding.blocks_readiness) {
-					parts.push(escapeHtml(translate(" Blocks base catalogue readiness.")));
+					parts.push(escapeHtml(translate(" Needed before checking.")));
 				}
 				var destination = finding.destination || {};
 				if (destination.kind && destination.kind !== "here" && destination.label) {

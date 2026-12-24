@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "shop_tab",
   "surface_code",
   "surface_name",
   "external_instance",
@@ -13,15 +14,21 @@
   "enabled",
   "transactional",
   "requires_erp_uom_mapping",
-  "allowed_audiences",
+  "description",
+  "shows_tab",
   "businesses_not_sold_here",
+  "allowed_audiences",
   "shop_media_section",
   "usual_pictures",
-  "column_break_shop_media",
-  "usual_videos_and_documents",
-  "description"
+  "media_column",
+  "usual_videos_and_documents"
  ],
  "fields": [
+  {
+   "fieldname": "shop_tab",
+   "fieldtype": "Tab Break",
+   "label": "Shop"
+  },
   {
    "fieldname": "surface_code",
    "fieldtype": "Data",
@@ -66,14 +73,13 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Ecommerce is a kind of surface. WooCommerce is an External System."
+   "description": "What kind of place it is: an online shop, a till, a marketplace."
   },
   {
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
   },
@@ -89,14 +95,17 @@
    "fieldtype": "Check",
    "label": "Requires ERP UOM Mapping",
    "default": "0",
-   "description": "Listings on this surface are Not Ready unless the offer maps to an ERPNext UOM."
+   "description": "When ticked, a pack is ready to sell here only if ERPNext has the same pack as a unit of the item."
   },
   {
-   "fieldname": "allowed_audiences",
-   "fieldtype": "Table",
-   "label": "Allowed Audiences",
-   "options": "PIM Surface Audience",
-   "description": "An enabled surface needs at least one audience."
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "shows_tab",
+   "fieldtype": "Tab Break",
+   "label": "What It Shows"
   },
   {
    "fieldname": "businesses_not_sold_here",
@@ -104,6 +113,13 @@
    "label": "Businesses Whose Goods Are Not Sold Here",
    "options": "PIM Surface Business Not Sold",
    "description": "Leave empty to sell every business's goods here. A product whose Owning Business (or its ERPNext Item's owner) is listed is kept off this sales surface: its listings here are Not Ready and the store app stops sending it here."
+  },
+  {
+   "fieldname": "allowed_audiences",
+   "fieldtype": "Table",
+   "label": "Allowed Audiences",
+   "options": "PIM Surface Audience",
+   "description": "Who can buy here. At least one is needed."
   },
   {
    "fieldname": "shop_media_section",
@@ -120,7 +136,7 @@
    "description": "For every product in this shop that has no choice of its own. Shared: the pictures all shops use. Kept in the Shop: nothing is sent, and what the shop's staff put there stays."
   },
   {
-   "fieldname": "column_break_shop_media",
+   "fieldname": "media_column",
    "fieldtype": "Column Break"
   },
   {
@@ -130,16 +146,11 @@
    "options": "Shared\nKept in the Shop",
    "default": "Shared",
    "description": "In the same way as the pictures."
-  },
-  {
-   "fieldname": "description",
-   "fieldtype": "Small Text",
-   "label": "Description"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 16:00:00.000000",
+ "modified": "2026-12-23 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sales Surface",

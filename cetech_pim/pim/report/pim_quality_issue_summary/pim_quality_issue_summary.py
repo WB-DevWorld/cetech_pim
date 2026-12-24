@@ -13,18 +13,18 @@ def execute(filters=None):
 	require_report("PIM Quality Issue")
 	filters = filters or {}
 	columns = [
-		{"label": _("Entity Type"), "fieldname": "entity_doctype", "fieldtype": "Data", "width": 160},
 		{
-			"label": _("Rule"),
+			"label": _("What Is Wrong"),
 			"fieldname": "quality_rule",
 			"fieldtype": "Link",
 			"options": "PIM Quality Rule",
-			"width": 200,
+			"width": 280,
 		},
-		{"label": _("Severity"), "fieldname": "severity", "fieldtype": "Data", "width": 100},
+		{"label": _("How Many"), "fieldname": "issue_count", "fieldtype": "Int", "width": 90},
+		{"label": _("Must Be Fixed"), "fieldname": "blocks_readiness", "fieldtype": "Check", "width": 130},
+		{"label": _("How Serious"), "fieldname": "severity", "fieldtype": "Data", "width": 100},
+		{"label": _("About"), "fieldname": "entity_doctype", "fieldtype": "Data", "width": 100},
 		{"label": _("Status"), "fieldname": "status", "fieldtype": "Data", "width": 100},
-		{"label": _("Blocks Readiness"), "fieldname": "blocks_readiness", "fieldtype": "Check", "width": 130},
-		{"label": _("Issues"), "fieldname": "issue_count", "fieldtype": "Int", "width": 90},
 		{"label": _("First Seen"), "fieldname": "first_seen", "fieldtype": "Datetime", "width": 160},
 		{"label": _("Last Seen"), "fieldname": "last_seen", "fieldtype": "Datetime", "width": 160},
 	]
@@ -49,7 +49,7 @@ def execute(filters=None):
 		from `tabPIM Quality Issue`
 		{where}
 		group by entity_doctype, quality_rule, severity, status, blocks_readiness
-		order by entity_doctype asc, quality_rule asc, severity asc
+		order by blocks_readiness desc, issue_count desc, entity_doctype asc, quality_rule asc, severity asc
 		""",
 		values,
 		as_dict=True,

@@ -5,11 +5,12 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "place_tab",
   "place_name",
   "place_kind",
   "parent_place",
   "enabled",
-  "col",
+  "place_column",
   "country",
   "languages",
   "words_section",
@@ -19,6 +20,11 @@
   "place_code"
  ],
  "fields": [
+  {
+   "fieldname": "place_tab",
+   "fieldtype": "Tab Break",
+   "label": "Place"
+  },
   {
    "fieldname": "place_name",
    "fieldtype": "Data",
@@ -53,11 +59,10 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "description": "Staff can write for this place, and its approved texts go to the shops."
   },
   {
-   "fieldname": "col",
+   "fieldname": "place_column",
    "fieldtype": "Column Break"
   },
   {
@@ -78,8 +83,8 @@
   },
   {
    "fieldname": "words_section",
-   "fieldtype": "Section Break",
-   "label": "What a Writer Should Know"
+   "fieldtype": "Tab Break",
+   "label": "For Writers"
   },
   {
    "fieldname": "popular_areas",
@@ -111,7 +116,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 23:00:00.000000",
+ "modified": "2026-12-23 23:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Place",
