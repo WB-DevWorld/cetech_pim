@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Report "Prices Below Floor"** (ItemProduct Pricing, 23 Dec 2026). Read only: every selling price under the floor of its price list, by how much, and whether an approved lower price allows it. Filters: owning business, price list, Item, and "Show Items With No Floor" to find Items with a price but no cost or policy. For Pricing Approver, Accounts Manager, Purchase Manager and System Manager.
+
 - **ItemProduct Pricing: the floor put on as the price by itself** (requirement 6.5, 23 Dec 2026). New setting "Put the Floor On as the Price", starting at "Show the floors only" (as before: staff press Use as the price). "Where a list has no price": when an Item's floors are worked out, each price list of its policy with no price for it gets the floor. "Also raise a price that is below its floor": in addition, a lower price is lifted to the floor. A price at or above its floor is never lowered. Off, no price is made (tested).
 
 - **ItemProduct Pricing: easier to find and to read** (from the staging check of 21 Dec 2026). A Pricing Policy is shown by its company and item group (such as "Example Company, Gloves") where links showed its code. Saving a policy in use for a company that owns no Item now says that it covers nothing yet, because a policy follows the business that owns the goods and not the shop that sells them. Upgrading: `bench migrate` (one hidden field on Pricing Policy, filled in by the module's set-up). No rule or price changes. Tests in `test_itemproduct_pricing`.
