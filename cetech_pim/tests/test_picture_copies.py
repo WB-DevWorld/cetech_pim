@@ -53,6 +53,15 @@ class TestCleaning(PIMTestCase):
 		_image(_png_bytes()).convert("RGB").save(out, "JPEG", xmp=said)
 		data, _found = picture_copies.clean_picture(out.getvalue(), 1200)
 		self.assertEqual(_image(data).info["xmp"], said)
+		# Only in signed Content Credentials, which a copy cannot keep.
+		word = b"http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
+		block = b"\x71digitalSourceType\x78\x45" + word + b"\x6b"
+		out = io.BytesIO()
+		_image(_png_bytes()).convert("RGB").save(out, "JPEG")
+		plain = out.getvalue()
+		signed = plain[:2] + b"\xff\xeb" + (len(block) + 2).to_bytes(2, "big") + block + plain[2:]
+		data, _found = picture_copies.clean_picture(signed, 1200)
+		self.assertIn(b"DigitalSourceType>" + word + b"<", _image(data).info["xmp"])
 		data, _found = picture_copies.clean_picture(_png_bytes(), 1200)
 		self.assertNotIn("xmp", _image(data).info)
 

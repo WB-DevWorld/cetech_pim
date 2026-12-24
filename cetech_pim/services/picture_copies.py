@@ -24,6 +24,7 @@ are changed (the media lock of 0.18.3).
 """
 
 import io
+import re
 
 import frappe
 from frappe import _
@@ -40,6 +41,16 @@ TRIM_TOLERANCE = 18  # how far from the border's colour a pixel may be and still
 WHITE_ENOUGH = 235
 QUALITY = 90
 LONGEST_XMP = 65000  # more does not fit in one part of a JPEG
+AI_MARK = re.compile(
+	rb"cv\.iptc\.org/newscodes/digitalsourcetype/"
+	rb"(?:trainedAlgorithmicMedia|compositeWithTrainedAlgorithmicMedia|compositeSynthetic|algorithmicMedia)"
+)
+AI_XMP = (
+	b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+	b'<rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/">'
+	b"<Iptc4xmpExt:DigitalSourceType>http://%s</Iptc4xmpExt:DigitalSourceType>"
+	b"</rdf:Description></rdf:RDF></x:xmpmeta>"
+)
 SWITCH = "clean_backgrounds"
 
 
@@ -58,9 +69,7 @@ def clean_picture(content, size, clear=False):
 	image.seek(0)
 	image = ImageOps.exif_transpose(image)
 	original = image.size
-	# What the file says about itself, such as that it was made with AI: Google asks for that to stay.
-	said = image.info.get("xmp") or image.info.get("XML:com.adobe.xmp") or b""
-	said = said.encode() if isinstance(said, str) else said
+	said = _what_it_says(image, content)
 	if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
 		image = image.convert("RGBA")
 		white = Image.new("RGBA", image.size, (255, 255, 255, 255))
@@ -85,9 +94,7 @@ def clean_picture(content, size, clear=False):
 	canvas.paste(image, ((square - image.width) // 2, (square - image.height) // 2))
 	canvas = canvas.resize((size, size), Image.LANCZOS)
 	buffer = io.BytesIO()
-	canvas.save(
-		buffer, format="JPEG", quality=QUALITY, optimize=True, xmp=said if len(said) < LONGEST_XMP else b""
-	)
+	canvas.save(buffer, format="JPEG", quality=QUALITY, optimize=True, xmp=said)
 	return buffer.getvalue(), {
 		"original": original,
 		"trimmed": trimmed,
@@ -96,6 +103,18 @@ def clean_picture(content, size, clear=False):
 		"cleared": bool(mask),
 		"not_cleared": not_cleared,
 	}
+
+
+def _what_it_says(image, content):
+	"""The XMP for the copy: the original's, so that a picture made with AI still says so. Google asks
+	for that. A mark that stands only in signed Content Credentials (C2PA), which a copy cannot keep,
+	is written as IPTC's own word."""
+	said = image.info.get("xmp") or image.info.get("XML:com.adobe.xmp") or b""
+	said = said.encode() if isinstance(said, str) else said
+	mark = AI_MARK.search(content)
+	if mark and (len(said) > LONGEST_XMP or not AI_MARK.search(said)):
+		return AI_XMP % mark.group(0)
+	return said if len(said) <= LONGEST_XMP else b""
 
 
 def _border_colour(image):
