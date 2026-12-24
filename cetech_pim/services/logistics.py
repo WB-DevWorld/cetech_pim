@@ -106,8 +106,11 @@ def _keep_who_measured(doc):
 	if doc.measurement_source != "Measured":
 		doc.measured_by = doc.measured_on = None
 	elif not before or any((doc.get(f) or None) != (before.get(f) or None) for f in SIZE_FIELDS):
-		doc.measured_by = frappe.session.user
-		doc.measured_on = frappe.utils.today()
+		# Somebody at a desk may save what a colleague measured at check-in (`pack_sizes.save`).
+		doc.measured_by, doc.measured_on = doc.flags.get("measured_at_check_in") or (
+			frappe.session.user,
+			frappe.utils.today(),
+		)
 
 
 def _check_flag_setter(doc):

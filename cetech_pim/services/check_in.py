@@ -23,8 +23,8 @@ import frappe
 from frappe import _, _lt
 from frappe.utils import cstr, get_fullname
 
+from cetech_pim.services import check_in_measures, media, voice_notes
 from cetech_pim.services import evidence as evidence_service
-from cetech_pim.services import media, voice_notes
 from cetech_pim.services.ai.settings import load_settings, may_start_runs
 
 DOCTYPE = "PIM Check In"
@@ -166,6 +166,7 @@ def state(check_in=None):
 	if not check_in:
 		if frappe.db.get_single_value("PIM Settings", "check_in_many"):
 			page["many_at_once"] = True
+		page.update(check_in_measures.for_page())
 		return page
 	doc = _readable(check_in)
 	brand = _known_brand(doc.read_brand)
@@ -199,9 +200,11 @@ def state(check_in=None):
 				"quantity": doc.read_quantity or "",
 				"versions": [line for line in cstr(doc.read_versions).splitlines() if line],
 			},
-			"same": same_goods(doc.read_name, doc.read_model, doc.read_barcode),
+			"same": same_goods(doc.read_name, doc.read_model, check_in_measures.barcode_of(doc)),
 			# Only while PIM Settings has Voice Notes with Photos ticked (D47).
 			**voice_notes.for_page(doc),
+			# Only while PIM Settings has Barcode and Size with Photos ticked (D57).
+			**check_in_measures.for_page(doc),
 		}
 	)
 	return page
@@ -273,7 +276,11 @@ def same_goods(product_name=None, manufacturer_model=None, barcode=None):
 	barcode = re.sub(r"\D", "", cstr(barcode))
 	if len(barcode) >= 8:
 		add_items(
-			frappe.get_all("Item Barcode", filters={"barcode": barcode}, pluck="parent"),
+			frappe.get_all(
+				"Item Barcode",
+				filters={"barcode": ["in", check_in_measures.ways_to_write(barcode)]},
+				pluck="parent",
+			),
 			_("Same barcode"),
 		)
 	model = cstr(manufacturer_model).strip()
@@ -442,7 +449,7 @@ def _keep_words(doc, product):
 	"""What was printed on the goods, word for word, as one note."""
 	lines = []
 	for label, value in (
-		(_("Barcode"), doc.read_barcode),
+		(_("Barcode"), check_in_measures.barcode_of(doc)),
 		(_("In the pack"), doc.read_quantity),
 		(_("Brand as printed"), doc.read_brand),
 		(_("Versions seen"), ", ".join(cstr(doc.read_versions).splitlines())),

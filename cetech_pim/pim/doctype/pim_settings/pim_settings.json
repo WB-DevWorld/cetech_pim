@@ -16,6 +16,7 @@
   "voice_notes",
   "voice_model",
   "voice_price",
+  "measure_at_check_in",
   "review_tab",
   "different_person_approval",
   "media_requirements_seeded",
@@ -25,6 +26,7 @@
   "new_item_group",
   "new_item_stock_uom",
   "new_items_are_stock_items",
+  "barcode_on_new_items",
   "default_owning_business",
   "cost_centre_section",
   "items_need_cost_centre"
@@ -109,6 +111,13 @@
    "description": "From OpenAI's price page. When it is 0, US$0.0045 is counted, the price on 23 December 2026."
   },
   {
+   "default": "0",
+   "fieldname": "measure_at_check_in",
+   "fieldtype": "Check",
+   "label": "Barcode and Size with Photos",
+   "description": "When ticked, whoever photographs new goods can also scan or type the barcode, and measure and weigh the pack. The barcode finds goods that are here already. The size and weight then stand ready on the product's page. The phone reads the barcode itself; nothing is sent to an outside service."
+  },
+  {
    "fieldname": "review_tab",
    "fieldtype": "Tab Break",
    "label": "Checking"
@@ -176,6 +185,14 @@
    "description": "When ticked, an Item made by the PIM keeps stock in ERPNext. Untick for services and other things that are not counted. The PIM never enters any stock itself."
   },
   {
+   "default": "0",
+   "fieldname": "barcode_on_new_items",
+   "fieldtype": "Check",
+   "label": "Barcode on New Items",
+   "depends_on": "eval:doc.make_erp_items",
+   "description": "When ticked, a person can give the barcode of the pack when the PIM makes a new ERPNext Item, and the Item gets it. A barcode that another Item has is refused. Items that exist already are never changed."
+  },
+  {
    "fieldname": "default_owning_business",
    "fieldtype": "Link",
    "label": "Owning Business of New Items",
@@ -199,7 +216,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-24 08:20:00.000000",
+ "modified": "2026-12-25 08:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",
