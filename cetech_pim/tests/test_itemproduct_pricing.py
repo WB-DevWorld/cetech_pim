@@ -107,7 +107,9 @@ class TestFormula(PIMTestCase):
 			engine.work_out(100, 100, self.policy(margin_basis=engine.SHARE))
 
 
-class TestFloors(PIMTestCase):
+class _FloorCase(PIMTestCase):
+	"""A company, two price lists and \"Do nothing\" for each test; no tests of its own."""
+
 	def setUp(self):
 		super().setUp()
 		self.company = _company()
@@ -137,6 +139,8 @@ class TestFloors(PIMTestCase):
 			for row in frappe.get_all("Price Floor", filters={"item_code": item_code}, fields=["*"])
 		}
 
+
+class TestFloors(_FloorCase):
 	def test_item_fields_and_role_are_set_up(self):
 		self.assertTrue(frappe.get_meta("Item").has_field(engine.LANDED_COST))
 		self.assertTrue(frappe.db.exists("Role", "Pricing Approver"))
@@ -495,7 +499,7 @@ def _cost_source(value):
 	frappe.clear_document_cache("ItemProduct Pricing Settings", "ItemProduct Pricing Settings")
 
 
-class TestCostFromPurchases(TestFloors):
+class TestCostFromPurchases(_FloorCase):
 	"""Requirement 6.1: the floors' cost from purchase receipts and landed cost vouchers (23 Dec)."""
 
 	def tearDown(self):
@@ -595,7 +599,7 @@ def _apply_floor(value):
 	frappe.clear_document_cache("ItemProduct Pricing Settings", "ItemProduct Pricing Settings")
 
 
-class TestFloorAsPrice(TestFloors):
+class TestFloorAsPrice(_FloorCase):
 	"""Requirement 6.5: the floor put on as the price by itself, when the settings ask (23 Dec)."""
 
 	def tearDown(self):
@@ -661,6 +665,19 @@ class TestFloorAsPrice(TestFloors):
 		engine.refresh_item_floors(item.name)
 		self.assertEqual(self.price("PRICING-AP3", self.wholesale), 115.0)
 		self.assertEqual(self.price("PRICING-AP3", self.retail), 500.0)
+
+
+class TestPricesBelowFloorReport(_FloorCase):
+	def test_lists_a_price_below_its_floor_and_not_one_at_it(self):
+		from cetech_pim.itemproduct_pricing.report.prices_below_floor import prices_below_floor
+
+		self.make_policy()
+		make_item("PRICING-RP1", itemproduct_landed_cost=100)
+		engine.put_price("PRICING-RP1", self.wholesale, 100)
+		engine.put_price("PRICING-RP1", self.retail, 999)
+		_columns, rows = prices_below_floor.execute({"item_code": "PRICING-RP1"})
+		self.assertEqual([(r["price_list"], r["short_by"]) for r in rows], [(self.wholesale, 15.0)])
+		self.assertFalse(rows[0]["allowed"])
 
 
 class TestModuleStaysApart(PIMTestCase):

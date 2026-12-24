@@ -227,7 +227,7 @@
 
 	function pageHtml(view) {
 		var html = '<div class="pim-narrow pim-many"><div class="pim-bar-top"><a class="pim-btn link back" href="/desk/pim-home/photos">' + esc(t("Back")) + '</a><span class="pim-saved" role="status" aria-live="polite">' + esc(view.said) + "</span></div><h1>" + esc(t("Photos of many products")) + "</h1>";
-		if (!view.on) return html + '<div class="pim-card"><p>' + esc(t("This is switched off. A PIM Manager switches it on in PIM Settings, under Starting from Photos.")) + "</p></div></div>";
+		if (!view.on) return html + '<div class="pim-card"><p>' + esc(t("This is switched off. A PIM Manager switches it on in PIM Settings, under Extras for Pictures and Photos.")) + "</p></div></div>";
 		if ((view.made || []).length) {
 			html += '<div class="pim-card" role="status"><h2>' + esc(view.made.length === 1 ? t("1 product made") : t("{0} products made", [view.made.length])) + '</h2><ul class="pim-lines">';
 			view.made.forEach(function (row) {

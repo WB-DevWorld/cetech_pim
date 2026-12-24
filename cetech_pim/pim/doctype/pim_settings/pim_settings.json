@@ -9,8 +9,9 @@
   "primary_locale",
   "required_locales",
   "required_media_roles",
-  "photos_section",
+  "extras_section",
   "check_in_many",
+  "draw_measured_sizes",
   "review_tab",
   "different_person_approval",
   "media_requirements_seeded",
@@ -53,9 +54,9 @@
    "description": "Kinds of media every product must have. The main picture is put here once, at the start. A family can ask for more."
   },
   {
-   "fieldname": "photos_section",
+   "fieldname": "extras_section",
    "fieldtype": "Section Break",
-   "label": "Starting from Photos"
+   "label": "Extras for Pictures and Photos"
   },
   {
    "default": "0",
@@ -63,6 +64,13 @@
    "fieldtype": "Check",
    "label": "Photos of Many Products at Once",
    "description": "When ticked, the page Start from photos offers a second way: choose the photos of a whole delivery at once, divide them into products, and make several products in one press. When unticked, photos are added for one product at a time."
+  },
+  {
+   "fieldname": "draw_measured_sizes",
+   "fieldtype": "Check",
+   "label": "Drawings from Measured Sizes",
+   "default": "0",
+   "description": "When ticked, the product page offers to draw a box with the length, width and height that staff measured, as one of the product's pictures. Sizes from a label or an estimate are never drawn."
   },
   {
    "fieldname": "review_tab",

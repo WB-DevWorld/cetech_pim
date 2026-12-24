@@ -447,3 +447,13 @@ test("the page says for each shop whether the product is there, and what to do",
 	assert.doesNotMatch(page.productHtml(view({ in_shops: [unsent] })), /Is it in the shop/);
 	assert.match(page.productHtml(view({ in_shops: [rows[1]], can_edit: false })), /Is it in the shop/);
 });
+
+test("a drawing is offered only while it is switched on and something was measured", () => {
+	const packs = { can_edit: true, photos: [], size_units: ["Centimeter"], weight_units: ["Kg"], rows: [] };
+	assert.equal(page.drawingHtml(packs), "");
+	const on = (drawings) => page.drawingHtml(Object.assign({}, packs, { drawings: Object.assign({ may_add: true }, drawings) }));
+	assert.match(on({ possible: 0, missing: 0 }), /Measure the length/);
+	assert.match(on({ possible: 1, missing: 1 }), /data-act="draw-sizes"/);
+	assert.doesNotMatch(on({ possible: 1, missing: 0 }), /<button/);
+	assert.equal(page.drawingHtml(Object.assign({}, packs, { can_edit: false, drawings: { possible: 1, missing: 1, may_add: true } })), "");
+});
