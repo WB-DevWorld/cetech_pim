@@ -74,3 +74,19 @@ def refuse_private_paper(content_hash):
 			),
 			frappe.ValidationError,
 		)
+
+
+def keep_file_private(doc, method=None):
+	"""Refuse to make the file of a private paper public, for whoever may change the file.
+
+	Before Frappe's own check, which moves the file on the disk.
+	"""
+	if doc.is_new() or doc.is_folder or int(doc.is_private or 0) or not doc.content_hash:
+		return
+	if frappe.db.get_value("File", doc.name, "is_private") and frappe.db.exists(
+		DOCTYPE, {"content_hash": doc.content_hash}
+	):
+		frappe.throw(
+			_("This file is kept as a private paper, so it stays private. Remove the private paper first."),
+			frappe.ValidationError,
+		)

@@ -4,6 +4,7 @@
 """Private papers (D53): proof that customers and the AI provider never get."""
 
 import io
+import os
 
 import frappe
 from pypdf import PdfWriter
@@ -77,6 +78,39 @@ class TestPrivatePapers(FrenchCatalogue, PIMTestCase):
 		frappe.set_user(self.other)
 		self.assertEqual(frappe.get_list(PAPER, filters={"product_model": self.product}), [])
 
+	def test_nobody_else_finds_opens_or_publishes_its_file(self):
+		paper = self.paper(paper_file=self.file().file_url)
+		files = {"attached_to_doctype": PAPER, "attached_to_name": paper.name}
+		kept = frappe.get_doc("File", files)
+		self.assertEqual((kept.is_private, kept.file_url.startswith("/private/files/")), (1, True))
+		for user, found in ((self.other, 0), (self.viewer, 0), (self.editor, 1), (self.reviewer, 1)):
+			with self.subTest(user):
+				frappe.set_user(user)
+				self.assertEqual(len(frappe.get_list("File", filters=files)), found)
+				self.assertEqual(kept.is_downloadable(), bool(found))
+				if user == self.viewer:
+					self.assertRaises(frappe.PermissionError, frappe.get_list, PAPER)
+				else:
+					self.assertEqual(len(frappe.get_list(PAPER)), found)
+		frappe.set_user("Guest")
+		self.assertFalse(kept.is_downloadable())
+		self.assertRaises(frappe.PermissionError, frappe.get_list, PAPER)
+		# Not by the one who added it either, nor by a manager.
+		for user in (self.editor, "Administrator"):
+			frappe.set_user(user)
+			kept.reload()
+			kept.is_private = 0
+			self.assertRaises(frappe.ValidationError, kept.save)
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("File", kept.name, "is_private"), 1)
+		self.assertTrue(os.path.exists(frappe.get_doc("File", kept.name).get_full_path()))
+
+	def test_only_the_roles_named_may_read_it(self):
+		readers = {row.role for row in frappe.get_meta(PAPER).permissions if row.read and not row.if_owner}
+		self.assertEqual(readers, {"System Manager", "PIM Manager", "PIM Reviewer"})
+		own = {row.role for row in frappe.get_meta(PAPER).permissions if row.if_owner}
+		self.assertEqual(own, {"PIM Editor"})
+
 	def test_the_same_file_never_becomes_a_document_or_evidence(self):
 		self.paper(paper_file=self.file().file_url)
 		again = self.file("letter.pdf", on_product=True)
@@ -121,3 +155,6 @@ class TestPrivatePapers(FrenchCatalogue, PIMTestCase):
 		before = frappe.as_json(build_publication_contract(listing.name))
 		self.paper(paper_file=self.file().file_url)
 		self.assertEqual(frappe.as_json(build_publication_contract(listing.name)), before)
+		# Other apps, such as the Bridge that sends to the shops, take the PIM only through its api.
+		with open(frappe.get_app_path("cetech_pim", "api.py")) as handle:
+			self.assertNotRegex(handle.read(), r"(?i)private.?paper")
