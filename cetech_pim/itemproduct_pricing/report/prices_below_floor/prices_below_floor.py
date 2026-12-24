@@ -6,7 +6,7 @@
 Read only. One row per Item and price list whose Item Price is below the Price Floor of that list,
 with how far below. Approved lower prices in date are marked, so a lower price someone allowed is told
 apart from a mistake. An Item with a price but no floor (no cost or no policy) is listed when
-"Show Items With No Floor" is ticked, so missing costs can be found too.
+"Show Items With No Lowest Price" is ticked, so missing costs can be found too.
 """
 
 import frappe
@@ -22,16 +22,13 @@ def execute(filters=None):
 
 
 def columns():
+	# The name first and the code last; the name opens the Item (prices_below_floor.js).
 	return [
-		{"fieldname": "item_code", "label": _("Item"), "fieldtype": "Link", "options": "Item", "width": 140},
-		{"fieldname": "item_name", "label": _("Item Name"), "fieldtype": "Data", "width": 220},
-		{
-			"fieldname": "company",
-			"label": _("Owning Business"),
-			"fieldtype": "Link",
-			"options": "Company",
-			"width": 160,
-		},
+		{"fieldname": "item_name", "label": _("Item"), "fieldtype": "Data", "width": 240},
+		{"fieldname": "price", "label": _("Price Now"), "fieldtype": "Currency", "width": 110},
+		{"fieldname": "floor_price", "label": _("Lowest Price"), "fieldtype": "Currency", "width": 110},
+		{"fieldname": "short_by", "label": _("Too Low By"), "fieldtype": "Currency", "width": 110},
+		{"fieldname": "note", "label": _("What to Know"), "fieldtype": "Data", "width": 330},
 		{
 			"fieldname": "price_list",
 			"label": _("Price List"),
@@ -39,11 +36,14 @@ def columns():
 			"options": "Price List",
 			"width": 200,
 		},
-		{"fieldname": "price", "label": _("Price Now"), "fieldtype": "Currency", "width": 110},
-		{"fieldname": "floor_price", "label": _("Floor"), "fieldtype": "Currency", "width": 110},
-		{"fieldname": "short_by", "label": _("Below By"), "fieldtype": "Currency", "width": 110},
-		{"fieldname": "allowed", "label": _("Lower Price Allowed"), "fieldtype": "Check", "width": 130},
-		{"fieldname": "note", "label": _("Note"), "fieldtype": "Data", "width": 260},
+		{
+			"fieldname": "company",
+			"label": _("Owning Business"),
+			"fieldtype": "Link",
+			"options": "Company",
+			"width": 160,
+		},
+		{"fieldname": "item_code", "label": _("Item Code"), "fieldtype": "Data", "width": 140},
 	]
 
 
@@ -93,7 +93,9 @@ def rows(filters):
 					short_by=flt(floor.floor_price) - flt(price.price_list_rate),
 					company=floor.company,
 					allowed=1 if allowed else 0,
-					note=_("Allowed by an approved lower price") if allowed else _("Below the floor"),
+					note=_("Allowed: somebody approved a lower price")
+					if allowed
+					else _("Too low: raise the price, or ask to sell lower"),
 				)
 			)
 		elif filters.get("show_without_floor") and price.item_code not in costed:
@@ -102,7 +104,7 @@ def rows(filters):
 					item_code=price.item_code,
 					price_list=price.price_list,
 					price=price.price_list_rate,
-					note=_("No floor: the Item has no cost or its business has no pricing policy"),
+					note=_("No lowest price: the Item has no cost, or its business has no pricing policy"),
 				)
 			)
 	names = {row["item_code"] for row in out}

@@ -60,10 +60,14 @@ test("every PIM page that is described exists, and every list is described", () 
 			if (meta.doctype === "DocType" && !meta.istable) types[meta.name] = meta;
 		}
 	}
-	const reportNames = fs.readdirSync(path.join(root, "pim", "report")).filter((name) => name.startsWith("pim_"));
-	const reportTitles = reportNames.map(
-		(name) => JSON.parse(fs.readFileSync(path.join(root, "pim", "report", name, name + ".json"), "utf8")).name
-	);
+	const reportTitles = [];
+	for (const part of ["pim", "itemproduct_pricing"]) {
+		for (const name of fs.readdirSync(path.join(root, part, "report"))) {
+			const file = path.join(root, part, "report", name, name + ".json");
+			if (fs.existsSync(file)) reportTitles.push(JSON.parse(fs.readFileSync(file, "utf8")).name);
+		}
+	}
+	assert.ok(reportTitles.includes("Prices Below Floor"));
 	for (const [name, words] of Object.entries(pages)) {
 		assert.ok(types[name] || reportTitles.includes(name), name);
 		for (const field of words.keep || []) {
