@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""Words for a place, asked for many products at once (D58)."""
+"""Words for a place, asked for many products at once (D60)."""
 
 import json
 

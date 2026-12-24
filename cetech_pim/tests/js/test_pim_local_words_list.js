@@ -1,4 +1,4 @@
-// Product list: words for a place, for the ticked products (D58).
+// Product list: words for a place, for the ticked products (D60).
 
 const test = require("node:test");
 const assert = require("node:assert/strict");

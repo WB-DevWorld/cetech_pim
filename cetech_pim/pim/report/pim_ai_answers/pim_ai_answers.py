@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""What staff did with the AI's answers (D59): used as written, changed first, or left out.
+"""What staff did with the AI's answers (D61): used as written, changed first, or left out.
 
 Two kinds of work are counted. What the AI read from the photos of a check-in is compared with what
 the person gave when they made the product (`PIM Check In.made_with`). What it suggested for a

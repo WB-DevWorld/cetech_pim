@@ -405,7 +405,7 @@ def make_product(check_in, product_name, product_family, brand=None, manufacture
 	_place_photos(doc, name)
 	_keep_words(doc, name)
 	voice_notes.keep_on_product(doc, name)
-	# What the person gave, beside what was read: the report PIM AI Answers compares the two (D59).
+	# What the person gave, beside what was read: the report PIM AI Answers compares the two (D61).
 	doc.made_with = json.dumps(
 		{
 			"product_name": " ".join(cstr(product_name).split()),

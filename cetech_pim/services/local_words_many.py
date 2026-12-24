@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""Words for one place or shop, suggested by the AI for many products in one press (D58).
+"""Words for one place or shop, suggested by the AI for many products in one press (D60).
 
 The same suggestion as on one product's page (`local_text.suggest`), started from the product list
 as one run with one cost and one log. Nothing is filled in: each suggestion waits on My Work of the

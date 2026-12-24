@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CETECH Ghana
 # License: MIT. See license.txt
 
-"""What staff did with the AI's answers, counted (D59)."""
+"""What staff did with the AI's answers, counted (D61)."""
 
 import frappe
 
