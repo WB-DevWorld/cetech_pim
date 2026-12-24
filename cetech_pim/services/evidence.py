@@ -20,6 +20,7 @@ from frappe import _
 from frappe.utils import cstr, now_datetime
 
 from cetech_pim.services.content import plain_text
+from cetech_pim.services.private_papers import refuse_private_paper
 
 DOCTYPE = "PIM Product Evidence"
 PICTURE = "Picture"
@@ -119,7 +120,15 @@ def _product_file(product, file_url, kind):
 	rows = frappe.get_all(
 		"File",
 		filters={"file_url": file_url, "is_folder": 0},
-		fields=["name", "file_url", "file_name", "file_type", "attached_to_doctype", "attached_to_name"],
+		fields=[
+			"name",
+			"file_url",
+			"file_name",
+			"file_type",
+			"content_hash",
+			"attached_to_doctype",
+			"attached_to_name",
+		],
 		order_by="creation asc",
 	)
 	if not rows:
@@ -137,6 +146,7 @@ def _product_file(product, file_url, kind):
 			break
 	if not chosen:
 		frappe.throw(_("Add the file from this product's own page."), frappe.ValidationError)
+	refuse_private_paper(chosen.content_hash)
 	file_type = (chosen.file_type or cstr(chosen.file_name).rpartition(".")[2]).lower()
 	allowed = PICTURE_TYPES if kind == PICTURE else DOCUMENT_TYPES
 	if file_type not in allowed:

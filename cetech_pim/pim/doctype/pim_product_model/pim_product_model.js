@@ -50,6 +50,9 @@
 	var PICTURES_METHOD = "cetech_pim.services.media.product_pictures";
 	var DOCUMENTS_GROUP = "Documents and videos";
 	var VIDEO_LABEL = "Add a video";
+	// Proof that customers never see (services/private_papers.py).
+	var PAPERS_LABEL = "Private papers";
+	var PRIVATE_PAPER = "PIM Private Paper";
 	var ADD_VIDEO_METHOD = "cetech_pim.services.media.add_product_video";
 	var DOCUMENT_LABEL = "Add a document";
 	var DOCUMENTS_METHOD = "cetech_pim.services.media.product_documents";
@@ -92,6 +95,14 @@
 		return {
 			canCreate: function (doctype) {
 				return !!(frappe.model && frappe.model.can_create && frappe.model.can_create(doctype));
+			},
+			canRead: function (doctype) {
+				return !!(frappe.model && frappe.model.can_read && frappe.model.can_read(doctype));
+			},
+			// The list of a record type, for this product alone. What is added there is this product's.
+			openList: function (doctype, product) {
+				frappe.route_options = { product_model: product };
+				frappe.set_route("List", doctype);
 			},
 			count: function (doctype, filters) {
 				return frappe.db.count(doctype, { filters: filters });
@@ -1052,7 +1063,7 @@
 							return { label: kind.name, value: kind.media_role };
 						})
 					),
-					description: translate("The file has to be a PDF. Choose the kind, then choose the file."),
+					description: translate("The file has to be a PDF. Customers can see it: an invoice, a brand's permission or other proof goes under Private papers."),
 				},
 			],
 			primary_action_label: translate("Choose the file"),
@@ -1173,6 +1184,15 @@
 						translate(VIDEO_LABEL),
 						function () {
 							addVideo(frm, services);
+						},
+						translate(DOCUMENTS_GROUP)
+					);
+				}
+				if (services.canRead && services.canRead(PRIVATE_PAPER)) {
+					frm.add_custom_button(
+						translate(PAPERS_LABEL),
+						function () {
+							services.openList(PRIVATE_PAPER, product);
 						},
 						translate(DOCUMENTS_GROUP)
 					);

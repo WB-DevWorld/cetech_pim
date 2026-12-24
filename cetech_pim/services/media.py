@@ -17,6 +17,7 @@ from frappe import _
 from frappe.utils import cstr, strip_html, validate_url
 
 from cetech_pim.services.attributes import CODE_PATTERN
+from cetech_pim.services.private_papers import refuse_private_paper
 from cetech_pim.services.review import EDITABLE_STATES, may_send_back, who_sends_back
 
 ASSET_KINDS = ("Image", "Document", "Video")
@@ -76,6 +77,16 @@ BUILTIN_MEDIA_ROLES = (
 		"maximum_per_product": 0,
 		"sort_order": 50,
 		"description": "Drawing that shows measurements.",
+	},
+	{
+		"role_code": "size_guide",
+		"role_name": "Size Guide",
+		"allows_image": 1,
+		"allows_document": 0,
+		"allows_video": 0,
+		"maximum_per_product": 0,
+		"sort_order": 55,
+		"description": "Picture that shows where to measure or which size to order. The numbers go in the detail Size chart.",
 	},
 	{
 		"role_code": "technical_image",
@@ -362,6 +373,8 @@ def validate_product_media(doc):
 
 	validate_marks(doc)
 	asset = frappe.get_doc("PIM Media Asset", doc.media_asset)
+	if int(doc.enabled or 0):
+		refuse_private_paper(asset.content_hash)
 	role = frappe.get_doc("PIM Media Role", doc.media_role)
 	if not kind_allowed(role, asset.asset_kind):
 		frappe.throw(
@@ -613,6 +626,7 @@ def _refresh_file_cache(doc):
 	)
 	if not file_row or int(file_row.is_folder or 0) or not file_row.file_url:
 		frappe.throw(_("Frappe File {0} has no file to reference.").format(doc.file), frappe.ValidationError)
+	refuse_private_paper(file_row.content_hash)
 	doc.file_name = file_row.file_name
 	doc.file_url = file_row.file_url
 	doc.is_private = int(file_row.is_private or 0)

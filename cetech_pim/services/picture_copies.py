@@ -39,6 +39,7 @@ MARGIN = 0.06  # of the square, on each side
 TRIM_TOLERANCE = 18  # how far from the border's colour a pixel may be and still be border
 WHITE_ENOUGH = 235
 QUALITY = 90
+LONGEST_XMP = 65000  # more does not fit in one part of a JPEG
 SWITCH = "clean_backgrounds"
 
 
@@ -57,6 +58,9 @@ def clean_picture(content, size, clear=False):
 	image.seek(0)
 	image = ImageOps.exif_transpose(image)
 	original = image.size
+	# What the file says about itself, such as that it was made with AI: Google asks for that to stay.
+	said = image.info.get("xmp") or image.info.get("XML:com.adobe.xmp") or b""
+	said = said.encode() if isinstance(said, str) else said
 	if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
 		image = image.convert("RGBA")
 		white = Image.new("RGBA", image.size, (255, 255, 255, 255))
@@ -81,7 +85,9 @@ def clean_picture(content, size, clear=False):
 	canvas.paste(image, ((square - image.width) // 2, (square - image.height) // 2))
 	canvas = canvas.resize((size, size), Image.LANCZOS)
 	buffer = io.BytesIO()
-	canvas.save(buffer, format="JPEG", quality=QUALITY, optimize=True)
+	canvas.save(
+		buffer, format="JPEG", quality=QUALITY, optimize=True, xmp=said if len(said) < LONGEST_XMP else b""
+	)
 	return buffer.getvalue(), {
 		"original": original,
 		"trimmed": trimmed,

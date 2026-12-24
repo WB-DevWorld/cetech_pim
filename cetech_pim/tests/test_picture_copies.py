@@ -47,6 +47,15 @@ class TestCleaning(PIMTestCase):
 		self.assertIn("not white and was kept", notes)
 		self.assertIn("may look soft", notes)
 
+	def test_a_copy_still_says_that_the_picture_was_made_with_ai(self):
+		said = b'<x:xmpmeta><rdf:li Iptc4xmpExt:DigitalSourceType="trainedAlgorithmicMedia"/></x:xmpmeta>'
+		out = io.BytesIO()
+		_image(_png_bytes()).convert("RGB").save(out, "JPEG", xmp=said)
+		data, _found = picture_copies.clean_picture(out.getvalue(), 1200)
+		self.assertEqual(_image(data).info["xmp"], said)
+		data, _found = picture_copies.clean_picture(_png_bytes(), 1200)
+		self.assertNotIn("xmp", _image(data).info)
+
 
 class TestPictureCopies(PIMTestCase):
 	def setUp(self):

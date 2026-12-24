@@ -1,0 +1,76 @@
+# Copyright (c) 2026, CETECH Ghana
+# License: MIT. See license.txt
+
+"""Private papers of a product: proof that it may be sold (D53).
+
+A supplier's invoice, a brand's permission or a test report is neither a document for customers nor
+evidence for a write-up. A document placed on a product goes to the shops once a listing is approved,
+and evidence is there to be sent to the AI provider. So a paper is a record of its own, which nothing
+in the PIM or in another app reads: it is not in the sealed copy and not in `cetech_pim.api`.
+
+The same file cannot be both. It is known by its content, so a second upload does not get round it.
+An editor adds papers and sees their own; an invoice says what the goods cost, which most staff may
+not see.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import cstr, now_datetime
+
+DOCTYPE = "PIM Private Paper"
+FILE_TYPES = frozenset({"pdf", "jpg", "jpeg", "png", "webp"})
+
+
+def validate_paper(doc):
+	if not frappe.has_permission("PIM Product Model", "read", doc=doc.product_model):
+		frappe.throw(
+			_("Your login may not open this product. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+	file = _file_of(doc.paper_file)
+	if _on_a_product(file.content_hash):
+		frappe.throw(
+			_(
+				"This file is on a product as a picture or a document, where customers can see it. Remove it there first, then add it here."
+			),
+			frappe.ValidationError,
+		)
+	doc.content_hash = file.content_hash
+	if doc.is_new():
+		doc.added_by = frappe.session.user
+		doc.added_on = now_datetime()
+
+
+def _on_a_product(content_hash):
+	assets = frappe.get_all("PIM Media Asset", filters={"content_hash": content_hash}, pluck="name")
+	return assets and frappe.db.exists("PIM Product Media", {"media_asset": ["in", assets], "enabled": 1})
+
+
+def _file_of(address):
+	address = cstr(address).strip()
+	file = address and frappe.db.get_value(
+		"File",
+		{"file_url": address, "is_folder": 0},
+		["file_name", "file_type", "is_private", "content_hash"],
+		as_dict=True,
+	)
+	if not file or not file.content_hash:
+		frappe.throw(_("Upload the file itself. A web address is not kept here."), frappe.ValidationError)
+	if not int(file.is_private or 0):
+		frappe.throw(
+			_("This file was uploaded as public, so anyone could open it. Upload it again as private."),
+			frappe.ValidationError,
+		)
+	if (file.file_type or cstr(file.file_name).rpartition(".")[2]).lower() not in FILE_TYPES:
+		frappe.throw(_("Choose a PDF or a picture (JPG, PNG or WebP)."), frappe.ValidationError)
+	return file
+
+
+def refuse_private_paper(content_hash):
+	"""Refuse a file kept as a private paper, of whichever product, where customers or the AI would get it."""
+	if content_hash and frappe.db.exists(DOCTYPE, {"content_hash": content_hash}):
+		frappe.throw(
+			_(
+				"This file is kept as a private paper, so it cannot be a picture, a document or evidence. If customers may see it, ask a PIM Manager to remove the private paper first."
+			),
+			frappe.ValidationError,
+		)

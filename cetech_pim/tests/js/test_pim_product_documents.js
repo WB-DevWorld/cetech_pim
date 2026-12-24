@@ -102,6 +102,20 @@ test("the page asks for the product's documents and offers Add a document to who
 	assert.equal(desk.log.sections.length, 0);
 });
 
+test("private papers open as a list of this product, for whoever may read them", () => {
+	const frm = form({ name: "drill" });
+	const opened = [];
+	const desk = Object.assign(services({ creatable: [] }), {
+		canRead: (doctype) => doctype === "PIM Private Paper",
+		openList: (...args) => opened.push(args),
+	});
+	api.mountDocuments(frm, desk);
+	desk.log.calls[0].callback({ message: { documents: [], kinds: KINDS, can_change: false } });
+	assert.deepEqual(frm.buttons.map((b) => [b.label, b.group]), [["Private papers", "Documents and videos"]]);
+	frm.buttons[0].handler();
+	assert.deepEqual(opened, [["PIM Private Paper", "drill"]]);
+});
+
 test("someone who may only read gets the list and neither the menu nor Remove", () => {
 	const frm = form({ name: "drill" });
 	const desk = services({ creatable: [] });

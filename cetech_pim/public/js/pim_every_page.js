@@ -299,7 +299,24 @@
 		else layout.prepend(row);
 	}
 
+	// Whether a photo says it was made or changed with AI. Google asks for that mark to stay in the
+	// file, and a browser that makes a photo smaller drops it, so such a photo is sent as it is.
+	// The mark stands near the beginning of the file.
+	function saysAI(file) {
+		var start = file && file.slice ? file.slice(0, 262144) : null;
+		if (!start || !start.text) return Promise.resolve(false);
+		return start.text().then(
+			function (text) {
+				return /digitalsourcetype[^<]{0,200}(algorithmicMedia|compositeSynthetic)/i.test(text);
+			},
+			function () {
+				return false;
+			}
+		);
+	}
+
 	return {
+		saysAI: saysAI,
 		describe: describe,
 		pages: pages,
 		onPage: onPage,
