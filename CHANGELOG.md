@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Compare a family with the newest ready-made list** (D56, 24 Dec 2026). A product family added from a ready-made kind now remembers which kind and which date of the list it came from. When the list has changed since, a PIM Manager opens the family and presses **Compare with the newest list** to see what is asked for as well, what is no longer asked, and what became must-have. Nothing is changed by itself. Families added before this have no date, and no button. Upgrading: `bench migrate` (two new fields, no patch). Whoever changes what a kind asks raises `edition` in `kinds.json`; a test says so. Tests: `test_product_kinds`, `test_pim_product_kind_compare.js`.
+
 ## 0.33.1 — 2026-12-24
 
 Upgrading: nothing to migrate since 0.33.0. Needs nothing new.

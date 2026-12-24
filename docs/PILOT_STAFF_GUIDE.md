@@ -124,6 +124,8 @@ For a PIM Manager, on **Product Families**: press **Ready-made kinds**.
 
 Specifications you already have are used again. If one is set up differently here, the page says that it is left out. Where a note speaks of the law, ask whoever is responsible: the PIM reminds and does not decide.
 
+The ready-made list grows, and a family you added is never changed by it. To see what is new, open the family and press **Compare with the newest list**: it shows what the newest list also asks for, and what it no longer asks. Nothing changes until you change the family yourself. A family added before the PIM kept the date of its list has no such button.
+
 ## Example products, for showing or trying
 
 For a PIM Manager, in the Product Model list, menu (three dots): **Example products**.
