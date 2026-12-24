@@ -2923,7 +2923,15 @@
 
 		// ---- Pictures -------------------------------------------------------------------------
 
+		// A photo marked as made with AI is not made smaller: that would drop the mark.
 		function smaller(file) {
+			if (!scope.pimEveryPage || !scope.pimEveryPage.saysAI) return shrunk(file);
+			return scope.pimEveryPage.saysAI(file).then(function (yes) {
+				return yes ? file : shrunk(file);
+			});
+		}
+
+		function shrunk(file) {
 			return new Promise(function (resolve) {
 				if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 600000) return resolve(file);
 				var image = new scope.Image();

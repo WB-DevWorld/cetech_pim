@@ -53,3 +53,13 @@ test("two apps may each add their own words", () => {
 	page.describe("A Place", { add: "Add a place" });
 	assert.deepEqual(page.pages["A Place"], { title: "Places", add: "Add a place" });
 });
+
+test("a photo that says it was made with AI is recognised, so that it is not made smaller", async () => {
+	const photo = (text) => new Blob(["\u00ff\u00d8", text, "x".repeat(400000)]);
+	const mark = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
+	assert.equal(await page.saysAI(photo(`<x Iptc4xmpExt:DigitalSourceType="${mark}"/>`)), true);
+	assert.equal(await page.saysAI(photo(`<Iptc4xmpExt:DigitalSourceType>${mark}</x>`)), true);
+	assert.equal(await page.saysAI(photo('<x DigitalSourceType="digitalCapture"/>')), false);
+	assert.equal(await page.saysAI(photo("")), false);
+	assert.equal(await page.saysAI(null), false);
+});
