@@ -172,7 +172,7 @@ test("the product's top panel says when it is not ready and where the list is", 
 		productForm({ base_publication_readiness: "Not Ready", blocking_quality_issue_count: 1, open_quality_issue_count: 3 })
 	);
 	assert.match(one, /Not ready for review yet: 1 thing is still needed\./);
-	assert.match(one, /under Catalogue Health, lower on this page/);
+	assert.match(one, /under Catalogue Health, on the Checking tab/);
 	assert.match(one, /2 warnings are listed under Catalogue Health/);
 	const many = guidance.healthNote(
 		productForm({ base_publication_readiness: "Not Ready", blocking_quality_issue_count: 4, open_quality_issue_count: 4 })
@@ -182,7 +182,7 @@ test("the product's top panel says when it is not ready and where the list is", 
 	const warningOnly = guidance.healthNote(
 		productForm({ base_publication_readiness: "Ready", blocking_quality_issue_count: 0, open_quality_issue_count: 1 })
 	);
-	assert.match(warningOnly, /1 warning is listed under Catalogue Health, lower on this page\. It does not stop the product\./);
+	assert.match(warningOnly, /1 warning is listed under Catalogue Health, on the Checking tab\. It does not stop the product\./);
 	assert.doesNotMatch(warningOnly, /Not ready/);
 });
 

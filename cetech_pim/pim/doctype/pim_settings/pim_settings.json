@@ -5,24 +5,31 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "products_tab",
   "primary_locale",
   "required_locales",
   "required_media_roles",
-  "review_section",
+  "photos_section",
+  "check_in_many",
+  "review_tab",
   "different_person_approval",
   "media_requirements_seeded",
-  "items_section",
+  "items_tab",
   "make_erp_items",
   "editors_make_erp_items",
   "new_item_group",
   "new_item_stock_uom",
   "new_items_are_stock_items",
   "default_owning_business",
-  "items_need_cost_centre",
-  "photos_section",
-  "check_in_many"
+  "cost_centre_section",
+  "items_need_cost_centre"
  ],
  "fields": [
+  {
+   "fieldname": "products_tab",
+   "fieldtype": "Tab Break",
+   "label": "Products"
+  },
   {
    "fieldname": "primary_locale",
    "fieldtype": "Link",
@@ -46,9 +53,21 @@
    "description": "Kinds of media every product must have. The main picture is put here once, at the start. A family can ask for more."
   },
   {
-   "fieldname": "review_section",
+   "fieldname": "photos_section",
    "fieldtype": "Section Break",
-   "label": "Review"
+   "label": "Starting from Photos"
+  },
+  {
+   "default": "0",
+   "fieldname": "check_in_many",
+   "fieldtype": "Check",
+   "label": "Photos of Many Products at Once",
+   "description": "When ticked, the page Start from photos offers a second way: choose the photos of a whole delivery at once, divide them into products, and make several products in one press. When unticked, photos are added for one product at a time."
+  },
+  {
+   "fieldname": "review_tab",
+   "fieldtype": "Tab Break",
+   "label": "Checking"
   },
   {
    "fieldname": "different_person_approval",
@@ -67,10 +86,9 @@
    "description": "Ticked by the PIM once the main-picture requirement has been added. If you remove that row later, it stays removed."
   },
   {
-   "fieldname": "items_section",
-   "fieldtype": "Section Break",
-   "label": "ERPNext Items",
-   "description": "Whether the PIM may make the ERPNext Item for a new item, instead of someone making it in ERPNext first."
+   "fieldname": "items_tab",
+   "fieldtype": "Tab Break",
+   "label": "ERPNext Items"
   },
   {
    "fieldname": "make_erp_items",
@@ -122,23 +140,16 @@
    "description": "The company an Item made by the PIM belongs to when its product names no Owning Business (Frank, 20 Dec 2026: CETECH Ghana to start). Empty: the Item is made with no Owning Business."
   },
   {
+   "fieldname": "cost_centre_section",
+   "fieldtype": "Section Break",
+   "label": "Shops and Businesses"
+  },
+  {
    "fieldname": "items_need_cost_centre",
    "fieldtype": "Check",
    "label": "Every Item Needs a Shop or Business Cost Centre",
    "default": "0",
    "description": "When ticked, ERPNext saves no Item, new or changed, unless one of its Item Defaults rows has a shop or business as Selling Cost Center: a cost centre of that row's company that is not a group and not the company's own default (which counts only for a company with no shops of its own). A switched-off Item can still be saved. Fill in the cost centres of the existing Items before ticking it. An Item the PIM makes gets the one chosen on its product, or on the product's family; without one, the PIM does not make it."
-  },
-  {
-   "fieldname": "photos_section",
-   "fieldtype": "Section Break",
-   "label": "Starting from Photos"
-  },
-  {
-   "default": "0",
-   "fieldname": "check_in_many",
-   "fieldtype": "Check",
-   "label": "Photos of Many Products at Once",
-   "description": "When ticked, the page Start from photos offers a second way: choose the photos of a whole delivery at once, divide them into products, and make several products in one press. When unticked, photos are added for one product at a time."
   }
  ],
  "index_web_pages_for_search": 0,

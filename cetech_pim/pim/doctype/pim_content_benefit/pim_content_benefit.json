@@ -15,7 +15,7 @@
    "label": "Benefit",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "One customer-facing benefit in this locale. Plain text, not HTML."
+   "description": "One reason to buy it, in this language. Plain words only."
   },
   {
    "fieldname": "sort_order",
@@ -30,7 +30,7 @@
  "istable": 1,
  "editable_grid": 1,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-23 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Content Benefit",

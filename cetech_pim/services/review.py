@@ -639,7 +639,7 @@ def _require_ready(doc, kind):
 			return
 		message = _("This listing is not ready, so it cannot move forward in review.")
 	where = (
-		_("The list under Catalogue Health, lower on the product page, says where to enter each one.")
+		_("The list under Catalogue Health, on the product's Checking tab, says where to enter each one.")
 		if kind == "product"
 		else _("Listing checks and preparation details, in the panel at the top of the listing, says more.")
 	)

@@ -180,7 +180,7 @@ test("a dirty listing is not reassessed from the saved database row", () => {
 	api.attachListing(frm, { call(options) { calls.push(options.method); options.callback({ message: review() }); } });
 	assert.deepEqual(calls, ["cetech_pim.services.form_guidance.read_review_guidance"]);
 	assert.match(visibleLead(frm.panels[api.workingField]), /Save your changes/);
-	assert.doesNotMatch(frm.panels[api.workingField], /Saved listing readiness/);
+	assert.doesNotMatch(frm.panels[api.workingField], /When it was last saved, this listing was/);
 });
 
 test("listing preparation blockers are visible while detailed explanations stay expandable", () => {
@@ -192,8 +192,8 @@ test("listing preparation blockers are visible while detailed explanations stay 
 		} });
 	} });
 	const html = frm.panels[api.workingField];
-	assert.match(html, /Saved listing readiness: Ready/);
-	assert.match(html, /Local catalogue snapshot preparation is blocked/);
+	assert.match(html, /When it was last saved, this listing was: Ready/);
+	assert.match(html, /It cannot be prepared for the shop yet/);
 	assert.match(html, /data-pim-help="listing-checks"/);
 	assert.equal(frm.intros.length, 0);
 });
@@ -293,7 +293,9 @@ test("schema additions are HTML-only and specification guidance is beside the ta
 	const root = path.resolve(__dirname, "..", "..");
 	for (const stem of ["pim_product_model", "pim_listing"]) {
 		const meta = JSON.parse(fs.readFileSync(path.join(root, "pim", "doctype", stem, stem + ".json"), "utf8"));
-		assert.equal(meta.field_order[0], api.workingField);
+		// The first thing on the first tab.
+		assert.equal(meta.fields[0].fieldtype, "Tab Break");
+		assert.equal(meta.field_order[1], api.workingField);
 		assert.equal(meta.fields.find((field) => field.fieldname === api.workingField).fieldtype, "HTML");
 		if (stem === "pim_product_model") {
 			assert.equal(meta.field_order.indexOf(api.specificationField) + 1, meta.field_order.indexOf("attribute_values"));

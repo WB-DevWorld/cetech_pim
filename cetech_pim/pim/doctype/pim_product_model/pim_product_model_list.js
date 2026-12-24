@@ -15,8 +15,18 @@ frappe.listview_settings["PIM Product Model"] = {
 		// Actions: Write proposals for the ticked products (public/js/pim_ai_writeup_list.js).
 		if (window.pimAiWriteupList) window.pimAiWriteupList.mount(listview);
 	},
-	add_fields: ["editorial_state", "approval_current", "base_publication_readiness"],
+	formatters: {
+		// A bare number under a name says nothing.
+		open_quality_issue_count(value) {
+			return cint(value) ? __("{0} to look at", [cint(value)]) : __("Nothing to look at");
+		},
+	},
+	add_fields: ["enabled", "editorial_state", "approval_current", "base_publication_readiness"],
 	get_indicator(doc) {
+		// Said here and not in a column of its own: a column of ticks says nothing on a phone.
+		if (doc.enabled !== undefined && !cint(doc.enabled)) {
+			return [__("Not in use"), "gray", "enabled,=,0"];
+		}
 		if (doc.editorial_state === "Approved" && !cint(doc.approval_current)) {
 			return [__("Approved, then changed"), "orange", "editorial_state,=,Approved|approval_current,=,0"];
 		}

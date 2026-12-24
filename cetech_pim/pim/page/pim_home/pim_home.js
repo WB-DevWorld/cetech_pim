@@ -1094,6 +1094,31 @@
 		return html + "</ul>";
 	}
 
+	// ---- Is it in the shop? ------------------------------------------------------------------
+
+	// What the store apps say (services/in_shops.py). A draft that no shop has yet needs no such line.
+	function inShopsHtml(p) {
+		var rows = p.in_shops || [];
+		var reached = rows.some(function (row) {
+			return row.tone !== "gray" && row.key !== "not_listed" && row.key !== "not_sent";
+		});
+		if (!rows.length || (p.can_edit && !reached)) return "";
+		return (
+			'<section class="pim-part pim-read" data-key="in-shops"><h2>' +
+			esc(t("Is it in the shop?")) +
+			'</h2><ul class="pim-lines pim-in-shops">' +
+			rows
+				.map(function (row) {
+					return (
+						"<li><strong>" + esc(row.title) + "</strong> " + pill(row) +
+						(row.note ? '<p class="pim-muted">' + esc(row.note) + "</p>" : "") + "</li>"
+					);
+				})
+				.join("") +
+			"</ul></section>"
+		);
+	}
+
 	// ---- What each shop shows (D42) -----------------------------------------------------------
 
 	var USUAL = "Shop's Usual";
@@ -1828,6 +1853,7 @@
 				esc(p.sent_back.reason).replace(/\n/g, "<br>") +
 				"</p></div>";
 		}
+		html += inShopsHtml(p);
 		html += p.can_edit ? editHtml(view) : readHtml(view);
 		return html + '</div><aside class="pim-next">' + nextHtml(view) + "</aside></div>";
 	}

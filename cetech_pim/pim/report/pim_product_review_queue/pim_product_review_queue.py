@@ -24,14 +24,27 @@ def execute(filters=None):
 	require_report("PIM Product Model")
 	filters = filters or {}
 	columns = [
+		{"label": _("Product"), "fieldname": "product_name", "fieldtype": "Data", "width": 220},
 		{
-			"label": _("Product Model"),
-			"fieldname": "name",
+			"label": _("Stage"),
+			"fieldname": "editorial_state",
 			"fieldtype": "Link",
-			"options": "PIM Product Model",
-			"width": 160,
+			"options": "Workflow State",
+			"width": 140,
 		},
-		{"label": _("Product Name"), "fieldname": "product_name", "fieldtype": "Data", "width": 180},
+		{
+			"label": _("Ready for Checking"),
+			"fieldname": "base_publication_readiness",
+			"fieldtype": "Data",
+			"width": 150,
+		},
+		{
+			"label": _("Approval Still Good"),
+			"fieldname": "approval_current",
+			"fieldtype": "Check",
+			"width": 150,
+		},
+		{"label": _("Last Changed"), "fieldname": "modified", "fieldtype": "Datetime", "width": 160},
 		{
 			"label": _("Family"),
 			"fieldname": "product_family",
@@ -40,27 +53,19 @@ def execute(filters=None):
 			"width": 140,
 		},
 		{
-			"label": _("Editorial State"),
-			"fieldname": "editorial_state",
-			"fieldtype": "Link",
-			"options": "Workflow State",
-			"width": 140,
-		},
-		{"label": _("Approval Current"), "fieldname": "approval_current", "fieldtype": "Check", "width": 120},
-		{
-			"label": _("Editorial Revision"),
+			"label": _("Version"),
 			"fieldname": "editorial_revision",
 			"fieldtype": "Int",
 			"width": 120,
 		},
-		{"label": _("Approved Revision"), "fieldname": "approved_revision", "fieldtype": "Int", "width": 120},
+		{"label": _("Approved Version"), "fieldname": "approved_revision", "fieldtype": "Int", "width": 140},
 		{
-			"label": _("Base Readiness"),
-			"fieldname": "base_publication_readiness",
-			"fieldtype": "Data",
-			"width": 120,
+			"label": _("Product Code"),
+			"fieldname": "name",
+			"fieldtype": "Link",
+			"options": "PIM Product Model",
+			"width": 160,
 		},
-		{"label": _("Modified"), "fieldname": "modified", "fieldtype": "Datetime", "width": 160},
 	]
 	conditions = []
 	values = {}

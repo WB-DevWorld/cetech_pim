@@ -68,7 +68,7 @@
    "fieldtype": "Link",
    "label": "Language",
    "options": "Language",
-   "description": "Blank for a remote object that is not localized."
+   "description": "Leave empty when the shop keeps one record for every language."
   },
   {
    "fieldname": "external_id",
@@ -77,7 +77,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "length": 255,
-   "description": "Opaque text. The same number on another instance is a different object."
+   "description": "The shop's own number for it. Another shop can use the same number for something else."
   },
   {
    "fieldname": "internal_mapping_key",
@@ -102,7 +102,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-25 19:00:00.000000",
+ "modified": "2026-12-23 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM External Entity Mapping",

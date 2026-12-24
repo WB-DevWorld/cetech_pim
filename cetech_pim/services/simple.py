@@ -32,6 +32,7 @@ from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
 from cetech_pim.services import bulk_items, check_in, local_text, places
 from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.in_shops import in_shops
 from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
@@ -505,6 +506,7 @@ def product(name):
 		"pictures": pictures,
 		"documents": documents,
 		"shops": shops(doc.name, pictures, documents),
+		"in_shops": in_shops(doc.name),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
 		"picture_versions": picture_versions(doc.name),

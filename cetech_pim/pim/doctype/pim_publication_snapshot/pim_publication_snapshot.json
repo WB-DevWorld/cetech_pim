@@ -93,7 +93,6 @@
    "fieldtype": "Data",
    "label": "Contract Version",
    "read_only": 1,
-   "in_list_view": 1,
    "in_standard_filter": 1
   },
   {
@@ -115,15 +114,14 @@
    "fieldtype": "Section Break",
    "label": "Technical record",
    "collapsible": 1,
-   "description": "The stored content, its fingerprint, and the revisions captured with them. Whoever may read this record can still open this section. It is a local capture, not a page on a store."
+   "description": "The copy that was kept, and the codes that prove it has not changed. It is not a page in a shop."
   },
   {
    "fieldname": "payload_hash",
    "fieldtype": "Data",
    "label": "Payload Hash",
    "length": 64,
-   "read_only": 1,
-   "in_list_view": 1
+   "read_only": 1
   },
   {
    "fieldname": "idempotency_key",
@@ -182,7 +180,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-25 19:00:00.000000",
+ "modified": "2026-12-23 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Publication Snapshot",

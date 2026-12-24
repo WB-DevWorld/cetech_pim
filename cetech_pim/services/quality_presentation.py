@@ -151,7 +151,7 @@ def _copy_destination(fieldname, key, context):
 		return _here("Correct the copy for this product")
 	existing = (context.get("content_by_locale") or {}).get(locale)
 	if existing and _allowed(context, "readable", "PIM Localized Content"):
-		return _form("PIM Localized Content", existing, "Open localized content")
+		return _form("PIM Localized Content", existing, "Open the words")
 	if _allowed(context, "creatable", "PIM Localized Content"):
 		return _new(
 			"PIM Localized Content",
@@ -162,7 +162,7 @@ def _copy_destination(fieldname, key, context):
 		return _list(
 			"PIM Localized Content",
 			{"product_model": product},
-			"Open localized content",
+			"Open the words",
 		)
 	return _here("Correct the copy for this product")
 

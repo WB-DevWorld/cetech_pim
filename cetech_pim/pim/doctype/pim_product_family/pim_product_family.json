@@ -6,29 +6,36 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "family_tab",
   "family_code",
   "family_name",
   "description",
   "enabled",
+  "family_attributes",
+  "pictures_tab",
+  "media_requirements",
+  "items_tab",
   "erp_item_group",
   "shop_cost_centre",
-  "family_attributes",
-  "media_requirements",
   "delivery_section",
   "logistics_profile",
-  "column_break_delivery",
+  "delivery_column",
   "fragile",
   "contains_battery",
   "flammable"
  ],
  "fields": [
   {
+   "fieldname": "family_tab",
+   "fieldtype": "Tab Break",
+   "label": "Family"
+  },
+  {
    "fieldname": "family_code",
    "fieldtype": "Data",
    "label": "Family Code",
    "reqd": 1,
-   "unique": 1,
-   "in_list_view": 1
+   "unique": 1
   },
   {
    "fieldname": "family_name",
@@ -48,8 +55,30 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1",
-   "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "family_attributes",
+   "fieldtype": "Table",
+   "label": "Family Attributes",
+   "options": "PIM Family Attribute"
+  },
+  {
+   "fieldname": "pictures_tab",
+   "fieldtype": "Tab Break",
+   "label": "Pictures"
+  },
+  {
+   "fieldname": "media_requirements",
+   "fieldtype": "Table",
+   "label": "Media Requirements",
+   "options": "PIM Family Media Requirement",
+   "description": "Extra media roles for this family. They extend the global requirements. The same role uses the higher minimum."
+  },
+  {
+   "fieldname": "items_tab",
+   "fieldtype": "Tab Break",
+   "label": "Stock and Delivery"
   },
   {
    "fieldname": "erp_item_group",
@@ -68,19 +97,6 @@
    "description": "The shop or business that earns the sales of this family's products, such as Paint Shop. When the PIM makes the ERPNext Item for a new item, the Item gets it. A product can name its own. It is not used for goods owned by another company than the shop's."
   },
   {
-   "fieldname": "family_attributes",
-   "fieldtype": "Table",
-   "label": "Family Attributes",
-   "options": "PIM Family Attribute"
-  },
-  {
-   "fieldname": "media_requirements",
-   "fieldtype": "Table",
-   "label": "Media Requirements",
-   "options": "PIM Family Media Requirement",
-   "description": "Extra media roles for this family. They extend the global requirements. The same role uses the higher minimum."
-  },
-  {
    "fieldname": "delivery_section",
    "fieldtype": "Section Break",
    "label": "Delivery",
@@ -95,7 +111,7 @@
    "description": "How the family's products travel: a motorbike parcel (small hardware), a car, or a bulky truck load (cement, rods, roofing sheets)."
   },
   {
-   "fieldname": "column_break_delivery",
+   "fieldname": "delivery_column",
    "fieldtype": "Column Break"
   },
   {
@@ -122,7 +138,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 21:30:00.000000",
+ "modified": "2026-12-23 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Family",

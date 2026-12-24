@@ -5,21 +5,66 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "entity_doctype",
-  "entity_name",
-  "quality_rule",
-  "finding_key",
+  "message",
   "status",
   "severity",
   "blocks_readiness",
-  "message",
+  "about_section",
+  "entity_doctype",
+  "entity_name",
   "attribute",
   "fieldname",
+  "issue_record_section",
+  "quality_rule",
+  "finding_key",
   "first_seen",
   "last_seen",
   "resolved_on"
  ],
  "fields": [
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Open\nResolved",
+   "default": "Open",
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "severity",
+   "fieldtype": "Select",
+   "label": "Severity",
+   "options": "Info\nWarning\nError\nBlocking",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "blocks_readiness",
+   "fieldtype": "Check",
+   "label": "Blocks Readiness",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "about_section",
+   "fieldtype": "Section Break",
+   "label": "What It Is About"
+  },
   {
    "fieldname": "entity_doctype",
    "fieldtype": "Link",
@@ -41,65 +86,6 @@
    "in_standard_filter": 1
   },
   {
-   "fieldname": "quality_rule",
-   "fieldtype": "Link",
-   "label": "Quality Rule",
-   "options": "PIM Quality Rule",
-   "reqd": 1,
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "finding_key",
-   "fieldtype": "Data",
-   "label": "Finding Key",
-   "reqd": 1,
-   "read_only": 1,
-   "in_standard_filter": 1,
-   "description": "Stable key within the entity and rule, such as the missing attribute code."
-  },
-  {
-   "fieldname": "status",
-   "fieldtype": "Select",
-   "label": "Status",
-   "options": "Open\nResolved",
-   "default": "Open",
-   "reqd": 1,
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "search_index": 1
-  },
-  {
-   "fieldname": "severity",
-   "fieldtype": "Select",
-   "label": "Severity",
-   "options": "Info\nWarning\nError\nBlocking",
-   "reqd": 1,
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "search_index": 1
-  },
-  {
-   "fieldname": "blocks_readiness",
-   "fieldtype": "Check",
-   "label": "Blocks Readiness",
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "search_index": 1
-  },
-  {
-   "fieldname": "message",
-   "fieldtype": "Small Text",
-   "label": "Message",
-   "reqd": 1,
-   "read_only": 1,
-   "in_list_view": 1
-  },
-  {
    "fieldname": "attribute",
    "fieldtype": "Link",
    "label": "Attribute",
@@ -112,6 +98,30 @@
    "fieldtype": "Data",
    "label": "Field",
    "read_only": 1
+  },
+  {
+   "fieldname": "issue_record_section",
+   "fieldtype": "Section Break",
+   "label": "Rule and Dates",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "quality_rule",
+   "fieldtype": "Link",
+   "label": "Quality Rule",
+   "options": "PIM Quality Rule",
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "finding_key",
+   "fieldtype": "Data",
+   "label": "Finding Key",
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "The PIM's own code for this finding."
   },
   {
    "fieldname": "first_seen",
@@ -136,7 +146,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-23 23:25:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Quality Issue",
@@ -193,6 +203,6 @@
  "track_changes": 1,
  "autoname": "hash",
  "naming_rule": "Random",
- "title_field": "finding_key",
+ "title_field": "message",
  "description": "One current or historical quality finding. The quality engine updates it; users do not type the status."
 }

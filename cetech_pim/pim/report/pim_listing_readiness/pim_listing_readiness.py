@@ -13,13 +13,55 @@ def execute(filters=None):
 	require_report("PIM Listing")
 	filters = filters or {}
 	columns = [
+		{"label": _("Listing"), "fieldname": "listing_title", "fieldtype": "Data", "width": 260},
+		{"label": _("Ready"), "fieldname": "listing_readiness", "fieldtype": "Data", "width": 110},
 		{
-			"label": _("Listing"),
-			"fieldname": "name",
+			"label": _("Why It Is Not Ready"),
+			"fieldname": "readiness_summary",
+			"fieldtype": "Data",
+			"width": 480,
+		},
+		{
+			"label": _("Must Be Fixed"),
+			"fieldname": "blocking_issue_count",
+			"fieldtype": "Int",
+			"width": 140,
+		},
+		{
+			"label": _("Shop"),
+			"fieldname": "sales_surface",
 			"fieldtype": "Link",
-			"options": "PIM Listing",
+			"options": "PIM Sales Surface",
+			"width": 140,
+		},
+		{
+			"label": _("Stage"),
+			"fieldname": "editorial_state",
+			"fieldtype": "Link",
+			"options": "Workflow State",
+			"width": 140,
+		},
+		{
+			"label": _("Approval Still Good"),
+			"fieldname": "approval_current",
+			"fieldtype": "Check",
 			"width": 150,
 		},
+		{
+			"label": _("Language"),
+			"fieldname": "locale",
+			"fieldtype": "Link",
+			"options": "Language",
+			"width": 90,
+		},
+		{
+			"label": _("Store"),
+			"fieldname": "external_instance",
+			"fieldtype": "Link",
+			"options": "PIM External Instance",
+			"width": 140,
+		},
+		{"label": _("Live or Practice"), "fieldname": "environment", "fieldtype": "Data", "width": 130},
 		{
 			"label": _("Offer"),
 			"fieldname": "sellable_offer",
@@ -28,53 +70,17 @@ def execute(filters=None):
 			"width": 140,
 		},
 		{
-			"label": _("Surface"),
-			"fieldname": "sales_surface",
-			"fieldtype": "Link",
-			"options": "PIM Sales Surface",
-			"width": 140,
-		},
-		{
-			"label": _("Instance"),
-			"fieldname": "external_instance",
-			"fieldtype": "Link",
-			"options": "PIM External Instance",
-			"width": 140,
-		},
-		{"label": _("Environment"), "fieldname": "environment", "fieldtype": "Data", "width": 120},
-		{
-			"label": _("Language"),
-			"fieldname": "locale",
-			"fieldtype": "Link",
-			"options": "Language",
-			"width": 90,
-		},
-		{"label": _("Readiness"), "fieldname": "listing_readiness", "fieldtype": "Data", "width": 110},
-		{
-			"label": _("Readiness Summary"),
-			"fieldname": "readiness_summary",
-			"fieldtype": "Small Text",
-			"width": 360,
-		},
-		{
-			"label": _("Blocking Issue Count"),
-			"fieldname": "blocking_issue_count",
-			"fieldtype": "Int",
-			"width": 140,
-		},
-		{
-			"label": _("Editorial State"),
-			"fieldname": "editorial_state",
-			"fieldtype": "Link",
-			"options": "Workflow State",
-			"width": 140,
-		},
-		{"label": _("Approval Current"), "fieldname": "approval_current", "fieldtype": "Check", "width": 120},
-		{
-			"label": _("Last Evaluation"),
+			"label": _("Last Checked"),
 			"fieldname": "last_readiness_evaluation",
 			"fieldtype": "Datetime",
 			"width": 160,
+		},
+		{
+			"label": _("Listing Code"),
+			"fieldname": "name",
+			"fieldtype": "Link",
+			"options": "PIM Listing",
+			"width": 150,
 		},
 	]
 	conditions = []
@@ -97,6 +103,7 @@ def execute(filters=None):
 		f"""
 		select
 			listing.name,
+			listing.listing_title,
 			listing.sellable_offer,
 			listing.sales_surface,
 			instance.name as external_instance,
