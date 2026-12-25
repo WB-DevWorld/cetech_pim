@@ -110,6 +110,7 @@ def look(filters):
 		return []
 	company_of_none = engine.settings().default_company or frappe.defaults.get_global_default("company")
 	prices = _prices(price_list)
+	currency = frappe.db.get_value("Price List", price_list, "currency")
 	stock = {
 		row.item_code: flt(row.quantity)
 		for row in frappe.get_all(
@@ -152,6 +153,7 @@ def look(filters):
 			item_name=item.item_name,
 			item_group=item.item_group,
 			company=company,
+			currency=currency,
 			price_now=price,
 			kept=cint(item.get(engine.KEEP_PRICE)),
 			not_ready=_not_ready(item, stock),

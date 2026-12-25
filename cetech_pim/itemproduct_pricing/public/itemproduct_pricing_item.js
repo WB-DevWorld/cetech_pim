@@ -75,6 +75,8 @@ function itemproduct_pricing_show(frm) {
 // Cost + extra cost + markup + tax = the price, each on its own, and how the cost is known.
 function itemproduct_pricing_parts(f, money) {
 	const esc = frappe.utils.escape_html;
+	// Worked out before the parts were kept one by one: its sentence says it.
+	if (!f.cost_basis) return esc(f.working || "");
 	const parts = [`${__("Landed cost")} ${money(f.landed_cost)}`];
 	if (f.extra_cost) parts.push(`${__("extra cost")} ${money(f.extra_cost)}`);
 	parts.push(`${__("markup")} ${money(f.margin_amount)}`);
@@ -82,6 +84,5 @@ function itemproduct_pricing_parts(f, money) {
 	if (f.prices_include_vat) {
 		text += ` + ${__("tax")} ${money(f.vat_amount)} (${flt(f.vat_rate, 2)}%) = ${money(f.floor_price)}`;
 	}
-	const how = f.cost_basis ? `<br>${__("Cost")}: ${esc(__(f.cost_basis))}` : "";
-	return `${text}${how}<br>${esc(f.working || "")}`;
+	return `${text}<br>${__("Cost")}: ${esc(__(f.cost_basis))}`;
 }

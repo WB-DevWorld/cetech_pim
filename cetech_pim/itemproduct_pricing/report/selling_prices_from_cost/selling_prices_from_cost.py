@@ -31,7 +31,13 @@ def execute(filters=None):
 
 def columns():
 	def money(fieldname, label, width=110):
-		return {"fieldname": fieldname, "label": label, "fieldtype": "Currency", "width": width}
+		return {
+			"fieldname": fieldname,
+			"label": label,
+			"fieldtype": "Currency",
+			"options": "currency",
+			"width": width,
+		}
 
 	return [
 		{"fieldname": "item_name", "label": _("Item"), "fieldtype": "Data", "width": 240},
