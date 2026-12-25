@@ -536,6 +536,7 @@
 		wholeBarcode: wholeBarcode,
 		addVersionsHtml: addVersionsHtml,
 		versionsHtml: versionsHtml,
+		batchesHtml: batchesHtml,
 		alike: alike,
 		kindOf: kindOf,
 		plainLetters: plainLetters,

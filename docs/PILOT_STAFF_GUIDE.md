@@ -88,6 +88,13 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 
 **A stock item that is not in ERPNext yet:** where a PIM Manager has ticked **The PIM Makes ERPNext Items** and **Editors Too** in PIM Settings, leave the stock item box saying "A new stock item is made" and the PIM makes it. Check **What is it counted in?** first (Nos for single pieces, Meter for cable or rope), because the unit is hard to change later. If the page asks which shop or business sells it, choose that first.
 
+**Goods that expire or can hurt somebody** (only where a PIM Manager has ticked **Batches for Goods That Expire** in PIM Settings). For food, drinks, medicines, cosmetics, chemicals, batteries, chargers, gas fittings, safety gear and seeds, the page says that the stock item needs a batch number, and mostly an expiry date too. For paint, glue and cement it asks first how long they keep, under **Details**.
+
+- **Whoever makes stock items in ERPNext:** open the Item, choose **Inventory**, and tick **Has Batch No**, and **Has Expiry Date** where the page asks for it. Do it before the first stock is booked in: ERPNext refuses Has Batch No afterwards, and then only a new Item helps. Leave **Automatically Create New Batch** unticked, otherwise ERPNext makes up the number.
+- **Whoever receives the goods:** write down the supplier, the batch number and the expiry date from the carton, and make the batch in ERPNext with exactly these. No batch or no date on the carton? Do not book it in and do not guess. Ask whoever bought it. A made-up date is worse than none, because somebody will trust it.
+- **Has Expiry Date** is not asked for where many makers print no date, such as on a gas hose or a bottle of gin. If there is a date on the carton, write it on the batch all the same.
+- **PIM Manager:** **Setup > Items Without Batches** lists every such Item, those without stock first, because these can still be put right. Kinds of product you made yourself, not from the ready-made list, are named above the list: look at their Items yourself. Nothing here stops a product from being checked, sent or sold.
+
 **Selling price** shows only if ERPNext lets you change prices. The price goes on ERPNext's usual selling price list. How many are in stock stays in ERPNext.
 
 **Numbers.** Write them as you are used to: 2.5 or 2,5, 1250 or 1 250. The box then shows what was understood. Only a number such as 1,250 is asked about, because it is 1250 to one person and 1.25 to another: write it again without the comma. A number below zero is taken for a temperature in degrees, and for a detail on which a PIM Manager ticked **Can Be Below Zero**. The same holds in a sheet: a line with an unclear number is named when you check the sheet. The full forms are ERPNext's own and read a comma as thousands, so use a point there.
@@ -166,7 +173,11 @@ For a PIM Manager, on **Product Families**: press **Ready-made kinds**.
 2. Read what staff will be asked: what must be filled in, what versions can differ by, and what is good to have. Tick **We also sell these used or refurbished** where that is so.
 3. Press **Add this kind**. Its family opens. Change what does not suit you, and choose the **ERPNext Item Group** and the **Shop or Business Cost Centre**, which the list cannot know.
 
-Specifications you already have are used again. If one is set up differently here, the page says that it is left out. Where a note speaks of the law, ask whoever is responsible: the PIM reminds and does not decide.
+Specifications you already have are used again. If one is set up differently here, the page says that it is left out. One that is typed as text here, and has a list of choices in the ready-made kinds, stays a text, and the page says so.
+
+Many details are picked from a list, so that customers can filter by them. When nothing in a list fits, choose **Other** and write what it is in the box **Further details**, one line for each, such as "Material: rattan". The page reminds you when that is still empty. Where a list has no **Other**, such as an oil grade or a mattress size, ask a PIM Manager to add the missing choice.
+
+Where a note speaks of the law, ask whoever is responsible: the PIM reminds and does not decide.
 
 The ready-made list grows, and a family you added is never changed by it. To see what is new, open the family and press **Compare with the newest list**: it shows what the newest list also asks for, and what it no longer asks. Nothing changes until you change the family yourself. A family added before the PIM kept the date of its list has no such button.
 

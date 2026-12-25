@@ -647,3 +647,10 @@ test("sending says who checks it, and what is easier done before", () => {
 	assert.match(html, /Somebody else checks it: Ama or Kofi/);
 	assert.match(html, /primary" data-act="send"/);
 });
+
+test("goods that need a batch number say why first, then what to do, and other goods say nothing", () => {
+	assert.equal(page.batchesHtml({}), "");
+	assert.equal(page.batchesHtml({ batches: [] }), "");
+	const html = page.batchesHtml({ batches: ["They need a batch.", "Tick it on <b>A-1</b>."] });
+	assert.match(html, /<strong>They need a batch\.<\/strong><p>Tick it on &lt;b&gt;A-1&lt;\/b&gt;\.<\/p>/);
+});

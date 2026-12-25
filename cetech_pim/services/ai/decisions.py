@@ -33,6 +33,7 @@ from cetech_pim.services import evidence as evidence_service
 from cetech_pim.services import value_source
 from cetech_pim.services.ai import prompts, risk
 from cetech_pim.services.ai.proposals import (
+	CHOICE_SEPARATOR,
 	CONTENT_FIELDS,
 	GOOGLE,
 	OTHER_LANGUAGE,
@@ -40,6 +41,7 @@ from cetech_pim.services.ai.proposals import (
 	PROPOSAL,
 	RICH_TARGETS,
 	SPEC,
+	choice_labels,
 	plain_of,
 	question_label,
 	typed_value,
@@ -92,20 +94,24 @@ def proposal_view(proposal):
 	specialist = is_specialist()
 	evidence = _evidence_rows(doc)
 	attributes = prompts.proposable_attributes(doc.product_model)
+	by_name = {attribute["attribute"]: attribute for attribute in attributes.values()}
 	rows = []
 	for value in doc.get("values") or []:
 		lock = _lock_for(value, locks)
 		marked = marked_risk(doc, value)
 		rich = value.target in RICH_TARGETS
 		current = _current(doc.product_model, value)
-		final = _shown(value, value.final_value, value.final_unit) if value.decision != "Refused" else ""
+		takes = by_name.get(value.attribute) or {}
+		final = (
+			_shown(value, value.final_value, value.final_unit, takes) if value.decision != "Refused" else ""
+		)
 		rows.append(
 			{
 				"row": value.name,
 				"label": value.label,
 				"target": value.target,
 				"language": value.locale or "",
-				"proposed": _shown(value, value.proposed_value, value.proposed_unit),
+				"proposed": _shown(value, value.proposed_value, value.proposed_unit, takes),
 				"proposed_value": plain_of(value.proposed_value)
 				if value.target in PLAIN_TARGETS
 				else cstr(value.proposed_value),
@@ -241,13 +247,13 @@ def _data_type(attribute):
 	return frappe.db.get_value("PIM Attribute", attribute, "data_type") if attribute else ""
 
 
-def _shown(value, text, unit=None):
+def _shown(value, text, unit=None, takes=None):
 	text = cstr(text)
 	if value.target == GOOGLE and text:
 		path = _google_path(text)
 		return f"{path} ({text})" if path else text
 	if value.target == SPEC:
-		return f"{text} {cstr(unit)}".strip()
+		return f"{choice_labels(takes or {}, text)} {cstr(unit)}".strip()
 	if value.target in PLAIN_TARGETS:
 		# A proposal kept before tags were taken out of plain text reads as text too.
 		return plain_of(text)
@@ -276,13 +282,15 @@ def _current(product, value):
 			or ""
 		)
 	if value.target == SPEC:
-		return cstr(
-			frappe.db.get_value(
+		return ", ".join(
+			words
+			for words in frappe.get_all(
 				"PIM Product Attribute Value",
-				{"parent": product, "parenttype": "PIM Product Model", "attribute": value.attribute},
-				"display_value",
+				filters={"parent": product, "parenttype": "PIM Product Model", "attribute": value.attribute},
+				pluck="display_value",
+				order_by="idx asc",
 			)
-			or ""
+			if words
 		)
 	if value.target == GOOGLE and frappe.get_meta("PIM Product Model").has_field("google_category"):
 		current = frappe.db.get_value("PIM Product Model", product, "google_category")
@@ -445,7 +453,20 @@ def _write_specification(product, item, value, unit):
 	if checked.get("error"):
 		frappe.throw(_("{0}: {1}").format(attribute.attribute_name, checked["error"]), frappe.ValidationError)
 	doc = frappe.get_doc("PIM Product Model", product)
-	line = next((row for row in doc.get("attribute_values") or [] if row.attribute == attribute.name), None)
+	held = [row for row in doc.get("attribute_values") or [] if row.attribute == attribute.name]
+	if attribute.data_type == "Multi Select":
+		chosen = [
+			offered["options"][code.strip()]["name"] for code in checked["value"].split(CHOICE_SEPARATOR)
+		]
+		for row in held:
+			if row.value_option not in chosen:
+				doc.remove(row)
+		for option in chosen:
+			if option not in [row.value_option for row in held]:
+				doc.append("attribute_values", {"attribute": attribute.name, "value_option": option})
+		doc.save()
+		return doc.name
+	line = held[0] if held else None
 	if line is None:
 		line = doc.append("attribute_values", {"attribute": attribute.name})
 	_set_line(line, attribute.data_type, checked, offered)

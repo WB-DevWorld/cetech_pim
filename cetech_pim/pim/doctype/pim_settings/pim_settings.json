@@ -34,6 +34,7 @@
   "new_item_stock_uom",
   "new_items_are_stock_items",
   "barcode_on_new_items",
+  "batches_for_goods_that_expire",
   "default_owning_business",
   "cost_centre_section",
   "items_need_cost_centre"
@@ -246,6 +247,13 @@
    "description": "When ticked, a person can give the barcode of the pack when the PIM makes a new ERPNext Item, and the Item gets it. A barcode that another Item has is refused. Items that exist already are never changed."
   },
   {
+   "default": "0",
+   "fieldname": "batches_for_goods_that_expire",
+   "fieldtype": "Check",
+   "label": "Batches for Goods That Expire",
+   "description": "When ticked, the PIM says which stock items need a batch number and an expiry date in ERPNext: food, medicines, cosmetics, chemicals, batteries, safety gear and the like. It says so on the product's page, and lists them all in the report Items Without Batches. ERPNext takes the tick only before the first stock of an Item is booked in. A person ticks it on the Item: the PIM changes no Item, no ERPNext setting and stops nothing. First tick Activate Serial / Batch No for Item in ERPNext's Stock Settings."
+  },
+  {
    "fieldname": "default_owning_business",
    "fieldtype": "Link",
    "label": "Owning Business of New Items",
@@ -269,7 +277,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-25 14:00:00.000000",
+ "modified": "2026-12-25 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

@@ -81,3 +81,25 @@ test("the menu's space is kept only on the PIM's own pages, and only where the m
 	}
 	assert.equal(page.keepMenuSpace("/desk/pim-home", true, body()), false);
 });
+
+test("a phone may zoom in, and the rest of the page's view stays", () => {
+	const frappes = "width=device-width, initial-scale=1.0,\n\t\tmaximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover";
+	const now = page.zoomable(frappes);
+	assert.equal(now, "width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover");
+	assert.equal(page.zoomable(now), now);
+});
+
+test("an arrow of the side menu is named after its part of the menu", () => {
+	const arrow = (text) => {
+		const set = {};
+		return {
+			set,
+			setAttribute: (key, value) => (set[key] = value),
+			closest: () => (text === null ? null : { querySelector: () => ({ textContent: text }) }),
+		};
+	};
+	const [named, alone] = [arrow(" Setup "), arrow(null)];
+	page.nameArrows([named, alone]);
+	assert.equal(named.set["aria-label"], "Open or close Setup");
+	assert.equal(alone.set["aria-label"], "Open or close this part of the menu");
+});
