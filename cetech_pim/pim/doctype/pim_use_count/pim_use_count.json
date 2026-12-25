@@ -1,0 +1,101 @@
+{
+ "actions": [],
+ "creation": "2026-12-25 15:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "day",
+  "kind",
+  "what",
+  "detail",
+  "times",
+  "people"
+ ],
+ "fields": [
+  {
+   "fieldname": "day",
+   "fieldtype": "Date",
+   "label": "Day",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Page\nList\nForm\nReport\nButton\nSwitch",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "what",
+   "fieldtype": "Data",
+   "label": "What",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1,
+   "description": "The page, record type or report by its own name, never the name of a record.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "detail",
+   "fieldtype": "Data",
+   "label": "Part, Button or Switch",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "times",
+   "fieldtype": "Int",
+   "label": "Times",
+   "in_list_view": 1,
+   "description": "How often it was opened or pressed that day. For a switch: on how many records it was on, such as shops.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "people",
+   "fieldtype": "Int",
+   "label": "People",
+   "in_list_view": 1,
+   "description": "How many different people. Who they were is not kept.",
+   "read_only": 1
+  }
+ ],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "in_create": 1,
+ "allow_rename": 0,
+ "modified": "2026-12-25 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Use Count",
+ "owner": "Administrator",
+ "description": "How often a page, report or button of the PIM and the apps beside it was used on one day, and by how many people. No names and no content.",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "day",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}
