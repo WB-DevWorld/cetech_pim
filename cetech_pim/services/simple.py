@@ -46,6 +46,7 @@ from cetech_pim.services import (
 	ready_for_shops,
 	review_notices,
 	stop_selling,
+	value_source,
 )
 from cetech_pim.services.attributes import allowed_units, format_measurement, format_number, never_answered
 from cetech_pim.services.check_in_measures import product_barcode
@@ -793,6 +794,7 @@ def _details(doc):
 			"has_box": attribute.data_type in BOX_KINDS,
 			"value": _held(attribute.data_type, values),
 			"shown": ", ".join(value.display_value or "" for value in values),
+			"said_by": value_source.in_words(values),
 		}
 		if attribute.data_type in ("Select", "Multi Select"):
 			detail["options"] = _options(attribute.name)

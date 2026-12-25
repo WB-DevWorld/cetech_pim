@@ -39,6 +39,7 @@ from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.number_reader import read_detail, read_number
 from cetech_pim.services.offers import find_enabled_offer_for_pack
 from cetech_pim.services.sku_codes import PACK_UNITS
+from cetech_pim.services.value_source import SHEET, said_by
 
 # One request does a whole sheet, twice (check, then import), and each line is several
 # documents with their checks. 150 lines stay well inside the web server's time limit.
@@ -575,7 +576,8 @@ def _one_product(layout, group, number):
 		"lines": [],
 	}
 	try:
-		product = _product(layout, group, report)
+		with said_by(SHEET):
+			product = _product(layout, group, report)
 	except ROW_ERRORS as exc:
 		frappe.db.rollback(save_point=point)
 		frappe.clear_messages()
@@ -589,7 +591,8 @@ def _one_product(layout, group, number):
 		line_point = f"pim_import_line_{number}_{index}"
 		frappe.db.savepoint(line_point)
 		try:
-			report["lines"].append(_one_line(layout, product, line, skus, report))
+			with said_by(SHEET):
+				report["lines"].append(_one_line(layout, product, line, skus, report))
 		except ROW_ERRORS as exc:
 			frappe.db.rollback(save_point=line_point)
 			frappe.clear_messages()

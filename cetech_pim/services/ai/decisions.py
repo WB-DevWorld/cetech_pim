@@ -30,6 +30,7 @@ from frappe.utils import cint, cstr, flt, get_fullname, getdate, now_datetime
 
 from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 from cetech_pim.services import evidence as evidence_service
+from cetech_pim.services import value_source
 from cetech_pim.services.ai import prompts, risk
 from cetech_pim.services.ai.proposals import (
 	CONTENT_FIELDS,
@@ -361,7 +362,12 @@ def decide(proposal, row, decision, value=None, unit=None, note=None):
 				),
 				frappe.ValidationError,
 			)
-		item.written_to = _write(doc, item, final_value, final_unit)
+		changed = decision == CHANGE and (final_value, final_unit) != (
+			cstr(item.proposed_value).strip(),
+			cstr(item.proposed_unit).strip(),
+		)
+		with value_source.said_by(value_source.of_proposal(doc.product_model, item.evidence, changed)):
+			item.written_to = _write(doc, item, final_value, final_unit)
 		item.final_value = final_value
 		item.final_unit = final_unit or None
 		item.decision = "Accepted" if decision == ACCEPT else "Changed and accepted"

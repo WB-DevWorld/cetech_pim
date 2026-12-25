@@ -1139,7 +1139,12 @@
 			var number = detail.kind === "Integer" || detail.kind === "Decimal";
 			control = input(id, box, value === null ? "" : value, kinds[detail.kind] || "text", number ? 'inputmode="decimal"' : "");
 		}
-		return field(detail.label, control, options);
+		return field(detail.label, control + saidBy(detail.said_by), options);
+	}
+
+	// Who or what said a detail, for whoever checks the product (D68).
+	function saidBy(words) {
+		return words ? '<p class="pim-help">' + esc(words) + "</p>" : "";
 	}
 
 	function versionsHtml(view) {
@@ -2448,12 +2453,12 @@
 			[t("Maker's model number"), p.manufacturer_model],
 		].concat(
 			p.details.map(function (detail) {
-				return [detail.label, detail.shown];
+				return [detail.label, detail.shown, detail.said_by];
 			})
 		);
 		html += '<section class="pim-part pim-read"><h2>' + esc(t("Details")) + '</h2><dl class="pim-facts">';
 		facts.forEach(function (fact) {
-			if (fact[1]) html += "<div><dt>" + esc(fact[0]) + "</dt><dd>" + esc(fact[1]) + "</dd></div>";
+			if (fact[1]) html += "<div><dt>" + esc(fact[0]) + "</dt><dd>" + esc(fact[1]) + saidBy(fact[2]) + "</dd></div>";
 		});
 		if (p.google && (p.google.path || p.google.note)) html += "<div><dt>" + esc(t("Google's category")) + "</dt><dd>" + googleHtml(p) + "</dd></div>";
 		html += '</dl></section><section class="pim-part pim-read"><h2>' + esc(p.differs_by.length ? t("Sizes, colours and stock") : t("Stock item")) + "</h2>" + versionsHtml(view) + "</section>";

@@ -80,7 +80,7 @@ ERPNext Item
 | PIM Quality Rule | Enabled check. `evaluator_key` selects registered application code and is not executable text |
 | PIM Quality Issue | One open or resolved finding for a product or listing, a rule, and a finding key |
 | PIM Product Model | Manufacturer/commercial product above stock SKUs. Brand links to ERPNext Brand |
-| PIM Product Attribute Value | Child row with a typed column for the attribute's data type |
+| PIM Product Attribute Value | Child row with a typed column for the attribute's data type. It also keeps who or what said the value and when (D68, `services/value_source.py`): marked when a value is new or changed, empty for a value from before, never in the sealed copy |
 | PIM SKU | Enrichment link from a product model to one ERPNext Item |
 | PIM Sellable Offer | Package or unit of that SKU. Not a price, variant, or second stock identity |
 | PIM Category | Nested internal catalogue taxonomy. Not an Item Group or a product family |
