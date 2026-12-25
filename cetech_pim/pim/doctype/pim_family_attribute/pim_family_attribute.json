@@ -31,7 +31,7 @@
    "fieldname": "variant_dimension",
    "fieldtype": "Check",
    "label": "Variant Dimension",
-   "description": "Marks a family attribute as a WooCommerce variation axis when a Variable profile says so. Saving this flag does not create ERPNext Item variants."
+   "description": "Tick it when the versions of one product differ by this, such as Colour or Size. Staff then give each version its own value and stock item. Needed before an ERPNext item with variants can be brought in."
   },
   {
    "fieldname": "filterable",
@@ -54,7 +54,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Family Attribute",

@@ -24,9 +24,11 @@ import frappe
 from frappe import _, _lt
 from frappe.utils import cstr, get_fullname
 
-from cetech_pim.services import check_in_measures, media, voice_notes
+from cetech_pim.services import check_in_measures, kind_setup, media, voice_notes
 from cetech_pim.services import evidence as evidence_service
 from cetech_pim.services.ai.settings import load_settings, may_start_runs
+from cetech_pim.services.bulk_items import create_items, offer_name
+from cetech_pim.services.variants import family_variant_dimensions
 
 DOCTYPE = "PIM Check In"
 PRODUCT = "PIM Product Model"
@@ -255,6 +257,8 @@ def same(product_name=None, manufacturer_model=None, barcode=None):
 def same_goods(product_name=None, manufacturer_model=None, barcode=None):
 	"""``[{"product" or "item", "label", "why"}]``: the surest reasons first, at most five.
 
+	An Item also says which ``kind`` of product its item group points to, where one does.
+
 	Catalogue staff cannot list Items, so an Item is looked up by its two identifying columns and
 	nothing else, as `sku.item_link_query` does. Whoever calls this has checked `_may_add`.
 	"""
@@ -308,6 +312,17 @@ def same_goods(product_name=None, manufacturer_model=None, barcode=None):
 					add(row.name, None, row.get(field), _("Same words in the name"))
 			else:
 				add_items([row.name for row in rows], _("Same words in the name"))
+	groups = {
+		row.name: row.item_group
+		for row in frappe.get_all(
+			"Item",
+			filters={"name": ["in", [row["item"] for row in found if row["item"]] or [""]]},
+			fields=["name", "item_group"],
+		)
+	}
+	kinds = kind_setup.kinds_for_groups(groups.values())
+	for row in found:
+		row["kind"] = kinds.get(groups.get(row["item"]))
 	return found
 
 
@@ -390,8 +405,12 @@ def barcode_is_whole(code):
 
 
 @frappe.whitelist(methods=["POST"])
-def make_product(check_in, product_name, product_family, brand=None, manufacturer_model=None):
-	"""Make the product the person confirmed, and put its photos where they belong."""
+def make_product(check_in, product_name, product_family, brand=None, manufacturer_model=None, erp_item=None):
+	"""Make the product the person confirmed, and put its photos where they belong.
+
+	``erp_item`` is a stock item the page showed as the same goods. It becomes the product's item
+	where the kind has no versions; else the answer's ``note`` says that it is chosen on the page.
+	"""
 	from cetech_pim.services import simple
 
 	doc = _open(check_in, lock=True)
@@ -418,7 +437,20 @@ def make_product(check_in, product_name, product_family, brand=None, manufacture
 	doc.check_in_state = MADE
 	doc.product_model = name
 	_save(doc)
-	return {"name": name, "suggesting": _suggest(name)}
+	note = _with_stock_item(name, product_family, cstr(erp_item).strip()) if erp_item else ""
+	return {"name": name, "suggesting": _suggest(name), "note": note}
+
+
+def _with_stock_item(product, product_family, erp_item):
+	"""Link the goods' stock item. A refusal does not undo the product: the page then asks for one."""
+	if family_variant_dimensions(product_family):
+		return _("This kind of product comes in versions. Choose the stock item beside its version.")
+	unit = frappe.db.get_value("Item", erp_item, "stock_uom")
+	if not unit:
+		return _("The stock item is no longer in ERPNext. Choose another one under Sizes, colours and stock.")
+	answer = create_items(product, [{"erp_item": erp_item, "values": {}}], offer_name([unit]))
+	refused = [row["message"] for row in answer["rows"] if not row["ok"]]
+	return refused[0] if refused else ""
 
 
 @frappe.whitelist(methods=["POST"])

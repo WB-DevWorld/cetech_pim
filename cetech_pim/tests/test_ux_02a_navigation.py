@@ -15,7 +15,7 @@ from cetech_pim.services.quality_presentation import destination_for, present_fi
 
 ROOT = Path(__file__).resolve().parents[1]
 # See test_a_change_to_the_menu_or_the_home_page_moves_its_date.
-SIDEBAR_FINGERPRINT = "6c87ea0efefc85a3"
+SIDEBAR_FINGERPRINT = "17773f2e80395dc8"
 WORKSPACE_FINGERPRINT = "e9f01aa388b91f49"
 
 
@@ -172,7 +172,10 @@ class TestNavigationMetadata(unittest.TestCase):
 		# The person's own work comes first, and only that group starts open (D36).
 		self.assertEqual(sidebar["items"][1]["link_to"], "pim-home")
 		self.assertEqual(sidebar["items"][1]["link_type"], "Page")
-		self.assertEqual(sidebar["items"][2]["url"], "/desk/pim-home/products")
+		# A page and not an address: Frappe opens an address in a new tab, which lost staff their way (D62).
+		self.assertEqual(sidebar["items"][2]["link_type"], "Page")
+		self.assertEqual(sidebar["items"][2]["link_to"], "pim-home")
+		self.assertEqual(sidebar["items"][2]["route"], "products")
 		groups = [item for item in sidebar["items"] if item["type"] == "Section Break"]
 		self.assertEqual([item["label"] for item in groups if not item.get("keep_closed")], ["Daily"])
 		for item in sidebar["items"]:
@@ -241,7 +244,7 @@ class TestNavigationMetadata(unittest.TestCase):
 
 		self.assertEqual(
 			fingerprint("pim/sidebar/pim/pim.json"),
-			("2026-12-25 09:00:00.000000", SIDEBAR_FINGERPRINT),
+			("2026-12-25 12:00:00.000000", SIDEBAR_FINGERPRINT),
 		)
 		self.assertEqual(
 			fingerprint("pim/workspace/product_information_management/product_information_management.json"),

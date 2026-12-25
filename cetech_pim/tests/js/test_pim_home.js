@@ -326,6 +326,7 @@ test("stock items are ticked, and what was brought in is said with what is still
 		failed: [{ label: "Saw", message: "No size" }],
 	};
 	const after = page.itemsHtml(view);
+	assert.match(after, /data-go="product" data-name="PIM-PM-1">Open it and fill in the rest/);
 	assert.match(after, /data-act="bring" disabled/);
 	assert.match(after, /1 draft product started/);
 	assert.match(after, /needs a picture/);
@@ -513,4 +514,66 @@ test("a voice note is on the photo page only while it is switched on, and says w
 	assert.doesNotMatch(kept, /voice-write/);
 	assert.match(page.voiceHtml(view({ url: "/a.webm", writes: true, state: "Could not write", message: "Why" })), /Why.*voice-write/s);
 	assert.doesNotMatch(page.voiceHtml(view({ url: "/a.webm", writes: true, state: "Writing" })), /voice-write/);
+});
+
+// D62: what stopped the first two staff members who tried the page.
+test("after bringing in one item the next step is the product, and the form waits behind a button", () => {
+	const view = {
+		groups: [{ name: "Nails", items: 2 }], group: "", search: "", rows: [], chosen: {}, family: "", more: false,
+		result: { made: [{ name: "PIM-PM-1", product_name: "Nails <1.5>", picture: true }], failed: [] },
+	};
+	const html = page.itemsHtml(view);
+	assert.match(html, /Open it and fill in the rest/);
+	assert.match(html, /Bring in more stock items/);
+	assert.match(html, /Nails &lt;1.5&gt;/);
+	assert.doesNotMatch(html, /Tick the stock items first/);
+	view.result = { made: [], failed: [{ label: "Plunger", message: "No versions", code: "P", set_up: true }] };
+	assert.match(page.itemsHtml(view), /data-act="set-up" data-code="P"/);
+});
+
+test("a kind is offered only when every ticked item points to the same one", () => {
+	const nails = { value: "nails", label: "Nails" };
+	assert.deepEqual(page.kindOf({ a: nails, b: { value: "nails", label: "Nails" } }), nails);
+	assert.equal(page.kindOf({ a: nails, b: {} }), null);
+	assert.equal(page.kindOf({ a: {} }), null);
+	assert.equal(page.kindOf({}), null);
+});
+
+test("goods whose names share no word are asked about", () => {
+	assert.ok(page.alike("Work gloves", "Glove red XL"));
+	assert.ok(page.alike("Étagère", "etagere en bois"));
+	assert.ok(!page.alike("Work gloves", "Lemon soap 50g"));
+	assert.ok(page.alike("Work gloves", "10062"));
+});
+
+test("a version can be corrected while the product is a draft, and not by a reader", () => {
+	const product = {
+		versions: [
+			{ sku: "S1", code: "CT-1", label: "Red", item: "SOAP", item_name: "Soap", made_here: 0, sold_as: [] },
+			{ sku: "S2", code: "CT-2", label: "Blue", item: "PIM-1", item_name: "Blue", made_here: 1, sold_as: [] },
+		],
+		differs_by: [], can_add_items: true,
+	};
+	const html = page.versionsHtml({ product });
+	assert.match(html, /data-act="change-item" data-kind="item" data-sku="S1"/);
+	assert.doesNotMatch(html, /data-act="change-item" data-kind="item" data-sku="S2"/);
+	assert.match(html, /data-act="remove-version" data-sku="S2"/);
+	assert.doesNotMatch(page.versionsHtml({ product: { ...product, can_add_items: false } }), /data-act=/);
+});
+
+test("a missing choice says who can add it", () => {
+	const detail = { attribute: "colour", label: "Colour", kind: "Select", has_box: true, options: [], value: null };
+	assert.match(page.detailHtml(detail, { can_add_choices: true }), /data-act="add-choice" data-attribute="colour"/);
+	assert.match(page.detailHtml(detail, { can_add_choices: false }), /Ask a PIM Manager/);
+});
+
+test("sending says who checks it, and what is easier done before", () => {
+	const product = {
+		can_edit: true, can_send: true, left: [], later: [], details: [], differs_by: [], places: [], versions: [], documents: [], pictures: [], text: {},
+		worth: [{ part: "basics", text: "Choose Google's category" }], checkers: ["Ama", "Kofi"], stage: { key: "draft" },
+	};
+	const html = page.nextHtml({ product });
+	assert.match(html, /Choose Google&#39;s category/);
+	assert.match(html, /Somebody else checks it: Ama or Kofi/);
+	assert.match(html, /primary" data-act="send"/);
 });
