@@ -1,0 +1,12 @@
+{
+ "about": "Which ready-made kinds carry a batch number and an expiry date in ERPNext (D70). The groups are those of docs/plans/BATCHES_AND_EXPIRY.md in CETECH-ERPNext. batch: always, or only when the product keeps for a short time (Keeps for, in months). expiry of a kind: yes, or where_printed: then Has Expiry Date stays unticked, because ERPNext would refuse every batch without a date. A kind that is not named here needs neither.",
+ "groups": [
+  {"code": "food", "name": "Food, drinks, baby food, animal feed", "batch": "always", "kinds": {"food_packaged": "yes", "food_fresh": "yes", "baby_food": "yes", "drinks": "yes", "alcohol": "where_printed", "animal_feed": "yes"}},
+  {"code": "health", "name": "Medicines, supplements, medical supplies and home tests", "batch": "always", "kinds": {"medicines": "yes", "supplements": "yes", "medical_consumables": "yes", "medical_checked": "yes", "contact_lenses": "yes", "animal_medicine": "yes", "medical_devices": "where_printed"}},
+  {"code": "cosmetics", "name": "Cosmetics, skin and hair care, hair colour", "batch": "always", "kinds": {"cosmetics_makeup": "yes", "skin_hair_care": "yes", "hair_colour_relaxer": "yes", "perfume": "yes"}},
+  {"code": "chemicals", "name": "Pest control, solvents and household chemicals", "batch": "always", "kinds": {"pest_control": "where_printed", "solvents_chemicals": "where_printed", "cleaning_products": "where_printed"}},
+  {"code": "short_life", "name": "Glue, sealant, paint, cement", "batch": "short_life", "kinds": {"adhesives_sealants": "yes", "paint": "yes", "cement_masonry": "yes"}},
+  {"code": "safety", "name": "Batteries, chargers, gas fittings, helmets and safety gear", "batch": "always", "kinds": {"device_batteries": "where_printed", "car_batteries": "where_printed", "chargers_power_strips": "where_printed", "gas_parts": "where_printed", "safety_gear": "where_printed", "fire_alarms_extinguishers": "where_printed"}},
+  {"code": "plants", "name": "Seeds and plants", "batch": "always", "kinds": {"plants_seeds": "yes"}}
+ ]
+}

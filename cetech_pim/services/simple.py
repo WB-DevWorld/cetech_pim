@@ -34,6 +34,7 @@ from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
 from cetech_pim.services import (
+	batches,
 	bulk_items,
 	check_in,
 	clashes,
@@ -615,6 +616,8 @@ def _product_page(name):
 		"shops": shops(doc.name, pictures, documents),
 		"in_shops": at_shops,
 		"selling": stop_selling.for_page(doc, at_shops),
+		# Only while PIM Settings has Batches for Goods That Expire ticked (D70).
+		"batches": batches.for_page(doc, versions),
 		"goes_with": goes_with.for_page(doc),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),

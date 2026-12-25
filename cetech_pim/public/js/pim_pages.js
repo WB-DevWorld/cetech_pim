@@ -33,6 +33,10 @@
 			title: "What Is Used",
 			about: "How often each page, report and button is used, by how many people, and which switches are on. Nobody is named.",
 		},
+		"PIM Items Without Batches": {
+			title: "Items Without Batches",
+			about: "Goods that expire or can hurt somebody, and whose Item in ERPNext has no batch number or expiry date yet. Those without stock can still be put right.",
+		},
 		"PIM Use Count": {
 			title: "Use Counts",
 			about: "One line a day for each page, report and button used. The report What Is Used adds them up.",
@@ -262,6 +266,7 @@
 				"make_erp_items",
 				"editors_make_erp_items",
 				"new_item_stock_uom",
+				"batches_for_goods_that_expire",
 				"default_owning_business",
 				"items_need_cost_centre",
 			],

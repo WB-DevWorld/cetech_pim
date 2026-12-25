@@ -782,6 +782,14 @@ The report **What Is Used** (in the menu under Setup, for PIM Managers and Syste
 - **How** (`services/use_counts.py`, `public/js/pim_use_counts.js`): the browser gathers a minute of use and sends it in one call that no page waits for. A call that fails is forgotten. The switches are noted once a day.
 - **Another app** adds itself with two hooks: `pim_counts_use_of` (its own name) and `pim_switches_on` (record types besides its settings pages whose tick boxes are switches).
 
+## Batches for goods that expire (D70)
+
+ERPNext refuses **Has Batch No** once a stock document of the Item is submitted, so the PIM says it while the product is made. It does nothing until **Batches for Goods That Expire** is ticked in PIM Settings.
+
+- **Which goods** (`data/product_kinds/batches.json`): by ready-made kind, following the table in CETECH-ERPNext `docs/plans/BATCHES_AND_EXPIRY.md`. A family counts by the kind it came from, or by its code when that is the code of a kind. Paint, glue and cement need a batch only when **Keeps for, in months** is under 24. `where_printed` means that Has Expiry Date is not asked for, because ERPNext then refuses every batch without a date.
+- **What is said** (`services/batches.py`): on the product's page, to whoever may make Items and to PIM Managers, which Items lack it and what can still be done; and in the report **Items Without Batches**, for PIM Managers and System Managers. Whether stock has moved is read from the same documents as ERPNext's own refusal.
+- **What it does not do:** it changes no Item, ticks no ERPNext setting, and stops no approval, sending or sale. ERPNext takes batches only after a person has ticked **Activate Serial / Batch No for Item** in Stock Settings.
+
 ## Permissions
 
 | Role | Catalogue records (models, SKUs, offers, listings) | Configuration (groups, attributes, families, rules, systems, instances, surfaces, audiences) | Quality issues |
