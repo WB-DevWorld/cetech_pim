@@ -9,7 +9,7 @@ comma. "1,250" says too little: it is 1250 to one person and 1.25 to another, so
 Where the text itself settles it ("1,250.00", "1.250,00", "1,250,000", "1 250") it is read.
 A single point is always a decimal point, because that is how the PIM and Excel write numbers.
 
-The page has the same reader for what it works out itself (`readNumber` in `pim_home.js`). Both are
+The page has the same reader for what it works out itself (`readNumber` in `pim_home_saving.js`). Both are
 held to one table, `tests/number_ways.json`.
 """
 

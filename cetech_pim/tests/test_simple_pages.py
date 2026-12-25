@@ -333,3 +333,13 @@ class TestSimplePagesSource(PIMTestCase):
 		self.assertEqual(source.count("ignore_permissions"), 1)
 		self.assertNotIn("ignore_validate", source)
 		self.assertNotIn("ignore_links", source)
+
+	def test_the_page_is_read_whole_with_the_files_of_every_job(self):
+		"""`pim_home.js` names the files beside it, and Frappe puts them in when it reads the page."""
+		page = frappe.get_doc("Page", "pim-home")
+		page.load_assets()
+		self.assertNotIn("{% include", page.script)
+		files = sorted(Path(page.get_folder_path()).glob("pim_home_*.js"))
+		self.assertGreater(len(files), 10)
+		for file in files:
+			self.assertEqual(page.script.count(file.read_text(encoding="utf-8")), 1, file.name)

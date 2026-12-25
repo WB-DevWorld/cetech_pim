@@ -119,6 +119,10 @@ The simple page sends with each box it saves what the box held when it was drawn
 
 `variant_dimension` is stored on the family attribute for a later sprint. Saving it does not create ERPNext item variants.
 
+### The files of the simple page
+
+`pim/page/pim_home/pim_home.js` opens a page and passes each press and change on. The rest is beside it, one file for each job: the lists, starting a product, the product, its versions, its pictures, its words, checking it, saving, and what they share. `pim_home_<job>.js` holds what a job shows, `pim_home_<job>_acts.js` what its buttons do. Frappe puts them into the one script when it reads the page (`{% include %}`), so there is no build step, the browser still makes one request, and every file shares the same names: `tests/js/test_pim_home_files.js` fails when a name is used twice or a file is not put in. The JS tests read the page the same way (`tests/js/support/pim_home_page.js`).
+
 ### Indexes
 
 Frappe's field flag `search_index` creates a single column. Catalogue filters need the attribute together with the value, so Phase 1 adds these composite indexes when the app is installed or migrated:

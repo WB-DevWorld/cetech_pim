@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const page = require("../../pim/page/pim_home/pim_home.js");
+const page = require("./support/pim_home_page.js");
 
 const none = { barcode: "", sizes: [null, null, null], size_unit: "", weight: null, weight_unit: "", measured: "", size_units: ["Centimeter", "Inch"], weight_units: ["Kg", "Gram"] };
 const slots = [{ slot: "pack_front", group: "pack", label: "Front of the pack" }];

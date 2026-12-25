@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const page = require("../../pim/page/pim_many_photos/pim_many_photos.js");
-const home = require("../../pim/page/pim_home/pim_home.js");
+const home = require("./support/pim_home_page.js");
 
 const shots = (number) => Array.from({ length: number }, (_, index) => ({ url: "p" + index, first: !index, pack: false }));
 const sizes = (photos) => page.groups(photos).map((group) => group.length);

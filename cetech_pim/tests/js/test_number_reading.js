@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const page = require("../../pim/page/pim_home/pim_home.js");
+const page = require("./support/pim_home_page.js");
 const { ways } = require("../number_ways.json");
 
 test("the page reads every way of writing a number as the server does", () => {

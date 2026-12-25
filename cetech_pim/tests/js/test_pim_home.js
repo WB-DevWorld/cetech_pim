@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const page = require("../../pim/page/pim_home/pim_home.js");
+const page = require("./support/pim_home_page.js");
 
 const size = { attribute: "size", label: "Size", required: 1, has_box: true, kind: "Select", options: [{ value: "s", label: "4 L" }, { value: "l", label: "20 L" }] };
 const colour = { attribute: "colour", label: "Colour", required: 1, has_box: true, kind: "Select", options: [] };
