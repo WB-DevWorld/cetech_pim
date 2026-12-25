@@ -58,6 +58,8 @@ ALL_VALUE_FIELDS = (
 	"value_url",
 )
 
+NUMBER_FIELDS = {"Integer": "value_integer", "Decimal": "value_decimal"}
+
 # Frappe numeric and check fields default to 0. That default is not a stored value
 # when the column does not belong to the attribute type.
 ZERO_DEFAULT_FIELDS = frozenset({"value_integer", "value_decimal", "value_boolean", "measurement_value"})
@@ -171,6 +173,11 @@ def validate_typed_value(row, attribute, option=None, previous=None):
 	if data_type == "Link":
 		row.value_link_doctype = link_doctype
 
+	if _still_unanswered(row, data_type, previous):
+		# Saved before D62 and not touched since. It counts as missing (attribute_requirement_met), but
+		# must not stop the product, or the nightly counting of every product, from being saved.
+		row.display_value = previous.display_value
+		return
 	_assert_value_present(row, data_type, label)
 	if data_type in SELECT_TYPES:
 		_validate_option_assignment(row, attribute_name, option, previous, label)
@@ -189,13 +196,20 @@ def attribute_requirement_met(data_type, rows):
 
 	Integer 0, Decimal 0, and Boolean False are populated. A Check or numeric
 	column defaults to 0, so the presence of a validated row is the signal for
-	those types. Absence of a row is what "missing" means. Other types still
-	need their own stored value, and Multi Select needs at least one option.
+	those types, except a number saved before D62 without anybody typing it.
+	Other types need their own stored value, and Multi Select needs at least
+	one option.
 	"""
 	if not rows or data_type not in VALUE_FIELDS:
 		return False
-	if data_type in {"Integer", "Decimal", "Boolean"}:
+	if data_type == "Boolean":
 		return True
+	if data_type in NUMBER_FIELDS:
+		return any(
+			row.get(NUMBER_FIELDS[data_type]) is not None
+			and (row.get(NUMBER_FIELDS[data_type]) or not never_answered(row))
+			for row in rows
+		)
 	if data_type == "Text":
 		return any((row.get("value_text") or "").strip() for row in rows)
 	if data_type == "Long Text":
@@ -213,6 +227,11 @@ def attribute_requirement_met(data_type, rows):
 	if data_type == "URL":
 		return any((row.get("value_url") or "").strip() for row in rows)
 	return False
+
+
+def never_answered(row):
+	"""A number line saved before D62 with its box left empty: the PIM wrote None as its text."""
+	return bool(row) and (row.get("display_value") or "").strip() == "None"
 
 
 def format_number(value):
@@ -341,6 +360,15 @@ def _reject_inactive_storage(row, data_type):
 		)
 
 
+def _still_unanswered(row, data_type, previous):
+	return (
+		data_type in NUMBER_FIELDS
+		and never_answered(previous)
+		and row.get("attribute") == previous.get("attribute")
+		and row.get(NUMBER_FIELDS[data_type]) == 0
+	)
+
+
 def _assert_value_present(row, data_type, label):
 	missing = False
 	if data_type == "Text":
@@ -357,7 +385,10 @@ def _assert_value_present(row, data_type, label):
 		missing = not row.value_link_name
 	elif data_type == "URL":
 		missing = not (row.value_url or "").strip()
-	# Integer, Decimal, and Boolean treat 0 / 0.0 / false as real values.
+	elif data_type in NUMBER_FIELDS:
+		# 0 that somebody typed is an answer. A box nobody touched arrives as None (D62).
+		missing = row.get(NUMBER_FIELDS[data_type]) is None
+	# Boolean has no empty state on the form: a box without a tick reads No.
 	if missing and data_type == "Measurement":
 		frappe.throw(
 			_("{0} needs both a number and a unit. Enter them, or remove its line.").format(label),

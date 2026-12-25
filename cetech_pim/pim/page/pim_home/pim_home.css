@@ -278,3 +278,7 @@
 .pim-google-row { padding: 10px 0; border-top: 1px solid var(--border-color); }
 .pim-look > summary { min-height: 44px; padding: 10px 0; font-weight: 500; cursor: pointer; }
 .pim-look > summary { min-height: 44px; padding: 10px 0; font-weight: 500; cursor: pointer; }
+/* D62: what can be done with one version, and the next step after bringing in goods. */
+.pim-lines > li:has(> .pim-version-acts) { flex-wrap: wrap; }
+.pim-version-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pim-chips + .pim-btn.link { margin-top: 6px; }

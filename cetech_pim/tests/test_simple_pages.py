@@ -108,10 +108,11 @@ class TestSimplePages(PIMTestCase):
 			frappe.db.get_value("PIM Product Model", name, "editorial_state"), "Ready for Review"
 		)
 
-	def test_the_next_product_of_a_kind_starts_in_the_usual_category(self):
-		self.filled()
-		name = simple.add_product("Simple mallet", "sp_tool")["name"]
-		self.assertEqual(simple.product(name)["primary_category"], self.category)
+	def test_the_next_product_of_a_kind_is_offered_the_usual_category(self):
+		frappe.db.set_value("PIM Product Model", self.filled(), "editorial_state", "Approved")
+		page = simple.product(simple.add_product("Simple mallet", "sp_tool")["name"])
+		self.assertEqual(page["primary_category"], "")
+		self.assertEqual(page["category_idea"]["value"], self.category)
 
 	def test_plain_text_is_kept_as_paragraphs_and_comes_back_as_typed(self):
 		text = simple.product(self.filled())["text"]
@@ -316,6 +317,8 @@ class TestSimplePagesSource(PIMTestCase):
 			"make_main_picture",
 			"add_versions",
 			"add_pack",
+			"change_item",
+			"remove_version",
 			"set_place",
 			"send_for_check",
 			"pass_product",

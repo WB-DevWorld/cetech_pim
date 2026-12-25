@@ -35,11 +35,12 @@ from cetech_pim.services import (
 	check_in,
 	goes_with,
 	google_chooser,
+	kind_setup,
 	local_text,
 	picture_copies,
 	places,
 )
-from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.attributes import allowed_units, never_answered
 from cetech_pim.services.check_in_measures import product_barcode
 from cetech_pim.services.description_html import advice, as_paragraphs, limits, words_of
 from cetech_pim.services.in_shops import in_shops
@@ -460,7 +461,7 @@ def _choice(value, label, hint=None):
 def add_product(product_name, product_family):
 	"""Start a product from the two things that cannot be guessed. Everything else can wait.
 
-	The shop title starts as the name, and the category as the one most products of this kind have.
+	The shop title starts as the name. The page then offers a category (`category_idea`).
 	"""
 	name = " ".join(cstr(product_name).split())
 	if not name:
@@ -484,7 +485,6 @@ def start_product(name, product_family, **boxes):
 			"doctype": PRODUCT,
 			"product_name": name,
 			"product_family": product_family,
-			"primary_category": usual_category(product_family),
 			**boxes,
 		}
 	).insert()
@@ -494,11 +494,53 @@ def start_product(name, product_family, **boxes):
 	return doc.name
 
 
+def category_idea(doc):
+	"""A category to offer while the product has none: ``{"value", "label", "why"}`` or None (D62).
+
+	It used to be filled in without a word, so staff thought ERPNext's own category was changed, and
+	one wrong product led the next astray. Now a person accepts it.
+	"""
+	if doc.primary_category:
+		return None
+	groups = frappe.db.sql(
+		"""select distinct item.item_group from `tabPIM SKU` sku
+		inner join `tabItem` item on item.name = sku.erp_item
+		where sku.product_model = %s and sku.enabled = 1""",
+		doc.name,
+		pluck=True,
+	)
+	if len(groups) == 1:
+		same = frappe.get_all(
+			"PIM Category",
+			filters={"category_name": groups[0], "enabled": 1, "is_group": 0},
+			pluck="name",
+			limit=2,
+		)
+		if len(same) == 1:
+			return {
+				"value": same[0],
+				"label": groups[0],
+				"why": _("ERPNext has it in the item group {0}.").format(groups[0]),
+			}
+	usual = usual_category(doc.product_family)
+	if not usual:
+		return None
+	return {
+		"value": usual,
+		"label": _title("PIM Category", "category_name", usual),
+		"why": _("Most approved products of this kind are there."),
+	}
+
+
 def usual_category(product_family):
-	"""The category most products of this family are in, when it can still be given; else None."""
+	"""The category most approved products of this family are in, when it can still be given; else None."""
 	rows = frappe.get_all(
 		PRODUCT,
-		filters={"product_family": product_family, "primary_category": ["is", "set"]},
+		filters={
+			"product_family": product_family,
+			"primary_category": ["is", "set"],
+			"editorial_state": "Approved",
+		},
 		fields=["primary_category"],
 		order_by="modified desc",
 		limit=200,
@@ -535,6 +577,7 @@ def product(name):
 		"primary_category": doc.primary_category or "",
 		"google": google_chooser.shown(doc, can_edit),
 		"category_name": _title("PIM Category", "category_name", doc.primary_category),
+		"category_idea": category_idea(doc) if can_edit else None,
 		"brand": doc.brand or "",
 		"manufacturer_model": doc.manufacturer_model or "",
 		"no_manufacturer_model": cint(doc.no_manufacturer_model),
@@ -553,7 +596,10 @@ def product(name):
 		"places": places,
 		"left": left,
 		"later": later,
+		"worth": _worth_doing(doc),
+		"checkers": _checkers(doc),
 		"can_edit": can_edit,
+		"can_add_choices": can_edit and kind_setup.may_set_up(),
 		"can_add_items": can_edit and bool(frappe.has_permission("PIM SKU", "create")),
 		"makes_items": may_make_items(),
 		**_new_item_needs(doc),
@@ -717,7 +763,8 @@ def _details(doc):
 		attribute = attributes.get(row.attribute)
 		if not attribute or not cint(attribute.enabled) or cint(row.variant_dimension):
 			continue
-		values = held.get(row.attribute, [])
+		# A number saved before D62 without anybody typing it is shown as empty, not as 0.
+		values = [value for value in held.get(row.attribute, []) if not never_answered(value)]
 		detail = {
 			"attribute": attribute.name,
 			"label": attribute.attribute_name,
@@ -798,7 +845,7 @@ def _versions(name):
 	skus = frappe.get_all(
 		"PIM SKU",
 		filters={"product_model": name, "enabled": 1},
-		fields=["name", "sku_code", "variant_label", "erp_item", "item_name"],
+		fields=["name", "sku_code", "variant_label", "erp_item", "item_name", "item_made_by_pim"],
 		order_by="creation asc",
 		limit=MAX_VERSIONS_SHOWN,
 	)
@@ -817,6 +864,7 @@ def _versions(name):
 			"label": sku.variant_label or "",
 			"item": sku.erp_item,
 			"item_name": sku.item_name or "",
+			"made_here": cint(sku.item_made_by_pim),
 			"sold_as": sold.get(sku.name, []),
 		}
 		for sku in skus
@@ -926,6 +974,36 @@ def _still_needed(doc, versions, places):
 	return left, later
 
 
+def _worth_doing(doc):
+	"""What holds nothing up, but is easier now than after the check, when the product is closed."""
+	if doc.get("google_category") or doc.get("google_category_state"):
+		return []
+	if not frappe.db.exists("PIM Google Category", {}):
+		return []
+	return [{"part": "basics", "text": _("Choose Google's category")}]
+
+
+def _checkers(doc):
+	"""Who can take the product's next step after its sender: at most three names, for the page to say."""
+	if doc.editorial_state == "Approved":
+		return []
+	role = "PIM Manager" if doc.editorial_state == "Reviewed" else "PIM Reviewer"
+	sender = frappe.session.user if _is_open(doc.editorial_state) else doc.submitted_by
+	users = frappe.get_all(
+		"Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent", distinct=True
+	)
+	return frappe.get_all(
+		"User",
+		filters={
+			"name": ["in", [user for user in users if user not in (sender, "Administrator")] or [""]],
+			"enabled": 1,
+		},
+		pluck="full_name",
+		order_by="full_name asc",
+		limit=3,
+	)
+
+
 def _has_main(name):
 	from cetech_pim.services.media import has_main_picture
 
@@ -942,6 +1020,8 @@ def save(name, changes):
 	``changes``: ``{"product": {box: value}, "text": {box: value}, "details": {attribute: value}}``.
 	A detail's value is the option's name for a Select, a list of them for a Multi Select,
 	``{"value", "uom"}`` for a Measurement and the plain value otherwise; empty takes it away.
+	``lose_details`` is given when the kind changes and the person has agreed to lose what
+	`kind_change` named.
 	"""
 	doc = _readable(name)
 	changes = frappe.parse_json(changes) or {}
@@ -964,12 +1044,71 @@ def save(name, changes):
 			doc.no_manufacturer_model = 0
 		elif cint(boxes.get("no_manufacturer_model")):
 			doc.manufacturer_model = ""
+		if boxes.get("product_family") and doc.has_value_changed("product_family"):
+			change = _kind_change(doc, doc.product_family)
+			if change["refused"]:
+				frappe.throw(change["refused"], frappe.ValidationError)
+			if changes.get("lose_details"):
+				_drop_details(doc, {row["attribute"] for row in change["lost"]})
 		if details:
 			_set_details(doc, details)
 		doc.save()
 	if changes.get("text"):
 		_save_text(doc, changes["text"])
 	return product(doc.name)
+
+
+@frappe.whitelist()
+def kind_change(name, product_family):
+	"""What another kind of product would cost: the filled-in details it does not ask for (D62).
+
+	``{"lost": [{"attribute", "label", "value"}], "refused": why it cannot be changed, or ""}``.
+	"""
+	return _kind_change(_readable(name), product_family)
+
+
+def _kind_change(doc, product_family):
+	if not frappe.db.exists("PIM Product Family", cstr(product_family) or None):
+		frappe.throw(_("Choose what kind of product it is."), frappe.ValidationError)
+	family = frappe.get_doc("PIM Product Family", product_family)
+	asked = {row.attribute for row in family.family_attributes or []}
+	lost = {}
+	for row in doc.attribute_values or []:
+		if row.attribute not in asked:
+			lost.setdefault(row.attribute, []).append(row.display_value or "")
+	labels = _titles("PIM Attribute", "attribute_name", set(lost))
+	differs = {row.attribute for row in family.family_attributes or [] if cint(row.variant_dimension)}
+	held = frappe.get_all(
+		"PIM Product Attribute Value",
+		filters={
+			"parenttype": "PIM SKU",
+			"parent": [
+				"in",
+				frappe.get_all("PIM SKU", filters={"product_model": doc.name, "enabled": 1}, pluck="name")
+				or [""],
+			],
+		},
+		pluck="attribute",
+		distinct=True,
+	)
+	homeless = _titles("PIM Attribute", "attribute_name", set(held) - differs)
+	refused = ""
+	if homeless:
+		refused = _(
+			"The versions of this product differ by {0}, and products of the kind {1} do not. Remove the versions first, or choose another kind."
+		).format(", ".join(sorted(homeless.values())), family.family_name)
+	return {
+		"lost": [
+			{"attribute": attribute, "label": labels.get(attribute, attribute), "value": ", ".join(values)}
+			for attribute, values in lost.items()
+		],
+		"refused": refused,
+	}
+
+
+def _drop_details(doc, attributes):
+	for row in [row for row in doc.attribute_values or [] if row.attribute in attributes]:
+		doc.remove(row)
 
 
 def _set_details(doc, details):
@@ -1157,6 +1296,80 @@ def add_versions(name, versions, sold_as=None, item_unit=None):
 	if places and added:
 		bulk_items.create_listings(doc.name, sales_surfaces=places)
 	return {"added": added, "failed": failed, "product": product(doc.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def change_item(name, sku, erp_item):
+	"""Put another stock item behind a version that was linked to the wrong one (D62)."""
+	_doc, version = _open_version(name, sku)
+	if cint(version.item_made_by_pim):
+		frappe.throw(
+			_(
+				"The PIM made this stock item for this version. To use another one, remove the version and add it again."
+			),
+			frappe.ValidationError,
+		)
+	if not cstr(erp_item).strip():
+		frappe.throw(_("Choose the stock item first."), frappe.ValidationError)
+	version.erp_item = erp_item
+	version.save()
+	return product(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_version(name, sku):
+	"""Take a version off a product that is still a draft (D62).
+
+	Its records are switched off and not deleted. Its stock item stays in ERPNext as it is, and can
+	be chosen for another product.
+	"""
+	_doc, version = _open_version(name, sku)
+	offers = frappe.get_all("PIM Sellable Offer", filters={"sku": version.name}, pluck="name")
+	for listing in frappe.get_all(
+		LISTING, filters={"sellable_offer": ["in", offers or [""]], "enabled": 1}, pluck="name"
+	):
+		_switch_listing(listing, 0)
+	for offer in offers:
+		offer = frappe.get_doc("PIM Sellable Offer", offer)
+		if cint(offer.enabled):
+			offer.enabled = 0
+			offer.save()
+	version.enabled = 0
+	version.save()
+	return product(name)
+
+
+def _open_version(name, sku):
+	"""The product and one of its versions, where neither has been passed on yet."""
+	doc = _readable(name)
+	if not _is_open(doc.editorial_state):
+		frappe.throw(
+			_("This product is no longer a draft, so its versions cannot be changed."), frappe.ValidationError
+		)
+	if frappe.db.get_value("PIM SKU", cstr(sku) or None, "product_model") != doc.name:
+		frappe.throw(_("This version is not there any more. Reload the page."), frappe.DoesNotExistError)
+	version = frappe.get_doc("PIM SKU", sku)
+	version.check_permission("write")
+	passed_on = frappe.get_all(
+		LISTING,
+		filters={
+			"sellable_offer": [
+				"in",
+				frappe.get_all("PIM Sellable Offer", filters={"sku": version.name}, pluck="name") or [""],
+			],
+			"enabled": 1,
+			"editorial_state": ["not in", ["Draft", "Enrichment"]],
+		},
+		limit=1,
+	)
+	if passed_on:
+		frappe.throw(
+			_(
+				"This version was already sent for checking or approved in a shop, so it cannot be changed here. Ask a PIM Manager."
+			),
+			frappe.ValidationError,
+		)
+	return doc, version
 
 
 @frappe.whitelist(methods=["POST"])

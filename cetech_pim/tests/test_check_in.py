@@ -13,7 +13,7 @@ import frappe
 
 from cetech_pim.services import check_in, local_text, simple
 from cetech_pim.services.ai import page as ai_page
-from cetech_pim.tests.factories import make_item, make_sku
+from cetech_pim.tests.factories import make_family, make_item, make_sku
 from cetech_pim.tests.test_ai_writeups import (
 	StandIn,
 	WriteUpCase,
@@ -162,6 +162,22 @@ class TestMakingTheProduct(CheckInCase):
 		self.assertIn("Beside a ruler or tape", sources)
 		with self.assertRaises(frappe.ValidationError):
 			check_in.make_product(name, "Again", self.family.name)
+
+	def test_a_stock_item_that_was_recognised_becomes_the_products_item(self):
+		self.switch_on(enabled=0)
+		make_item("CI-NAILS", item_name="Check in steel nails")
+		nails = make_family("ci_nails", "Check in nails", []).name
+		name, _page = self.taken("item_front")
+		row = check_in.same("Check in steel nails")[0]
+		self.assertEqual((row["item"], row["product"]), ("CI-NAILS", ""))
+		made = check_in.make_product(name, "Check in steel nails", nails, erp_item="CI-NAILS")
+		self.assertEqual(made["note"], "")
+		self.assertEqual([row["item"] for row in simple.product(made["name"])["versions"]], ["CI-NAILS"])
+		# An item that went to another product meanwhile does not cost the person the product.
+		name, _page = self.taken("item_front")
+		again = check_in.make_product(name, "Check in other nails", nails, erp_item="CI-NAILS")
+		self.assertIn("CI-NAILS", again["note"])
+		self.assertEqual(simple.product(again["name"])["versions"], [])
 
 	def test_goods_never_taken_out_of_the_pack_show_the_pack(self):
 		self.switch_on(enabled=0)

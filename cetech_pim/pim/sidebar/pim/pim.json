@@ -46,13 +46,13 @@
    "is_default_module": 1,
    "keep_closed": 0,
    "label": "All Products",
-   "link_to": null,
-   "link_type": "URL",
+   "link_to": "pim-home",
+   "link_type": "Page",
    "open_in_new_tab": 0,
+   "route": "products",
    "show_arrow": 0,
    "type": "Link",
-   "icon": "package",
-   "url": "/desk/pim-home/products"
+   "icon": "package"
   },
   {
    "added": 0,
@@ -755,7 +755,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-25 09:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM",

@@ -82,7 +82,8 @@ doctype_js = {
 	# The Google category's path in French under the box of the category map.
 	"PIM Category": "public/js/pim_google_category.js",
 	# The button Names in other languages (public/js/pim_name_translations.js).
-	"PIM Attribute": "public/js/pim_name_translations.js",
+	# The choices of a specification on its own form (public/js/pim_attribute_choices.js; D62).
+	"PIM Attribute": ["public/js/pim_name_translations.js", "public/js/pim_attribute_choices.js"],
 	"PIM Attribute Group": "public/js/pim_name_translations.js",
 	"PIM Attribute Option": "public/js/pim_name_translations.js",
 	"PIM Sellable Offer": "public/js/pim_name_translations.js",

@@ -158,7 +158,7 @@ test("nothing is offered on a new record, to a login that may not read the names
 test("the five forms load the script", () => {
 	const hooks = fs.readFileSync(path.join(root, "hooks.py"), "utf8");
 	for (const doctype of ["PIM Attribute", "PIM Attribute Group", "PIM Attribute Option", "PIM Sellable Offer", "UOM"]) {
-		assert.match(hooks, new RegExp('"' + doctype + '": "public/js/pim_name_translations\\.js"'));
+		assert.match(hooks, new RegExp('"' + doctype + '": \\[?"public/js/pim_name_translations\\.js"'));
 	}
 });
 

@@ -30,6 +30,7 @@
 	var WHITE = "cetech_pim.services.picture_copies.";
 	var DRAWINGS = "cetech_pim.services.size_drawings.";
 	var ITEMS = "cetech_pim.services.from_items.";
+	var KINDS = "cetech_pim.services.kind_setup.";
 	var SHOPS = "cetech_pim.services.shop_media.";
 	var GOES_WITH = "cetech_pim.services.goes_with.";
 	var GOOGLE = "cetech_pim.services.google_categories.";
@@ -505,6 +506,7 @@
 			html += "</div>";
 		} else html += pickHtml("family", view.family, view.family_label, t("Choose the kind of product"));
 		html +=
+			kindHelp() +
 			'</div><div class="pim-field"><span class="pim-label">' +
 			esc(t("Pictures")) +
 			' <span class="pim-muted">' +
@@ -525,6 +527,53 @@
 		);
 	}
 
+	// Whether the person may add kinds and choices themselves, or has to ask.
+	function manages() {
+		var roles = (root.frappe && root.frappe.user_roles) || [];
+		return roles.indexOf("PIM Manager") !== -1 || roles.indexOf("System Manager") !== -1;
+	}
+
+	// Under every box that asks the kind: what to do when none fits.
+	function kindHelp() {
+		return (
+			'<p class="pim-help">' +
+			esc(t("The kind decides which details are asked for.")) +
+			" " +
+			(manages()
+				? esc(t("None fits?")) + ' <a href="/desk/pim-product-family">' + esc(t("Add a kind, or take a ready-made one")) + "</a>"
+				: esc(t("None fits? Do not take a wrong one: ask a PIM Manager to add it."))) +
+			"</p>"
+		);
+	}
+
+	// Two names with no word in common are probably not the same goods.
+	function alike(product, item) {
+		function words(text) {
+			return plainLetters(text)
+				.split(/[^a-z0-9]+/)
+				.filter(function (word) {
+					return word.length > 2 && /[a-z]/.test(word);
+				});
+		}
+		var mine = words(product);
+		var theirs = words(item);
+		return !mine.length || !theirs.length || mine.some(function (word) {
+			return theirs.some(function (other) {
+				return other.indexOf(word) === 0 || word.indexOf(other) === 0;
+			});
+		});
+	}
+
+	// The one kind that every ticked item points to, or null.
+	function kindOf(chosen) {
+		var kinds = Object.keys(chosen).map(function (code) {
+			return chosen[code];
+		});
+		return kinds.length && kinds[0].value && kinds.every(function (kind) {
+			return kind.value === kinds[0].value;
+		}) ? kinds[0] : null;
+	}
+
 	// ---- Bringing in ERPNext's stock items ----------------------------------------------------
 
 	function itemsHtml(view) {
@@ -538,6 +587,10 @@
 			esc(t("ERPNext has these and the PIM does not yet. Choose some that are the same kind of product. Each becomes a draft, with its name, brand and picture from ERPNext. Nothing goes to a shop.")) +
 			"</p>";
 		if (view.result) html += broughtInHtml(view.result);
+		// What was asked is done: the next step is the product, not an empty form.
+		if (view.result && view.result.made.length && !view.result.failed.length && !view.again_items) {
+			return html + '<button class="pim-btn wide" data-act="more-goods">' + esc(t("Bring in more stock items")) + "</button>";
+		}
 		if (!view.groups.length) {
 			return html + '<div class="pim-card">' + esc(t("Every stock item is in the PIM already.")) + "</div>";
 		}
@@ -568,13 +621,21 @@
 			html +
 			'<div class="pim-card pim-bring"><div class="pim-field"><span class="pim-label">' +
 			esc(t("What kind of product are they?")) +
-			"</span>" +
-			pickHtml("family", view.family, view.family_label, t("Choose the kind of product")) +
-			'</div><div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" data-act="bring"' +
+			"</span><div data-kind-box>" +
+			itemsKindHtml(view) +
+			'</div></div><div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" data-act="bring"' +
 			(chosen ? "" : " disabled") +
 			">" +
 			esc(bringWords(chosen)) +
 			"</button></div>"
+		);
+	}
+
+	function itemsKindHtml(view) {
+		return (
+			pickHtml("family", view.family, view.family_label, t("Choose the kind of product")) +
+			(view.family && view.family_offered ? '<p class="pim-help"><strong>' + esc(t("Suggested from the item group in ERPNext. Change it if it is wrong.")) + "</strong></p>" : "") +
+			kindHelp()
 		);
 	}
 
@@ -584,9 +645,14 @@
 	}
 
 	function broughtInHtml(result) {
-		var html = '<section class="pim-card" role="status">';
-		if (result.made.length) {
-			html += "<h2>" + esc(result.made.length === 1 ? t("1 draft product started") : t("{0} draft products started", [result.made.length])) + '</h2><ul class="pim-lines">';
+		var html = '<section class="pim-card pim-brought" role="status">';
+		if (result.made.length === 1) {
+			var one = result.made[0];
+			html +=
+				"<h2>" + esc(t("1 draft product started")) + "</h2><p>" + esc(one.product_name) + (one.picture ? "" : ' <span class="pim-muted">' + esc(t("needs a picture")) + "</span>") +
+				'</p><button class="pim-btn primary big wide" data-go="product" data-name="' + esc(one.name) + '">' + esc(t("Open it and fill in the rest")) + "</button>";
+		} else if (result.made.length) {
+			html += "<h2>" + esc(t("{0} draft products started", [result.made.length])) + '</h2><p class="pim-muted">' + esc(t("Open each one and fill in the rest.")) + '</p><ul class="pim-lines">';
 			result.made.forEach(function (row) {
 				html +=
 					'<li><a href="/desk/pim-home/product/' +
@@ -604,7 +670,7 @@
 		if (result.failed.length) {
 			html += "<h2>" + esc(result.failed.length === 1 ? t("1 was not started") : t("{0} were not started", [result.failed.length])) + '</h2><ul class="pim-lines">';
 			result.failed.forEach(function (row) {
-				html += "<li><span><strong>" + esc(row.label) + '</strong><span class="pim-muted">' + esc(row.message) + "</span></span></li>";
+				html += "<li><span><strong>" + esc(row.label) + '</strong><span class="pim-muted">' + esc(row.message) + "</span></span>" + (row.set_up ? '<button class="pim-btn small" data-act="set-up" data-code="' + esc(row.code) + '">' + esc(t("Set up this kind for it")) + "</button>" : "") + "</li>";
 			});
 			html += "</ul>";
 		}
@@ -790,19 +856,22 @@
 	}
 
 	// Goods that look the same. Before there are photos there is nothing to put with them, so it opens them.
-	function sameHtml(rows, open) {
+	function sameHtml(rows, open, chosen) {
 		var html = '<div class="pim-note"><strong>' + esc(t("It may be here already:")) + '</strong><ul class="pim-lines">';
 		rows.forEach(function (row) {
-			var why = row.product ? row.why : t("{0}. In stock, not in the PIM: go on, and choose it as the stock item.", [row.why]);
+			var why = row.product ? row.why : open ? t("{0}. ERPNext has it, the PIM does not yet. Take the photos, then choose it here.", [row.why]) : t("{0}. ERPNext has it, the PIM does not yet.", [row.why]);
 			html += "<li><span><strong>" + esc(row.label) + '</strong><span class="pim-muted">' + esc(why) + "</span></span>";
 			if (row.product) {
 				html += open
 					? '<button type="button" class="pim-btn small" data-go="product" data-name="' + esc(row.product) + '">' + esc(t("Open it")) + "</button>"
 					: '<button type="button" class="pim-btn small" data-act="same-goods" data-product="' + esc(row.product) + '">' + esc(t("It is this one")) + "</button>";
 			}
+			else if (!open) {
+				html += '<button type="button" class="pim-btn small" data-act="same-item" data-item="' + esc(row.item) + '" aria-pressed="' + (chosen === row.item) + '">' + esc(chosen === row.item ? t("Chosen. Undo") : t("Bring in this item")) + "</button>";
+			}
 			html += "</li>";
 		});
-		return html + "</ul></div>";
+		return html + "</ul>" + (chosen ? "<p>" + esc(t("The photos and this stock item become one product when you save.")) + "</p>" : "") + "</div>";
 	}
 
 	function makeHtml(view) {
@@ -814,14 +883,14 @@
 			html += '<div class="pim-note"><strong>' + esc(t("The photos could not be read.")) + "</strong><p>" + esc(page.read_message) + "</p></div>";
 		}
 		if (page.same.length) {
-			html += sameHtml(page.same);
+			html += sameHtml(page.same, false, form.erp_item);
 		}
 		html += field(t("What is it called?"), '<input id="pim-new-name" name="product_name" autocomplete="off" maxlength="140" value="' + esc(form.product_name) + '">', {
 			id: "pim-new-name",
 			needed: true,
 			help: t("Size first if it has one, then the brand and what it is, such as 20mm Total Drill Bit. No quantity."),
 		});
-		html += field(t("What kind of product is it?"), pickHtml("family", form.family, form.family_label, t("Choose the kind of product")), { needed: true });
+		html += field(t("What kind of product is it?"), pickHtml("family", form.family, form.family_label, t("Choose the kind of product")) + kindHelp(), { needed: true });
 		html += field(t("Brand"), pickHtml("brand", form.brand, form.brand, t("Choose a brand, or leave empty")), {
 			help: page.read.brand_as_printed ? t("The pack says “{0}”, which is not in the list. Check the spelling, or ask a PIM Manager to add it.", [page.read.brand_as_printed]) : "",
 		});
@@ -972,7 +1041,15 @@
 		);
 	}
 
-	function detailHtml(detail) {
+	// Under choices: how one that is missing gets there.
+	function missingChoice(attribute, label, p) {
+		if (!p) return "";
+		return p.can_add_choices
+			? '<button type="button" class="pim-btn link small" data-act="add-choice" data-attribute="' + esc(attribute) + '" data-label="' + esc(label) + '">' + esc(t("Not here? Add a choice")) + "</button>"
+			: '<p class="pim-help">' + esc(t("Not here? Ask a PIM Manager to add it.")) + "</p>";
+	}
+
+	function detailHtml(detail, p) {
 		var id = "pim-d-" + detail.attribute;
 		var box = "details." + detail.attribute;
 		var options = { id: id, needed: detail.required, help: detail.help };
@@ -1007,6 +1084,7 @@
 				});
 				control += "</div>";
 			}
+			control += missingChoice(detail.attribute, detail.label, p);
 		} else if (detail.kind === "Boolean") {
 			control = '<div class="pim-chips" id="' + esc(id) + '" role="group" aria-label="' + esc(detail.label) + '">';
 			[
@@ -1064,15 +1142,24 @@
 							return '<span class="pim-tag">' + esc(offer.label) + "</span>";
 						})
 						.join("") +
-					"</span></li>";
+					"</span>" +
+					(p.can_add_items
+						? '<span class="pim-version-acts">' +
+							(version.made_here ? "" : '<button class="pim-btn small" data-act="change-item" data-kind="item" data-sku="' + esc(version.sku) + '" data-value="">' + esc(t("Change stock item")) + "</button>") +
+							'<button class="pim-btn small" data-act="remove-version" data-sku="' + esc(version.sku) + '" data-label="' + esc(version.label || version.item_name || version.item) + '">' + esc(t("Remove")) + "</button></span>"
+						: "") +
+					"</li>";
 			});
 			html += "</ul>";
+			if (p.can_add_items) html += '<p class="pim-help">' + esc(t("Price and stock come from the stock item, so it must be the same goods.")) + "</p>";
 		}
 		if (!p.can_add_items) return html || '<p class="pim-muted">' + esc(t("No stock item yet.")) + "</p>";
 		if (p.versions.length && !view.adding) {
 			html += '<div class="pim-actions">';
 			if (p.differs_by.length) html += '<button class="pim-btn" data-act="adding">' + esc(t("Add another version")) + "</button>";
-			html += '<button class="pim-btn" data-act="packing">' + esc(t("Also sell in packs")) + "</button></div>";
+			html += '<button class="pim-btn" data-act="packing">' + esc(t("Also sell in packs")) + '</button></div><p class="pim-help">' +
+				(p.differs_by.length ? esc(t("Another version is other goods, such as another colour or size, with its own stock.")) + " " : "") +
+				esc(t("A pack is the same goods sold several at once, such as a box of 12, from the same stock.")) + "</p>";
 			if (view.packing) {
 				html +=
 					'<form data-form="pack" class="pim-sub"><div class="pim-two">' +
@@ -1120,6 +1207,7 @@
 				dimension.options.forEach(function (option) {
 					control += versionChip(dimension, option, has(chosen, option.value));
 				});
+				control += missingChoice(dimension.attribute, dimension.label, p);
 			} else if (dimension.kind === "Boolean") {
 				control += versionChip(dimension, { value: 1, label: t("Yes") }, has(chosen, 1));
 				control += versionChip(dimension, { value: 0, label: t("No") }, has(chosen, 0));
@@ -1176,7 +1264,7 @@
 						"item",
 						item.value,
 						item.label,
-						p.makes_items ? t("New stock item, made for you") : t("Choose its stock item"),
+						p.makes_items ? t("A new stock item is made. Press to use one ERPNext has") : t("Choose its stock item"),
 						"",
 						' data-version="' + esc(row.label) + '"'
 					) +
@@ -2015,14 +2103,17 @@
 			return (
 				field(t("Category"), pickHtml("category", p.primary_category, p.category_name, t("Choose a category"), "product.primary_category"), {
 					needed: true,
-					help: t("Where customers find it in the shop."),
+					help: t("Where customers find it in our shops. It is the PIM's own: ERPNext's item group stays as it is."),
 				}) +
+				(p.category_idea
+					? '<div class="pim-note"><strong>' + esc(t("Is it {0}?", [p.category_idea.label])) + "</strong><p>" + esc(p.category_idea.why) + '</p><button class="pim-btn small" data-act="use-category" data-value="' + esc(p.category_idea.value) + '">' + esc(t("Use {0}", [p.category_idea.label])) + "</button></div>"
+					: "") +
 				(p.google
 					? '<div class="pim-field"><span class="pim-label">' + esc(t("Google's category")) + '</span><div data-google-box>' + googleHtml(p) + '</div><p class="pim-help">' + esc(t("Where Google Shopping shows it: the most exact one in Google's own list.")) + "</p></div>"
 					: "") +
 				field(t("Brand"), pickHtml("brand", p.brand, p.brand, t("Choose a brand, or leave empty"), "product.brand")) +
 				field(t("Kind of product"), pickHtml("family", p.product_family, p.family_name, "", "product.product_family"), {
-					help: t("This decides which details are asked for."),
+					help: t("This decides which details are asked for. A category does not change them."),
 				}) +
 				field(t("Maker's model number"), input("pim-model", "product.manufacturer_model", p.manufacturer_model), {
 					id: "pim-model",
@@ -2040,7 +2131,7 @@
 				return detail.required || hasValue(detail) || !!tipFor(view, "details." + detail.attribute);
 			};
 			var withTip = function (detail) {
-				return detailHtml(detail) + tipFor(view, "details." + detail.attribute);
+				return detailHtml(detail, p) + tipFor(view, "details." + detail.attribute);
 			};
 			var first = p.details.filter(shown);
 			var rest = p.details.filter(function (detail) {
@@ -2058,7 +2149,9 @@
 						"><summary>" +
 						esc(t("{0} you can also fill in", [count(rest.length, "detail", "details")])) +
 						"</summary>" +
-						rest.map(detailHtml).join("") +
+						rest.map(function (detail) {
+							return detailHtml(detail, p);
+						}).join("") +
 						"</details>"
 					: "")
 			);
@@ -2113,6 +2206,9 @@
 			} else if (p.later.length) {
 				html += "<h2>" + esc(t("Nearly done")) + '</h2><p class="pim-muted">' + esc(t("It cannot be sold until this is done too:")) + "</p>" + needList(inOrder(p, p.later));
 			} else html += "<h2>" + esc(t("Everything is filled in")) + "</h2>";
+			if ((p.worth || []).length && !p.left.length) {
+				html += '<p class="pim-muted">' + esc(t("Easier now than after the check. It holds nothing up:")) + "</p>" + needList(p.worth);
+			}
 			if (p.can_send) {
 				var todo = inOrder(p, p.left)[0] || inOrder(p, p.later)[0];
 				if (todo) html += '<button class="pim-btn primary big wide" data-act="next">' + esc(t("Next: {0}", [todo.text])) + "</button>";
@@ -2122,7 +2218,9 @@
 						(todo ? "" : " primary") +
 						'" data-act="send">' +
 						esc(todo ? t("Send for checking now") : t("Send for checking")) +
-						"</button>";
+						'</button><p class="pim-help">' +
+						esc(t("Somebody else checks it: {0}.", [whoChecks(p, "check")])) +
+						"</p>";
 				}
 			} else html += '<p class="pim-muted">' + esc(t("A PIM Editor sends it for checking.")) + "</p>";
 		} else if (p.can_pass) {
@@ -2137,14 +2235,14 @@
 				(p.can_send_back ? '<button class="pim-btn big" data-act="back">' + esc(t("Send back")) + "</button>" : "") +
 				"</div>";
 		} else if (p.own_submission) {
-			html += "<h2>" + esc(p.stage.label) + '</h2><p class="pim-muted">' + esc(t("You sent this one yourself, so someone else checks it.")) + "</p>";
+			html += "<h2>" + esc(p.stage.label) + '</h2><p class="pim-muted">' + esc(t("You sent this one yourself, so someone else checks it: {0}.", [whoChecks(p, p.stage.key)])) + "</p>";
 			if (p.can_send_back) html += '<button class="pim-btn wide" data-act="back">' + esc(t("Take it back")) + "</button>";
 		} else if (p.stage.key === "check" || p.stage.key === "approve") {
 			html +=
 				"<h2>" +
 				esc(p.stage.label) +
 				'</h2><p class="pim-muted">' +
-				esc(p.stage.key === "check" ? t("A PIM Reviewer is reading it. Nothing for you to do.") : t("A PIM Manager approves it next. Nothing for you to do.")) +
+				esc(p.stage.key === "check" ? t("It is with {0}. Nothing for you to do.", [whoChecks(p, "check")]) : t("It is with {0} for approval. Nothing for you to do.", [whoChecks(p, "approve")])) +
 				"</p>";
 			if (p.can_send_back) html += '<button class="pim-btn wide" data-act="back">' + esc(t("Send back")) + "</button>";
 		} else {
@@ -2167,6 +2265,11 @@
 			} else if (!p.shop_copies) html += '<p class="pim-muted">' + esc(t("To change it, ask a PIM Manager to open it again.")) + "</p>";
 		}
 		return html;
+	}
+
+	function whoChecks(p, stage) {
+		var names = p.checkers || [];
+		return names.length ? names.join(t(" or ")) : stage === "approve" ? t("a PIM Manager") : t("a PIM Reviewer");
 	}
 
 	function needList(rows) {
@@ -3447,6 +3550,75 @@
 			dialog.show();
 		}
 
+		// Another kind asks for other details. What would be lost is said first, and lost only on a yes.
+		function changeKind(choice) {
+			if (choice.value === view.product.product_family) return redraw();
+			return flush()
+				.then(function () {
+					return call("kind_change", { name: view.id, product_family: choice.value }, { type: "GET" });
+				})
+				.then(function (answer) {
+					function go_on(lose) {
+						if (lose) view.waiting.lose_details = { yes: 1 };
+						return change("product.product_family", choice.value).catch(redraw);
+					}
+					if (answer.refused) {
+						redraw();
+						return frappe.msgprint(esc(answer.refused));
+					}
+					if (!answer.lost.length) return go_on(false);
+					frappe.confirm(
+						"<p>" +
+							esc(t("{0} does not ask for these details, so they are taken away:", [choice.label])) +
+							"</p><ul>" +
+							answer.lost
+								.map(function (row) {
+									return "<li>" + esc(row.label + ": " + row.value) + "</li>";
+								})
+								.join("") +
+							"</ul>",
+						function () {
+							go_on(true);
+						},
+						redraw
+					);
+				}, redraw);
+		}
+
+		// A stock item that does not look like the product is used only when the person says so.
+		function sureOf(choice) {
+			var p = view.product;
+			return new Promise(function (resolve) {
+				if (!choice.value || alike([p.product_name, p.brand, p.family_name].join(" "), choice.label)) return resolve();
+				frappe.confirm(
+					esc(t("“{0}” does not look like “{1}”. Its price and stock would be used for this product. Is it really the same goods?", [choice.label, p.product_name])),
+					resolve
+				);
+			});
+		}
+
+		function bringIn(codes, family) {
+			var mine = view;
+			return call(ITEMS + "make", { codes: JSON.stringify(codes), product_family: family }).then(function (result) {
+				return call(ITEMS + "groups")
+					.then(function (groups) {
+						mine.groups = groups;
+						// A group whose last item was just brought in is not in the list any more.
+						if (!groups.some(function (group) { return group.name === mine.group; })) mine.group = "";
+						return call(ITEMS + "waiting", { search: mine.search, item_group: mine.group });
+					})
+					.then(function (answer) {
+						if (view !== mine) return;
+						mine.result = result;
+						mine.asked_family = family;
+						mine.again_items = false;
+						mine.chosen = {};
+						tookItems(answer, true);
+						el.scrollIntoView({ block: "start" });
+					});
+			});
+		}
+
 		// ---- What each button does ------------------------------------------------------------
 
 		var acts = {
@@ -3514,32 +3686,99 @@
 			"more-items": function () {
 				askItems(view.rows.length);
 			},
+			"more-goods": function () {
+				view.again_items = true;
+				view.result = null;
+				draw(itemsHtml(view));
+				el.scrollIntoView({ block: "start" });
+			},
+			"set-up": function (button) {
+				var code = button.dataset.code;
+				var family = view.asked_family;
+				call(KINDS + "plan_versions", { code: code, product_family: family }, { type: "GET" }).then(function (plan) {
+					var words = "<ul><li>" + plan.lines.map(esc).join("</li><li>") + "</li></ul>";
+					if (!plan.possible) return frappe.msgprint(words);
+					frappe.confirm("<p>" + esc(t("Set up the kind {0} for these versions?", [plan.kind])) + "</p>" + words, function () {
+						busy(button, true);
+						call(KINDS + "set_up_versions", { code: code, product_family: family }).then(
+							function () {
+								return bringIn([code], family);
+							}
+						).catch(function () {
+							busy(button, false);
+						});
+					});
+				}, said);
+			},
+			"same-item": function (button) {
+				var row = view.page.same.filter(function (same) {
+					return same.item === button.dataset.item;
+				})[0];
+				var off = view.form.erp_item === row.item;
+				view.form.product_name = (el.querySelector("#pim-new-name").value || "").trim() || (off ? "" : row.label);
+				view.form.manufacturer_model = (el.querySelector("#pim-new-model").value || "").trim();
+				view.form.erp_item = off ? "" : row.item;
+				if (!off && !view.form.family && row.kind) {
+					view.form.family = row.kind.value;
+					view.form.family_label = row.kind.label;
+				}
+				keepPlace(function () {
+					draw(photosHtml(view));
+				});
+			},
+			"use-category": function (button) {
+				change("product.primary_category", button.dataset.value).then(redraw, said);
+			},
+			"add-choice": function (button) {
+				var attribute = button.dataset.attribute;
+				askWords(t("Add a choice: {0}", [button.dataset.label]), t("One on each line, as customers should read it"), t("Add"), function (text) {
+					return flush()
+						.then(function () {
+							return call(KINDS + "add_choices", { attribute: attribute, labels: text });
+						})
+						.then(function (answer) {
+							return call("product", { name: view.id }).then(function (product) {
+								took_product(product);
+								saved(answer.added.length ? t("Added: {0}", [answer.added.join(", ")]) : t("It was there already"));
+							});
+						});
+				});
+			},
+			"change-item": function (button) {
+				pick(button).then(function (choice) {
+					if (!choice || !choice.value) return;
+					sureOf(choice).then(function () {
+						saved(t("Saving…"));
+						call("change_item", { name: view.id, sku: button.dataset.sku, erp_item: choice.value }).then(function (product) {
+							took_product(product);
+							saved(t("Saved"));
+							askPrices();
+							askPacks();
+						}, redraw);
+					});
+				});
+			},
+			"remove-version": function (button) {
+				frappe.confirm(
+					esc(t("Remove {0} from this product? Its stock item stays in ERPNext.", [button.dataset.label])),
+					function () {
+						call("remove_version", { name: view.id, sku: button.dataset.sku }, { freeze: true }).then(function (product) {
+							took_product(product);
+							saved(t("Removed"));
+							askPrices();
+							askPacks();
+						}, said);
+					}
+				);
+			},
 			bring: function (button) {
 				var codes = Object.keys(view.chosen);
 				var card = button.closest(".pim-bring");
 				if (!view.family) return complain(card, t("Choose what kind of product they are."));
 				if (codes.length > view.most) return complain(card, t("That is {0} products. Start at most {1} at a time.", [codes.length, view.most]));
-				var mine = view;
 				busy(button, true);
 				button.textContent = t("Starting…");
-				call(ITEMS + "make", { codes: JSON.stringify(codes), product_family: view.family }).then(
-					function (result) {
-						return call(ITEMS + "groups")
-							.then(function (groups) {
-								mine.groups = groups;
-								// A group whose last item was just brought in is not in the list any more.
-								if (!groups.some(function (group) { return group.name === mine.group; })) mine.group = "";
-								return call(ITEMS + "waiting", { search: mine.search, item_group: mine.group });
-							})
-							.then(function (answer) {
-								if (view !== mine) return;
-								mine.result = result;
-								mine.chosen = {};
-								tookItems(answer, true);
-								el.scrollIntoView({ block: "start" });
-							});
-					}
-				).catch(function () {
+				bringIn(codes, view.family).catch(function () {
 					busy(button, false);
 					button.textContent = bringWords(codes.length);
 				});
@@ -3554,8 +3793,10 @@
 				pick(button).then(function (choice) {
 					if (!choice) return;
 					if (button.dataset.version !== undefined) {
-						view.items[button.dataset.version] = choice.value ? choice : {};
-						return redraw();
+						return sureOf(choice).then(function () {
+							view.items[button.dataset.version] = choice.value ? choice : {};
+							redraw();
+						});
 					}
 					if (button.dataset.goes !== undefined) return chooseGoesWith(choice.value, "on");
 					if (button.dataset.itemUnit !== undefined) {
@@ -3575,8 +3816,10 @@
 					if (view.name === "add" || view.name === "items") {
 						view.family = choice.value;
 						view.family_label = choice.label;
+						view.family_offered = false;
 						return;
 					}
+					if (button.dataset.box === "product.product_family") return changeKind(choice);
 					change(button.dataset.box, choice.value).catch(function () {
 						// Refused: show again what the product really has.
 						redraw();
@@ -4133,6 +4376,7 @@
 					product_family: view.form.family,
 					brand: view.form.brand,
 					manufacturer_model: form.elements.manufacturer_model.value.trim(),
+					erp_item: view.form.erp_item || "",
 				};
 				// The words of the voice note and the figures are saved first, so that they go to the product too.
 				Promise.resolve(view.wording).then(saveFigures).then(function () {
@@ -4140,6 +4384,7 @@
 				}).then(
 					function (made) {
 						go("product", made.name);
+						if (made.note) frappe.show_alert({ message: esc(made.note), indicator: "orange" }, 12);
 					},
 					function () {
 						busy(button, false);
@@ -4236,12 +4481,24 @@
 		el.addEventListener("change", function (event) {
 			var box = event.target;
 			if (box.dataset.act === "tick") {
-				if (box.checked) view.chosen[box.dataset.code] = 1;
-				else delete view.chosen[box.dataset.code];
+				if (box.checked) {
+					view.chosen[box.dataset.code] =
+						view.rows.filter(function (row) {
+							return row.code === box.dataset.code;
+						})[0].kind || {};
+				} else delete view.chosen[box.dataset.code];
 				var bring = el.querySelector('[data-act="bring"]');
 				var ticked = Object.keys(view.chosen).length;
 				bring.disabled = !ticked;
 				bring.textContent = bringWords(ticked);
+				// A kind the person chose stays. Only an empty box, or an earlier offer, follows the ticks.
+				if (!view.family || view.family_offered) {
+					var offer = kindOf(view.chosen);
+					view.family = offer ? offer.value : "";
+					view.family_label = offer ? offer.label : "";
+					view.family_offered = !!offer;
+					el.querySelector("[data-kind-box]").innerHTML = itemsKindHtml(view);
+				}
 				return;
 			}
 			if (box.dataset.act === "item-group") {
@@ -4253,6 +4510,7 @@
 				// The kind of product whose items ERPNext keeps in this group.
 				view.family = (group && group.family) || "";
 				view.family_label = (group && group.family_name) || "";
+				view.family_offered = !!view.family;
 				askItems(0);
 				return;
 			}
@@ -4468,6 +4726,9 @@
 		photosHtml: photosHtml,
 		wholeBarcode: wholeBarcode,
 		addVersionsHtml: addVersionsHtml,
+		versionsHtml: versionsHtml,
+		alike: alike,
+		kindOf: kindOf,
 		plainLetters: plainLetters,
 	};
 });

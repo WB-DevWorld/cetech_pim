@@ -21,7 +21,7 @@ item's own save has `services/items.py` make it, exactly as the SKU form does.
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, strip_html
+from frappe.utils import cint, cstr, flt, strip_html
 
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.items import may_make_items, unit_for_new_item
@@ -29,6 +29,8 @@ from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.variants import product_variant_dimensions
 
 MAX_ROWS = 60
+# Units of one single thing. Any other unit is named in the offer: 1 Meter, 1 Pair.
+SINGLE_UNITS = frozenset({"nos", "no", "unit", "units", "piece", "pieces", "pcs", "pc", "each"})
 # How each kind of variant value is entered in the table. Other kinds (dates, links, several
 # options at once) are entered on the SKU form.
 TABLE_TYPES = ("Text", "Integer", "Decimal", "Boolean", "Select", "Measurement")
@@ -176,6 +178,13 @@ def create_offers(product_model, offer_label):
 			frappe.clear_messages()
 			results.append({"row": index, "ok": False, "label": label, "message": _plain(exc)})
 	return _summary(results)
+
+
+def offer_name(units):
+	"""What the customer buys, for goods counted in these units: 1 piece, or 1 Meter."""
+	units = {cstr(unit) for unit in units}
+	unit = units.pop() if len(units) == 1 else ""
+	return _("1 piece") if not unit or unit.casefold() in SINGLE_UNITS else f"1 {_(unit)}"
 
 
 def _has_one_unit_offer(sku):

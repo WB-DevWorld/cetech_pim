@@ -125,6 +125,7 @@
   },
   {
    "fieldname": "product_family",
+   "description": "The kind of product. It decides which details are asked for and whether it comes in versions. Not where customers find it: that is the category.",
    "fieldtype": "Link",
    "label": "Product Family",
    "options": "PIM Product Family",
@@ -183,7 +184,7 @@
    "fieldtype": "Table",
    "label": "Applications",
    "options": "PIM Product Application",
-   "description": "What the product is used for."
+   "description": "Uses picked from a list, such as Water Transfer, so that customers can find goods by what they are for. A shop shows them only where the store app sends them. How to use it belongs in the description. You can leave it empty."
   },
   {
    "fieldname": "lifecycle_status",
@@ -249,6 +250,7 @@
   },
   {
    "fieldname": "attribute_values",
+   "description": "The details of the product. Add a line, choose the attribute, and give its value in the box that opens. To open a line again, press its pencil.",
    "fieldtype": "Table",
    "label": "Attribute Values",
    "options": "PIM Product Attribute Value"
@@ -639,7 +641,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-24 22:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

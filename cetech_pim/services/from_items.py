@@ -22,9 +22,9 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr
 
-from cetech_pim.services import evidence, media, simple
+from cetech_pim.services import evidence, kind_setup, media, simple
 from cetech_pim.services.attributes import allowed_units
-from cetech_pim.services.bulk_items import create_items
+from cetech_pim.services.bulk_items import create_items, offer_name
 from cetech_pim.services.content import plain_text
 from cetech_pim.services.items import OWNER_FIELD
 from cetech_pim.services.variants import family_variant_dimensions
@@ -35,8 +35,6 @@ ROWS = 30
 # within the time one web request has.
 MOST_PRODUCTS = 30
 MOST_ITEMS = 60
-# Units of one single thing. Any other unit is named in the offer: 1 Meter, 1 Pair.
-SINGLE_UNITS = frozenset({"nos", "no", "unit", "units", "piece", "pieces", "pcs", "pc", "each"})
 SPELLINGS = {"color": "colour", "colors": "colour", "colours": "colour", "sizes": "size"}
 
 # One row for each plain Item, and one for each template, with the variants not in the PIM yet.
@@ -77,6 +75,8 @@ def waiting(search=None, item_group=None, start=0):
 		values,
 		as_dict=True,
 	)
+	versions = _versions_waiting([row.code for row in rows[:ROWS] if cint(row.has_variants)])
+	kinds = kind_setup.kinds_for_groups([row.item_group for row in rows[:ROWS]])
 	return {
 		"rows": [
 			{
@@ -86,7 +86,9 @@ def waiting(search=None, item_group=None, start=0):
 				"picture": "" if cstr(row.picture).startswith("/private/") else cstr(row.picture),
 				"brand": row.brand or "",
 				"item_group": row.item_group or "",
-				"versions": cint(row["items"]) if cint(row.has_variants) else 0,
+				# All that would come in with it, also where the search met only one of them.
+				"versions": versions.get(row.code, 0),
+				"kind": kinds.get(row.item_group),
 			}
 			for row in rows[:ROWS]
 		],
@@ -95,33 +97,35 @@ def waiting(search=None, item_group=None, start=0):
 	}
 
 
+def _versions_waiting(templates):
+	if not templates:
+		return {}
+	return dict(
+		frappe.db.sql(
+			f"select item.variant_of, count(*) {WAITING} and item.variant_of in %(templates)s group by item.variant_of",
+			{"templates": templates},
+		)
+	)
+
+
 @frappe.whitelist()
 def groups():
 	"""The item groups that still have such Items, with how many, and the kind of product each suggests."""
 	_require_may_add()
-	kinds = {}
-	for family in frappe.get_list(
-		"PIM Product Family",
-		filters={"enabled": 1, "erp_item_group": ["is", "set"]},
-		fields=["name", "family_name", "erp_item_group"],
-		limit=0,
-	):
-		kinds.setdefault(family.erp_item_group, []).append(family)
 	rows = frappe.db.sql(
 		f"select item.item_group as name, count(*) as items {WAITING} group by item.item_group order by name",
 		as_dict=True,
 	)
+	kinds = kind_setup.kinds_for_groups([row.name for row in rows])
 	result = []
 	for row in rows:
-		# Two families may put their Items in one group; then the person says which.
-		only = kinds.get(row.name) or []
-		family = only[0] if len(only) == 1 else None
+		family = kinds.get(row.name)
 		result.append(
 			{
 				"name": row.name,
 				"items": cint(row["items"]),
-				"family": family.name if family else "",
-				"family_name": family.family_name if family else "",
+				"family": family["value"] if family else "",
+				"family_name": family["label"] if family else "",
 			}
 		)
 	return result
@@ -132,7 +136,8 @@ def make(codes, product_family):
 	"""Start a draft product for each chosen Item or template. Each is whole or not there at all.
 
 	Returns ``{"made": [{"name", "product_name", "items", "picture"}], "failed": [{"label",
-	"message"}]}``.
+	"message", "code", "set_up"}]}``. ``set_up`` is true where a PIM Manager may let the kind come in
+	these versions (`kind_setup.plan_versions`).
 	"""
 	_require_may_add()
 	for doctype in ("PIM SKU", "PIM Sellable Offer"):
@@ -170,8 +175,21 @@ def make(codes, product_family):
 		except simple.ROW_ERRORS as exc:
 			frappe.db.rollback(save_point=point)
 			frappe.clear_messages()
-			failed.append({"label": label, "message": simple._plain(exc)})
+			failed.append(
+				{
+					"label": label,
+					"message": simple._plain(exc),
+					"code": code,
+					"set_up": _may_be_set_up(code, product_family),
+				}
+			)
 	return {"made": made, "failed": failed}
+
+
+def _may_be_set_up(code, product_family):
+	if not kind_setup.may_set_up() or not cint(frappe.db.get_value("Item", code, "has_variants")):
+		return False
+	return bool(kind_setup.lacking(code, product_family))
 
 
 def _goods(code):
@@ -218,10 +236,12 @@ def _product(goods, product_family, dimensions):
 	head = goods.head
 	is_template = bool(cint(head.has_variants))
 	if is_template and not dimensions:
+		kind = frappe.db.get_value("PIM Product Family", product_family, "family_name")
+		differs = " and ".join(kind_setup.template_values(head.name)) or _("nothing ERPNext names")
 		frappe.throw(
 			_(
-				"It has {0} versions in ERPNext, and products of this kind have none. Choose a kind of product that comes in versions, or ask a PIM Manager to say on the kind what they differ by."
-			).format(len(goods.rows)),
+				"It has {0} versions in ERPNext, which differ by {1}. Products of the kind {2} have no versions yet. Choose a kind that has, or ask a PIM Manager to open the kind {2}, add {1} there and tick Variant Dimension beside it."
+			).format(len(goods.rows), differs, kind),
 			frappe.ValidationError,
 		)
 	if goods.products:
@@ -236,7 +256,7 @@ def _product(goods, product_family, dimensions):
 		}
 		for row in goods.rows
 	]
-	added = create_items(name, lines, _offer_name(goods.rows))
+	added = create_items(name, lines, offer_name([row.stock_uom for row in goods.rows]))
 	refused = [row for row in added["rows"] if not row["ok"]]
 	if refused:
 		# A product with half its versions would look finished. The whole of it goes back.
@@ -309,12 +329,6 @@ def _with_picture(name, address):
 		return False
 
 
-def _offer_name(rows):
-	units = {cstr(row.stock_uom) for row in rows}
-	unit = units.pop() if len(units) == 1 else ""
-	return _("1 piece") if not unit or unit.casefold() in SINGLE_UNITS else f"1 {_(unit)}"
-
-
 # ---------------------------------------------------------------- ERPNext's variant values, as the PIM's
 
 
@@ -357,7 +371,7 @@ def _as_pim_values(code, values, dimensions):
 		if not dimension:
 			frappe.throw(
 				_(
-					"In ERPNext its versions differ by {0}, and this kind of product does not. Choose another kind of product, or ask a PIM Manager to add {0} to this one."
+					"In ERPNext its versions differ by {0}, and this kind of product does not. Choose another kind of product, or ask a PIM Manager to open this kind, add {0} there and tick Variant Dimension beside it."
 				).format(attribute),
 				frappe.ValidationError,
 			)

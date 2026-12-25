@@ -18,6 +18,11 @@
 				api.refreshRow(root.frappe, cdt, cdn);
 			};
 		});
+		// The value has its own box in the line's form, which only the pencil opened. Two staff members
+		// saved a line without its number, because nothing showed where to type it (D62).
+		events.attribute = function (frm, cdt, cdn) {
+			api.openLine(frm, root.frappe.get_doc(cdt, cdn));
+		};
 		root.frappe.ui.form.on("PIM Product Attribute Value", events);
 	}
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
@@ -102,7 +107,15 @@
 		).then(write);
 	}
 
+	function openLine(frm, row) {
+		if (!row || !row.attribute) return;
+		var table = frm.fields_dict[row.parentfield];
+		var line = table && table.grid && table.grid.grid_rows_by_docname[row.name];
+		if (line && !(line.grid_form && line.wrapper.hasClass("grid-row-open"))) line.toggle_view(true);
+	}
+
 	return {
+		openLine: openLine,
 		valueFields: VALUE_FIELDS,
 		plainNumber: plainNumber,
 		shownValue: shownValue,
