@@ -5,7 +5,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import cint, validate_url
+from frappe.utils import cint, cstr, validate_url
 
 from cetech_pim.services.name_translations import name_in
 
@@ -152,6 +152,27 @@ def validate_attribute_option(doc):
 			_("Option code {0} already exists on attribute {1}.").format(doc.option_code, doc.attribute),
 			frappe.ValidationError,
 		)
+
+
+def choice_named(attribute, text):
+	"""The choice's record for what was given: the record's name, its code or its label."""
+	wanted = cstr(text).strip()
+	if not wanted or frappe.db.exists("PIM Attribute Option", {"name": wanted, "attribute": attribute}):
+		return wanted
+	for option in frappe.get_all(
+		"PIM Attribute Option",
+		filters={"attribute": attribute, "enabled": 1},
+		fields=["name", "option_code", "option_label"],
+		order_by="sort_order asc, creation asc",
+	):
+		if wanted.casefold() in (option.option_code, cstr(option.option_label).strip().casefold()):
+			return option.name
+	frappe.throw(
+		_(
+			"{0} is not one of the choices for {1}. Pick one from its list, or ask a PIM Manager to add it."
+		).format(wanted, frappe.db.get_value("PIM Attribute", attribute, "attribute_name") or attribute),
+		frappe.ValidationError,
+	)
 
 
 def validate_typed_value(row, attribute, option=None, previous=None):

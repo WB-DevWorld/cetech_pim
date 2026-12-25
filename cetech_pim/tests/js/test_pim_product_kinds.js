@@ -52,3 +52,9 @@ test("an empty search says what to try", () => {
 	assert.match(api.listHtml([]), /Try one word/);
 	assert.match(api.listHtml([{ code: "paint", name: "Paint", added: true }]), /Here already/);
 });
+
+test("a detail that is a text here is said to stay one", () => {
+	const material = { label: "Material", help: "From the label.", required: 1, adds: [], stays_text: true };
+	assert.match(api.previewHtml({ ...KIND, details: [material] }), /stays a text: staff type it/);
+	assert.doesNotMatch(api.previewHtml(KIND), /stays a text/);
+});

@@ -59,6 +59,13 @@ function unpriced(prices) {
 	}).length;
 }
 
+// D70. What the server says of goods that need a batch number: the first sentence why, then what to do.
+function batchesHtml(p) {
+	var lines = p.batches || [];
+	if (!lines.length) return "";
+	return '<div class="pim-note" data-key="batches"><strong>' + esc(lines[0]) + "</strong>" + lines.slice(1).map((line) => "<p>" + esc(line) + "</p>").join("") + "</div>";
+}
+
 function versionsHtml(view) {
 	var p = view.product;
 	var html = "";

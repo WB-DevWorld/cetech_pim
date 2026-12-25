@@ -113,6 +113,8 @@ Attribute types: Text, Long Text, Integer, Decimal, Boolean, Date, Select, Multi
 
 Only the column for the declared type may hold a value. Integer, Decimal, and Boolean keep `0` as a real value. Measurement stores a number plus an ERPNext UOM. Link stores the DocType configured on the attribute and a record in that DocType. Multi Select is one child row per selected option, not a delimited string.
 
+A choice is accepted by its label, its code or its record's name: on the simple page and in the versions table (`attributes.choice_named`), in a sheet, and from the AI, which may also give several choices with a semicolon between them. In the ready-made kinds every list with the choice Other shares one box for the exact word, `further_details` (D69). A site where a detail is still Text while the newest list has choices for it keeps the Text: `product_kinds._plan` uses it as it is, and both the preview and the comparison name it. The type of a detail that products hold is never changed.
+
 Typed text becomes a number in one place, `services/number_reader.py` (D63): "1,5" is 1.5, "1,250.00" and "1.250,00" are 1250, "1,250" is refused with both readings, and so are `nan`, `inf` and anything with letters. A number below zero needs a unit of the UOM Category Temperature or **Can Be Below Zero** on the attribute. The simple page, the sheets, the boxes for size and weight, versions, Items from ERPNext and values the AI read all use it. The page's own reader (`readNumber` in `pim_home.js`) is held to the same table, `tests/number_ways.json`. The pricing module, which imports nothing of the PIM, takes plain figures only. Frappe's own forms read numbers by themselves.
 
 The simple page sends with each box it saves what the box held when it was drawn (`seen`). If somebody else has changed it since, `services/clashes.py` finds who and when in the record's versions, the box is left as it is, and the answer's `clashes` carry both values for the person to choose. A person's own changes never count.
@@ -779,6 +781,14 @@ The report **What Is Used** (in the menu under Setup, for PIM Managers and Syste
 - **People** are counted once a day with a mark in the cache, made from the login and a secret made new each day; it goes after two days and never reaches the database. If the cache is lost, a person can be counted twice that day. People of two days are never added up. A page that one person alone may open shows 1, and who that is can then be guessed: the report cannot prevent that.
 - **How** (`services/use_counts.py`, `public/js/pim_use_counts.js`): the browser gathers a minute of use and sends it in one call that no page waits for. A call that fails is forgotten. The switches are noted once a day.
 - **Another app** adds itself with two hooks: `pim_counts_use_of` (its own name) and `pim_switches_on` (record types besides its settings pages whose tick boxes are switches).
+
+## Batches for goods that expire (D70)
+
+ERPNext refuses **Has Batch No** once a stock document of the Item is submitted, so the PIM says it while the product is made. It does nothing until **Batches for Goods That Expire** is ticked in PIM Settings.
+
+- **Which goods** (`data/product_kinds/batches.json`): by ready-made kind, following the table in CETECH-ERPNext `docs/plans/BATCHES_AND_EXPIRY.md`. A family counts by the kind it came from, or by its code when that is the code of a kind. Paint, glue and cement need a batch only when **Keeps for, in months** is under 24. `where_printed` means that Has Expiry Date is not asked for, because ERPNext then refuses every batch without a date.
+- **What is said** (`services/batches.py`): on the product's page, to whoever may make Items and to PIM Managers, which Items lack it and what can still be done; and in the report **Items Without Batches**, for PIM Managers and System Managers. Whether stock has moved is read from the same documents as ERPNext's own refusal.
+- **What it does not do:** it changes no Item, ticks no ERPNext setting, and stops no approval, sending or sale. ERPNext takes batches only after a person has ticked **Activate Serial / Batch No for Item** in Stock Settings.
 
 ## Permissions
 

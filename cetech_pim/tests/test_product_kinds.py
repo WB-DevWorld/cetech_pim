@@ -10,11 +10,14 @@ from unittest.mock import patch
 
 import frappe
 
-from cetech_pim.services import product_kinds
+from cetech_pim.services import product_import, product_kinds, simple
+from cetech_pim.services.ai import decisions, prompts, risk
+from cetech_pim.services.ai.proposals import choice_labels, typed_value
 from cetech_pim.services.attributes import CODE_PATTERN, DATA_TYPES, OPTION_CODE_PATTERN, VALUE_FIELDS
 from cetech_pim.services.completeness import build_context, family_attribute_requirements
 from cetech_pim.services.google_categories import data_file, read_taxonomy_file
 from cetech_pim.services.product_kinds import (
+	FURTHER_DETAILS,
 	add_kind,
 	compare_with_newest,
 	details,
@@ -38,8 +41,8 @@ from cetech_pim.tests.factories import (
 	make_user,
 )
 
-# The edition in kinds.json, and the checksum of what its kinds ask.
-LAST_EDITION = ("2026-12-25", "0ac189af5ca4c5b2")
+# The edition in kinds.json, and the checksum of what its kinds ask and how it is filled in.
+LAST_EDITION = ("2026-12-25.2", "20d6d6eed5a1cfb7")
 
 
 def samples():
@@ -237,12 +240,35 @@ class TestTheLists(PIMTestCase):
 					# One item has one value for what tells it from the others.
 					self.assertNotIn(details()[name]["type"], ("Multi Select", "Long Text"))
 
+	def test_the_choice_other_always_has_a_place_for_the_word(self):
+		"""One box for every list, not one beside each (D69)."""
+		with_other = {
+			code for code, detail in details().items() if ["other", "Other"] in (detail.get("options") or [])
+		}
+		self.assertGreater(len(with_other), 30)
+		for code in with_other:
+			self.assertIn(details()[FURTHER_DETAILS]["name"], details()[code]["help"], code)
+		for code, kind in kinds().items():
+			with self.subTest(code):
+				named = {*kind["required"], *kind["recommended"], *kind["versions"]}
+				self.assertEqual(bool(named & with_other), FURTHER_DETAILS in kind["recommended"])
+
+	def test_choices_are_told_apart_and_countries_have_erpnexts_names(self):
+		for code, detail in details().items():
+			for words in zip(*(detail.get("options") or []), strict=True):
+				self.assertEqual(len(words), len({word.casefold() for word in words}), code)
+		with open(frappe.get_app_path("frappe", "geo", "country_info.json"), encoding="utf-8") as handle:
+			countries = {*json.load(handle), "Other"}
+		named = {label for _code, label in details()["country_of_origin"]["options"]}
+		self.assertEqual(named - countries, set())
+
 	def test_the_edition_is_raised_when_a_kind_asks_something_else(self):
 		"""A family remembers the edition it came from, so another list needs another edition (D56)."""
 		asked = {
 			code: [kind["required"], kind["recommended"], kind["versions"], kind.get("used") or []]
 			for code, kind in kinds().items()
 		}
+		asked["how each detail is filled in"] = {code: detail["type"] for code, detail in details().items()}
 		checksum = hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()[:16]
 		self.assertRegex(edition(), r"^\d{4}-\d{2}-\d{2}(\.\d+)?$")
 		self.assertEqual(
@@ -473,7 +499,7 @@ class TestComparingWithTheNewestList(PIMTestCase):
 		add_kind("phones", used=1)
 		self.newer()
 		result = compare_with_newest("phones")
-		self.assertEqual([result[key] for key in result if isinstance(result[key], list)], [[]] * 5)
+		self.assertEqual([result[key] for key in result if isinstance(result[key], list)], [[]] * 6)
 
 	def test_a_kind_that_left_the_list_is_said_to_be_gone(self):
 		add_kind("paint")
@@ -493,3 +519,164 @@ class TestComparingWithTheNewestList(PIMTestCase):
 			compare_with_newest("paint")
 		frappe.set_user(make_user("compare-manager@example.com", "PIM Manager").name)
 		self.assertEqual(compare_with_newest("paint")["state"], "same")
+
+
+class TestWhereADetailIsStillAText(PIMTestCase):
+	"""A site that added its kinds before a detail became a list of choices (D69)."""
+
+	TEXTS = (
+		"warranty",
+		"material",
+		"works_on",
+		"standards_mark",
+		"strength_class",
+		"closure",
+		"sole_material",
+	)
+
+	def setUp(self):
+		super().setUp()
+		for unit in {unit for detail in details().values() for unit in detail.get("units") or []}:
+			ensure_uom(unit)
+		now = details()
+		before = {
+			code: {key: value for key, value in detail.items() if key != "options"} | {"type": "Text"}
+			if code in self.TEXTS
+			else detail
+			for code, detail in now.items()
+		}
+		with patch.object(product_kinds, "details", lambda: before):
+			add_kind("cement_masonry")
+			add_kind("shoes")
+			add_kind("power_tools_corded")
+		self.shoe = make_model(
+			"old_shoe",
+			"Old shoe",
+			"shoes",
+			values=[
+				{"attribute": "material", "value_text": "Suede and mesh"},
+				{"attribute": "closure", "value_text": "Laces"},
+			],
+		)
+
+	def test_a_product_keeps_its_words_and_is_saved_as_before(self):
+		doc = frappe.get_doc("PIM Product Model", self.shoe.name)
+		missing = {
+			row.label
+			for row in family_attribute_requirements(doc, build_context(doc))
+			if not row.is_satisfied
+		}
+		self.assertNotIn("Material", missing)
+		doc.product_name = "Old shoe, renamed"
+		doc.save()
+		page = simple.save(doc.name, json.dumps({"details": {"material": "Suede", "sole_material": "Crepe"}}))
+		shown = {row["attribute"]: (row["kind"], row["value"]) for row in page["details"]}
+		self.assertEqual(shown["material"], ("Text", "Suede"))
+		self.assertEqual(shown["closure"], ("Text", "Laces"))
+
+	def test_another_kind_is_added_beside_it_with_the_text_as_it_is(self):
+		preview = preview_kind("hand_tools")
+		rows = {row["label"]: row for row in preview["details"]}
+		self.assertEqual(preview["left_out"], [])
+		for label in ("Material", "Warranty", "Works on"):
+			self.assertEqual((rows[label]["state"], rows[label]["stays_text"]), ("used", True))
+			self.assertEqual(rows[label]["adds"], [])
+		add_kind("hand_tools")
+		self.assertEqual(frappe.db.get_value("PIM Attribute", "material", "data_type"), "Text")
+		self.assertFalse(frappe.db.exists("PIM Attribute Option", {"attribute": "material"}))
+		family = frappe.get_doc("PIM Product Family", "hand_tools")
+		self.assertTrue({row.attribute: row.required for row in family.family_attributes}["material"])
+		tool = simple.add_product("New hammer", "hand_tools")["name"]
+		page = simple.save(tool, json.dumps({"details": {"material": "Steel", "warranty": "1 year"}}))
+		self.assertEqual({row["attribute"]: row["value"] for row in page["details"]}["warranty"], "1 year")
+
+	def test_versions_go_on_differing_by_the_text(self):
+		cement = make_model("old_cement", "Old cement", "cement_masonry")
+		sku = make_sku(
+			cement.name,
+			make_item("OLD-CEMENT").name,
+			variant_values=[{"attribute": "strength_class", "value_text": "42.5 R"}],
+		)
+		self.assertEqual(frappe.get_doc("PIM SKU", sku.name).variant_label, "42.5 R")
+
+	def test_the_comparison_names_what_stays_a_text(self):
+		with patch.object(product_kinds, "edition", lambda: "2027-01-31"):
+			result = compare_with_newest("shoes")
+		self.assertIn("Material", result["stays_text"])
+		self.assertNotIn("Colour", result["stays_text"])
+
+	def test_a_text_that_is_switched_off_is_still_left_out(self):
+		frappe.db.set_value("PIM Attribute", "material", "enabled", 0)
+		self.assertIn("Material", [row["label"] for row in preview_kind("hand_tools")["left_out"]])
+
+
+class TestFillingInAList(PIMTestCase):
+	"""A choice is accepted by the words staff see, on the page, in a sheet and from the AI (D69)."""
+
+	def setUp(self):
+		super().setUp()
+		for unit in {unit for detail in details().values() for unit in detail.get("units") or []}:
+			ensure_uom(unit)
+		add_kind("shoes")
+		self.shoe = simple.add_product("Sandals", "shoes")["name"]
+
+	def held(self, attribute):
+		doc = frappe.get_doc("PIM Product Model", self.shoe)
+		return [row.display_value for row in doc.attribute_values if row.attribute == attribute]
+
+	def save(self, **values):
+		return simple.save(self.shoe, json.dumps({"details": values}))
+
+	def test_the_page_takes_a_label_a_code_or_the_record(self):
+		self.save(sole_material="Rubber", closure="hook_and_loop", material=["Imitation leather", "steel"])
+		self.assertEqual(self.held("sole_material"), ["Rubber"])
+		self.assertEqual(self.held("closure"), ["Hook and loop"])
+		self.assertEqual(self.held("material"), ["Imitation leather", "Steel"])
+		self.save(sole_material="sole_material-leather", material="cotton; Leather; Cotton")
+		self.assertEqual(self.held("sole_material"), ["Leather"])
+		self.assertEqual(self.held("material"), ["Cotton", "Leather"])
+
+	def test_what_is_not_in_the_list_is_refused_and_named(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "Crepe.*Sole"):
+			self.save(sole_material="Crepe")
+
+	def test_other_without_a_word_is_said_and_holds_nothing_up(self):
+		def said():
+			return [row["text"] for row in simple.product(self.shoe)["worth"] if "Other" in row["text"]]
+
+		self.save(material=["Leather"])
+		self.assertEqual(said(), [])
+		page = self.save(material=["Leather", "Other"])
+		self.assertEqual(len(said()), 1)
+		self.assertIn("Material", said()[0])
+		self.assertNotIn(said()[0], [row["text"] for row in page["left"]])
+		self.save(further_details="Material: raffia")
+		self.assertEqual(said(), [])
+
+	def test_a_sheet_takes_the_labels(self):
+		columns = {row.get("attribute"): row for row in product_import.sheet_layout("shoes")["columns"]}
+		self.assertEqual(
+			product_import._typed_rows(columns["material"], "Leather; PVC"),
+			[{"value_option": "material-leather"}, {"value_option": "material-pvc"}],
+		)
+		self.assertEqual(
+			product_import._typed_rows(columns["sole_material"], "rubber"),
+			[{"value_option": "sole_material-rubber"}],
+		)
+
+	def test_the_ai_gives_several_choices_and_they_are_written(self):
+		offered = prompts.proposable_attributes(self.shoe)
+		self.assertEqual(typed_value(offered["material"], "Leather; pvc"), {"value": "leather; pvc"})
+		self.assertIn("choices", typed_value(offered["material"], "Leather; Raffia")["error"])
+		self.assertEqual(choice_labels(offered["material"], "leather; pvc"), "Leather; PVC")
+		self.save(material=["Cotton", "Leather"])
+		decisions._write_specification(self.shoe, frappe._dict(attribute="material"), "leather; pvc", "")
+		self.assertEqual(self.held("material"), ["Leather", "PVC"])
+		decisions._write_specification(self.shoe, frappe._dict(attribute="sole_material"), "Rubber", "")
+		self.assertEqual(self.held("sole_material"), ["Rubber"])
+		self.assertIn("one or more of these choices", prompts._value_kind(offered["material"]))
+		self.assertIn("as other", prompts._value_kind(offered[FURTHER_DETAILS]))
+
+	def test_an_allergen_the_ai_read_is_for_a_specialist(self):
+		self.assertEqual(risk.specification_risk("Allergens", "allergens"), risk.SAFETY)
+		self.assertEqual(risk.specification_risk("Material", "material"), "")

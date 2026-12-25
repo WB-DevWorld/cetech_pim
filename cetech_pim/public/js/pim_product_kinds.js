@@ -104,6 +104,9 @@
 						escapeHtml(row.label) +
 						"</b> <span class='text-muted'>" +
 						escapeHtml(row.help) +
+						(row.stays_text
+							? " " + escapeHtml(translate("Is here already as a text, and stays a text: staff type it."))
+							: "") +
 						(row.adds && row.adds.length
 							? " " + escapeHtml(translate("Is here already; this adds: {0}.", [row.adds.join(", ")]))
 							: "") +

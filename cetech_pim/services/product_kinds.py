@@ -18,7 +18,8 @@ compare it with a newer one (`compare_with_newest`, D56).
 
 A specification the site already has is used as it is. Only units and choices it lacks are added.
 One with the same code but another type is left alone, and the kind is made without it: the preview
-says so before anything is saved.
+says so before anything is saved. There is one exception (D69): a specification that is a text here and
+a list of choices in the newest list is used as the text it is, because products hold values in it.
 """
 
 import json
@@ -34,6 +35,9 @@ from cetech_pim.services.google_categories import SEPARATOR
 
 DATA_FOLDER = ("data", "product_kinds")
 CONDITION = "condition"
+# Where staff write what they meant by the choice Other, for every list at once (D69).
+FURTHER_DETAILS = "further_details"
+OTHER = "other"
 SAVEPOINT = "pim_product_kind"
 
 
@@ -95,6 +99,11 @@ def kind_details(kind, used=False):
 			}
 		)
 	return rows
+
+
+def _stays_text(attribute, detail):
+	"""A text on this site that the list now gives choices for. It stays a text: values may be held in it."""
+	return attribute.data_type == "Text" and detail["type"] in SELECT_TYPES
 
 
 def _require_manager():
@@ -194,6 +203,7 @@ def preview_kind(kind, used=0):
 				"variant_dimension": row["variant_dimension"],
 				"state": row["state"],
 				"adds": row["adds"],
+				"stays_text": row["stays_text"],
 			}
 			for row in plan["rows"]
 		],
@@ -224,12 +234,14 @@ def _plan(kind, used):
 		detail = catalogue[row["code"]]
 		wanted_units = [unit for unit in detail.get("units") or [] if unit in known_units]
 		attribute = existing.get(row["code"])
-		if attribute and (attribute.data_type != detail["type"] or not cint(attribute.enabled)):
+		stays_text = bool(attribute) and _stays_text(attribute, detail)
+		fits = attribute and (attribute.data_type == detail["type"] or stays_text)
+		if attribute and not (fits and cint(attribute.enabled)):
 			plan["left_out"].append(
 				{
 					"label": attribute.attribute_name,
 					"reason": _("It is switched off here.")
-					if attribute.data_type == detail["type"]
+					if fits
 					else _("It is filled in another way here."),
 				}
 			)
@@ -238,7 +250,7 @@ def _plan(kind, used):
 			# Without one of its units the box would take any unit at all.
 			plan["left_out"].append({"label": detail["name"], "reason": _("Its units are not in ERPNext.")})
 			continue
-		options, adds = detail.get("options") or [], []
+		options, adds = [] if stays_text else detail.get("options") or [], []
 		if attribute:
 			wanted_units = _lacking_units(row["code"], wanted_units)
 			options = _lacking_options(row["code"], options)
@@ -252,6 +264,7 @@ def _plan(kind, used):
 				"units": wanted_units,
 				"options": options,
 				"adds": adds,
+				"stays_text": stays_text,
 			}
 		)
 	return plan
@@ -424,14 +437,13 @@ def compare_with_newest(family):
 	# Used goods were ticked when the family was added, if it asks for the condition.
 	wanted = {row["code"]: row["required"] for row in kind_details(kind, used=CONDITION in asked)}
 	names = {code: detail["name"] for code, detail in details().items() if code in wanted}
-	names.update(
-		frappe.get_all(
-			"PIM Attribute",
-			filters={"name": ["in", [*asked, *wanted]]},
-			fields=["name", "attribute_name"],
-			as_list=True,
-		)
+	here = frappe.get_all(
+		"PIM Attribute",
+		filters={"name": ["in", [*asked, *wanted]]},
+		fields=["name", "attribute_name", "data_type"],
 	)
+	names.update({row.name: row.attribute_name for row in here})
+	texts = {row.name for row in here if row.name in wanted and _stays_text(row, details()[row.name])}
 	both = [code for code in wanted if code in asked]
 	return {
 		**result,
@@ -441,4 +453,5 @@ def compare_with_newest(family):
 		"now_must_have": [names[code] for code in both if wanted[code] and not asked[code]],
 		"now_good_to_have": [names[code] for code in both if asked[code] and not wanted[code]],
 		"not_asked": [names[code] for code in asked if code not in wanted],
+		"stays_text": [names[code] for code in both if code in texts],
 	}
