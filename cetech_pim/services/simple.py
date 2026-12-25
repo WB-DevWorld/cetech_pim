@@ -40,7 +40,7 @@ from cetech_pim.services import (
 	picture_copies,
 	places,
 )
-from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.attributes import allowed_units, never_answered
 from cetech_pim.services.check_in_measures import product_barcode
 from cetech_pim.services.description_html import advice, as_paragraphs, limits, words_of
 from cetech_pim.services.in_shops import in_shops
@@ -763,7 +763,8 @@ def _details(doc):
 		attribute = attributes.get(row.attribute)
 		if not attribute or not cint(attribute.enabled) or cint(row.variant_dimension):
 			continue
-		values = held.get(row.attribute, [])
+		# A number saved before D62 without anybody typing it is shown as empty, not as 0.
+		values = [value for value in held.get(row.attribute, []) if not never_answered(value)]
 		detail = {
 			"attribute": attribute.name,
 			"label": attribute.attribute_name,

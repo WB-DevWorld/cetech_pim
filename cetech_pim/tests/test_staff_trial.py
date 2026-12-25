@@ -110,6 +110,7 @@ class TestStaffTrial(PIMTestCase):
 		doc.save()
 		self.assertEqual(doc.attribute_values[0].display_value, "None")
 		page = simple.product(doc.name)
+		self.assertEqual((page["details"][0]["value"], page["details"][0]["shown"]), (None, ""))
 		self.assertIn("Fill in Trial pieces", [row["text"] for row in page["left"]])
 		page = simple.save(doc.name, {"details": {"st_pieces": "0"}})
 		self.assertNotIn("Fill in Trial pieces", [row["text"] for row in page["left"]])

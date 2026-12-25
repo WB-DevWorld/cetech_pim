@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Upgrading: nothing to do. `bench migrate` loads the changed menu and help texts; there is no patch, and no product, approval or sealed copy is written.
+
+- **What stopped the first two staff members who tried the PIM** (D62, 25 Dec 2026). Two people who had never seen the PIM added products on staging; this repairs what they met.
+  - **A number nobody typed is no longer an answer.** On the full form, a line such as Pieces in the Pack with its box left empty was saved as 0 and passed the check. It is now refused, and the line opens when the attribute is chosen, so that the box is seen. A 0 that somebody typed is still an answer. A product saved with such a line before can still be saved; the line counts as missing.
+  - **Bring in stock items** says how many versions come in also when the search met only one, suggests the kind of product when the item group points to one, and ends with **Open it and fill in the rest**. Where the kind has no versions yet, a PIM Manager presses **Set up this kind for it**.
+  - **On the product's page**, while it is a draft: **Change stock item** and **Remove** for a version; another kind of product, after the page has said which details would be lost; a warning when the name of a stock item has nothing in common with the product; who checks it next.
+  - **The category is offered and no longer filled in by itself.** It comes from the item group in ERPNext or from approved products of the same kind, and the page says that ERPNext's item group stays as it is.
+  - **Start from photos**: when ERPNext already has the goods, **Bring in this item** gives the product that stock item.
+  - **Choices of an attribute**, such as colours, stand on the attribute's form, where a PIM Manager adds many at once.
+  - **All Products** in the menu opens in the same tab.
+  - The staff guide starts with the three jobs, step by step.
+  - Code: `services/kind_setup.py`, `services/simple.py`, `services/from_items.py`, `services/check_in.py`, `services/attributes.py`, `public/js/pim_attribute_choices.js`, `public/js/pim_value_row.js`. Tests: `test_staff_trial`, `test_pim_attribute_choices.js`.
+
 ## 0.34.0 — 2026-12-25
 
 Upgrading: `bench migrate`: new fields and record types, and two patches (`v0_34.give_lasting_ids` fills an empty id on every product, version and pack; `v0_34.answer_ticked_marks` writes Yes where a box for fragile, battery or flammable is ticked). The first migrate also marks once which of Google's categories have others below them. New functions start off, except the text editor of the descriptions, which replaces the plain box. Needs nothing new.

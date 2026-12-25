@@ -46,7 +46,7 @@
   },
   {
    "fieldname": "data_type",
-   "description": "How it is answered. Choose Select where staff pick from a list, such as Colour, then save: the choices are added under this form.",
+   "description": "How it is answered. Choose Select where staff pick from a list, such as Colour, then save: the choices are shown at the top of this form.",
    "fieldtype": "Select",
    "label": "Data Type",
    "options": "Text\nLong Text\nInteger\nDecimal\nBoolean\nDate\nSelect\nMulti Select\nMeasurement\nLink\nURL",

@@ -18,6 +18,37 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 | Listing | An offer shown on a sales surface, in one language | Box of 200 on the web store |
 | Sales surface | A place where offers are sold | the web store, the shop counter |
 
+## Which job do you have?
+
+Every product starts in one of three ways. Pick yours, follow its steps, and then finish the product's page as under "The short way" below.
+
+**1. The goods are already in ERPNext** (they have a stock item).
+
+1. **My Work > Add a product > Bring in stock items.**
+2. Find them by name or code, or choose their item group. Tick only goods of the same kind.
+3. Look at **What kind of product are they?** The page fills it in when the item group points to one kind. If no kind fits, do not take a wrong one: ask a PIM Manager to add it.
+4. Press **Start**, then **Open it and fill in the rest**.
+
+**2. New goods are in front of you.**
+
+1. **My Work > Add a product > Start from photos.** Photograph the closed pack first, then the product.
+2. If the page says the goods are here already, open that product and stop. If it says ERPNext has the stock item, press **Bring in this item** beside it, and the product gets that stock item.
+3. Check the name and the kind, then make the product.
+4. No stock item yet? Ask whoever looks after stock to add it in ERPNext, or leave "New stock item, made for you" where your page offers it.
+
+**3. The goods come in several colours, sizes or types.** All of them are one product with versions, not several products.
+
+1. If ERPNext holds them as one template with variants, bring in the template as in job 1. All its versions come with it, also when your search found only one of them.
+2. If not, add one product, open **Sizes, colours and stock**, tap each colour or size you sell, and choose the stock item for each.
+3. A colour or size is missing from the list? A PIM Manager adds it with **Not here? Add a choice** on that page, or many at once under **Setup > Attribute**, open the attribute, **Add choices**.
+4. The page says that this kind has no versions yet? A PIM Manager presses **Set up this kind for it** there, reads what will be added, and presses Yes. Then bring the goods in again.
+
+**A version or a pack?** Another version is other goods with their own stock, such as Red and Blue. A pack is the same goods sold several at once, such as a box of 12, from the same stock.
+
+**Something chosen wrongly?** While the product is a draft you can put it right on its page. A wrong stock item: **Change stock item** under **Sizes, colours and stock**. A wrong version: **Remove**; the stock item stays in ERPNext. A wrong kind: choose another under **Category and brand**; the page first says which details would be lost.
+
+**Three words that look alike.** The **kind of product** decides which details are asked for. The **category** is where customers find it in our shops. **Google's category** is where Google shows it. None of them changes the item group in ERPNext.
+
 ## The short way: one page for a product
 
 Sign in and you are on **My Work**. It shows what needs you, first things first.
@@ -33,13 +64,13 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
    **Order and versions:** press **Earlier** under a picture to move it one place forward; the main one is always first. If the product comes in several colours or sizes, press **Version** under a picture and tick what it shows, such as Red. A shop then shows that picture when a customer chooses Red. Leave it unticked for a picture that stands for all of them.
 5. **Send for checking.** The product and its places go together.
 
-**Start from photos.** On **Add a product**, press **Start from photos** when the goods are in front of you. Photograph the closed pack first, before it is opened or thrown away, then the product out of it. Take a clear photo of every side that has words or a barcode. You can stop there: the photos wait on My Work under **Photos waiting to become products**, and someone else can finish them. Where a PIM Manager has switched it on, **Record a voice note** under the photos lets you say what they do not show, such as how many came; whoever finishes the product reads or types the words under **What was said**. If the goods are already in the PIM or in ERPNext, the page shows them: choose the right one and do not make a second product.
+**Start from photos.** On **Add a product**, press **Start from photos** when the goods are in front of you. Photograph the closed pack first, before it is opened or thrown away, then the product out of it. Take a clear photo of every side that has words or a barcode. You can stop there: the photos wait on My Work under **Photos waiting to become products**, and someone else can finish them. Where a PIM Manager has switched it on, **Record a voice note** under the photos lets you say what they do not show, such as how many came; whoever finishes the product reads or types the words under **What was said**. If the goods are already in the PIM or in ERPNext, the page shows them: open the product, or press **Bring in this item**, and do not make a second product.
 
 **Barcode, size and weight** (only where a PIM Manager has ticked it in PIM Settings). Before the first photo, press **Scan** and hold the phone over the barcode, or type its digits. If the goods are here already, the page shows them: open that product and stop. If they are not, take the photos. Under the photos, write the length, width, height and weight of the closed pack if you have a tape and a scale, then press **Save size and weight**. Whoever finishes the product finds these figures under **Packed size and weight**, looks at them and presses Save. When you add the stock item, the barcode stands there too where that is switched on: check it against the pack.
 
 **Photos of many products at once** (only where a PIM Manager has ticked it in PIM Settings, under Extras for Pictures and Photos). Take the photos of the whole delivery with your phone's camera, all photos of one product before the next. On **Start from photos**, press **Photos of many products at once** and choose them all. If you took the same number of each product, press that number; where that is wrong, press **New product from here** or **Join to product**. Press **Shows: the product** on a photo of the pack, so that it changes to the pack. Then press **Keep the photos**. Under **Photos waiting to become products**, check each name and kind, tick **This is right**, and press **Make products**. Each one is then an ordinary draft to finish.
 
-**Bring in stock items.** Goods that are in ERPNext already need not be typed again. On **Add a product**, press **Bring in stock items**, choose the item group, tick those that are the same kind of product, and press **Start**. Each becomes a draft with its name, brand and picture from ERPNext, and its stock item is chosen already. An item with sizes or colours in ERPNext becomes one product with all of them. Then open each draft and finish it as usual. If one was not started, the page says why.
+**Bring in stock items.** Goods that are in ERPNext already need not be typed again. On **Add a product**, press **Bring in stock items**, choose the item group, tick those that are the same kind of product, and press **Start**. Each becomes a draft with its name, brand and picture from ERPNext, and its stock item is chosen already. An item with sizes or colours in ERPNext becomes one product with all of them. Then press **Open it and fill in the rest** and finish it as usual. If one was not started, the page says why and what to do.
 
 **Suggestions.** Where AI is switched on, a suggestion can stand beside a box, with the photo it was read from. Compare it with the pack, then press **Use** or **Leave out**. A suggestion is never filled in without you. Some values, such as electrical ones, are for a PIM Manager.
 
@@ -68,7 +99,7 @@ The Items, brands and units must already be in ERPNext, and the families, attrib
 This is the long way. Use the menu on the left, under **Full Records**: Products (Product Model), Items (SKU), Ways It Is Sold (Offer), Places It Is Listed (Listing), Names and Descriptions (Localized Content).
 
 1. **Product Model > Add a product.** The list is titled **Products**. Give the name, the family, the brand if there is one, and the category. Save. You do not type a code for the product: the PIM gives it one, and you find the product by its name.
-2. **Specifications.** Open the **Details** tab of the product. In the table there, add a row for each value that is the same for every item, such as Material. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
+2. **Specifications.** Open the **Details** tab of the product. In the table there, add a row for each value that is the same for every item, such as Material. The line opens as soon as you choose the attribute, so that you can enter its value. A number left empty is refused; type 0 only when the answer is 0. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
 3. **Pictures > Add main picture**, at the top of the product. Choose the file and upload. One step. Use the largest file you have, best at least 1500 pixels on each side: it is kept as it is, and shops get smaller copies. For the other pictures: **Pictures > Add more pictures**, where you can choose several files at once. The pictures then show on the **Pictures and Items** tab. A wrong one: **Remove** under it, or **Pictures > Replace main picture**. A picture of the packaging, of the product in use, or a drawing with measurements: **Pictures > Add pictures of another kind**, say what the pictures show, then choose the files. A manual, a datasheet, a safety data sheet or a certificate goes on the same way: **Documents and videos > Add a document**, choose its kind, then the PDF file. The documents are listed under the pictures, each with **Remove**. A document that is already on another product is not uploaded again: **Documents and videos > Use a document already in the PIM**, choose its kind and pick it. A video is not uploaded: **Documents and videos > Add a video**, and paste the web address of the video as your browser shows it, starting with https://. Pictures, documents and videos are changed only while the product is in Draft or Enrichment, as its other details are; once it is sent for review the two menus and **Remove** are gone, and so are the **+** above the list of attachments on the left and the **×** beside each file in it.
    **Proof is not a document.** Customers can see every document on a product, also the details a PDF hides, such as its author's name. A supplier's invoice, a brand's permission, a test report or vehicle papers goes under **Documents and videos > Private papers**: choose the kind of paper, add the file, and say until when it is valid. Managers and Reviewers see all of them, you see your own. Never add a copy of a person's ID: write in the note who looked at it, and when. If customers could see the file before, a copy may still be public: tell a PIM Manager, who takes it down in the store app under **Picture Copies**. A picture that shows where to measure or which size to order is a **Size Guide**, under **Pictures > Add pictures of another kind**.
 4. **Localized Content > Add.** Title, short description and long description, in English (en-GH). **Web Path** is the end of the product's address on the shop, such as silverine-surface-pump; leave it empty until it is chosen. Once the product is sent for review its text cannot be changed until it comes back to you: the Reviewer is reading it.
