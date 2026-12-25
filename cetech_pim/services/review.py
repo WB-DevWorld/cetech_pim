@@ -588,6 +588,56 @@ def ensure_review_settings():
 		frappe.db.set_single_value("PIM Settings", SETTING_FIELD, 1)
 
 
+def tell_when_the_rule_changes(settings, was_on):
+	"""Tell every System Manager when PIM Settings is saved with this rule switched on or off.
+
+	Who changed it, when, and from what to what is kept by Frappe's own version of PIM Settings. The
+	person who changed it is told as well, so that a change made with someone's login does not
+	pass them by.
+	"""
+	is_on = bool(frappe.utils.cint(settings.get(SETTING_FIELD)))
+	if was_on == is_on:
+		return
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	who = frappe.utils.get_fullname(frappe.session.user)
+	if who != frappe.session.user:
+		who = f"{who} ({frappe.session.user})"
+	when = frappe.utils.format_datetime(frappe.utils.now_datetime(), "d MMMM yyyy, HH:mm")
+	rule = _("Submitter Cannot Review or Approve")
+	if is_on:
+		subject = _(
+			"{0} was switched on by {1} on {2}. Someone else than the sender has to review and approve again."
+		)
+	else:
+		subject = _(
+			"{0} was switched off by {1} on {2}. The person who sends a product for review can now also "
+			"approve it. If this was not meant, tick the box again in PIM Settings, under Checking."
+		)
+	enqueue_create_notification(
+		_system_managers(),
+		{
+			"type": "Alert",
+			"document_type": "PIM Settings",
+			"document_name": "PIM Settings",
+			"subject": subject.format(rule, frappe.utils.escape_html(who), when),
+			"link": "/desk/pim-settings",
+		},
+	)
+
+
+def _system_managers():
+	"""Every enabled desk login that is a System Manager, by email."""
+	holders = frappe.get_all(
+		"Has Role", filters={"role": "System Manager", "parenttype": "User"}, pluck="parent", distinct=True
+	)
+	return frappe.get_all(
+		"User",
+		filters={"name": ("in", holders or [""]), "enabled": 1, "user_type": "System User"},
+		pluck="email",
+	)
+
+
 def submitted_by_current_user(doc):
 	"""True when the rule is on and the signed-in person is the one who sent this for review."""
 	submitter = doc.get("submitted_by")
