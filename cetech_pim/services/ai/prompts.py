@@ -34,19 +34,20 @@ from frappe.utils import cstr
 
 from cetech_pim.services import evidence as evidence_service
 from cetech_pim.services import google_chooser, search_phrases
+from cetech_pim.services.attributes import SELECT_TYPES, allowed_units
 from cetech_pim.services.content import plain_text
 from cetech_pim.services.locales import primary_locale
+from cetech_pim.services.product_kinds import FURTHER_DETAILS
 
 WRITE_UP = "product_write_up"
-WRITE_UP_VERSION = "2026-12-24.1"
+WRITE_UP_VERSION = "2026-12-25.1"
 
 ENGLISH_FIELDS = ("title", "short_description", "long_description", "seo_title", "meta_description")
 FRENCH_FIELDS = ("title_fr", "short_description_fr", "long_description_fr")
 TEXT_FIELDS = ENGLISH_FIELDS + FRENCH_FIELDS
 FRENCH = "fr"
 RISK_VALUES = ("none", "electrical", "chemical", "safety", "certificate")
-# Kinds of specification a proposal may fill. A link to another record, and several choices
-# at once, are entered by a person.
+# Kinds of specification a proposal may fill. A link to another record is entered by a person.
 PROPOSABLE_TYPES = (
 	"Text",
 	"Long Text",
@@ -55,6 +56,7 @@ PROPOSABLE_TYPES = (
 	"Boolean",
 	"Date",
 	"Select",
+	"Multi Select",
 	"Measurement",
 	"URL",
 )
@@ -74,7 +76,7 @@ Rules:
 7. "short_description": one or two plain sentences on what it is and what it is for. "long_description": what the product is, its features and specifications, what comes in the package and how it is used, written for the buyer, in paragraphs and lists (simple HTML: p, ul, li, strong). No fixed length: as long as the evidence supports, without padding. Do not write a blog post.
 8. "seo_title" (at most 60 characters) and "meta_description" (at most 160 characters) are for search engines, from the same facts.
 9. French ("title_fr", "short_description_fr", "long_description_fr") are the only values in French, and only when asked for below. A faithful French version of the English values you propose, for French-speaking West African buyers: the same facts and the same evidence, nothing added; units in full in French.
-10. "specifications": only for the codes listed under SPECIFICATIONS, each at most once. Give the value as that specification expects it: a number alone for a number; for a measurement, the number in "value" and one of its listed units, exactly as written, in "unit"; for a choice, the code of one of its listed options; "yes" or "no" for yes or no; a date as YYYY-MM-DD; a web address in full. Leave "unit" empty where none applies.
+10. "specifications": only for the codes listed under SPECIFICATIONS, each at most once. Give the value as that specification expects it: a number alone for a number; for a measurement, the number in "value" and one of its listed units, exactly as written, in "unit"; for a choice, the code of one of its listed options, or where it says one or more, their codes with a semicolon between them; "yes" or "no" for yes or no; a date as YYYY-MM-DD; a web address in full. Leave "unit" empty where none applies.
 11. "google_category": the id of one category from the list under GOOGLE CATEGORIES, the most specific one that is true, and only if the evidence shows clearly that the product belongs there; otherwise an empty id and no evidence, since none is better than a wrong one. Never an id that is not listed.
 12. "risk" on each value: "electrical" for an electrical rating (voltage, wattage, current, battery capacity, frequency, insulation, IP rating), "chemical" for chemicals and their hazards, "safety" for safety warnings and protective claims, "certificate" for certificates, approvals and standards, otherwise "none". A specialist checks every marked value.
 13. "questions": in Ghana English, one for each thing a buyer would want to know that the evidence does not say or that you could not read. "field" names what it is about: a text field name or a specification code.
@@ -213,10 +215,8 @@ def proposable_attributes(product):
 		)
 		if not attribute or not int(attribute.enabled or 0) or attribute.data_type not in PROPOSABLE_TYPES:
 			continue
-		from cetech_pim.services.attributes import allowed_units
-
 		options = {}
-		if attribute.data_type == "Select":
+		if attribute.data_type in SELECT_TYPES:
 			for option in frappe.get_all(
 				"PIM Attribute Option",
 				filters={"attribute": attribute.name, "enabled": 1},
@@ -457,11 +457,14 @@ def _value_kind(attribute):
 		return "a number with a unit" + (
 			f"; units: {', '.join(units)}" if units else "; the unit as written in the evidence"
 		)
-	if data_type == "Select":
+	if data_type in SELECT_TYPES:
+		how = "one of" if data_type == "Select" else "one or more of"
 		options = ", ".join(f"{code} ({option['label']})" for code, option in attribute["options"].items())
 		return (
-			f"one of these choices, by code: {options}" if options else "a choice (none listed; ask instead)"
+			f"{how} these choices, by code: {options}" if options else "a choice (none listed; ask instead)"
 		)
+	if attribute["attribute"] == FURTHER_DETAILS:
+		return "a text: what each choice given above as other is, one on each line, such as Material: rattan; nothing else"
 	return {
 		"Text": "a short text",
 		"Long Text": "a text",

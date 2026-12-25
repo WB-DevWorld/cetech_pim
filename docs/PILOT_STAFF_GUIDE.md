@@ -166,7 +166,11 @@ For a PIM Manager, on **Product Families**: press **Ready-made kinds**.
 2. Read what staff will be asked: what must be filled in, what versions can differ by, and what is good to have. Tick **We also sell these used or refurbished** where that is so.
 3. Press **Add this kind**. Its family opens. Change what does not suit you, and choose the **ERPNext Item Group** and the **Shop or Business Cost Centre**, which the list cannot know.
 
-Specifications you already have are used again. If one is set up differently here, the page says that it is left out. Where a note speaks of the law, ask whoever is responsible: the PIM reminds and does not decide.
+Specifications you already have are used again. If one is set up differently here, the page says that it is left out. One that is typed as text here, and has a list of choices in the ready-made kinds, stays a text, and the page says so.
+
+Many details are picked from a list, so that customers can filter by them. When nothing in a list fits, choose **Other** and write what it is in the box **Further details**, one line for each, such as "Material: rattan". The page reminds you when that is still empty. Where a list has no **Other**, such as an oil grade or a mattress size, ask a PIM Manager to add the missing choice.
+
+Where a note speaks of the law, ask whoever is responsible: the PIM reminds and does not decide.
 
 The ready-made list grows, and a family you added is never changed by it. To see what is new, open the family and press **Compare with the newest list**: it shows what the newest list also asks for, and what it no longer asks. Nothing changes until you change the family yourself. A family added before the PIM kept the date of its list has no such button.
 

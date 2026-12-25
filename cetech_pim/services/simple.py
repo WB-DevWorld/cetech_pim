@@ -48,7 +48,13 @@ from cetech_pim.services import (
 	stop_selling,
 	value_source,
 )
-from cetech_pim.services.attributes import allowed_units, format_measurement, format_number, never_answered
+from cetech_pim.services.attributes import (
+	allowed_units,
+	choice_named,
+	format_measurement,
+	format_number,
+	never_answered,
+)
 from cetech_pim.services.check_in_measures import product_barcode
 from cetech_pim.services.description_html import advice, as_paragraphs, limits, words_of
 from cetech_pim.services.in_shops import in_shops
@@ -57,6 +63,7 @@ from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
 from cetech_pim.services.number_reader import read_detail, read_number
+from cetech_pim.services.product_kinds import FURTHER_DETAILS, OTHER
 from cetech_pim.services.read_once import one_reading
 from cetech_pim.services.shop_media import shops
 from cetech_pim.services.variants import product_variant_dimensions
@@ -1011,7 +1018,34 @@ def _worth_doing(doc, text):
 		"PIM Google Category", {}
 	):
 		rows.append({"part": "basics", "text": _("Choose Google's category")})
+	rows += _other_not_said(doc)
 	return rows
+
+
+def _other_not_said(doc):
+	"""The details where Other was chosen and Further Details does not say what it is (D69)."""
+	chosen = {row.value_option: row.attribute for row in doc.attribute_values or [] if row.value_option}
+	other = frappe.get_all(
+		"PIM Attribute Option",
+		filters={"name": ["in", list(chosen) or [""]], "option_code": OTHER},
+		pluck="name",
+	)
+	if not other or any(row.attribute == FURTHER_DETAILS for row in doc.attribute_values):
+		return []
+	box = frappe.db.get_value("PIM Attribute", {"name": FURTHER_DETAILS, "enabled": 1}, "attribute_name")
+	if not box or not frappe.db.exists(
+		"PIM Family Attribute", {"parent": doc.product_family, "attribute": FURTHER_DETAILS}
+	):
+		return []
+	labels = _titles("PIM Attribute", "attribute_name", {chosen[name] for name in other})
+	return [
+		{
+			"part": "details",
+			"text": _("Other is chosen for {0}. Write what it is under {1}").format(
+				", ".join(sorted(labels.values())), box
+			),
+		}
+	]
 
 
 def _checkers(doc):
@@ -1049,7 +1083,8 @@ def save(name, changes, seen=None):
 	"""Save the boxes the person changed, and give the whole page back as it now stands.
 
 	``changes``: ``{"product": {box: value}, "text": {box: value}, "details": {attribute: value}}``.
-	A detail's value is the option's name for a Select, a list of them for a Multi Select,
+	A detail's value is the choice for a Select, by its record's name, its code or its label, a list
+	of them for a Multi Select (or one text with a semicolon between them),
 	``{"value", "uom"}`` for a Measurement and the plain value otherwise; empty takes it away.
 	``lose_details`` is given when the kind changes and the person has agreed to lose what
 	`kind_change` named.
@@ -1353,7 +1388,9 @@ def _set_details(doc, details):
 
 def _detail_rows(attribute, kind, value):
 	if kind == "Multi Select":
-		return [{"attribute": attribute, "value_option": option} for option in value or [] if option]
+		given = value.split(";") if isinstance(value, str) else value or []
+		chosen = dict.fromkeys(choice_named(attribute, option) for option in given if cstr(option).strip())
+		return [{"attribute": attribute, "value_option": option} for option in chosen]
 	if kind == "Measurement":
 		value = value if isinstance(value, dict) else {"value": value}
 		if value.get("value") in (None, ""):
@@ -1376,6 +1413,8 @@ def _detail_rows(attribute, kind, value):
 		value = read_detail(attribute, value)
 	elif kind == "Boolean":
 		value = cint(value)
+	elif kind == "Select":
+		value = choice_named(attribute, value)
 	elif isinstance(value, str):
 		value = value.strip()
 		if not value:

@@ -125,6 +125,10 @@ _NAME_PATTERNS = (
 )
 
 
+# Details of the ready-made kinds whose name does not say that a wrong answer can hurt somebody.
+_BY_CODE = {"allergens": SAFETY, "diet": CERTIFICATE}
+
+
 def specification_risk(attribute_name="", attribute_code="", unit="", unit_symbol=""):
 	"""The kind of risk a specification carries by what it is, or an empty string."""
 	for value in (unit, unit_symbol):
@@ -134,7 +138,7 @@ def specification_risk(attribute_name="", attribute_code="", unit="", unit_symbo
 	for kind, pattern in _NAME_PATTERNS:
 		if pattern.search(name):
 			return kind
-	return ""
+	return _BY_CODE.get(attribute_code, "")
 
 
 def text_risk(text):
