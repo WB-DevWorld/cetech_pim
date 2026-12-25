@@ -8,6 +8,7 @@ import json
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import getdate
 
 from cetech_pim.pim.report.pim_items_without_batches.pim_items_without_batches import execute
 from cetech_pim.services import batches, product_kinds, simple
@@ -44,9 +45,42 @@ def activate(on=1):
 
 
 def warehouse():
-	return frappe.db.get_value(
-		"Warehouse", {"is_group": 0, "disabled": 0, "warehouse_type": ["is", "not set"]}
+	usable = {"is_group": 0, "disabled": 0, "warehouse_type": ["is", "not set"]}
+	return frappe.db.get_value("Warehouse", usable) or frappe.db.get_value(
+		"Warehouse", {**usable, "company": new_company()}
 	)
+
+
+def new_company():
+	"""For a site with ERPNext installed but never set up, as GitHub's is: the records ERPNext's set-up
+	wizard makes, and a company with its warehouses, accounts and year."""
+	from erpnext.setup.setup_wizard.operations.install_fixtures import install
+
+	if not frappe.db.exists("Stock Entry Type", "Material Receipt"):
+		install("Ghana")
+	frappe.db.set_value("Currency", "GHS", "enabled", 1)
+	company = frappe.get_doc(
+		{
+			"doctype": "Company",
+			"company_name": "PIM Batches Test Co",
+			"abbr": "PBTC",
+			"default_currency": "GHS",
+			"country": "Ghana",
+			"create_chart_of_accounts_based_on": "Standard Template",
+			"chart_of_accounts": "Standard",
+		}
+	).insert(ignore_permissions=True)
+	year = getdate().year
+	if not frappe.db.exists("Fiscal Year", {"year_start_date": f"{year}-01-01"}):
+		frappe.get_doc(
+			{
+				"doctype": "Fiscal Year",
+				"year": f"PIM {year}",
+				"year_start_date": f"{year}-01-01",
+				"year_end_date": f"{year}-12-31",
+			}
+		).insert(ignore_permissions=True)
+	return company.name
 
 
 def receive(item, **row):
