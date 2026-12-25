@@ -6,6 +6,8 @@ Upgrading: `bench migrate`: new fields and two patches (`v0_35.numbers_below_zer
 
 Upgrading: `bench migrate` (two new boxes in PIM Settings, both unticked). **Approving now also makes a product ready for the shops.** Where a store connection sends products by itself, an approval is therefore enough for the product to reach that shop. To keep the second press, tick **Keep "Make It Ready" as a Separate Step** in PIM Settings before anybody approves. Products approved earlier that were never made ready stay as they are.
 
+Upgrading: `bench migrate` (one new box in PIM Settings, unticked; one report and one line in the menu; no patch, and no Item, product, approval or sealed copy is written).
+
 Upgrading: `bench migrate` (one new record type, PIM Use Count, a report and a line in the menu; no patch, and no product, approval or sealed copy is written). Counting starts by itself.
 
 - **Numbers with a comma, and two people at one box** (D63, 25 Dec 2026).
@@ -47,6 +49,17 @@ Upgrading: `bench migrate` (one new record type, PIM Use Count, a report and a l
   - **Nothing waits for it.** The browser sends a minute of use in one call; a call that fails is forgotten and shows nothing.
   - Code: `services/use_counts.py`, `public/js/pim_use_counts.js`, `report/pim_what_is_used`. Tests: `test_use_counts`, `test_pim_use_counts.js`.
 - **The simple page's script is in files of one job each** (audit R16). Nothing changes for staff. `pim_home.js` was 5,255 lines; it is now about 550, and the rest is in 18 files beside it (the longest about 570 lines), which Frappe puts into the one script when it reads the page. No build step, no further request, no patch. How the files fit together: `docs/HOW_IT_WORKS.md`. Tests: `test_pim_home_files.js` (4), `test_simple_pages` (1 more); the JS tests read the page as Frappe does.
+- **Details customers can filter by** (D69, 25 Dec 2026). In the ready-made kinds, 51 details that were typed as text are now picked from a list: material, warranty, standards, country, kind of battery, what it works on, water resistance and 44 more.
+  - **Other has one place for the exact word**: the new box Further details, shared by all lists. The product's page reminds the person when Other was chosen and the box is empty; it holds nothing up.
+  - **A site that has the detail as text keeps it as text**, with all its products. Another ready-made kind can still be added there and uses the text; the preview and **Compare with the newest list** name it.
+  - Split: Languages beside Language, Strength class of the bolt beside the one for cement, Print resolution, Version of the system, Thickness of the glass.
+  - **A choice is accepted by the words staff see**, also by a script that saves through the product's page. What is not in the list is refused with the detail's name.
+  - **The AI may give several choices for one detail**, and its choices are shown in words instead of codes. Allergens and "Suits" (halal and the like) that it reads need a PIM Manager.
+  - The edition of the kinds is 2026-12-25.2. The test of the edition now also notices a detail that is filled in another way.
+  - Code: `data/product_kinds/`, `services/product_kinds.py`, `services/attributes.py`, `services/simple.py`, `services/ai/`. Tests: `test_product_kinds`, `test_ai_writeups`, `test_pim_product_kinds.js`.
+  - Release it with the Bridge that shows every choice of a detail; an older one sends only the first.
+- **Goods that expire say so before their first stock** (D70, 25 Dec 2026). ERPNext refuses batches for an Item once its stock has moved. With **Batches for Goods That Expire** ticked in PIM Settings (off), the product's page says which stock items need a batch number and an expiry date, and what can still be done: tick it on the Item now, or a new Item. The report **Items Without Batches** (Setup, for PIM Managers) lists them all, those without stock first. The PIM changes no Item and stops nothing. Code: `services/batches.py`, `data/product_kinds/batches.json`. Tests: `test_batches` (19), `test_pim_home.js`.
+- **Easier to use without a mouse or with small print** (25 Dec 2026), on every page of the Desk: a phone may zoom in, which Frappe forbids, and the small arrows of the side menu have a name for a screen reader. An automatic check (axe, WCAG 2.2 A and AA) of four staff pages found no fault left in our own parts; every button on them can be reached with the Tab key. Nobody has tried them with a screen reader yet. No migration. Code: `public/js/pim_every_page.js`. Tests: `test_pim_every_page.js`.
 - **Ready-made kinds, third round** (D52, 25 Dec 2026; counted by Matlao's team on CETECH-ERPNext issue 157). 157 kinds, edition 2026-12-25. Families that are there already stay as they are; **Compare with the newest list** shows what is new.
   - Wigs are a kind of their own and must say their cap or lace. Bundles, closures and braiding hair are another and must say the net weight and the pieces in the pack. Bone straight and Yaki are textures.
   - Cookers, ovens, water heaters and patio heaters must say what they run on, and no longer their power in watts, which a gas cooker doesn't have.
