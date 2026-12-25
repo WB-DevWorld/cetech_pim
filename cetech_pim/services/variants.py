@@ -19,6 +19,7 @@ import frappe
 from frappe import _
 
 from cetech_pim.services.attributes import attribute_requirement_met, format_number, validate_typed_value
+from cetech_pim.services.read_once import once
 
 VALUE_COLUMNS = (
 	"attribute",
@@ -81,8 +82,12 @@ def family_variant_dimensions(family_name):
 def product_variant_dimensions(product_model):
 	if not product_model:
 		return []
-	family = frappe.db.get_value("PIM Product Model", product_model, "product_family")
-	return family_variant_dimensions(family)
+	return once(
+		("variant_dimensions", product_model),
+		lambda: family_variant_dimensions(
+			frappe.db.get_value("PIM Product Model", product_model, "product_family")
+		),
+	)
 
 
 def validate_variant_values(doc):
@@ -170,6 +175,10 @@ def sku_variant_state(product_model):
 	"""
 	if not product_model or not frappe.db.exists("DocType", "PIM SKU"):
 		return (), {}
+	return once(("sku_variant_state", product_model), lambda: _sku_variant_state(product_model))
+
+
+def _sku_variant_state(product_model):
 	names = frappe.get_all(
 		"PIM SKU", filters={"product_model": product_model, "enabled": 1}, pluck="name", order_by="name asc"
 	)

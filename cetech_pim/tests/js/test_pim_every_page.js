@@ -63,3 +63,21 @@ test("a photo that says it was made with AI is recognised, so that it is not mad
 	assert.equal(await page.saysAI(photo("")), false);
 	assert.equal(await page.saysAI(null), false);
 });
+
+test("the menu's space is kept only on the PIM's own pages, and only where the menu opens whole", () => {
+	const body = () => {
+		const names = new Set();
+		return { names, classList: { add: (name) => names.add(name) } };
+	};
+	for (const path of ["/desk/pim-home", "/desk/pim-home/product/PIM-PM-1", "/desk/pim-many-photos", "/desk/pim/pim-home"]) {
+		const own = body();
+		assert.equal(page.keepMenuSpace(path, false, own), true, path);
+		assert.ok(own.names.has("pim-menu-comes"));
+	}
+	for (const path of ["/desk", "/desk/pim-homes", "/desk/item", "/desk/pim-product-model"]) {
+		const other = body();
+		assert.equal(page.keepMenuSpace(path, false, other), false, path);
+		assert.equal(other.names.size, 0);
+	}
+	assert.equal(page.keepMenuSpace("/desk/pim-home", true, body()), false);
+});

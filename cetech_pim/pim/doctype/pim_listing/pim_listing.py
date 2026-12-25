@@ -31,6 +31,9 @@ class PIMListing(Document):
 
 	def on_update(self):
 		persist_listing_findings(self)
+		from cetech_pim.services import ready_for_shops
+
+		ready_for_shops.approved(self)
 
 	def on_trash(self):
 		from cetech_pim.services.review import refuse_deleting_approved

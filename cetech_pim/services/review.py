@@ -14,6 +14,8 @@ from dataclasses import dataclass
 import frappe
 from frappe import _
 
+from cetech_pim.services.read_once import one_reading
+
 EDITABLE_STATES = frozenset({"Draft", "Enrichment"})
 ENRICH_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
 PRODUCT_AUDIT = (
@@ -306,14 +308,18 @@ def product_approval_is_current(name):
 		return False
 	if int(row.approved_revision or 0) != int(row.editorial_revision or 0):
 		return False
-	from cetech_pim.services.health import assess_product
+	from cetech_pim.services.health import product_is_ready
 
-	product = frappe.get_doc("PIM Product Model", name)
-	return assess_product(product).readiness.state == "Ready"
+	return product_is_ready(name)
 
 
 def evaluate_publication_eligibility(listing_name):
 	"""Say whether a listing is internally eligible. This does not call a channel."""
+	with one_reading():
+		return _eligibility(listing_name)
+
+
+def _eligibility(listing_name):
 	if not listing_name or not frappe.db.exists("PIM Listing", listing_name):
 		return PublicationEligibility(
 			eligible=False,
@@ -328,12 +334,11 @@ def evaluate_publication_eligibility(listing_name):
 	listing = frappe.get_doc("PIM Listing", listing_name)
 	readiness = listing_readiness(listing)
 	product_current = product_approval_is_current(listing.product_model)
-	product = frappe.get_doc("PIM Product Model", listing.product_model) if listing.product_model else None
 	product_ready = False
-	if product:
-		from cetech_pim.services.health import assess_product
+	if listing.product_model:
+		from cetech_pim.services.health import product_is_ready
 
-		product_ready = assess_product(product).readiness.state == "Ready"
+		product_ready = product_is_ready(listing.product_model)
 	listing_current = (
 		listing.editorial_state == "Approved"
 		and int(listing.approved_revision or 0) == int(listing.editorial_revision or 0)

@@ -560,6 +560,10 @@ Revision bumps that happen outside the product or listing save use `SELECT ... F
 
 `evaluate_publication_eligibility` answers whether one listing is internally eligible. It is eligible only when the product base readiness is Ready, the product approval is current, the listing readiness is Ready, and the listing approval is current. A missing External Entity Mapping does not block that answer. The function does not create a remote product, upload media, or open a connection.
 
+### The menu
+
+The side menu is `pim/sidebar/pim/pim.json`. Somebody who is a PIM Editor and neither Reviewer, Manager nor System Manager gets it without Full Records, Setup and Channels (`services/menu.py`, Frappe's hook `extend_bootinfo`). Only the menu is shorter: every right and address stays.
+
 ### Workspace and queues
 
 The Product Information Management workspace is shipped with the app. Migrate installs it for PIM Viewer, PIM Editor, PIM Reviewer, PIM Manager, and System Manager. The top of the workspace is the review and quality counts. Catalogue, classification, and content follow. External configuration and settings are last.
@@ -586,6 +590,16 @@ Up to 0.8.2 those indicators were not actually displayed: the review workflows l
 On `pilot/0.9` a listing also stores `product_approval_current`, a copy of its product's approval flag. A listing whose own approval is current while the product needs approval again shows Product approval stale in the list, and the form names that as the reason preparation is blocked. The listing's own approval, revision, and `modified` are not changed by this flag.
 
 The reviewer and the approver are separated by role. Since `pilot/0.9` the person who sent the record for review is also barred, by person, from reviewing or approving it; see Different-person approval below.
+
+### Notes under the bell (D65)
+
+`services/review_notices.py`, called by PIM Product Model after each save that moves the review stage, so it is the same from the simple page, the full form and the list:
+
+- Ready for Review tells the PIM Reviewers, and Reviewed the PIM Managers; the System Managers where nobody holds the role. Left out are the person who took the step, the sender while Submitter Cannot Review or Approve is on, and anyone who may not open the product. One press that takes both steps tells only how it ended.
+- Approved, and Request Changes with its reason, tell the person who sent it, or the product's owner.
+- `daily_summary` (each morning at 7:30) gives each Reviewer and Manager one note with how many products wait for them, only where PIM Settings has One Note Each Morning ticked. It is off to start with.
+
+They are Frappe's own notes (Notification Log), so each person can switch them off in their Notification Settings.
 
 ### Different-person approval (pilot/0.9)
 
@@ -706,6 +720,10 @@ ERP reference is the item code, stock UOM, offer ERP UOM, and conversion factor.
 | External Entity Mapping | Remote object id after a future create or link, scoped to one instance |
 
 A snapshot is created only when `evaluate_publication_eligibility` is true at that moment. The server rebuilds the payload. A client cannot supply the hash. The row cannot be edited afterwards. PIM Manager can create one. PIM Editor, Reviewer, and Viewer can read it. System Manager can delete a row and still cannot rewrite it.
+
+Approving seals too (D65, `services/ready_for_shops.py`). On the simple page it happens in the same press, after the last listing is approved; a product or listing approved on its form or from the list is sealed by a background job just after, as the person who approved. The approval stands whatever happens to the sealing: the simple page then says what stood in the way (`shop_copies.why`) and offers the button. PIM Settings, Keep "Make It Ready" as a Separate Step, switches this off. Sealing sends nothing itself, but a store app that sends products by itself takes a sealed copy on its next round, so where one is switched on an approval is enough for the product to reach that shop.
+
+Working out whether a sealed copy is current reads each record once for one answer (`services/read_once.py`): nothing is kept after the answer, so a change is always seen.
 
 The Listing list offers a PIM Manager **Actions > Prepare catalogue snapshots** for the ticked rows (`publication.snapshots.prepare_listing_snapshots`, at most 100 in one call): each listing goes through `prepare_publication_snapshot` on its own, and the answer has one row for each with `ok`, `reused` and the reason where it was left out.
 

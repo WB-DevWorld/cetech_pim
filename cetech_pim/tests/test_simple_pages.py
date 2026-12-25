@@ -214,9 +214,9 @@ class TestSimplePages(PIMTestCase):
 		self.assertEqual(answer["problems"], [])
 		self.assertEqual(answer["product"]["stage"]["key"], "approved")
 		self.assertEqual(self.listing_states(name), ["Approved"])
-		self.assertEqual(answer["product"]["shop_copies"], {"approved": 1, "ready": 0})
-		sealed = simple.make_ready_for_shops(name)
-		self.assertEqual(sealed["product"]["shop_copies"], {"approved": 1, "ready": 1})
+		# Approving made it ready (D65); the button may still be pressed, and changes nothing.
+		self.assertEqual(answer["product"]["shop_copies"], {"approved": 1, "ready": 1, "why": []})
+		self.assertEqual(simple.make_ready_for_shops(name)["problems"], [])
 
 	def test_sending_back_carries_one_reason_and_the_editor_sees_it_first(self):
 		name = self.on_sale()

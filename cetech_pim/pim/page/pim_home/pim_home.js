@@ -310,11 +310,18 @@
 		);
 	}
 
+	// What to do on a page with nothing on it, for somebody's first day.
+	function firstStep(data) {
+		if (data.can_add) return t("To start, press Add a product, or find a product below to go on with it.");
+		if (data.checks) return t("When somebody sends a product for checking, it stands here and you get a note under the bell.");
+		return t("Find a product below to read it.");
+	}
+
 	function homeHtml(data) {
 		var html = '<div class="pim-top"><div><h1>' + esc(data.first_name ? t("Hello {0}", [data.first_name]) : t("Hello")) + "</h1>";
 		html +=
 			'<p class="pim-muted">' +
-			esc(data.groups.length || (data.photos || []).length ? t("Here is what needs you, first things first.") : t("Nothing is waiting for you.")) +
+			esc(data.groups.length || (data.photos || []).length ? t("Here is what needs you, first things first.") : t("Nothing is waiting for you.") + " " + firstStep(data)) +
 			"</p></div>";
 		if (data.can_add) {
 			html +=
@@ -475,14 +482,23 @@
 			"</button><h1>" +
 			esc(t("Add a product")) +
 			'</h1><p class="pim-muted">' +
-			esc(t("Two answers start it. You can add the rest now or come back later.")) +
+			esc(t("What do you have in front of you?")) +
 			'</p><button class="pim-btn wide pim-from-photos" data-go="photos">' +
 			icon("picture") +
-			esc(t("Goods in front of you? Start from photos")) +
+			esc(t("The goods: start from photos")) +
 			'</button><button class="pim-btn wide pim-from-photos" data-go="items">' +
 			icon("search") +
-			esc(t("Already in ERPNext? Bring in stock items")) +
-			'</button><form data-form="add" class="pim-card">';
+			esc(t("A stock item in ERPNext: bring in stock items")) +
+			'</button><button class="pim-btn wide pim-from-photos" data-act="by-name" aria-controls="pim-by-name" aria-expanded="' +
+			!!view.by_name +
+			'">' +
+			icon("plus") +
+			esc(t("Only its name: type it in")) +
+			'</button><form data-form="add" class="pim-card" id="pim-by-name"' +
+			(view.by_name ? "" : " hidden") +
+			'><p class="pim-muted">' +
+			esc(t("Two answers start it. You can add the rest now or come back later.")) +
+			"</p>";
 		html +=
 			'<div class="pim-field"><label for="pim-new-name">' +
 			esc(t("What is it called?")) +
@@ -2260,11 +2276,16 @@
 				esc(p.passes_to === "Approved" ? t("Is it right?") : t("Would you buy from this page?")) +
 				'</h2><p class="pim-muted">' +
 				esc(t("Look at the pictures, the words, the details and the versions.")) +
-				'</p><div class="pim-pair"><button class="pim-btn primary big" data-act="pass">' +
+				"</p>" +
+				worthHtml(p) +
+				'<div class="pim-pair"><button class="pim-btn primary big" data-act="pass">' +
 				esc(p.passes_to === "Approved" ? t("Approve") : t("Looks right")) +
 				"</button>" +
 				(p.can_send_back ? '<button class="pim-btn big" data-act="back">' + esc(t("Send back")) + "</button>" : "") +
-				"</div>";
+				"</div>" +
+				(p.passes_to === "Approved" && p.approving_readies
+					? '<p class="pim-help">' + esc(t("Approving also makes it ready for the shops.")) + "</p>"
+					: "");
 		} else if (p.own_submission) {
 			html += "<h2>" + esc(p.stage.label) + '</h2><p class="pim-muted">' + esc(t("You sent this one yourself, so someone else checks it: {0}.", [whoChecks(p, p.stage.key)])) + "</p>";
 			if (p.can_send_back) html += '<button class="pim-btn wide" data-act="back">' + esc(t("Take it back")) + "</button>";
@@ -2282,7 +2303,9 @@
 				html +=
 					'<p class="pim-muted">' +
 					esc(t("The shops have not got this approved version yet.")) +
-					'</p><button class="pim-btn primary big wide" data-act="shops">' +
+					"</p>" +
+					whyHtml(p.shop_copies.why) +
+					'<button class="pim-btn primary big wide" data-act="shops">' +
 					esc(t("Make it ready for the shops")) +
 					"</button>";
 			} else if (p.shop_copies && p.shop_copies.approved) {
@@ -2296,6 +2319,21 @@
 			} else if (!p.shop_copies) html += '<p class="pim-muted">' + esc(t("To change it, ask a PIM Manager to open it again.")) + "</p>";
 		}
 		return html;
+	}
+
+	// For the person who checks: what is empty but stops nothing. The product is closed, so these are words, not links.
+	function worthHtml(p) {
+		if (!(p.worth || []).length) return "";
+		return '<p class="pim-muted">' + esc(t("Not filled in. It stops nothing; send it back if it should be there:")) + "</p>" + wordList(p.worth.map((row) => row.text));
+	}
+
+	// Why an approved product could not be made ready for the shops.
+	function whyHtml(reasons) {
+		return (reasons || []).length ? "<p>" + esc(t("What stands in the way:")) + "</p>" + wordList(reasons) : "";
+	}
+
+	function wordList(rows) {
+		return "<ul>" + rows.map((row) => "<li>" + esc(row) + "</li>").join("") + "</ul>";
 	}
 
 	function whoChecks(p, stage) {
@@ -2692,7 +2730,6 @@
 					view.families = families;
 					if (families.length === 1) view.family = families[0].value;
 					draw(addHtml(view));
-					focus("#pim-new-name");
 				});
 			} else if (where === "photos") {
 				view = { name: "photos", form: {}, typing: false };
@@ -4569,7 +4606,9 @@
 				call("pass_product", { name: view.id }).then(
 					function (answer) {
 						var approved = answer.product.stage.key === "approved";
-						frappe.show_alert({ message: esc(approved ? t("Approved") : t("Passed on for approval")), indicator: "green" });
+						var copies = answer.product.shop_copies;
+						var ready = approved && copies && copies.approved && copies.ready === copies.approved;
+						frappe.show_alert({ message: esc(ready ? t("Approved, and ready for the shops") : approved ? t("Approved") : t("Passed on for approval")), indicator: "green" });
 						tellProblems(answer.problems);
 						view.after = answer.next || null;
 						took_product(answer.product);
@@ -4579,6 +4618,13 @@
 						busy(button, false);
 					}
 				);
+			},
+			"by-name": function (button) {
+				var form = el.querySelector("#pim-by-name");
+				view.by_name = form.hidden;
+				form.hidden = !view.by_name;
+				button.setAttribute("aria-expanded", String(view.by_name));
+				if (view.by_name) focus("#pim-new-name");
 			},
 			back: function () {
 				askReason(function (reason) {

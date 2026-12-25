@@ -18,6 +18,7 @@ from frappe.utils import cstr, strip_html, validate_url
 
 from cetech_pim.services.attributes import CODE_PATTERN
 from cetech_pim.services.private_papers import refuse_private_paper
+from cetech_pim.services.read_once import once
 from cetech_pim.services.review import EDITABLE_STATES, may_send_back, who_sends_back
 
 ASSET_KINDS = ("Image", "Document", "Video")
@@ -668,10 +669,13 @@ def _http_url(value):
 
 
 def _file_is_usable(file_name):
-	if not file_name or not frappe.db.exists("File", file_name):
+	if not file_name:
 		return False
-	file_url, is_folder = frappe.db.get_value("File", file_name, ["file_url", "is_folder"])
-	return bool(file_url) and not int(is_folder or 0)
+	row = once(
+		("file", file_name),
+		lambda: frappe.db.get_value("File", file_name, ["file_url", "is_folder"], as_dict=True),
+	)
+	return bool(row and row.file_url) and not int(row.is_folder or 0)
 
 
 def _reject_kind_change_breaking_placements(doc):

@@ -11,6 +11,8 @@ permission denial.
 import frappe
 from frappe import _
 
+from cetech_pim.services.read_once import once
+
 _FILE_FIELDS = ("is_private", "attached_to_doctype", "attached_to_name")
 
 
@@ -22,6 +24,10 @@ def read_authorized(doctype, name):
 	"""
 	if not name:
 		return None
+	return once(("record", doctype, name), lambda: _read_authorized(doctype, name))
+
+
+def _read_authorized(doctype, name):
 	row = frappe.db.get_value(doctype, name, _permission_fields(doctype), as_dict=True)
 	if not row:
 		return None
