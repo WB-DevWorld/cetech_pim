@@ -19,7 +19,7 @@ It is one of three repositories. **Everything the project knows is found from th
 | Review | Someone else must approve. Then the content is sealed as a copy that never changes |
 | Places of sale | Where a product may be sold: we say yes, a shop can only say no (D33) |
 | The ERPNext Item | Can be made by the PIM: identity only, never stock or cost (D14, D35) |
-| Lowest prices | A module of its own: works out the lowest price and asks for an approval below it (D34) |
+| Lowest prices | A module of its own: works out each price from the landed cost, the markup and the tax, and asks for an approval below the lowest price (D34, D71) |
 
 Everything that reaches outside, spends money or changes ERPNext's behaviour starts switched off. [All switches](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/reference/SWITCHES.md).
 

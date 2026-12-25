@@ -14,8 +14,12 @@
   "company",
   "pricing_policy",
   "landed_cost",
+  "cost_basis",
+  "extra_cost",
   "margin",
+  "margin_amount",
   "vat_rate",
+  "vat_amount",
   "working"
  ],
  "fields": [
@@ -96,6 +100,20 @@
    "read_only": 1
   },
   {
+   "fieldname": "cost_basis",
+   "fieldtype": "Data",
+   "label": "How the Cost Is Known",
+   "permlevel": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "extra_cost",
+   "fieldtype": "Currency",
+   "label": "Extra Cost",
+   "permlevel": 2,
+   "read_only": 1
+  },
+  {
    "fieldname": "margin",
    "permlevel": 2,
    "fieldtype": "Percent",
@@ -103,9 +121,23 @@
    "read_only": 1
   },
   {
+   "fieldname": "margin_amount",
+   "fieldtype": "Currency",
+   "label": "Markup",
+   "permlevel": 2,
+   "read_only": 1,
+   "description": "What the price before tax is above the cost, rounding included."
+  },
+  {
    "fieldname": "vat_rate",
    "fieldtype": "Percent",
    "label": "VAT, NHIL and GETFund",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vat_amount",
+   "fieldtype": "Currency",
+   "label": "Tax in the Price",
    "read_only": 1
   },
   {
@@ -117,7 +149,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-23 22:45:00",
+ "modified": "2026-12-25 23:00:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "Price Floor",

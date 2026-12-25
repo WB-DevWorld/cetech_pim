@@ -3,6 +3,9 @@
 
 frappe.ui.form.on("ItemProduct Pricing Settings", {
 	refresh(frm) {
+		frm.add_custom_button(__("See the Whole Catalogue"), () => {
+			frappe.set_route("query-report", "Selling Prices From Cost");
+		});
 		frm.add_custom_button(__("Work Out All Floors Again"), () => {
 			frappe
 				.call("cetech_pim.itemproduct_pricing.engine.recalculate_all")

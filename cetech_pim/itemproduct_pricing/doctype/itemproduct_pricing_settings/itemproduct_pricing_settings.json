@@ -8,6 +8,7 @@
   "default_company",
   "refuse_without_floor",
   "cost_source",
+  "use_estimates",
   "apply_floor"
  ],
  "fields": [
@@ -44,17 +45,24 @@
    "description": "Landed Cost typed on the Item: as before. Latest purchase cost: each Purchase Receipt, Purchase Invoice that updates stock, and Landed Cost Voucher of the business that owns the Item records what one stock unit cost, freight, duty and clearing on the voucher included (ERPNext's valuation rate). That cost is used; an Item never bought yet uses its typed Landed Cost. Recoverable VAT is not part of the cost."
   },
   {
+   "fieldname": "use_estimates",
+   "fieldtype": "Check",
+   "label": "Estimated Costs Count Too",
+   "default": "0",
+   "description": "Left unticked, prices are worked out only from real costs, and an Item with only an estimate is listed as needing its cost. Ticked, an estimated or worked-back cost is used where there is no real one. A cost worked back from a price never sets that price by itself."
+  },
+  {
    "fieldname": "apply_floor",
    "fieldtype": "Select",
    "label": "Put the Floor On as the Price",
-   "options": "Show the floors only\nPut the floor on as the price where a list has no price\nAlso raise a price that is below its floor",
+   "options": "Show the floors only\nPut the floor on as the price where a list has no price\nAlso raise a price that is below its floor\nKeep the price at the worked-out price, up and down",
    "default": "Show the floors only",
    "reqd": 1,
-   "description": "Show the floors only: staff see the floors on the Item and press Use as the price themselves. Where a list has no price: when an Item's floors are worked out, a price list of its policy that has no price for it gets the floor as its price. Also raise: in addition, a price below its floor is lifted up to the floor. A price at or above its floor is never lowered. Prices set this way go to the shops like any other price."
+   "description": "Show the floors only: staff see the floors on the Item and press Use as the price themselves. Where a list has no price: when an Item's floors are worked out, a price list of its policy that has no price for it gets the floor as its price. Also raise: in addition, a price below its floor is lifted up to the floor. With these three, a price at or above its floor is never lowered. Keep the price at the worked-out price: the price follows the landed cost, the markup and the tax by itself, up and down. An Item ticked Keep This Item's Price As It Is is left alone in every case. A pricing policy can have its own choice. Prices set this way go to the shops like any other price."
   }
  ],
  "links": [],
- "modified": "2026-12-23 23:00:00",
+ "modified": "2026-12-25 23:00:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "ItemProduct Pricing Settings",

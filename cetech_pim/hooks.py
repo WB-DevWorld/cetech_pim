@@ -243,7 +243,16 @@ doc_events = {
 	},
 	# ItemProduct Pricing (D34): a selling price or sale below its floor is warned about or
 	# refused, as ItemProduct Pricing Settings says (off, "Do nothing", to start).
-	"Item Price": {"validate": "cetech_pim.itemproduct_pricing.engine.check_item_price"},
+	"Item Price": {
+		"validate": "cetech_pim.itemproduct_pricing.engine.check_item_price",
+		# Every change of a selling price is kept (Price History, D71).
+		"on_update": "cetech_pim.itemproduct_pricing.history.price_saved",
+		"on_trash": "cetech_pim.itemproduct_pricing.history.price_deleted",
+	},
+	# A new tax rate works the prices out again (D71).
+	"Sales Taxes and Charges Template": {
+		"on_update": "cetech_pim.itemproduct_pricing.engine.tax_template_changed"
+	},
 	"Quotation": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
 	"Sales Order": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
 	"Sales Invoice": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},

@@ -19,6 +19,7 @@
   "tax_section",
   "tax_template",
   "price_lists",
+  "apply_floor",
   "example_section",
   "example",
   "policy_title"
@@ -131,6 +132,13 @@
    "description": "The price lists to work out a floor for, each as retail or wholesale."
   },
   {
+   "fieldname": "apply_floor",
+   "fieldtype": "Select",
+   "label": "Put the Worked-Out Price On",
+   "options": "\nShow the floors only\nPut the floor on as the price where a list has no price\nAlso raise a price that is below its floor\nKeep the price at the worked-out price, up and down",
+   "description": "Left empty, as ItemProduct Pricing Settings says. Keep the price at the worked-out price: every time a landed cost, a margin or the tax changes, the price on these lists changes with it, up and down, and goes to the shops like any other price."
+  },
+  {
    "fieldname": "example_section",
    "fieldtype": "Section Break",
    "label": "Example"
@@ -152,7 +160,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-23 22:30:00",
+ "modified": "2026-12-25 23:00:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "Pricing Policy",

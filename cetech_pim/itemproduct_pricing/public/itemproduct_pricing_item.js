@@ -31,7 +31,7 @@ function itemproduct_pricing_show(frm) {
 			if (!data.floors.length) {
 				field.$wrapper.html(
 					`<p class="text-muted">${__(
-						"No lowest selling prices yet. Enter the Landed Cost and save. If nothing appears, the Item's business has no pricing policy in use."
+						"No lowest selling prices yet. Enter the Landed Cost and save, or add its parts under Landed Costs. If nothing appears, the Item's business has no pricing policy in use, or only an estimate of the cost is known."
 					)}</p>`
 				);
 				return;
@@ -52,7 +52,7 @@ function itemproduct_pricing_show(frm) {
 							  )}">${__("Use as the price")}</button>`
 							: "";
 					return `<tr><td>${list}</td><td><b>${money(f.floor_price)}</b> ${vat}</td><td>${now}</td><td>${button}</td></tr>
-						<tr><td colspan="4" class="text-muted small">${esc(f.working || "")}</td></tr>`;
+						<tr><td colspan="4" class="text-muted small">${itemproduct_pricing_parts(f, money)}</td></tr>`;
 				})
 				.join("");
 			field.$wrapper.html(`<table class="table table-bordered table-sm">
@@ -70,4 +70,18 @@ function itemproduct_pricing_show(frm) {
 					});
 			});
 		});
+}
+
+// Cost + extra cost + markup + tax = the price, each on its own, and how the cost is known.
+function itemproduct_pricing_parts(f, money) {
+	const esc = frappe.utils.escape_html;
+	const parts = [`${__("Landed cost")} ${money(f.landed_cost)}`];
+	if (f.extra_cost) parts.push(`${__("extra cost")} ${money(f.extra_cost)}`);
+	parts.push(`${__("markup")} ${money(f.margin_amount)}`);
+	let text = parts.join(" + ") + ` = ${money(f.floor_before_vat)} ${__("before tax")}`;
+	if (f.prices_include_vat) {
+		text += ` + ${__("tax")} ${money(f.vat_amount)} (${flt(f.vat_rate, 2)}%) = ${money(f.floor_price)}`;
+	}
+	const how = f.cost_basis ? `<br>${__("Cost")}: ${esc(__(f.cost_basis))}` : "";
+	return `${text}${how}<br>${esc(f.working || "")}`;
 }
