@@ -52,6 +52,8 @@ app_include_js = [
 	"/assets/cetech_pim/js/pim_google_chooser.js",
 	# The text editor of the descriptions, on the simple page and on the full forms (D59).
 	"/assets/cetech_pim/js/pim_text_editor.js",
+	# What is used, counted without names (D67; services/use_counts.py).
+	"/assets/cetech_pim/js/pim_use_counts.js",
 ]
 
 # include js, css files in header of web template
@@ -122,6 +124,16 @@ doctype_list_js = {
 # ------------------
 # include app icons in desk
 # app_include_icons = "cetech_pim/public/icons.svg"
+
+# The menu without set-up and full records, for people who only enter products (D65).
+extend_bootinfo = [
+	"cetech_pim.services.menu.short_menu",
+	# The names of our pages, for counting what is used (D67).
+	"cetech_pim.services.use_counts.add_to_boot",
+]
+
+# The apps whose pages, reports and buttons are counted (D67). Another app adds itself in its own hooks.
+pim_counts_use_of = ["cetech_pim"]
 
 # Home Pages
 # ----------
@@ -266,8 +278,17 @@ scheduler_events = {
 	"cron": {
 		# Runs that wait for a busy AI provider carry on by themselves. No run waits, nothing is done.
 		"*/5 * * * *": ["cetech_pim.services.ai.waiting.carry_on"],
+		# How many products wait for each person, where PIM Settings asks for the note (D65; off).
+		"30 7 * * *": ["cetech_pim.services.review_notices.daily_summary"],
 	},
+	"daily": [
+		# Which switches are on, for the report What Is Used (D67).
+		"cetech_pim.services.use_counts.note_switches",
+	],
 }
+
+# The daily counts of use are kept for 400 days: a year, and a little of the one before (D67).
+default_log_clearing_doctypes = {"PIM Use Count": 400}
 
 # Testing
 # -------
@@ -350,4 +371,5 @@ after_migrate = [
 
 # Where a long sheet stands (services/long_sheets.py) is kept in the cache, and stays there
 # when the cache is cleared: a migrate must not lose the report of an import that is running.
-persistent_cache_keys = ["pim_long_sheet"]
+# So are the marks that keep one person from being counted twice in a day (services/use_counts.py).
+persistent_cache_keys = ["pim_long_sheet", "pim_used_by"]

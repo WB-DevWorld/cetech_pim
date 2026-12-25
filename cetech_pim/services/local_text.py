@@ -391,8 +391,11 @@ def text(product, locale, place=None, shop=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def save(product, locale, changes, place=None, shop=None):
-	"""Save the boxes the person changed and give the text back as it now stands."""
+def save(product, locale, changes, place=None, shop=None, seen=None):
+	"""Save the boxes the person changed and give the text back as it now stands.
+
+	``seen`` and the answer's ``clashes`` are as in `simple.save`.
+	"""
 	from cetech_pim.services import simple
 
 	model = _readable(product)
@@ -400,6 +403,19 @@ def save(product, locale, changes, place=None, shop=None):
 	formatted = {"long_html"} if place or shop else set(simple.FORMATTED_BOXES)
 	if set(changes) - set(BOXES) - formatted:
 		frappe.throw(_("This box cannot be changed here. Use the full form."), frappe.ValidationError)
+	seen = frappe.parse_json(seen) or {}
+	clashing = []
+	if seen:
+		where = (
+			_where(product, _spot(place, locale, shop), locale)
+			if place or shop
+			else {"product_model": product, "locale": locale}
+		)
+		kept_in = DOCTYPE if place or shop else CONTENT
+		held = frappe.db.get_value(kept_in, where, "name", for_update=True)
+		clashing = simple.text_clashes(held, changes, seen, "local", kept_in)
+		if clashing and not changes:
+			return {**text(product, locale, place, shop), "clashes": clashing}
 	values = {box: cstr(value).strip() for box, value in changes.items() if box in BOXES}
 	if "long_description" in values:
 		values["long_description"] = simple.to_html(values["long_description"])
@@ -431,7 +447,8 @@ def save(product, locale, changes, place=None, shop=None):
 		)
 	doc.update(values)
 	doc.save()
-	return text(product, locale, place, shop)
+	answer = text(product, locale, place, shop)
+	return {**answer, "clashes": clashing} if clashing else answer
 
 
 # ---------------------------------------------------------------- words suggested by the AI

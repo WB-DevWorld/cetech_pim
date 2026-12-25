@@ -80,7 +80,7 @@ ERPNext Item
 | PIM Quality Rule | Enabled check. `evaluator_key` selects registered application code and is not executable text |
 | PIM Quality Issue | One open or resolved finding for a product or listing, a rule, and a finding key |
 | PIM Product Model | Manufacturer/commercial product above stock SKUs. Brand links to ERPNext Brand |
-| PIM Product Attribute Value | Child row with a typed column for the attribute's data type |
+| PIM Product Attribute Value | Child row with a typed column for the attribute's data type. It also keeps who or what said the value and when (D68, `services/value_source.py`): marked when a value is new or changed, empty for a value from before, never in the sealed copy |
 | PIM SKU | Enrichment link from a product model to one ERPNext Item |
 | PIM Sellable Offer | Package or unit of that SKU. Not a price, variant, or second stock identity |
 | PIM Category | Nested internal catalogue taxonomy. Not an Item Group or a product family |
@@ -113,7 +113,15 @@ Attribute types: Text, Long Text, Integer, Decimal, Boolean, Date, Select, Multi
 
 Only the column for the declared type may hold a value. Integer, Decimal, and Boolean keep `0` as a real value. Measurement stores a number plus an ERPNext UOM. Link stores the DocType configured on the attribute and a record in that DocType. Multi Select is one child row per selected option, not a delimited string.
 
+Typed text becomes a number in one place, `services/number_reader.py` (D63): "1,5" is 1.5, "1,250.00" and "1.250,00" are 1250, "1,250" is refused with both readings, and so are `nan`, `inf` and anything with letters. A number below zero needs a unit of the UOM Category Temperature or **Can Be Below Zero** on the attribute. The simple page, the sheets, the boxes for size and weight, versions, Items from ERPNext and values the AI read all use it. The page's own reader (`readNumber` in `pim_home.js`) is held to the same table, `tests/number_ways.json`. The pricing module, which imports nothing of the PIM, takes plain figures only. Frappe's own forms read numbers by themselves.
+
+The simple page sends with each box it saves what the box held when it was drawn (`seen`). If somebody else has changed it since, `services/clashes.py` finds who and when in the record's versions, the box is left as it is, and the answer's `clashes` carry both values for the person to choose. A person's own changes never count.
+
 `variant_dimension` is stored on the family attribute for a later sprint. Saving it does not create ERPNext item variants.
+
+### The files of the simple page
+
+`pim/page/pim_home/pim_home.js` opens a page and passes each press and change on. The rest is beside it, one file for each job: the lists, starting a product, the product, its versions, its pictures, its words, checking it, saving, and what they share. `pim_home_<job>.js` holds what a job shows, `pim_home_<job>_acts.js` what its buttons do. Frappe puts them into the one script when it reads the page (`{% include %}`), so there is no build step, the browser still makes one request, and every file shares the same names: `tests/js/test_pim_home_files.js` fails when a name is used twice or a file is not put in. The JS tests read the page the same way (`tests/js/support/pim_home_page.js`).
 
 ### Indexes
 
@@ -556,6 +564,10 @@ Revision bumps that happen outside the product or listing save use `SELECT ... F
 
 `evaluate_publication_eligibility` answers whether one listing is internally eligible. It is eligible only when the product base readiness is Ready, the product approval is current, the listing readiness is Ready, and the listing approval is current. A missing External Entity Mapping does not block that answer. The function does not create a remote product, upload media, or open a connection.
 
+### The menu
+
+The side menu is `pim/sidebar/pim/pim.json`. Somebody who is a PIM Editor and neither Reviewer, Manager nor System Manager gets it without Full Records, Setup and Channels (`services/menu.py`, Frappe's hook `extend_bootinfo`). Only the menu is shorter: every right and address stays.
+
 ### Workspace and queues
 
 The Product Information Management workspace is shipped with the app. Migrate installs it for PIM Viewer, PIM Editor, PIM Reviewer, PIM Manager, and System Manager. The top of the workspace is the review and quality counts. Catalogue, classification, and content follow. External configuration and settings are last.
@@ -583,6 +595,16 @@ On `pilot/0.9` a listing also stores `product_approval_current`, a copy of its p
 
 The reviewer and the approver are separated by role. Since `pilot/0.9` the person who sent the record for review is also barred, by person, from reviewing or approving it; see Different-person approval below.
 
+### Notes under the bell (D65)
+
+`services/review_notices.py`, called by PIM Product Model after each save that moves the review stage, so it is the same from the simple page, the full form and the list:
+
+- Ready for Review tells the PIM Reviewers, and Reviewed the PIM Managers; the System Managers where nobody holds the role. Left out are the person who took the step, the sender while Submitter Cannot Review or Approve is on, and anyone who may not open the product. One press that takes both steps tells only how it ended.
+- Approved, and Request Changes with its reason, tell the person who sent it, or the product's owner.
+- `daily_summary` (each morning at 7:30) gives each Reviewer and Manager one note with how many products wait for them, only where PIM Settings has One Note Each Morning ticked. It is off to start with.
+
+They are Frappe's own notes (Notification Log), so each person can switch them off in their Notification Settings.
+
 ### Different-person approval (pilot/0.9)
 
 - `submitted_by` and `submitted_on` on PIM Product Model and PIM Listing are stamped by `services.review._apply_transition` when the state becomes Ready for Review. They are audit fields: a value sent from a form is replaced by the stored one.
@@ -590,6 +612,7 @@ The reviewer and the approver are separated by role. Since `pilot/0.9` the perso
 - A product's text (`PIM Localized Content`) is refused a change, a new record and a deletion while its product is in Ready for Review or Reviewed (`services.content.refuse_text_change_during_review`, called from the record's `validate` and `on_trash`). After approval a change still goes through and bumps the product's revision, which makes the approval out of date. Removing example products is not held back.
 - `changes_requested_by`, `changes_requested_on` and `changes_requested_reason` on both record types are stamped the same way when a record goes from Ready for Review or Reviewed back to Enrichment (Request Changes), and cleared when it is sent for review again. The form asks for the reason before the step (`pim_form_guidance.js`, `askChangeReason`, on Frappe's `before_workflow_action`) and hands it to `services.review.note_change_reason`, which keeps it for that person and that record for ten minutes; the step itself reloads the record, so the words cannot travel with it. `read_review_guidance` returns `change_request` for the panel, and for a product `listings_waiting`, the count of its enabled listings in Ready for Review and in Reviewed.
 - The rule is `PIM Settings.different_person_approval` (label Submitter Cannot Review or Approve), default on. `review.different_person_required()` reads the stored value and treats a never-saved setting as on; `ensure_review_settings()` stores 1 in that case on install and migrate.
+- When PIM Settings is saved with this rule switched on or off, `review.tell_when_the_rule_changes` puts a note under the bell of every System Manager, the person who changed it included: who, when, and what it means. Frappe's version of PIM Settings (Track Changes) keeps the old and the new value.
 - `services.workflows` puts a condition on the Mark Reviewed and Approve transitions so Frappe does not offer them to the submitter. The condition is presentation; the save-time check is the rule.
 - `read_review_guidance` returns `own_submission` and leaves the two actions out of `actions` for that person.
 - The reviewer and the approver may still be the same person when they hold both roles. Only the submitter is barred.
@@ -703,6 +726,10 @@ ERP reference is the item code, stock UOM, offer ERP UOM, and conversion factor.
 
 A snapshot is created only when `evaluate_publication_eligibility` is true at that moment. The server rebuilds the payload. A client cannot supply the hash. The row cannot be edited afterwards. PIM Manager can create one. PIM Editor, Reviewer, and Viewer can read it. System Manager can delete a row and still cannot rewrite it.
 
+Approving seals too (D65, `services/ready_for_shops.py`). On the simple page it happens in the same press, after the last listing is approved; a product or listing approved on its form or from the list is sealed by a background job just after, as the person who approved. The approval stands whatever happens to the sealing: the simple page then says what stood in the way (`shop_copies.why`) and offers the button. PIM Settings, Keep "Make It Ready" as a Separate Step, switches this off. Sealing sends nothing itself, but a store app that sends products by itself takes a sealed copy on its next round, so where one is switched on an approval is enough for the product to reach that shop.
+
+Working out whether a sealed copy is current reads each record once for one answer (`services/read_once.py`): nothing is kept after the answer, so a change is always seen.
+
 The Listing list offers a PIM Manager **Actions > Prepare catalogue snapshots** for the ticked rows (`publication.snapshots.prepare_listing_snapshots`, at most 100 in one call): each listing goes through `prepare_publication_snapshot` on its own, and the answer has one row for each with `ok`, `reused` and the reason where it was left out.
 
 A saved Listing form can show **Prepare catalogue snapshot** under Publication. The button is a local preparation action for a clean, ready, currently approved Listing when the signed-in user is Administrator, PIM Manager, or System Manager. The click checks the current form again. An unsaved edit asks for a save and does not post. It posts only the Listing name. A response opens the snapshot only when Desk is still on that same Listing. The server still decides. Creation requires that preparer role and native PIM Publication Snapshot create permission. Before eligibility, payload assembly, or a preparation log, the server reads the selected Listing, offer, SKU, product, family, target, exact-locale content, consumed categories, applications, emitted attributes, usable media, logistics, and the ERP identity strings already stored on the offer. Each of those records must be readable by the current user. Create permission is not required for that read, so a PIM Viewer can still check currentness. Repeating the action reuses the sealed snapshot when the catalogue bytes and approved revisions are unchanged. The Listing form then opens that snapshot. This does not approve a WooCommerce plan, publish a product, or send anything. The snapshot form still has no preparation button, and its Listing field stays read-only. A direct snapshot insert is sealed by the same checks and does not write a preparation log.
@@ -743,6 +770,15 @@ What stays here is everything a store app needs and nothing about any one store:
 - sales surfaces, external systems and instances, and the table of store ids (`PIM External Entity Mapping`).
 
 This app never imports the store app. A site without it has everything up to the approved listing and its prepared snapshot; the plan screens are simply not there.
+
+## What is used (D67)
+
+The report **What Is Used** (in the menu under Setup, for PIM Managers and System Managers) says how often each page, list, form, report and button of the PIM and of the store app was used in the chosen days, by how many people on the busiest day, and on which last day; and for each switch whether it is on now and on how many days it was. What nobody opened is listed with 0, and **Only What Nobody Used** shows that alone. A button nobody pressed is not listed. It is there so that the owner can decide what may go.
+
+- **What is kept** (`PIM Use Count`): one line a day for each thing, with how often and how many people. No names, no logins, no names of records, nothing typed. A button counts only when its words are fixed words of our own pages. The lines go after 400 days (Frappe's Log Settings).
+- **People** are counted once a day with a mark in the cache, made from the login and a secret made new each day; it goes after two days and never reaches the database. If the cache is lost, a person can be counted twice that day. People of two days are never added up. A page that one person alone may open shows 1, and who that is can then be guessed: the report cannot prevent that.
+- **How** (`services/use_counts.py`, `public/js/pim_use_counts.js`): the browser gathers a minute of use and sends it in one call that no page waits for. A call that fails is forgotten. The switches are noted once a day.
+- **Another app** adds itself with two hooks: `pim_counts_use_of` (its own name) and `pim_switches_on` (record types besides its settings pages whose tick boxes are switches).
 
 ## Permissions
 

@@ -14,6 +14,8 @@ from dataclasses import dataclass
 import frappe
 from frappe import _
 
+from cetech_pim.services.read_once import one_reading
+
 EDITABLE_STATES = frozenset({"Draft", "Enrichment"})
 ENRICH_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
 PRODUCT_AUDIT = (
@@ -306,14 +308,18 @@ def product_approval_is_current(name):
 		return False
 	if int(row.approved_revision or 0) != int(row.editorial_revision or 0):
 		return False
-	from cetech_pim.services.health import assess_product
+	from cetech_pim.services.health import product_is_ready
 
-	product = frappe.get_doc("PIM Product Model", name)
-	return assess_product(product).readiness.state == "Ready"
+	return product_is_ready(name)
 
 
 def evaluate_publication_eligibility(listing_name):
 	"""Say whether a listing is internally eligible. This does not call a channel."""
+	with one_reading():
+		return _eligibility(listing_name)
+
+
+def _eligibility(listing_name):
 	if not listing_name or not frappe.db.exists("PIM Listing", listing_name):
 		return PublicationEligibility(
 			eligible=False,
@@ -328,12 +334,11 @@ def evaluate_publication_eligibility(listing_name):
 	listing = frappe.get_doc("PIM Listing", listing_name)
 	readiness = listing_readiness(listing)
 	product_current = product_approval_is_current(listing.product_model)
-	product = frappe.get_doc("PIM Product Model", listing.product_model) if listing.product_model else None
 	product_ready = False
-	if product:
-		from cetech_pim.services.health import assess_product
+	if listing.product_model:
+		from cetech_pim.services.health import product_is_ready
 
-		product_ready = assess_product(product).readiness.state == "Ready"
+		product_ready = product_is_ready(listing.product_model)
 	listing_current = (
 		listing.editorial_state == "Approved"
 		and int(listing.approved_revision or 0) == int(listing.editorial_revision or 0)
@@ -549,8 +554,9 @@ def refuse_deleting_approved(doc):
 		)
 	else:
 		message = _(
-			"This product has been approved, so it cannot be deleted. To take it out of use, Reopen it "
-			"and set Lifecycle Status to Discontinued or Archived."
+			"This product has been approved, so it cannot be deleted. To take it off sale now, press Stop "
+			"selling this on its page. To take it out of use for good, Reopen it and set Lifecycle Status "
+			"to Discontinued or Archived: that takes it off sale online too."
 		)
 	frappe.throw(message, frappe.ValidationError)
 
@@ -586,6 +592,56 @@ def ensure_review_settings():
 		return
 	if _stored_setting() is None:
 		frappe.db.set_single_value("PIM Settings", SETTING_FIELD, 1)
+
+
+def tell_when_the_rule_changes(settings, was_on):
+	"""Tell every System Manager when PIM Settings is saved with this rule switched on or off.
+
+	Who changed it, when, and from what to what is kept by Frappe's own version of PIM Settings. The
+	person who changed it is told as well, so that a change made with someone's login does not
+	pass them by.
+	"""
+	is_on = bool(frappe.utils.cint(settings.get(SETTING_FIELD)))
+	if was_on == is_on:
+		return
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	who = frappe.utils.get_fullname(frappe.session.user)
+	if who != frappe.session.user:
+		who = f"{who} ({frappe.session.user})"
+	when = frappe.utils.format_datetime(frappe.utils.now_datetime(), "d MMMM yyyy, HH:mm")
+	rule = _("Submitter Cannot Review or Approve")
+	if is_on:
+		subject = _(
+			"{0} was switched on by {1} on {2}. Someone else than the sender has to review and approve again."
+		)
+	else:
+		subject = _(
+			"{0} was switched off by {1} on {2}. The person who sends a product for review can now also "
+			"approve it. If this was not meant, tick the box again in PIM Settings, under Checking."
+		)
+	enqueue_create_notification(
+		_system_managers(),
+		{
+			"type": "Alert",
+			"document_type": "PIM Settings",
+			"document_name": "PIM Settings",
+			"subject": subject.format(rule, frappe.utils.escape_html(who), when),
+			"link": "/desk/pim-settings",
+		},
+	)
+
+
+def _system_managers():
+	"""Every enabled desk login that is a System Manager, by email."""
+	holders = frappe.get_all(
+		"Has Role", filters={"role": "System Manager", "parenttype": "User"}, pluck="parent", distinct=True
+	)
+	return frappe.get_all(
+		"User",
+		filters={"name": ("in", holders or [""]), "enabled": 1, "user_type": "System User"},
+		pluck="email",
+	)
 
 
 def submitted_by_current_user(doc):

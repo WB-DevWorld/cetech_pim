@@ -12,6 +12,7 @@ from frappe import _
 from frappe.utils import now
 
 from cetech_pim.publication import CONTRACT_VERSION
+from cetech_pim.publication.access import read_authorized
 from cetech_pim.publication.canonical import canonical_json, idempotency_key, payload_hash, snapshot_identity
 from cetech_pim.publication.contract import (
 	assert_no_secrets,
@@ -19,6 +20,7 @@ from cetech_pim.publication.contract import (
 	build_publication_contract,
 )
 from cetech_pim.publication.sync_log import append_sync_log
+from cetech_pim.services.read_once import one_reading
 from cetech_pim.services.review import evaluate_publication_eligibility
 
 CREATE_ROLES = frozenset({"PIM Manager", "System Manager"})
@@ -143,6 +145,12 @@ def seal_snapshot(doc):
 
 
 def compute_snapshot_values(listing):
+	# The same records are read to check the right to them, to check the approval and to build the copy.
+	with one_reading():
+		return _snapshot_values(listing)
+
+
+def _snapshot_values(listing):
 	authorize_publication_sources(listing)
 	eligibility = evaluate_publication_eligibility(listing)
 	if not eligibility.eligible:
@@ -151,25 +159,15 @@ def compute_snapshot_values(listing):
 	assert_no_secrets(payload)
 	text = canonical_json(payload)
 	digest = payload_hash(text)
-	row = frappe.db.get_value(
-		"PIM Listing",
-		listing,
-		["sales_surface", "locale", "editorial_revision", "approved_revision", "product_model"],
-		as_dict=True,
-	)
-	product = frappe.db.get_value(
-		"PIM Product Model",
-		row.product_model,
-		["editorial_revision", "approved_revision"],
-		as_dict=True,
-	)
-	instance = frappe.db.get_value("PIM Sales Surface", row.sales_surface, "external_instance")
-	instance_code = frappe.db.get_value("PIM External Instance", instance, "instance_code")
-	offer = frappe.db.get_value("PIM Listing", listing, "sellable_offer")
+	# The same records the copy was built from.
+	row = read_authorized("PIM Listing", listing)
+	product = read_authorized("PIM Product Model", row.product_model)
+	instance = read_authorized("PIM Sales Surface", row.sales_surface).external_instance
+	instance_code = read_authorized("PIM External Instance", instance).instance_code
 	return {
 		"listing": listing,
 		"product_model": row.product_model,
-		"sellable_offer": offer,
+		"sellable_offer": row.sellable_offer,
 		"sales_surface": row.sales_surface,
 		"external_instance": instance,
 		"locale": row.locale,
@@ -226,11 +224,14 @@ def publication_changed(listing):
 def snapshot_is_current(snapshot):
 	"""True when this capture still matches the eligible payload and approval revisions."""
 	doc = frappe.get_doc("PIM Publication Snapshot", snapshot) if isinstance(snapshot, str) else snapshot
+	said = len(frappe.local.message_log)
 	try:
 		current = compute_snapshot_values(doc.listing)
 	except frappe.PermissionError:
 		raise
 	except frappe.ValidationError:
+		# This only asks. Why the listing cannot be prepared now is not for the person who opened a page.
+		del frappe.local.message_log[said:]
 		return False
 	return (
 		doc.contract_version == current["contract_version"]

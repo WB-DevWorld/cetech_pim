@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const page = require("../../pim/page/pim_home/pim_home.js");
+const page = require("./support/pim_home_page.js");
 
 const size = { attribute: "size", label: "Size", required: 1, has_box: true, kind: "Select", options: [{ value: "s", label: "4 L" }, { value: "l", label: "20 L" }] };
 const colour = { attribute: "colour", label: "Colour", required: 1, has_box: true, kind: "Select", options: [] };
@@ -106,6 +106,40 @@ test("the start asks for a name and a kind, and marks pictures as able to wait",
 	const html = page.addHtml({ files: [], family: "", families: [{ value: "a", label: "Hand Tool" }] });
 	assert.equal((html.match(/type="text"|id="pim-new-name"/g) || []).length, 1);
 	assert.match(html, /you can add them later/);
+});
+
+test("adding a product asks one question, and the form waits for the answer 'only its name'", () => {
+	const families = [{ value: "a", label: "Hand Tool" }];
+	const html = page.addHtml({ files: [], family: "", families });
+	assert.match(html, /What do you have in front of you\?/);
+	assert.match(html, /data-go="photos"[^]*data-go="items"[^]*data-act="by-name"/);
+	assert.match(html, /<form[^>]* hidden>/);
+	assert.doesNotMatch(page.addHtml({ files: [], family: "", families, by_name: true }), /<form[^>]* hidden>/);
+});
+
+test("a page with nothing on it says what to do first, to each person their own", () => {
+	const home = (changes) => page.homeHtml(Object.assign({ groups: [], counts: {} }, changes));
+	assert.match(home({ can_add: true }), /To start, press Add a product/);
+	assert.match(home({ checks: true }), /note under the bell/);
+	assert.match(home({}), /Find a product below to read it/);
+});
+
+test("the approver is told what is empty as advice, and what approving does", () => {
+	const waiting = { can_edit: false, can_send: false, can_pass: true, passes_to: "Approved", stage: { key: "approve" }, worth: [{ part: "words", text: "Write the title in Google" }] };
+	const html = page.nextHtml(view(Object.assign({ approving_readies: true }, waiting)));
+	assert.match(html, /It stops nothing[^]*<li>Write the title in Google/);
+	assert.match(html, /data-act="pass"/);
+	assert.match(html, /Approving also makes it ready for the shops/);
+	assert.doesNotMatch(page.nextHtml(view(Object.assign({ approving_readies: false }, waiting))), /Approving also/);
+});
+
+test("an approved product that is not ready says why and offers the button", () => {
+	const approved = { can_edit: false, can_send: false, stage: { key: "approved", label: "Approved" } };
+	const html = page.nextHtml(view(Object.assign({ shop_copies: { approved: 1, ready: 0, why: ["<b>Closed</b>"] } }, approved)));
+	assert.match(html, /What stands in the way:[^]*&lt;b&gt;Closed/);
+	assert.match(html, /data-act="shops"/);
+	const plain = page.nextHtml(view(Object.assign({ shop_copies: { approved: 1, ready: 0 } }, approved)));
+	assert.doesNotMatch(plain, /stands in the way/);
 });
 
 test("someone who may not add a product is not shown the button", () => {
@@ -478,6 +512,30 @@ test("the page says for each shop whether the product is there, and what to do",
 	assert.match(page.productHtml(view({ in_shops: [rows[1]], can_edit: false })), /Is it in the shop/);
 });
 
+test("a stopped product says who stopped it and why, and each shop's line shows", () => {
+	const rows = [{ title: "Shop", label: "Not sold here", tone: "gray", key: "not_listed" }];
+	const selling = { stopped: true, by: "Ama <A>", on: "25 Dec, 14:05", reason: "Loose <head>", retired: "", can_stop: false, can_sell_again: true };
+	const html = page.productHtml(view({ in_shops: rows, selling }));
+	assert.match(html, /Ama &lt;A&gt; stopped it on 25 Dec, 14:05/);
+	assert.match(html, /Loose &lt;head&gt;/);
+	assert.match(html, /data-act="sell-again"/);
+	assert.match(html, /Is it in the shop\?/);
+	assert.doesNotMatch(html, /data-act="stop-selling"/);
+	assert.doesNotMatch(page.productHtml(view({ selling: Object.assign({}, selling, { can_sell_again: false }) })), /data-act="sell-again"/);
+	const retired = page.productHtml(view({ selling: { stopped: false, retired: "Discontinued", can_stop: false } }));
+	assert.match(retired, /Its Lifecycle Status is Discontinued/);
+	assert.doesNotMatch(retired, /sell-again/);
+});
+
+test("the stop button shows only to who may press it, at any stage", () => {
+	assert.doesNotMatch(page.productHtml(view()), /stop-selling|data-key="stopped"/);
+	const approved = { can_edit: false, can_send: false, stage: { key: "approved", label: "Approved", tone: "green" } };
+	const may = { stopped: false, retired: "", can_stop: true };
+	assert.match(page.productHtml(view(Object.assign({ selling: may }, approved))), /data-act="stop-selling">Stop selling this/);
+	assert.match(page.productHtml(view({ selling: may })), /data-act="stop-selling"/);
+	assert.doesNotMatch(page.productHtml(view(Object.assign({ selling: { can_stop: false } }, approved))), /stop-selling/);
+});
+
 test("a drawing is offered only while it is switched on and something was measured", () => {
 	const packs = { can_edit: true, photos: [], size_units: ["Centimeter"], weight_units: ["Kg"], rows: [] };
 	assert.equal(page.drawingHtml(packs), "");
@@ -559,6 +617,18 @@ test("a version can be corrected while the product is a draft, and not by a read
 	assert.doesNotMatch(html, /data-act="change-item" data-kind="item" data-sku="S2"/);
 	assert.match(html, /data-act="remove-version" data-sku="S2"/);
 	assert.doesNotMatch(page.versionsHtml({ product: { ...product, can_add_items: false } }), /data-act=/);
+});
+
+test("whoever checks sees who or what said a detail, and an old one says nothing", () => {
+	const said = "Suggested by the AI, accepted by Ama <b> on 25-12-2026.";
+	const detail = { attribute: "grade", label: "Grade", kind: "Text", has_box: true, value: "A", shown: "A", said_by: said };
+	const words = /<p class="pim-help">Suggested by the AI, accepted by Ama &lt;b&gt; on 25-12-2026\.<\/p>/;
+	assert.match(page.detailHtml(detail), words);
+	assert.doesNotMatch(page.detailHtml({ ...detail, said_by: "" }), /pim-help/);
+	const old = { attribute: "use", label: "Use", kind: "Text", has_box: true, value: "B", shown: "B", said_by: "" };
+	const read = page.productHtml(view({ can_edit: false, details: [detail, old] }));
+	assert.match(read, new RegExp("<dt>Grade</dt><dd>A" + words.source + "</dd>"));
+	assert.match(read, /<dt>Use<\/dt><dd>B<\/dd>/);
 });
 
 test("a missing choice says who can add it", () => {

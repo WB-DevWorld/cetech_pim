@@ -17,11 +17,12 @@ from frappe.utils import cint
 
 from cetech_pim.services.shop_media import may_choose
 
+# A product no longer sold is not suggested. It stays on the list, for a person to replace.
+from cetech_pim.services.where_sold import RETIRED
+
 DOCTYPE = "PIM Product Goes With"
 PRODUCT = "PIM Product Model"
 MOST = 12
-# A product no longer sold is not suggested. It stays on the list, for a person to replace.
-RETIRED = ("Discontinued", "Archived")
 
 
 def goes_with(products):

@@ -285,3 +285,58 @@ class TestDifferentPersonApproval(PIMTestCase):
 
 	def _state(self, doc):
 		return frappe.db.get_value(doc.doctype, doc.name, "editorial_state")
+
+
+class TestTheRuleSwitchedOnOrOff(PIMTestCase):
+	"""Whoever switches the rule on or off is written down, and every System Manager is told."""
+
+	def setUp(self):
+		super().setUp()
+		frappe.db.set_single_value("PIM Settings", SETTING_FIELD, 1)
+		self.manager = _person("dp.switch@example.com", "PIM Manager")
+		self.first = _person("dp.system1@example.com", "System Manager", "PIM Manager")
+		self.second = _person("dp.system2@example.com", "System Manager")
+
+	def _save(self, user, **values):
+		with self.set_user(user.name):
+			settings = frappe.get_doc("PIM Settings")
+			settings.update(values)
+			# Frappe writes no versions in a test unless asked to.
+			settings.save(ignore_version=False)
+
+	def _told(self, user):
+		return frappe.get_all(
+			"Notification Log",
+			filters={"for_user": user.name, "document_type": "PIM Settings"},
+			order_by="creation asc, name asc",
+			pluck="subject",
+		)
+
+	def test_a_change_is_kept_and_every_system_manager_is_told(self):
+		self._save(self.manager, **{SETTING_FIELD: 0})
+		for person in (self.first, self.second):
+			[told] = self._told(person)
+			self.assertIn("switched off by", told)
+			self.assertIn(self.manager.name, told)
+		self.assertEqual(self._told(self.manager), [])
+		version = frappe.get_last_doc("Version", filters={"ref_doctype": "PIM Settings"})
+		self.assertEqual(version.owner, self.manager.name)
+		self.assertIn([SETTING_FIELD, 1, 0], frappe.parse_json(version.data)["changed"])
+		self._save(self.manager, **{SETTING_FIELD: 1})
+		self.assertEqual(len(self._told(self.first)), 2)
+		self.assertTrue(any("switched on by" in subject for subject in self._told(self.first)))
+
+	def test_a_system_manager_who_changes_it_is_told_too(self):
+		self._save(self.first, **{SETTING_FIELD: 0})
+		self.assertEqual(len(self._told(self.first)), 1)
+		self.assertEqual(len(self._told(self.second)), 1)
+
+	def test_another_setting_tells_nobody(self):
+		self._save(self.manager, draw_measured_sizes=1)
+		self.assertEqual(self._told(self.first), [])
+
+	def test_a_site_that_never_saved_the_rule_counts_as_on(self):
+		frappe.db.delete("Singles", {"doctype": "PIM Settings", "field": SETTING_FIELD})
+		frappe.clear_document_cache("PIM Settings", "PIM Settings")
+		self._save(self.manager, **{SETTING_FIELD: 0})
+		self.assertEqual(len(self._told(self.first)), 1)

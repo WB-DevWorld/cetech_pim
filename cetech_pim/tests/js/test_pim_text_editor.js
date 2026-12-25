@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const editor = require("../../public/js/pim_text_editor.js");
-const page = require("../../pim/page/pim_home/pim_home.js");
+const page = require("./support/pim_home_page.js");
 
 test("the counter counts what a customer reads, as the server does", () => {
 	assert.equal(editor.count("  A steel \n\n hammer\u200b "), 14);

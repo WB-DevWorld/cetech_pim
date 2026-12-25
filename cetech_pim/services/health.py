@@ -16,6 +16,7 @@ from frappe import _
 
 from cetech_pim.services.completeness import build_context, evaluate_completeness
 from cetech_pim.services.quality import collect_findings, sync_findings
+from cetech_pim.services.read_once import once
 from cetech_pim.services.readiness import decide_readiness
 
 HEALTH_BATCH_SIZE = 100
@@ -36,6 +37,22 @@ def assess_product(product):
 	findings = tuple(collect_findings(product, context))
 	readiness = decide_readiness(completeness, findings)
 	return ProductAssessment(completeness=completeness, findings=findings, readiness=readiness)
+
+
+def assess_stored(product):
+	"""`assess_product` for a product as it is stored, given or by name: one time inside `one_reading`."""
+	name = product if isinstance(product, str) else product.name
+	return once(
+		("assessment", name),
+		lambda: assess_product(
+			frappe.get_doc("PIM Product Model", name) if isinstance(product, str) else product
+		),
+	)
+
+
+def product_is_ready(name):
+	"""Whether a stored product is ready, assessed afresh."""
+	return assess_stored(name).readiness.state == "Ready"
 
 
 def apply_product_health(doc):

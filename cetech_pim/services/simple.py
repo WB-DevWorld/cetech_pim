@@ -14,8 +14,11 @@ What one press does:
 
 - `send_for_check`: Begin Enrichment and Submit for Review, on the product and then on its listings.
 - `pass_product`: the steps forward the person may take (Mark Reviewed, Approve), product first.
+  Approving also makes it ready for the shops, unless PIM Settings keeps that apart (D65).
 - `send_back`: Request Changes on the product and on its listings, with one reason.
 - `make_changes`: Reopen on the product, and on listings whose own approval is out of date.
+
+Stop selling this and its undo are in `services/stop_selling.py` (D64).
 
 Nothing here writes an ERPNext Item, a price or stock. An Item for a version is made, where PIM
 Settings allows it, by `services/items.py`, as on the SKU form. Prices on the page are read and
@@ -33,14 +36,19 @@ from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 from cetech_pim.services import (
 	bulk_items,
 	check_in,
+	clashes,
 	goes_with,
 	google_chooser,
 	kind_setup,
 	local_text,
 	picture_copies,
 	places,
+	ready_for_shops,
+	review_notices,
+	stop_selling,
+	value_source,
 )
-from cetech_pim.services.attributes import allowed_units, never_answered
+from cetech_pim.services.attributes import allowed_units, format_measurement, format_number, never_answered
 from cetech_pim.services.check_in_measures import product_barcode
 from cetech_pim.services.description_html import advice, as_paragraphs, limits, words_of
 from cetech_pim.services.in_shops import in_shops
@@ -48,6 +56,8 @@ from cetech_pim.services.items import create_sku_with_item, may_make_items, read
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
+from cetech_pim.services.number_reader import read_detail, read_number
+from cetech_pim.services.read_once import one_reading
 from cetech_pim.services.shop_media import shops
 from cetech_pim.services.variants import product_variant_dimensions
 from cetech_pim.services.version_pictures import choices as picture_versions
@@ -178,6 +188,7 @@ def home():
 		"first_name": frappe.db.get_value("User", user, "first_name") or "",
 		"can_add": _can_add(),
 		"photos": check_in.waiting(),
+		"checks": bool(roles & {"PIM Reviewer", "PIM Manager", "System Manager"}),
 		"groups": groups,
 		"counts": counts,
 	}
@@ -560,6 +571,11 @@ def usual_category(product_family):
 @frappe.whitelist()
 def product(name):
 	"""Everything the product page shows, from every record the product is kept in."""
+	with one_reading():
+		return _product_page(name)
+
+
+def _product_page(name):
 	doc = _readable(name)
 	actions = _actions(doc)
 	is_open = _is_open(doc.editorial_state)
@@ -567,8 +583,10 @@ def product(name):
 	versions = _versions(doc.name)
 	places = _places(doc)
 	left, later = _still_needed(doc, versions, places)
+	text = _text(doc.name)
 	pictures = marks_on(product_pictures(doc.name)["pictures"])
 	documents = product_documents(doc.name)["documents"]
+	at_shops = in_shops(doc.name)
 	return {
 		"name": doc.name,
 		"product_name": doc.product_name,
@@ -583,12 +601,13 @@ def product(name):
 		"no_manufacturer_model": cint(doc.no_manufacturer_model),
 		"stage": stage_of(doc),
 		"sent_back": _sent_back(doc),
-		"text": _text(doc.name),
+		"text": text,
 		"details": _details(doc),
 		"pictures": pictures,
 		"documents": documents,
 		"shops": shops(doc.name, pictures, documents),
-		"in_shops": in_shops(doc.name),
+		"in_shops": at_shops,
+		"selling": stop_selling.for_page(doc, at_shops),
 		"goes_with": goes_with.for_page(doc),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
@@ -596,7 +615,7 @@ def product(name):
 		"places": places,
 		"left": left,
 		"later": later,
-		"worth": _worth_doing(doc),
+		"worth": _worth_doing(doc, text),
 		"checkers": _checkers(doc),
 		"can_edit": can_edit,
 		"can_add_choices": can_edit and kind_setup.may_set_up(),
@@ -606,6 +625,7 @@ def product(name):
 		"can_send": is_open and bool(set(actions) & {"Begin Enrichment", "Submit for Review"}),
 		"can_pass": bool(set(actions) & set(FORWARD)),
 		"passes_to": "Approved" if _approves(actions) else "Reviewed",
+		"approving_readies": not ready_for_shops.separate_step(),
 		"can_send_back": "Request Changes" in actions,
 		"can_reopen": "Reopen" in actions,
 		"can_give": bool(_roles() & {"PIM Manager", "System Manager"}) and is_open,
@@ -774,6 +794,7 @@ def _details(doc):
 			"has_box": attribute.data_type in BOX_KINDS,
 			"value": _held(attribute.data_type, values),
 			"shown": ", ".join(value.display_value or "" for value in values),
+			"said_by": value_source.in_words(values),
 		}
 		if attribute.data_type in ("Select", "Multi Select"):
 			detail["options"] = _options(attribute.name)
@@ -924,9 +945,9 @@ def _still_needed(doc, versions, places):
 	The first list is exactly what the review step itself refuses (`services/readiness.py`), so
 	the page never says "ready" where the step says no. The second does not hold the product up.
 	"""
-	from cetech_pim.services.health import assess_product
+	from cetech_pim.services.health import assess_stored
 
-	assessment = assess_product(doc)
+	assessment = assess_stored(doc)
 	left, seen = [], set()
 
 	def add(rows, part, text):
@@ -974,13 +995,23 @@ def _still_needed(doc, versions, places):
 	return left, later
 
 
-def _worth_doing(doc):
-	"""What holds nothing up, but is easier now than after the check, when the product is closed."""
-	if doc.get("google_category") or doc.get("google_category_state"):
+def _worth_doing(doc, text):
+	"""What holds nothing up, but is easier now than after the check, when the product is closed.
+
+	The person who approves reads the same list (D65).
+	"""
+	if doc.editorial_state == "Approved":
 		return []
-	if not frappe.db.exists("PIM Google Category", {}):
-		return []
-	return [{"part": "basics", "text": _("Choose Google's category")}]
+	rows = []
+	if not doc.brand:
+		rows.append({"part": "basics", "text": _("Choose the brand, if it has one")})
+	if not cstr(text["seo_title"]).strip():
+		rows.append({"part": "words", "text": _("Write the title in Google")})
+	if not (doc.get("google_category") or doc.get("google_category_state")) and frappe.db.exists(
+		"PIM Google Category", {}
+	):
+		rows.append({"part": "basics", "text": _("Choose Google's category")})
+	return rows
 
 
 def _checkers(doc):
@@ -1014,7 +1045,7 @@ def _has_main(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def save(name, changes):
+def save(name, changes, seen=None):
 	"""Save the boxes the person changed, and give the whole page back as it now stands.
 
 	``changes``: ``{"product": {box: value}, "text": {box: value}, "details": {attribute: value}}``.
@@ -1022,8 +1053,14 @@ def save(name, changes):
 	``{"value", "uom"}`` for a Measurement and the plain value otherwise; empty takes it away.
 	``lose_details`` is given when the kind changes and the person has agreed to lose what
 	`kind_change` named.
+
+	``seen`` has the same shape and gives what those boxes held when the page was drawn. A box that
+	somebody else has changed since is not saved: the answer's ``clashes`` give both values, who and
+	when (`services/clashes.py`), and the other boxes are saved as usual.
 	"""
-	doc = _readable(name)
+	_readable(name)
+	# Held until this save is done, so that two people who save at the same moment come one after the other.
+	doc = frappe.get_doc(PRODUCT, name, for_update=True)
 	changes = frappe.parse_json(changes) or {}
 	if not _is_open(doc.editorial_state):
 		frappe.throw(
@@ -1032,6 +1069,7 @@ def save(name, changes):
 			),
 			frappe.ValidationError,
 		)
+	clashing = _take_out_clashes(doc, changes, frappe.parse_json(seen) or {})
 	boxes = changes.get("product") or {}
 	details = changes.get("details") or {}
 	if boxes or details:
@@ -1055,7 +1093,191 @@ def save(name, changes):
 		doc.save()
 	if changes.get("text"):
 		_save_text(doc, changes["text"])
-	return product(doc.name)
+	answer = product(doc.name)
+	return {**answer, "clashes": clashing} if clashing else answer
+
+
+BOX_LABELS = {
+	"product_name": _lt("Name staff see"),
+	"product_family": _lt("Kind of product"),
+	"brand": _lt("Brand"),
+	"primary_category": _lt("Category"),
+	"manufacturer_model": _lt("Maker's model number"),
+	"no_manufacturer_model": _lt("No model number"),
+	"owning_business": _lt("Business"),
+	"shop_cost_centre": _lt("Shop"),
+	"title": _lt("Title customers see"),
+	"short_description": _lt("Short description"),
+	"short_html": _lt("Short description"),
+	"long_description": _lt("Full description"),
+	"long_html": _lt("Full description"),
+	"features": _lt("Key features"),
+	"seo_title": _lt("Title in Google"),
+	"meta_description": _lt("Description in Google"),
+	"search_words": _lt("Words customers search for"),
+}
+
+
+def _take_out_clashes(doc, changes, seen):
+	"""Take the boxes somebody else changed since ``seen`` out of ``changes``, and say what they hold."""
+	found = []
+	boxes = changes.get("product") or {}
+	for box in [box for box in boxes if box in PRODUCT_BOXES and box in (seen.get("product") or {})]:
+		now = doc.get(box) or ""
+		who = clashes.clash(PRODUCT, doc.name, clashes.field(box), seen["product"][box], now, boxes[box])
+		if who:
+			found.append(
+				{
+					**who,
+					"group": "product",
+					"box": box,
+					"label": str(BOX_LABELS[box]),
+					"mine": _box_words(box, boxes.pop(box)),
+					"theirs": _box_words(box, now),
+					"now": now,
+				}
+			)
+			if box == "product_family":
+				changes.pop("lose_details", None)
+	if seen.get("details"):
+		found += _detail_clashes(doc, changes.get("details") or {}, seen["details"])
+	if seen.get("text") and changes.get("text"):
+		content = frappe.db.get_value(
+			CONTENT, {"product_model": doc.name, "locale": primary_locale()}, "name", for_update=True
+		)
+		found += text_clashes(content, changes["text"], seen["text"], "text")
+	return found
+
+
+def _box_words(box, value):
+	if box == "product_family":
+		return _title("PIM Product Family", "family_name", value)
+	if box == "primary_category":
+		return _title("PIM Category", "category_name", value)
+	if box == "no_manufacturer_model":
+		return _("Yes") if cint(value) else _("No")
+	return cstr(value)
+
+
+def _detail_clashes(doc, details, seen):
+	found = []
+	info = {
+		row.name: row
+		for row in frappe.get_all(
+			"PIM Attribute",
+			filters={"name": ["in", list(details) or [""]]},
+			fields=["name", "attribute_name", "data_type"],
+		)
+	}
+	for attribute in list(details):
+		if attribute not in seen or attribute not in info:
+			continue
+		kind = info[attribute].data_type
+		held = [
+			row
+			for row in doc.attribute_values or []
+			if row.attribute == attribute and not never_answered(row)
+		]
+		names = {row.name for row in held}
+		now = _detail_value(kind, held)
+		if clashes.as_read(now) == clashes.as_read(seen[attribute]):
+			continue
+		mine = _detail_rows(attribute, kind, details[attribute])
+		who = clashes.clash(
+			PRODUCT,
+			doc.name,
+			clashes.rows(
+				"attribute_values",
+				lambda row, attribute=attribute, names=names: (
+					row.get("attribute") == attribute if isinstance(row, dict) else row in names
+				),
+			),
+			seen[attribute],
+			now,
+			_detail_value(kind, [frappe._dict(row) for row in mine]),
+		)
+		if who:
+			del details[attribute]
+			found.append(
+				{
+					**who,
+					"group": "details",
+					"box": attribute,
+					"label": info[attribute].attribute_name,
+					"mine": _detail_words(kind, [frappe._dict(row) for row in mine]),
+					"theirs": _detail_words(kind, held),
+					"now": now,
+				}
+			)
+	return found
+
+
+def _detail_value(kind, held):
+	"""A detail as the page sends it."""
+	value = _held(kind, held)
+	if kind == "Measurement":
+		return {"value": value, "uom": held[0].measurement_uom} if held else ""
+	return "" if value is None else value
+
+
+def _detail_words(kind, held):
+	value = _held(kind, held)
+	if value in (None, "", []):
+		return ""
+	if kind in ("Select", "Multi Select"):
+		names = value if isinstance(value, list) else [value]
+		labels = _titles("PIM Attribute Option", "option_label", set(names))
+		return ", ".join(labels.get(name, name) for name in names)
+	if kind == "Boolean":
+		return _("Yes") if cint(value) else _("No")
+	if kind == "Measurement":
+		return format_measurement(value, held[0].measurement_uom)
+	return format_number(value) if kind in ("Integer", "Decimal") else cstr(value)
+
+
+def text_clashes(content, texts, seen, group, doctype=CONTENT):
+	"""The same for boxes with words. Used for another language and for a place or shop too."""
+	doc = frappe.get_doc(doctype, content) if content else frappe._dict()
+	html = doc.get("long_description") or ""
+	now = {
+		**{box: doc.get(box) or "" for box in (*TEXT_BOXES, "search_words")},
+		"long_description": to_plain(html),
+		"long_html": sanitize_html(html, always_sanitize=True) if html else "",
+		"short_html": short_html(doc),
+		"features": key_features(content) if doctype == CONTENT else [],
+	}
+	found = []
+	for box in [box for box in texts if box in seen and box in now]:
+		if box == "features":
+			touched = clashes.rows("benefits", lambda row: True)
+		elif box in ("short_description", "short_html"):
+			touched = clashes.field("short_description", "short_description_html")
+		else:
+			touched = clashes.field(FORMATTED_BOXES.get(box, box))
+		wanted = texts[box]
+		if box == "features" and isinstance(wanted, str):
+			wanted = [line.strip() for line in wanted.splitlines() if line.strip()]
+		who = content and clashes.clash(doctype, content, touched, seen[box], now[box], wanted)
+		if who:
+			del texts[box]
+			found.append(
+				{
+					**who,
+					"group": group,
+					"box": box,
+					"label": str(BOX_LABELS[box]),
+					"mine": _text_words(box, wanted),
+					"theirs": _text_words(box, now[box]),
+					"now": now[box],
+				}
+			)
+	return found
+
+
+def _text_words(box, value):
+	if box == "features":
+		return "\n".join(value or [])
+	return to_plain(value) if box in FORMATTED_BOXES else cstr(value)
 
 
 @frappe.whitelist()
@@ -1139,19 +1361,19 @@ def _detail_rows(attribute, kind, value):
 		return [
 			{
 				"attribute": attribute,
-				"measurement_value": _number(value.get("value")),
+				"measurement_value": read_detail(attribute, value.get("value"), value.get("uom")),
 				"measurement_uom": value.get("uom"),
 			}
 		]
 	if value in (None, ""):
 		return []
 	if kind == "Integer":
-		number = _number(value)
+		number = read_detail(attribute, value)
 		if number != int(number):
 			frappe.throw(_("Write a whole number, without a point."), frappe.ValidationError)
 		value = int(number)
 	elif kind == "Decimal":
-		value = _number(value)
+		value = read_detail(attribute, value)
 	elif kind == "Boolean":
 		value = cint(value)
 	elif isinstance(value, str):
@@ -1159,13 +1381,6 @@ def _detail_rows(attribute, kind, value):
 		if not value:
 			return []
 	return [{"attribute": attribute, VALUE_FIELD[kind]: value}]
-
-
-def _number(value):
-	try:
-		return float(cstr(value).replace(",", "").strip())
-	except ValueError:
-		frappe.throw(_("{0} is not a number. Write figures only, such as 2.5.").format(value))
 
 
 def _save_text(doc, boxes):
@@ -1377,7 +1592,8 @@ def add_pack(name, label, quantity, pack_unit=None):
 	"""Also sell every version of the product in a pack, such as a Box of 12."""
 	doc = _readable(name)
 	label = cstr(label).strip()
-	if not label or cint(quantity) < 2:
+	many = read_number(quantity, _("How many in a pack"))
+	if not label or many < 2 or many != int(many):
 		frappe.throw(
 			_("Say how many are in the pack, and what the pack is called, such as Box of 12."),
 			frappe.ValidationError,
@@ -1392,7 +1608,7 @@ def add_pack(name, label, quantity, pack_unit=None):
 					"doctype": "PIM Sellable Offer",
 					"display_label": label,
 					"sku": version["sku"],
-					"quantity": cint(quantity),
+					"quantity": int(many),
 					"pack_unit": pack_unit or None,
 					"enabled": 1,
 				}
@@ -1473,15 +1689,25 @@ def pass_product(name):
 	"""One press by the person who checks or approves: every step forward they may take, product first."""
 	doc = _readable(name)
 	before = doc.editorial_state
-	doc = _step_on(doc, FORWARD)
+	# One press may take two steps: only where the product ends up is told (services/review_notices.py),
+	# and its places are made ready here, after the last of them is approved.
+	frappe.flags[review_notices.HOLD_FLAG] = doc.name
+	frappe.flags[ready_for_shops.PAGE_FLAG] = True
+	try:
+		doc = _step_on(doc, FORWARD)
+		problems = _listings_on(doc.name, FORWARD) if doc.editorial_state != before else []
+	finally:
+		frappe.flags[review_notices.HOLD_FLAG] = None
+		frappe.flags[ready_for_shops.PAGE_FLAG] = None
 	if doc.editorial_state == before:
 		frappe.throw(
 			_("You cannot pass this product on now. Reload the page to see where it is."),
 			frappe.ValidationError,
 		)
-	problems = _listings_on(doc.name, FORWARD)
 	if doc.editorial_state == "Approved":
-		_tell(doc, _("{0} is approved").format(frappe.bold(escape_html(doc.product_name))))
+		problems += ready_for_shops.seal_after_approval(_approved_listings(doc.name))
+	else:
+		review_notices.tell_next(doc)
 	return {"problems": problems, "product": product(doc.name), "next": _next_waiting(doc.name)}
 
 
@@ -1502,12 +1728,6 @@ def send_back(name, reason):
 		if "Request Changes" in _actions(listing):
 			note_change_reason(LISTING, listing.name, reason)
 			apply_workflow(listing, "Request Changes")
-	_tell(
-		doc,
-		_("{0} was sent back to you: {1}").format(
-			frappe.bold(escape_html(doc.product_name)), escape_html(cstr(reason).strip()[:140])
-		),
-	)
 	return {"product": product(doc.name), "next": _next_waiting(doc.name)}
 
 
@@ -1525,32 +1745,40 @@ def make_changes(name):
 @frappe.whitelist(methods=["POST"])
 def make_ready_for_shops(name):
 	"""Seal the approved listings, which is what the store app takes. It sends nothing itself."""
-	from cetech_pim.publication.snapshots import prepare_listing_snapshots
-
 	doc = _readable(name)
-	approved = [listing.name for listing in _listings(doc.name) if listing.editorial_state == "Approved"]
+	approved = _approved_listings(doc.name)
 	if not approved:
 		frappe.throw(
 			_("This product is not approved in any place yet. Approve it first."), frappe.ValidationError
 		)
-	result = prepare_listing_snapshots(approved)
-	problems = [f"{row['title']}: {row['message']}" for row in result["rows"] if not row["ok"]]
-	return {"problems": problems, "product": product(doc.name)}
+	return {"problems": ready_for_shops.seal(approved), "product": product(doc.name)}
+
+
+def _approved_listings(name):
+	return [listing.name for listing in _listings(name) if listing.editorial_state == "Approved"]
 
 
 def _shop_copies(doc):
 	"""How many approved listings there are, and how many of them the store app can take as they are."""
 	from cetech_pim.publication.snapshots import latest_snapshot, snapshot_is_current
+	from cetech_pim.services.where_sold import sale_bar
 
 	if doc.editorial_state != "Approved" or not frappe.has_permission("PIM Publication Snapshot", "create"):
 		return None
 	approved = [row for row in _listings(doc.name) if row.editorial_state == "Approved"]
-	ready = 0
+	barred = {place for place in {row.sales_surface for row in approved} if sale_bar(doc.name, place)}
+	if approved and all(row.sales_surface in barred for row in approved):
+		# Stopped (D64): there is nothing to make ready until it is sold again.
+		return None
+	approved = [row for row in approved if row.sales_surface not in barred]
+	ready, why = 0, []
 	for listing in approved:
 		snapshot = latest_snapshot(listing.name)
 		if snapshot and snapshot_is_current(snapshot):
 			ready += 1
-	return {"approved": len(approved), "ready": ready}
+		else:
+			why += ready_for_shops.why_not_ready(listing.name)
+	return {"approved": len(approved), "ready": ready, "why": list(dict.fromkeys(why))}
 
 
 def _listings(name):
@@ -1665,26 +1893,6 @@ def _close_todos(name):
 		row = frappe.get_doc("ToDo", todo)
 		row.status = "Closed"
 		row.save(ignore_permissions=True)
-
-
-def _tell(doc, subject):
-	"""A note under the bell for the person who sent the product."""
-	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
-
-	user = doc.submitted_by or doc.owner
-	if not user or user == frappe.session.user:
-		return
-	enqueue_create_notification(
-		[user],
-		{
-			"type": "Alert",
-			"document_type": PRODUCT,
-			"document_name": doc.name,
-			"subject": subject,
-			"from_user": frappe.session.user,
-			"link": f"/desk/pim-home/product/{doc.name}",
-		},
-	)
 
 
 # ---------------------------------------------------------------- small helpers

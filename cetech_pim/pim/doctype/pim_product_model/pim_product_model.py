@@ -24,8 +24,9 @@ class PIMProductModel(Document):
 		# First, so that the review below sees a confirmed Google category as the change it is.
 		apply_google_category(self)
 		validate_product_model(self)
-		from cetech_pim.services.where_sold import validate_not_sold_on
+		from cetech_pim.services.where_sold import mark_not_sold_online, validate_not_sold_on
 
+		mark_not_sold_online(self)
 		validate_not_sold_on(self)
 		from cetech_pim.services.goes_with import validate_goes_with
 
@@ -45,6 +46,10 @@ class PIMProductModel(Document):
 	def on_update(self):
 		persist_product_findings(self)
 		_refresh_related_listings(self.name)
+		from cetech_pim.services import ready_for_shops, review_notices
+
+		review_notices.product_moved(self)
+		ready_for_shops.approved(self)
 
 	def on_trash(self):
 		from cetech_pim.services.review import refuse_deleting_approved

@@ -24,6 +24,8 @@
   "refuse_longer_descriptions",
   "review_tab",
   "different_person_approval",
+  "keep_ready_step",
+  "daily_summary",
   "media_requirements_seeded",
   "items_tab",
   "make_erp_items",
@@ -121,8 +123,8 @@
    "fieldtype": "Check",
    "label": "Barcode and Size with Photos",
    "description": "When ticked, whoever photographs new goods can also scan or type the barcode, and measure and weigh the pack. The barcode finds goods that are here already. The size and weight then stand ready on the product's page. The phone reads the barcode itself; nothing is sent to an outside service."
-   },
-   {
+  },
+  {
    "fieldname": "descriptions_section",
    "fieldtype": "Section Break",
    "label": "Descriptions"
@@ -164,7 +166,21 @@
    "fieldtype": "Check",
    "label": "Submitter Cannot Review or Approve",
    "default": "1",
-   "description": "When ticked, the person who sends a product or listing for review cannot also mark it reviewed or approve it. Someone else has to. Untick only when one person must be able to do every step, for example on a training site."
+   "description": "When ticked, the person who sends a product or listing for review cannot also mark it reviewed or approve it. Someone else has to. Untick only when one person must be able to do every step, for example on a training site. Every System Manager is told when this box is ticked or unticked, and by whom."
+  },
+  {
+   "default": "0",
+   "description": "When unticked, approving a product also makes it ready for the shops. When ticked, a PIM Manager still presses Make it ready for the shops after approving. Making it ready sends nothing itself: a shop whose connection is switched on takes the product on its next round.",
+   "fieldname": "keep_ready_step",
+   "fieldtype": "Check",
+   "label": "Keep \"Make It Ready\" as a Separate Step"
+  },
+  {
+   "default": "0",
+   "description": "When ticked, each PIM Reviewer and PIM Manager gets one note under the bell each morning with how many products wait for them. No note comes when nothing waits. The note for each product that is sent comes either way.",
+   "fieldname": "daily_summary",
+   "fieldtype": "Check",
+   "label": "One Note Each Morning"
   },
   {
    "fieldname": "media_requirements_seeded",
@@ -253,7 +269,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-25 08:00:00.000000",
+ "modified": "2026-12-25 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

@@ -29,6 +29,16 @@
 			title: "How Good the AI's Answers Are",
 			about: "What staff did with each kind of answer: used it as written, changed it first, or left it out.",
 		},
+		"PIM What Is Used": {
+			title: "What Is Used",
+			about: "How often each page, report and button is used, by how many people, and which switches are on. Nobody is named.",
+		},
+		"PIM Use Count": {
+			title: "Use Counts",
+			about: "One line a day for each page, report and button used. The report What Is Used adds them up.",
+			empty: "Nothing counted yet",
+			none: "Nothing found",
+		},
 		"Prices Below Floor": {
 			title: "Prices That Are Too Low",
 			about: "Selling prices under the lowest price allowed, and by how much. Press a name to open the item.",
@@ -247,6 +257,8 @@
 		"PIM Settings": {
 			keep: [
 				"different_person_approval",
+				"keep_ready_step",
+				"daily_summary",
 				"make_erp_items",
 				"editors_make_erp_items",
 				"new_item_stock_uom",

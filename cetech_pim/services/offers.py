@@ -333,7 +333,10 @@ def _decimal_or_none(value):
 	if value is None or value == "":
 		return None
 	try:
-		return Decimal(str(value))
+		number = Decimal(str(value))
+		if not number.is_finite():
+			raise ValueError
+		return number
 	except (InvalidOperation, ValueError):
 		frappe.throw(
 			_("Quantity {0} is not a number. Write digits only, such as 5 or 0.5.").format(value),

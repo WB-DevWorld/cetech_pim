@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const chooser = require("../../public/js/pim_google_chooser.js");
 const forms = require("../../public/js/pim_google_category.js");
-const home = require("../../pim/page/pim_home/pim_home.js");
+const home = require("./support/pim_home_page.js");
 
 const anvils = { id: "1169", name: "Anvils", above: "Hardware > Tools", path: "Hardware > Tools > Anvils", path_fr: "Quincaillerie > Outils > Enclumes", opens: false, count: 0, examples: ["Anvil 10 kg"] };
 const drills = { id: "1217", name: "Drills", above: "Hardware > Tools", path: "Hardware > Tools > Drills", path_fr: "", opens: true, count: 5, examples: [] };

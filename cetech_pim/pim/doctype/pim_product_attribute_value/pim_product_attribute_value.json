@@ -19,7 +19,11 @@
   "measurement_uom",
   "value_link_doctype",
   "value_link_name",
-  "value_url"
+  "value_url",
+  "where_from_section",
+  "value_source",
+  "value_set_by",
+  "value_set_on"
  ],
  "fields": [
   {
@@ -125,11 +129,45 @@
    "label": "URL",
    "options": "URL",
    "depends_on": "eval:doc.attribute_data_type==\"URL\""
+  },
+  {
+   "fieldname": "where_from_section",
+   "fieldtype": "Section Break",
+   "label": "Where This Value Came From",
+   "collapsible": 1,
+   "depends_on": "eval:doc.value_source"
+  },
+  {
+   "fieldname": "value_source",
+   "fieldtype": "Select",
+   "label": "Came From",
+   "options": "\nA person\nAI proposal\nAI proposal, changed\nCheck-in photos\nSheet\nERPNext Item",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1,
+   "description": "The PIM fills this in when the value is entered or changed. Empty for a value from before the PIM kept it."
+  },
+  {
+   "fieldname": "value_set_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Entered or Accepted By",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "value_set_on",
+   "fieldtype": "Datetime",
+   "label": "Entered or Accepted On",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-16 00:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Attribute Value",

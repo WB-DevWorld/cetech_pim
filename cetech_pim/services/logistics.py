@@ -323,6 +323,8 @@ def _measure(value, label):
 		return None
 	try:
 		number = Decimal(str(value)).quantize(MEASURE_SCALE)
+		if not number.is_finite():
+			raise ValueError
 	except (InvalidOperation, ValueError):
 		frappe.throw(_("{0} must be a number.").format(label), frappe.ValidationError)
 	if number == 0:

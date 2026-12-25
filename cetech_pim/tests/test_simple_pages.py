@@ -214,9 +214,9 @@ class TestSimplePages(PIMTestCase):
 		self.assertEqual(answer["problems"], [])
 		self.assertEqual(answer["product"]["stage"]["key"], "approved")
 		self.assertEqual(self.listing_states(name), ["Approved"])
-		self.assertEqual(answer["product"]["shop_copies"], {"approved": 1, "ready": 0})
-		sealed = simple.make_ready_for_shops(name)
-		self.assertEqual(sealed["product"]["shop_copies"], {"approved": 1, "ready": 1})
+		# Approving made it ready (D65); the button may still be pressed, and changes nothing.
+		self.assertEqual(answer["product"]["shop_copies"], {"approved": 1, "ready": 1, "why": []})
+		self.assertEqual(simple.make_ready_for_shops(name)["problems"], [])
 
 	def test_sending_back_carries_one_reason_and_the_editor_sees_it_first(self):
 		name = self.on_sale()
@@ -333,3 +333,13 @@ class TestSimplePagesSource(PIMTestCase):
 		self.assertEqual(source.count("ignore_permissions"), 1)
 		self.assertNotIn("ignore_validate", source)
 		self.assertNotIn("ignore_links", source)
+
+	def test_the_page_is_read_whole_with_the_files_of_every_job(self):
+		"""`pim_home.js` names the files beside it, and Frappe puts them in when it reads the page."""
+		page = frappe.get_doc("Page", "pim-home")
+		page.load_assets()
+		self.assertNotIn("{% include", page.script)
+		files = sorted(Path(page.get_folder_path()).glob("pim_home_*.js"))
+		self.assertGreater(len(files), 10)
+		for file in files:
+			self.assertEqual(page.script.count(file.read_text(encoding="utf-8")), 1, file.name)

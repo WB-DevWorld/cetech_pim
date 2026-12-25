@@ -26,6 +26,7 @@ from frappe.utils import cint, cstr, flt, strip_html
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.items import may_make_items, unit_for_new_item
 from cetech_pim.services.items import settings as item_settings
+from cetech_pim.services.number_reader import read_detail
 from cetech_pim.services.variants import product_variant_dimensions
 
 MAX_ROWS = 60
@@ -408,7 +409,9 @@ def _typed(dimension, value):
 		if value.get("value") in (None, ""):
 			return None
 		return {
-			"measurement_value": flt(value.get("value")),
+			"measurement_value": read_detail(
+				dimension.attribute, value.get("value"), value.get("uom"), dimension.attribute_name
+			),
 			"measurement_uom": (value.get("uom") or "").strip(),
 		}
 	if value in (None, ""):
@@ -416,9 +419,17 @@ def _typed(dimension, value):
 	if kind == "Select":
 		return {"value_option": str(value).strip()}
 	if kind == "Integer":
-		return {"value_integer": cint(value)}
+		number = read_detail(dimension.attribute, value, label=dimension.attribute_name)
+		if number != int(number):
+			frappe.throw(
+				_("{0}: {1} is not a whole number. Write a number such as 4.").format(
+					dimension.attribute_name, value
+				),
+				frappe.ValidationError,
+			)
+		return {"value_integer": int(number)}
 	if kind == "Decimal":
-		return {"value_decimal": flt(value)}
+		return {"value_decimal": read_detail(dimension.attribute, value, label=dimension.attribute_name)}
 	if kind == "Boolean":
 		return {"value_boolean": 1 if cint(value) else 0}
 	if kind == "Text":

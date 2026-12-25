@@ -9,10 +9,13 @@ the storefront can say no, and only upstream can say yes." The PIM's no is kept 
 places, and says nothing about any store:
 
 - **Not Sold Online** on the product: kept off every sales surface except the shop till (POS) and
-  the internal catalogue.
+  the internal catalogue. **Stop selling this** on the product's page sets it (D64).
 - **Not Sold On** on the product: sales surfaces it may not be sold on, each with a reason.
 - **Businesses Whose Goods Are Not Sold Here** on a sales surface: owning businesses (D31) whose
   goods are kept off it, each with a reason.
+
+A product whose Lifecycle Status is **Discontinued** or **Archived** is kept off the same surfaces as one
+Not Sold Online (D64). The till sells from ERPNext, so what is left in the shop can still be sold there.
 
 A listing on a sales surface its product is kept off is Not Ready (``services/listings.py``), so it
 cannot be prepared and its sealed copy is out of date: no store app sends it. A store app that
@@ -30,6 +33,8 @@ SURFACE = "PIM Sales Surface"
 NOT_SOLD_ON = "PIM Product Not Sold On"
 BUSINESS_NOT_SOLD = "PIM Surface Business Not Sold"
 ITEM_OWNER_FIELD = "owning_company"
+# Lifecycle Status of a product CETECH no longer sells.
+RETIRED = ("Discontinued", "Archived")
 
 
 def sale_bar(product_model, sales_surface, owners=()):
@@ -43,7 +48,10 @@ def sale_bar(product_model, sales_surface, owners=()):
 	if not product_model or not sales_surface:
 		return _("A product and a sales surface are both needed.")
 	product = frappe.db.get_value(
-		PRODUCT, product_model, ["name", "not_sold_online", "owning_business"], as_dict=True
+		PRODUCT,
+		product_model,
+		["name", "not_sold_online", "not_sold_online_reason", "lifecycle_status", "owning_business"],
+		as_dict=True,
 	)
 	surface = frappe.db.get_value(
 		SURFACE, sales_surface, ["name", "surface_name", "surface_kind"], as_dict=True
@@ -51,10 +59,18 @@ def sale_bar(product_model, sales_surface, owners=()):
 	if not product or not surface:
 		return _("The product or the sales surface no longer exists.")
 	place = surface.surface_name or surface.name
-	if int(product.not_sold_online or 0) and surface.surface_kind not in IN_PERSON_KINDS:
-		return _(
-			"This product is marked Not Sold Online, so it is not sold on {0}. Untick Not Sold Online on the product to sell it there."
-		).format(place)
+	if surface.surface_kind not in IN_PERSON_KINDS:
+		if int(product.not_sold_online or 0):
+			mark = _("Not Sold Online")
+			if product.not_sold_online_reason:
+				mark = f"{mark} ({product.not_sold_online_reason})"
+			return _(
+				"This product is marked {0}, so it is not sold on {1}. Untick Not Sold Online on the product to sell it there."
+			).format(mark, place)
+		if product.lifecycle_status in RETIRED:
+			return _(
+				"This product is marked {0}, so it is not sold on {1}. To sell it there, a PIM Manager reopens it and sets Lifecycle Status to Active."
+			).format(_(product.lifecycle_status), place)
 	reason = frappe.db.get_value(
 		NOT_SOLD_ON,
 		{"parent": product.name, "parenttype": PRODUCT, "sales_surface": surface.name},
@@ -93,6 +109,21 @@ def item_owner(item_code):
 	if not item_code or not frappe.db.has_column("Item", ITEM_OWNER_FIELD):
 		return None
 	return frappe.db.get_value("Item", item_code, ITEM_OWNER_FIELD) or None
+
+
+def mark_not_sold_online(doc):
+	"""PIM Product Model: who marked it Not Sold Online, and when. Nobody types these."""
+	before = doc.get_doc_before_save() or (None if doc.is_new() else frappe.get_doc(PRODUCT, doc.name))
+	was = int(before.get("not_sold_online") or 0) if before else 0
+	now = int(doc.get("not_sold_online") or 0)
+	if now and not was:
+		doc.not_sold_online_by = frappe.session.user
+		doc.not_sold_online_on = frappe.utils.now()
+		return
+	doc.not_sold_online_by = before.get("not_sold_online_by") if now else None
+	doc.not_sold_online_on = before.get("not_sold_online_on") if now else None
+	if not now:
+		doc.not_sold_online_reason = None
 
 
 def validate_not_sold_on(doc):

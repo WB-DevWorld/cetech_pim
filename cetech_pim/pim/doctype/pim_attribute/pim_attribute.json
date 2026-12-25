@@ -18,7 +18,8 @@
   "enabled",
   "type_section",
   "link_doctype",
-  "allowed_units"
+  "allowed_units",
+  "can_be_below_zero"
  ],
  "fields": [
   {
@@ -107,11 +108,19 @@
    "options": "PIM Attribute Unit",
    "depends_on": "eval:doc.data_type==\"Measurement\"",
    "description": "The units a value of this measurement may be given in, such as Litre for Volume. Staff are offered only these. Leave empty to allow any unit."
+  },
+  {
+   "default": "0",
+   "fieldname": "can_be_below_zero",
+   "fieldtype": "Check",
+   "label": "Can Be Below Zero",
+   "depends_on": "eval:[\"Integer\",\"Decimal\",\"Measurement\"].includes(doc.data_type)",
+   "description": "Tick this for a number that may be less than nothing, such as the lowest temperature a paint can stand. A measurement in degrees may always be. Any other number below zero is refused as a typing mistake."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 12:00:00.000000",
+ "modified": "2026-12-25 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Attribute",

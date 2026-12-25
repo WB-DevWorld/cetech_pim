@@ -15,3 +15,10 @@
 }
 /* Frappe lays the cross that closes a form's message over the end of the message's first line. */
 .pim-form .form-message { padding-right: 36px; }
+/* The space of Frappe's menu, kept free while a page of the PIM opens (keepMenuSpace). It ends in the
+   same moment as the menu is shown. On a phone the menu lies over the page and takes no space. */
+@media (min-width: 768px) {
+	body.pim-menu-comes:not(:has(> .body-sidebar-container:not([style*="display: none"]))) > .main-section { margin-inline-start: var(--sidebar-width, 224px); }
+}
+/* The page is still empty behind the opening picture, so taking the space then moves nothing in sight. */
+body:has(> .splash) > .main-section { visibility: hidden; }

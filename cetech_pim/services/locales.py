@@ -17,6 +17,8 @@ only language every product must have.
 import frappe
 from frappe import _
 
+from cetech_pim.services.read_once import once
+
 PRIMARY_LOCALE = "en-GH"
 PRIMARY_LOCALE_NAME = "English (Ghana)"
 FRENCH = "fr"
@@ -146,6 +148,10 @@ def required_locales():
 	The list lives on PIM Settings so a later release can require French
 	without a new content table. A missing settings row falls back to en-GH.
 	"""
+	return once(("required_locales",), _required_locales)
+
+
+def _required_locales():
 	if frappe.db.exists("DocType", "PIM Required Locale"):
 		rows = frappe.get_all(
 			"PIM Required Locale",

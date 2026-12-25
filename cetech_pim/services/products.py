@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 
 from cetech_pim.services.attributes import CODE_PATTERN, validate_typed_value
+from cetech_pim.services.value_source import mark
 
 LIFECYCLE_STATUSES = ("Draft", "Active", "Discontinued", "Archived")
 PRODUCT_CODE_PREFIX = "PIM-PM-"
@@ -159,6 +160,7 @@ def validate_product_model(doc):
 
 		option = options.get(row.value_option) if row.value_option else None
 		validate_typed_value(row, attribute, option=option, previous=previous)
+	mark(doc, "attribute_values")
 
 	# A missing family-required attribute is incomplete, not invalid.
 	# Completeness and quality record it. They must not reject this save.
