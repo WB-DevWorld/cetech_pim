@@ -435,10 +435,9 @@ def _reject_new_disabled_target(doc, offer, surface):
 def _base_ready(product_name):
 	if not product_name or not frappe.db.exists("PIM Product Model", product_name):
 		return False
-	from cetech_pim.services.health import assess_product
+	from cetech_pim.services.health import product_is_ready
 
-	product = frappe.get_doc("PIM Product Model", product_name)
-	return assess_product(product).readiness.state == "Ready"
+	return product_is_ready(product_name)
 
 
 def _content_row(product_name, locale):
