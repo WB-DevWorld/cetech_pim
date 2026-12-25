@@ -8,6 +8,7 @@ readiness and its approval as they were."""
 import frappe
 
 from cetech_pim import api
+from cetech_pim.patches.v0_35.listings_of_retired_products import execute
 from cetech_pim.services.where_sold import sale_bar
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
@@ -104,6 +105,57 @@ class TestWhereSold(PIMTestCase):
 		self.assertEqual(self._readiness(on_app), "Not Ready")
 		self.assertEqual(self._readiness(on_till), "Ready")
 		self.assertIn("Not Sold Online", sale_bar(self.model.name, self.web.name))
+
+	def test_discontinued_and_archived_leave_only_the_till(self):
+		on_web = self._listing(self.web)
+		on_till = self._listing(self.till)
+		for status in ("Discontinued", "Archived"):
+			product = self._product()
+			product.lifecycle_status = status
+			product.save()
+			self.assertIn(status, sale_bar(self.model.name, self.web.name))
+			self.assertFalse(api.may_be_sold_on(self.model.name, self.app.name))
+			self.assertIsNone(sale_bar(self.model.name, self.till.name))
+			self.assertEqual(self._readiness(on_web), "Not Ready")
+			self.assertEqual(self._readiness(on_till), "Ready")
+		for status in ("Active", "Draft"):
+			product = self._product()
+			product.lifecycle_status = status
+			product.save()
+			self.assertIsNone(sale_bar(self.model.name, self.web.name))
+			self.assertEqual(self._readiness(on_web), "Ready")
+
+	def test_listings_of_products_retired_before_this_rule_are_worked_out_again(self):
+		on_web = self._listing(self.web)
+		frappe.db.set_value("PIM Product Model", self.model.name, "lifecycle_status", "Discontinued")
+		self.assertEqual(self._readiness(on_web), "Ready")
+		before = self._product()
+		execute()
+		self.assertEqual(self._readiness(on_web), "Not Ready")
+		after = self._product()
+		self.assertEqual(
+			(after.modified, after.editorial_revision), (before.modified, before.editorial_revision)
+		)
+
+	def test_who_marked_it_and_when_is_kept_and_cannot_be_typed(self):
+		product = self._product()
+		product.update({"not_sold_online": 1, "not_sold_online_reason": "Recall"})
+		product.not_sold_online_by = "Guest"
+		product.save()
+		self.assertEqual(product.not_sold_online_by, "Administrator")
+		self.assertIn("Recall", sale_bar(self.model.name, self.web.name))
+		since = self._product().not_sold_online_on
+		product = self._product()
+		product.not_sold_online_on = "2020-01-01 00:00:00"
+		product.save()
+		self.assertEqual(self._product().not_sold_online_on, since)
+		product = self._product()
+		product.not_sold_online = 0
+		product.save()
+		product = self._product()
+		self.assertFalse(
+			product.not_sold_online_by or product.not_sold_online_on or product.not_sold_online_reason
+		)
 
 	def test_a_business_kept_off_a_surface(self):
 		companies = frappe.get_all("Company", pluck="name", order_by="name", limit=2)

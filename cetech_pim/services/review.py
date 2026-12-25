@@ -549,8 +549,9 @@ def refuse_deleting_approved(doc):
 		)
 	else:
 		message = _(
-			"This product has been approved, so it cannot be deleted. To take it out of use, Reopen it "
-			"and set Lifecycle Status to Discontinued or Archived."
+			"This product has been approved, so it cannot be deleted. To take it off sale now, press Stop "
+			"selling this on its page. To take it out of use for good, Reopen it and set Lifecycle Status "
+			"to Discontinued or Archived: that takes it off sale online too."
 		)
 	frappe.throw(message, frappe.ValidationError)
 

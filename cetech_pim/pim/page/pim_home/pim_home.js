@@ -35,6 +35,7 @@
 	var GOES_WITH = "cetech_pim.services.goes_with.";
 	var GOOGLE = "cetech_pim.services.google_categories.";
 	var CHOOSER = "cetech_pim.services.google_chooser.";
+	var SELLING = "cetech_pim.services.stop_selling.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -1380,7 +1381,8 @@
 		var reached = rows.some(function (row) {
 			return row.tone !== "gray" && row.key !== "not_listed" && row.key !== "not_sent";
 		});
-		if (!rows.length || (p.can_edit && !reached)) return "";
+		var stopped = p.selling && (p.selling.stopped || p.selling.retired);
+		if (!rows.length || (p.can_edit && !reached && !stopped)) return "";
 		return (
 			'<section class="pim-part pim-read" data-key="in-shops"><h2>' +
 			esc(t("Is it in the shop?")) +
@@ -1395,6 +1397,31 @@
 				.join("") +
 			"</ul></section>"
 		);
+	}
+
+	// ---- Stop selling this (D64) --------------------------------------------------------------
+
+	function stoppedHtml(p) {
+		var selling = p.selling || {};
+		if (!selling.stopped && !selling.retired) return "";
+		var html = '<div class="pim-note" data-key="stopped"><strong>';
+		if (selling.stopped) {
+			html += esc(selling.by ? t("Not sold online. {0} stopped it on {1}.", [selling.by, selling.on]) : t("Not sold online.")) + "</strong>";
+			if (selling.reason) html += "<p>" + esc(selling.reason).replace(/\n/g, "<br>") + "</p>";
+		} else html += esc(t("Not sold online.")) + "</strong>";
+		if (selling.retired) {
+			html +=
+				"<p>" +
+				esc(t("Its Lifecycle Status is {0}. To sell it online again, a PIM Manager opens it for changes and sets Lifecycle Status to Active on the full form.", [t(selling.retired)])) +
+				"</p>";
+		}
+		html += '<p class="pim-muted">' + esc(t("The shop till can still sell it.")) + "</p>";
+		if (selling.can_sell_again) html += '<button class="pim-btn" data-act="sell-again">' + esc(t("Sell it again")) + "</button>";
+		return html + "</div>";
+	}
+
+	function stopHtml(p) {
+		return p.selling && p.selling.can_stop ? '<button class="pim-btn wide" data-act="stop-selling">' + esc(t("Stop selling this")) + "</button>" : "";
 	}
 
 	// ---- What each shop shows (D42) -----------------------------------------------------------
@@ -2182,7 +2209,7 @@
 
 	// The one thing to do next, on the side on a wide screen and at the foot on a phone.
 	function nextHtml(view) {
-		return stepHtml(view) + afterHtml(view);
+		return stepHtml(view) + afterHtml(view) + stopHtml(view.product);
 	}
 
 	// After a check: straight on to the next one waiting.
@@ -2324,6 +2351,7 @@
 				esc(p.sent_back.reason).replace(/\n/g, "<br>") +
 				"</p></div>";
 		}
+		html += stoppedHtml(p);
 		html += inShopsHtml(p);
 		html += p.can_edit ? editHtml(view) : readHtml(view);
 		return html + '</div><aside class="pim-next">' + nextHtml(view) + "</aside></div>";
@@ -3469,7 +3497,7 @@
 			askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send);
 		}
 
-		function askWords(title, label, press, send, now) {
+		function askWords(title, label, press, send, now, help) {
 			var dialog = new frappe.ui.Dialog({
 				title: title,
 				fields: [
@@ -3477,6 +3505,7 @@
 						fieldtype: "Small Text",
 						fieldname: "reason",
 						label: label,
+						description: help || "",
 						default: now || "",
 						reqd: now === undefined ? 1 : 0,
 					},
@@ -4257,6 +4286,30 @@
 					}, said);
 				});
 			},
+			"stop-selling": function () {
+				askWords(
+					t("Stop selling this?"),
+					t("Why?"),
+					t("Stop selling this"),
+					function (reason) {
+						return switchSelling("stop_selling", reason, t("Stopped. The shops are being told."));
+					},
+					undefined,
+					t("It comes off sale online. The shop till can still sell it. Its approval stays, so you can sell it again later.")
+				);
+			},
+			"sell-again": function () {
+				askWords(
+					t("Sell it again?"),
+					t("Why?"),
+					t("Sell it again"),
+					function (reason) {
+						return switchSelling("sell_again", reason, t("Saved. The shops are being told."));
+					},
+					undefined,
+					t("It is sold online where it was before. Look under Is it in the shop?: some shops need a person to put it back.")
+				);
+			},
 			shops: function (button) {
 				busy(button, true);
 				call("make_ready_for_shops", { name: view.id }).then(
@@ -4270,6 +4323,36 @@
 				);
 			},
 		};
+
+		function switchSelling(method, reason, message) {
+			// A box that could not be saved does not hold a stop up.
+			return flush()
+				.catch(function () {})
+				.then(function () {
+					return call(SELLING + method, { name: view.id, reason: reason });
+				})
+				.then(function (product) {
+					took_product(product);
+					frappe.show_alert({ message: esc(message), indicator: "green" });
+					askShops(view.id, [5000, 15000, 40000, 60000]);
+				});
+		}
+
+		// The shops hear of it after the page has its answer, so the page asks a few times again.
+		function askShops(id, waits) {
+			if (!waits.length) return;
+			scope.setTimeout(function () {
+				if (view.name !== "product" || view.id !== id) return;
+				call(SELLING + "shops_now", { name: id }).then(function (rows) {
+					if (view.name !== "product" || view.id !== id) return;
+					view.product.in_shops = rows || [];
+					var part = el.querySelector('[data-key="in-shops"]');
+					var html = inShopsHtml(view.product);
+					if (part && html) part.outerHTML = html;
+					askShops(id, waits.slice(1));
+				});
+			}, waits[0]);
+		}
 
 		function goBack() {
 			if (Object.keys(view.waiting || {}).length) return;

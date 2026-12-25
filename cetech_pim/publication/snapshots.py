@@ -226,11 +226,14 @@ def publication_changed(listing):
 def snapshot_is_current(snapshot):
 	"""True when this capture still matches the eligible payload and approval revisions."""
 	doc = frappe.get_doc("PIM Publication Snapshot", snapshot) if isinstance(snapshot, str) else snapshot
+	said = len(frappe.local.message_log)
 	try:
 		current = compute_snapshot_values(doc.listing)
 	except frappe.PermissionError:
 		raise
 	except frappe.ValidationError:
+		# This only asks. Why the listing cannot be prepared now is not for the person who opened a page.
+		del frappe.local.message_log[said:]
 		return False
 	return (
 		doc.contract_version == current["contract_version"]

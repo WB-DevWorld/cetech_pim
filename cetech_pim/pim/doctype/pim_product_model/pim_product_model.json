@@ -32,6 +32,9 @@
   "selling_tab",
   "where_sold_section",
   "not_sold_online",
+  "not_sold_online_reason",
+  "not_sold_online_by",
+  "not_sold_online_on",
   "not_sold_on",
   "goes_with_section",
   "goes_with",
@@ -194,7 +197,7 @@
    "default": "Draft",
    "reqd": 1,
    "in_standard_filter": 1,
-   "description": "Whether CETECH still sells it. This has nothing to do with checking."
+   "description": "Whether CETECH still sells it. Discontinued or Archived takes it off sale in every online shop; the till can still sell what is left. This has nothing to do with checking."
   },
   {
    "fieldname": "enabled",
@@ -277,7 +280,32 @@
    "fieldtype": "Check",
    "label": "Not Sold Online",
    "default": "0",
-   "description": "Tick for goods that may be sold only in person, at the till. No new approval is needed."
+   "description": "Tick for goods that may be sold only in person, at the till. Stop selling this on the product's page ticks it too. No new approval is needed."
+  },
+  {
+   "depends_on": "eval:doc.not_sold_online",
+   "description": "The next person reads this.",
+   "fieldname": "not_sold_online_reason",
+   "fieldtype": "Small Text",
+   "label": "Why It Is Not Sold Online",
+   "no_copy": 1
+  },
+  {
+   "depends_on": "eval:doc.not_sold_online",
+   "fieldname": "not_sold_online_by",
+   "fieldtype": "Link",
+   "label": "Marked Not Sold Online By",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.not_sold_online",
+   "fieldname": "not_sold_online_on",
+   "fieldtype": "Datetime",
+   "label": "Marked Not Sold Online On",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fieldname": "not_sold_on",
@@ -641,7 +669,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-25 12:00:00.000000",
+ "modified": "2026-12-25 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",
