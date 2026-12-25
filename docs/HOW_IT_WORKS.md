@@ -767,6 +767,15 @@ What stays here is everything a store app needs and nothing about any one store:
 
 This app never imports the store app. A site without it has everything up to the approved listing and its prepared snapshot; the plan screens are simply not there.
 
+## What is used (D67)
+
+The report **What Is Used** (in the menu under Setup, for PIM Managers and System Managers) says how often each page, list, form, report and button of the PIM and of the store app was used in the chosen days, by how many people on the busiest day, and on which last day; and for each switch whether it is on now and on how many days it was. What nobody opened is listed with 0, and **Only What Nobody Used** shows that alone. A button nobody pressed is not listed. It is there so that the owner can decide what may go.
+
+- **What is kept** (`PIM Use Count`): one line a day for each thing, with how often and how many people. No names, no logins, no names of records, nothing typed. A button counts only when its words are fixed words of our own pages. The lines go after 400 days (Frappe's Log Settings).
+- **People** are counted once a day with a mark in the cache, made from the login and a secret made new each day; it goes after two days and never reaches the database. If the cache is lost, a person can be counted twice that day. People of two days are never added up. A page that one person alone may open shows 1, and who that is can then be guessed: the report cannot prevent that.
+- **How** (`services/use_counts.py`, `public/js/pim_use_counts.js`): the browser gathers a minute of use and sends it in one call that no page waits for. A call that fails is forgotten. The switches are noted once a day.
+- **Another app** adds itself with two hooks: `pim_counts_use_of` (its own name) and `pim_switches_on` (record types besides its settings pages whose tick boxes are switches).
+
 ## Permissions
 
 | Role | Catalogue records (models, SKUs, offers, listings) | Configuration (groups, attributes, families, rules, systems, instances, surfaces, audiences) | Quality issues |
