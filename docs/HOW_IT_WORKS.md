@@ -113,6 +113,10 @@ Attribute types: Text, Long Text, Integer, Decimal, Boolean, Date, Select, Multi
 
 Only the column for the declared type may hold a value. Integer, Decimal, and Boolean keep `0` as a real value. Measurement stores a number plus an ERPNext UOM. Link stores the DocType configured on the attribute and a record in that DocType. Multi Select is one child row per selected option, not a delimited string.
 
+Typed text becomes a number in one place, `services/number_reader.py` (D63): "1,5" is 1.5, "1,250.00" and "1.250,00" are 1250, "1,250" is refused with both readings, and so are `nan`, `inf` and anything with letters. A number below zero needs a unit of the UOM Category Temperature or **Can Be Below Zero** on the attribute. The simple page, the sheets, the boxes for size and weight, versions, Items from ERPNext and values the AI read all use it. The page's own reader (`readNumber` in `pim_home.js`) is held to the same table, `tests/number_ways.json`. The pricing module, which imports nothing of the PIM, takes plain figures only. Frappe's own forms read numbers by themselves.
+
+The simple page sends with each box it saves what the box held when it was drawn (`seen`). If somebody else has changed it since, `services/clashes.py` finds who and when in the record's versions, the box is left as it is, and the answer's `clashes` carry both values for the person to choose. A person's own changes never count.
+
 `variant_dimension` is stored on the family attribute for a later sprint. Saving it does not create ERPNext item variants.
 
 ### Indexes

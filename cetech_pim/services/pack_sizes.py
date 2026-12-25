@@ -14,14 +14,17 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, format_date, get_fullname
 
-from cetech_pim.services import check_in, check_in_measures, simple, size_drawings
+from cetech_pim.services import check_in, check_in_measures, clashes, simple, size_drawings
+from cetech_pim.services.attributes import format_number
 from cetech_pim.services.logistics import LENGTH_CATEGORY, MEASUREMENT_SOURCES, WEIGHT_CATEGORIES
+from cetech_pim.services.number_reader import is_unclear, understood
 
 DOCTYPE = "PIM Offer Logistics"
 OFFER = "PIM Sellable Offer"
 LENGTH_UNITS = ("Centimeter", "Millimeter", "Meter", "Inch", "Foot")
 WEIGHT_UNITS = ("Kg", "Gram", "Pound", "Tonne")
 SIZES = ("package_length", "package_width", "package_height")
+PACK_FIELDS = (*SIZES, "dimension_uom", "gross_weight", "weight_uom", "measurement_source", "fragile")
 
 
 @frappe.whitelist()
@@ -96,8 +99,12 @@ def read(product):
 
 
 @frappe.whitelist(methods=["POST"])
-def save(product, offer, values, every_version=0):
-	"""Keep the size and weight of one pack, or of the same pack of every version. Gives `read` back."""
+def save(product, offer, values, every_version=0, seen=None):
+	"""Keep the size and weight of one pack, or of the same pack of every version. Gives `read` back.
+
+	``seen`` gives by pack what the page showed of it. When somebody else has changed one of the packs
+	since, nothing is saved and the answer's ``clash`` says what it holds now, who changed it and when.
+	"""
 	doc = simple._readable(product)
 	if not simple._is_open(doc.editorial_state):
 		frappe.throw(
@@ -133,6 +140,9 @@ def save(product, offer, values, every_version=0):
 		doc.name, sizes, figures["size_unit"], weight, figures["weight_unit"]
 	)
 	same = [name for name, label in mine.items() if label == mine[offer]] if cint(every_version) else [offer]
+	clash = _clash(same, mine, frappe.parse_json(seen) or {}, fields)
+	if clash:
+		return {**read(doc.name), "clash": clash}
 	for name in same:
 		if frappe.db.exists(DOCTYPE, name):
 			record = frappe.get_doc(DOCTYPE, name)
@@ -142,6 +152,67 @@ def save(product, offer, values, every_version=0):
 		record.flags.measured_at_check_in = colleague or None
 		record.save()
 	return read(doc.name)
+
+
+def _clash(offers, labels, seen, fields):
+	"""The first of the packs that somebody else changed since the page was drawn, or None."""
+	for name in offers:
+		if name not in seen:
+			continue
+		held = frappe.db.get_value(DOCTYPE, name, "name", for_update=True)
+		row = frappe.get_doc(DOCTYPE, held) if held else frappe._dict()
+		who = held and clashes.clash(
+			DOCTYPE,
+			held,
+			clashes.field(*PACK_FIELDS),
+			_pack_shown(_as_fields(seen[name] or {})),
+			_pack_shown(row),
+			_pack_shown(frappe._dict(fields)),
+		)
+		if who:
+			return {**who, "label": labels[name], "mine": _pack_words(fields), "theirs": _pack_words(row)}
+	return None
+
+
+def _as_fields(shown):
+	"""A pack as `read` gives it to the page, by the names of the record's fields."""
+	return {
+		**dict(zip(SIZES, shown.get("sizes") or [], strict=False)),
+		"dimension_uom": shown.get("size_unit"),
+		"gross_weight": shown.get("weight"),
+		"weight_uom": shown.get("weight_unit"),
+		"measurement_source": shown.get("source"),
+		"fragile": shown.get("fragile"),
+	}
+
+
+def _pack_shown(row):
+	"""One pack as the page holds it, in one form. A unit without a figure says nothing."""
+	figures = [flt(row.get(field)) for field in SIZES]
+	return {
+		"sizes": figures,
+		"dimension_uom": row.get("dimension_uom") if any(figures) else "",
+		"gross_weight": flt(row.get("gross_weight")),
+		"weight_uom": row.get("weight_uom") if flt(row.get("gross_weight")) else "",
+		"measurement_source": row.get("measurement_source") or "",
+		"fragile": cint(row.get("fragile")),
+	}
+
+
+def _pack_words(row):
+	sizes = [flt(row.get(field)) for field in SIZES]
+	size = " x ".join(format_number(size) for size in sizes) if any(sizes) else ""
+	return " · ".join(
+		part
+		for part in (
+			size and f"{size} {row.get('dimension_uom') or ''}".strip(),
+			flt(row.get("gross_weight"))
+			and f"{format_number(row.get('gross_weight'))} {row.get('weight_uom')}",
+			_(cstr(row.get("measurement_source"))) if row.get("measurement_source") else "",
+			_("Breaks easily") if cint(row.get("fragile")) else "",
+		)
+		if part
+	)
 
 
 def read_figures(values):
@@ -160,15 +231,13 @@ def read_figures(values):
 
 
 def _figure(value):
-	"""A number as typed, with a comma for thousands or a point for decimals. Empty is no answer."""
-	text = cstr(value).replace(",", "").strip()
-	if not text:
+	"""A number as typed. Empty is no answer."""
+	if not cstr(value).strip():
 		return None
-	try:
-		number = float(text)
-	except ValueError:
-		number = 0
-	if not 0 < number < 1_000_000:
+	number, problem = understood(value)
+	if is_unclear(value):
+		frappe.throw(problem, frappe.ValidationError)
+	if not 0 < (number or 0) < 1_000_000:
 		frappe.throw(_("Write the size and weight in figures, such as 12.5."), frappe.ValidationError)
 	return number
 

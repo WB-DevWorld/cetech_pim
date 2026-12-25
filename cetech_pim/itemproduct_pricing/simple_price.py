@@ -10,11 +10,14 @@ changes it, and the floors of this module are checked as on the Item Price form.
 those rights is told nothing.
 """
 
+import re
+
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt
+from frappe.utils import cstr, flt, format_datetime, get_fullname
 
 ITEMS_AT_ONCE = 200
+PLAIN_FIGURES = re.compile(r"[0-9]{1,12}(\.[0-9]+)?")
 
 
 def usual_price_list():
@@ -78,23 +81,48 @@ def selling_prices(items):
 	}
 
 
+def _typed_price(price):
+	"""Plain figures with a point, as the page sends them. Anything else is refused, never guessed at."""
+	text = cstr(price).strip()
+	if not PLAIN_FIGURES.fullmatch(text):
+		frappe.throw(
+			_("Write the price in figures with a point and no comma, such as 1250.50."),
+			frappe.ValidationError,
+		)
+	if flt(text) <= 0:
+		frappe.throw(_("Write a price above nought."), frappe.ValidationError)
+	return flt(text)
+
+
 @frappe.whitelist(methods=["POST"])
-def set_selling_price(item_code, price):
-	"""Save the price a person typed, as ERPNext's Item Price, under the person's own rights."""
+def set_selling_price(item_code, price, seen=None):
+	"""Save the price a person typed, as ERPNext's Item Price, under the person's own rights.
+
+	``seen`` is the price the page showed, empty for none. When somebody else has set another price
+	since, nothing is saved and the answer's ``clash`` gives that price, who set it and when.
+	"""
 	price_list = usual_price_list()
 	if not price_list:
 		frappe.throw(
 			_("No selling price list is switched on. Ask whoever looks after prices in ERPNext."),
 			frappe.ValidationError,
 		)
-	rate = flt(price)
-	if rate <= 0:
-		frappe.throw(_("Write a price above nought."), frappe.ValidationError)
+	rate = _typed_price(price)
 	if not item_code or not frappe.db.exists("Item", item_code):
 		frappe.throw(_("This stock item does not exist any more. Reload the page."), frappe.ValidationError)
 	record = _price_record(item_code, price_list)
 	if record:
-		doc = frappe.get_doc("Item Price", record.name)
+		doc = frappe.get_doc("Item Price", record.name, for_update=True)
+		now = flt(doc.price_list_rate)
+		if seen is not None and flt(seen) != now != rate and doc.modified_by != frappe.session.user:
+			doc.check_permission("read")
+			return {
+				"price": now,
+				"clash": {
+					"by": get_fullname(doc.modified_by),
+					"when": format_datetime(doc.modified, "d MMM, HH:mm"),
+				},
+			}
 		doc.price_list_rate = rate
 		doc.save()
 	else:

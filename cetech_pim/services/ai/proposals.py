@@ -43,8 +43,10 @@ from cetech_pim.services.ai.settings import (
 	release_hold,
 	require_may_start_runs,
 )
+from cetech_pim.services.attributes import format_number
 from cetech_pim.services.content import plain_text
 from cetech_pim.services.locales import primary_locale
+from cetech_pim.services.number_reader import is_unclear, may_be_below_zero, understood
 
 RUN = "PIM AI Run"
 PROPOSAL = "PIM AI Proposal"
@@ -804,8 +806,6 @@ def _shown(value, unit):
 
 # ---------------------------------------------------------------- values of specifications
 
-_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?$")
-
 
 def typed_value(attribute, value, unit=""):
 	"""Check one specification value against what the specification takes.
@@ -816,14 +816,18 @@ def typed_value(attribute, value, unit=""):
 	value = cstr(value).strip()
 	unit = cstr(unit).strip()
 	if data_type in ("Integer", "Decimal", "Measurement"):
-		number = value.replace(",", "") if re.match(r"^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$", value) else value
-		number = number.replace(",", ".")
-		if not _NUMBER.match(number):
+		if is_unclear(value):
+			return {"error": _("its comma can stand for thousands or for decimals.")}
+		found, problem = understood(value)
+		if problem:
 			return {"error": _("it is not a number.")}
+		if found < 0 and not may_be_below_zero(attribute.get("attribute"), _unit_named(unit)):
+			return {"error": _("it is below zero, and this detail does not take that.")}
 		if data_type == "Integer":
-			if flt(number) != int(flt(number)):
+			if found != int(found):
 				return {"error": _("it is not a whole number.")}
-			return {"value": str(int(flt(number)))}
+			return {"value": str(int(found))}
+		number = format_number(found)
 		if data_type == "Decimal":
 			return {"value": number}
 		uom = _unit_named(unit)

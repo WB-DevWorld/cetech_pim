@@ -112,6 +112,8 @@
 .pim-needs .pim-btn { min-height: 40px; }
 .pim-note { border-radius: 14px; padding: 14px 16px; margin-bottom: var(--pim-gap); background: var(--bg-orange, #fff1e7); color: var(--text-on-orange, #a33e00); }
 .pim-note p { margin: 4px 0 0; }
+.pim-clash-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 12px; }
+.pim-clash-words { max-height: 180px; overflow: auto; margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-color); }
 
 .pim-part { margin-bottom: 12px; scroll-margin-top: 64px; }
 .pim-part-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 16px; border: 0; border-radius: 14px; background: none; color: var(--text-color); text-align: left; }

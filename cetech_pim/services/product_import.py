@@ -36,6 +36,7 @@ from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.bulk_items import TABLE_TYPES
 from cetech_pim.services.items import may_make_items
 from cetech_pim.services.locales import primary_locale
+from cetech_pim.services.number_reader import read_detail, read_number
 from cetech_pim.services.offers import find_enabled_offer_for_pack
 from cetech_pim.services.sku_codes import PACK_UNITS
 
@@ -474,6 +475,9 @@ def _cell(value):
 		return ""
 	if isinstance(value, float) and value == int(value):
 		return str(int(value))
+	if isinstance(value, float):
+		# Python writes a very small number as 1e-05, which nobody would type.
+		return cstr(value) if "e" not in cstr(value) else f"{value:.9f}"
 	return cstr(value).strip()
 
 
@@ -822,7 +826,7 @@ def _typed(column, value, unit=""):
 		frappe.throw(_("{0}: write yes or no, not {1}.").format(label, value), frappe.ValidationError)
 	if kind == "Text":
 		return {"value_text": value}
-	number = _number(value, label)
+	number = read_detail(column["attribute"], value, _unit(unit), label)
 	if kind == "Integer":
 		if number != int(number):
 			frappe.throw(
@@ -833,16 +837,6 @@ def _typed(column, value, unit=""):
 	if kind == "Decimal":
 		return {"value_decimal": number}
 	return {"measurement_value": number, "measurement_uom": _unit(unit)}
-
-
-def _number(value, label):
-	try:
-		return float(cstr(value).replace(",", ""))
-	except ValueError:
-		frappe.throw(
-			_("{0}: {1} is not a number. Write digits only, such as 4 or 4.5.").format(label, value),
-			frappe.ValidationError,
-		)
 
 
 def _date(value, label):
@@ -970,7 +964,7 @@ def _one_line(layout, product, line, skus, report):
 				frappe.ValidationError,
 			)
 		return out
-	quantity = _number(cells.get("quantity") or "1", _("Quantity"))
+	quantity = read_number(cells.get("quantity") or "1", _("Quantity"))
 	pack_unit = _pack_unit(cells.get("pack_unit", ""))
 	same = find_enabled_offer_for_pack(sku.name, {"quantity": quantity, "pack_unit": pack_unit})
 	if same:

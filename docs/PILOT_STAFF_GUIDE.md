@@ -88,7 +88,11 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 
 **Selling price** shows only if ERPNext lets you change prices. The price goes on ERPNext's usual selling price list. How many are in stock stays in ERPNext.
 
-If it says **Not saved**, your words are still on the page: check the connection and press **Try again**. Everything below is the long way, in the full forms: use it for sheets of many products, a second language, and the boxes the short page does not have (**More > Open the full form**).
+**Numbers.** Write them as you are used to: 2.5 or 2,5, 1250 or 1 250. The box then shows what was understood. Only a number such as 1,250 is asked about, because it is 1250 to one person and 1.25 to another: write it again without the comma. A number below zero is taken for a temperature in degrees, and for a detail on which a PIM Manager ticked **Can Be Below Zero**. The same holds in a sheet: a line with an unclear number is named when you check the sheet. The full forms are ERPNext's own and read a comma as thousands, so use a point there.
+
+**Someone else changed the same box.** When a colleague changed a box after you opened the page, your change of that box is not saved. The top of the page shows both, with who wrote the other one and when. Press **Keep this one** or **Use mine**. Everything else you changed is saved as usual.
+
+If it says **Not saved**, your words are still on the page. If a message says what is wrong, correct that box; otherwise check the connection and press **Try again**. Everything below is the long way, in the full forms: use it for sheets of many products, a second language, and the boxes the short page does not have (**More > Open the full form**).
 
 ## Before anyone starts
 

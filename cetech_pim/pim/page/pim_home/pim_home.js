@@ -2034,6 +2034,10 @@
 		return html;
 	}
 
+	function localValues(words) {
+		return Object.assign({ long_html: words.long_html, short_html: words.short_html }, words.boxes);
+	}
+
 	// Where this text stands and the one step to take with it.
 	function localStepHtml(words) {
 		if (!words.place && !words.shop) return '<p class="pim-help">' + esc(t("Checked together with the product.")) + "</p>";
@@ -2324,6 +2328,7 @@
 				esc(p.sent_back.reason).replace(/\n/g, "<br>") +
 				"</p></div>";
 		}
+		html += "<div data-clashes>" + clashesHtml(view.clashes) + "</div>";
 		html += inShopsHtml(p);
 		html += p.can_edit ? editHtml(view) : readHtml(view);
 		return html + '</div><aside class="pim-next">' + nextHtml(view) + "</aside></div>";
@@ -2413,6 +2418,131 @@
 		return html;
 	}
 
+	// ---- Numbers, and two people at one box (D63) ----------------------------------------------
+
+	// A number as a person typed it: the same rules as services/number_reader.py, and held to the same
+	// table (tests/number_ways.json). `problem` says what to write instead.
+	function readNumber(value) {
+		var typed = String(value === null || value === undefined ? "" : value).trim();
+		var text = typed.replace(/[\s'\u2019]/g, " ").replace(/\u2212/g, "-");
+		var sign = text.charAt(0) === "-" ? -1 : 1;
+		if (/^[-+]/.test(text)) text = text.slice(1).trim();
+		var bad = { number: null, problem: t("{0} is not a number. Write figures only, such as 4 or 2.5.", [typed]) };
+		function grouped(part, mark) {
+			return (mark === "," ? /^[0-9]{1,3}(,[0-9]{3})+$/ : /^[0-9]{1,3}(\.[0-9]{3})+$/).test(part);
+		}
+		if (/^[1-9][0-9]{0,2},[0-9]{3}$/.test(text)) {
+			return {
+				number: null,
+				problem: t("{0} can be read in two ways, as {1} or as {2}. Write the one you mean, without a comma.", [
+					typed,
+					sign * Number(text.replace(",", "")),
+					sign * Number(text.replace(",", ".")),
+				]),
+			};
+		}
+		var point = text.lastIndexOf(".");
+		var comma = text.lastIndexOf(",");
+		if (text.indexOf(" ") !== -1) {
+			if (!/^[0-9]{1,3}( [0-9]{3})+([.,][0-9]+)?$/.test(text)) return bad;
+			text = text.replace(/ /g, "").replace(",", ".");
+		} else if (point >= 0 && comma >= 0) {
+			var decimal = point > comma ? "." : ",";
+			var group = decimal === "." ? "," : ".";
+			var first = text.indexOf(decimal);
+			if (!grouped(text.slice(0, first), group)) return bad;
+			text = text.slice(0, first).split(group).join("") + "." + text.slice(first + 1);
+		} else {
+			var mark = comma >= 0 ? "," : ".";
+			if (text.split(mark).length > 2) {
+				if (!grouped(text, mark)) return bad;
+				text = text.split(mark).join("");
+			} else text = text.replace(",", ".");
+		}
+		if (!/^([0-9]+(\.[0-9]+)?|\.[0-9]+)$/.test(text)) return bad;
+		var number = Number(text);
+		if (number >= 1e12) return { number: null, problem: t("{0} is too large. Count the figures again.", [typed]) };
+		return { number: number ? sign * number : 0, problem: "" };
+	}
+
+	// What each box of the product holds, as the server gave it. It goes back with a save, so that the
+	// server can tell whether somebody else has changed the box since.
+	function boxValues(p) {
+		var details = {};
+		(p.details || []).forEach(function (detail) {
+			var empty = detail.value === null || detail.value === undefined;
+			details[detail.attribute] = detail.kind === "Measurement" && !empty ? { value: detail.value, uom: detail.unit } : empty ? "" : detail.value;
+		});
+		return {
+			product: {
+				product_name: p.product_name,
+				product_family: p.product_family,
+				primary_category: p.primary_category,
+				brand: p.brand,
+				manufacturer_model: p.manufacturer_model,
+				shop_cost_centre: "",
+			},
+			text: Object.assign({}, p.text),
+			details: details,
+		};
+	}
+
+	// What the next save takes: every box that waits, or one of them after a save of several was refused.
+	function takeBoxes(waiting, seen, apart) {
+		var groups = ["product", "text", "details"];
+		var count = groups.reduce(function (sum, group) {
+			return sum + Object.keys(waiting[group] || {}).length;
+		}, 0);
+		if (!apart || count < 2) return { sending: waiting, seen: seen, waiting: {}, waiting_seen: {}, count: count };
+		var group = groups.filter(function (one) {
+			return Object.keys(waiting[one] || {}).length;
+		})[0];
+		var box = Object.keys(waiting[group])[0];
+		var taken = { sending: {}, seen: {}, waiting: Object.assign({}, waiting), waiting_seen: Object.assign({}, seen), count: 1 };
+		function move(from, to, rest) {
+			if (!from[group] || !(box in from[group])) return;
+			to[group] = {};
+			to[group][box] = from[group][box];
+			rest[group] = Object.assign({}, from[group]);
+			delete rest[group][box];
+			if (!Object.keys(rest[group]).length) delete rest[group];
+		}
+		move(waiting, taken.sending, taken.waiting);
+		move(seen, taken.seen, taken.waiting_seen);
+		if (box === "product_family" && waiting.lose_details) {
+			taken.sending.lose_details = waiting.lose_details;
+			delete taken.waiting.lose_details;
+		}
+		return taken;
+	}
+
+	// Refused by the server, with its reason, and not lost on the way. Frappe gives the answer itself
+	// for a refusal (417) and the request for the rest.
+	function refused(error) {
+		return Boolean(error && (error.exc_type || error._server_messages || (error.status >= 400 && error.status < 500)));
+	}
+
+	function clashesHtml(clashes) {
+		function words(text) {
+			return text ? '<div class="pim-clash-words">' + esc(text) + "</div>" : '<p class="pim-muted">' + esc(t("Nothing: the box was emptied")) + "</p>";
+		}
+		return (clashes || [])
+			.map(function (row) {
+				var who = row.by
+					? t("{0} changed this on {1}, after you opened the page. Your change is not saved yet. Which one should stay?", [row.by, row.when])
+					: t("This was changed after you opened the page. Your change is not saved yet. Which one should stay?");
+				return (
+					'<div class="pim-note pim-clash" role="alert"><strong>' + esc(row.label) + "</strong><p>" + esc(who) + '</p><div class="pim-clash-two"><div><span class="pim-label">' +
+					esc(row.by ? t("What {0} wrote", [row.by]) : t("What it says now")) +
+					"</span>" + words(row.theirs) +
+					'<button type="button" class="pim-btn" data-act="clash" data-keep="theirs" data-key="' + esc(row.key) + '">' + esc(t("Keep this one")) +
+					'</button></div><div><span class="pim-label">' + esc(t("What you wrote")) + "</span>" + words(row.mine) +
+					'<button type="button" class="pim-btn" data-act="clash" data-keep="mine" data-key="' + esc(row.key) + '">' + esc(t("Use mine")) + "</button></div></div></div>"
+				);
+			})
+			.join("");
+	}
+
 	// ---- The page itself ----------------------------------------------------------------------
 
 	function start(wrapper, scope) {
@@ -2458,6 +2588,12 @@
 			});
 			view.editors = [];
 			el.innerHTML = html;
+			// What the boxes on the page now hold: a later save says so (D63).
+			if (view.name === "product" && view.product) {
+				view.drawn = boxValues(view.product);
+				view.packs_drawn = view.packs;
+				if (view.local) view.local.had = localValues(view.local);
+			}
 			putEditors();
 			var heading = lost && el.querySelector("h1, h2");
 			if (!heading) return;
@@ -2588,7 +2724,7 @@
 		}
 
 		function blank(id) {
-			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, saving: null, prices: null, packs: null, pack: "", ai: null, local: null, local_saving: null };
+			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, seen: {}, drawn: null, clashes: [], saving: null, prices: null, packs: null, pack: "", ai: null, local: null, local_saving: null };
 		}
 
 		function lookAt(key) {
@@ -2641,8 +2777,11 @@
 		function change(box, value) {
 			var at = box.indexOf(".");
 			var group = box.slice(0, at);
+			var key = box.slice(at + 1);
 			view.waiting[group] = view.waiting[group] || {};
-			view.waiting[group][box.slice(at + 1)] = value;
+			view.waiting[group][key] = value;
+			view.seen[group] = view.seen[group] || {};
+			if (!(key in view.seen[group]) && view.drawn && key in (view.drawn[group] || {})) view.seen[group][key] = view.drawn[group][key];
 			return flush();
 		}
 
@@ -2651,27 +2790,44 @@
 			var mine = view;
 			if (mine.saving) return mine.saving;
 			if (!Object.keys(mine.waiting).length) return Promise.resolve();
-			var sending = mine.waiting;
-			mine.waiting = {};
+			var taken = takeBoxes(mine.waiting, mine.seen, mine.apart);
+			var sending = taken.sending;
+			var seen = taken.seen;
+			mine.waiting = taken.waiting;
+			mine.seen = taken.waiting_seen;
 			saved(t("Saving…"));
-			mine.saving = call("save", { name: mine.id, changes: JSON.stringify(sending) }).then(
+			mine.saving = call("save", { name: mine.id, changes: JSON.stringify(sending), seen: JSON.stringify(seen) }).then(
 				function (product) {
 					mine.saving = null;
-					if (mine !== view) return;
+					if (mine !== view) return tellLeftBehind(product.clashes);
+					var clashes = product.clashes || [];
+					delete product.clashes;
+					nowHolds(product, sending, clashes);
 					arrived(product, sending);
+					tookClashes(clashes, sending);
 					if (Object.keys(mine.waiting).length) return flush();
-					saved(t("Saved"));
+					mine.apart = false;
+					savedAll();
 				},
 				function (error) {
 					mine.saving = null;
-					// What was not saved stays waiting, under anything newer.
-					Object.keys(sending).forEach(function (group) {
+					// The server refused what was typed and said why. Sending it again would not help, so that one
+					// box is given up. After a refusal of several, they are sent one by one to find it.
+					var no = refused(error);
+					// What else was not saved stays waiting, under anything newer.
+					if (!no || taken.count > 1) Object.keys(sending).forEach(function (group) {
 						mine.waiting[group] = Object.assign({}, sending[group], mine.waiting[group] || {});
+						mine.seen[group] = Object.assign({}, mine.seen[group] || {}, seen[group] || {});
 					});
 					saved(t("Not saved"), "bad");
-					if (error && error.status && error.status < 500 && error.status !== 0) {
-						// The server refused what was typed and said why. Sending it again would not help.
-						mine.waiting = {};
+					if (no) {
+						mine.apart = Object.keys(mine.waiting).length > 0;
+						if (mine === view && mine.apart) {
+							return flush().then(function () {
+								if (mine === view) saved(t("Not saved"), "bad");
+								throw error;
+							});
+						}
 					} else if (mine === view) {
 						offerAgain();
 					}
@@ -2688,6 +2844,79 @@
 			box.innerHTML = esc(t("Not saved. Check your connection.")) + ' <button class="pim-btn small" data-act="resave">' + esc(t("Try again")) + "</button>";
 		}
 
+		// ---- Two people at one box (D63) -------------------------------------------------------
+
+		// The person's own save moved these boxes on. A newer change of the same box, still waiting, is
+		// measured against that, so nobody is ever stopped by a save of their own.
+		function nowHolds(product, sent, clashes) {
+			var values = boxValues(product);
+			["product", "text", "details"].forEach(function (group) {
+				Object.keys(sent[group] || {}).forEach(function (box) {
+					var clashed = clashes.some(function (row) {
+						return row.group === group && row.box === box;
+					});
+					if (clashed || !(box in values[group])) return;
+					view.drawn[group][box] = values[group][box];
+					if (view.seen[group] && box in view.seen[group]) view.seen[group][box] = values[group][box];
+				});
+			});
+		}
+
+		function savedAll() {
+			if (view.clashes && view.clashes.length) return saved(t("Not all saved. Someone else changed the same box."), "bad");
+			saved(t("Saved"));
+		}
+
+		// Kept on the page until the person has chosen: nothing is lost without a word.
+		function addClash(row) {
+			view.clashes = view.clashes
+				.filter(function (other) {
+					return other.key !== row.key;
+				})
+				.concat([row]);
+			drawClashes();
+			savedAll();
+			frappe.show_alert({ message: esc(t("{0}: someone else changed this too. Choose which one stays, at the top of the page.", [row.label])), indicator: "orange" }, 12);
+			var at = scope.document.activeElement;
+			if (!(el.contains(at) && at.matches("input, textarea, select, .ql-editor"))) lookAtClashes();
+		}
+
+		function drawClashes() {
+			var box = el.querySelector("[data-clashes]");
+			if (box) box.innerHTML = clashesHtml(view.clashes);
+		}
+
+		function lookAtClashes() {
+			var box = el.querySelector("[data-clashes]");
+			if (box) box.scrollIntoView({ block: "center" });
+		}
+
+		// The person went to another page before the answer came.
+		function tellLeftBehind(clashes) {
+			tellProblems(
+				(clashes || []).map(function (row) {
+					return t("{0}: {1} changed this too, so yours was not saved. You wrote: {2}", [row.label, row.by || t("Someone"), row.mine]);
+				})
+			);
+		}
+
+		function tookClashes(clashes, sent) {
+			clashes.forEach(function (row) {
+				var typed = sent[row.group][row.box];
+				addClash(
+					Object.assign({ key: row.group + "." + row.box }, row, {
+						keepMine: function () {
+							if (view.seen[row.group]) delete view.seen[row.group][row.box];
+							view.drawn[row.group][row.box] = row.now;
+							if (row.box === "product_family") return changeKind({ value: typed, label: row.mine });
+							return change(row.group + "." + row.box, typed).then(redraw);
+						},
+						keepTheirs: redraw,
+					})
+				);
+			});
+		}
+
 		// The answer to a save: the marks and the next step are drawn again, the boxes are left alone.
 		function arrived(product, sent) {
 			var before = view.product;
@@ -2698,6 +2927,13 @@
 			if (head) head.innerHTML = headHtml(product);
 			var next = el.querySelector(".pim-next");
 			if (next) next.innerHTML = nextHtml(view);
+			// "1,5" was understood as 1.5: the box says so, unless the person is typing in it again.
+			product.details.forEach(function (detail) {
+				if (!sent || !sent.details || !(detail.attribute in sent.details)) return;
+				if (["Integer", "Decimal", "Measurement"].indexOf(detail.kind) === -1 || detail.value === null) return;
+				var box = el.querySelector('[data-box="details.' + detail.attribute + '"]');
+				if (box && box !== scope.document.activeElement && readNumber(box.value).number === detail.value) box.value = detail.value;
+			});
 			// A new category may bring the category map's suggestion with it.
 			var google = el.querySelector("[data-google-box]");
 			if (google) google.innerHTML = googleHtml(product);
@@ -2719,8 +2955,9 @@
 		function redraw() {
 			var note = el.querySelector(".pim-saved");
 			var text = note ? note.textContent : "";
+			var tone = note && note.classList.contains("bad") ? "bad" : "";
 			draw(productHtml(view));
-			if (text) saved(text);
+			if (text) saved(text, tone);
 		}
 
 		function took_product(product) {
@@ -3066,6 +3303,8 @@
 				call(LOCAL + "text", wordsAt()).then(function (words) {
 					if (mine !== view.local) return;
 					if (words.suggest_state === "writing" && words.suggest_note === mine.suggest_note) return waitForWords(times + 1);
+					// The boxes may stay as they are for a while, so they keep what they were drawn with.
+					words.had = mine.had;
 					if (words.suggest_state === "writing") {
 						view.local = words;
 						drawWhenFree();
@@ -3090,11 +3329,19 @@
 			var changes = {};
 			changes[box] = value;
 			mine.boxes[box] = value;
+			mine.had = mine.had || {};
 			saved(t("Saving…"));
 			view.local_saving = (view.local_saving || Promise.resolve())
 				.catch(function () {})
 				.then(function () {
-					return call(LOCAL + "save", Object.assign({ changes: JSON.stringify(changes) }, at));
+					var seen = {};
+					if (box in mine.had) seen[box] = mine.had[box];
+					return call(LOCAL + "save", Object.assign({ changes: JSON.stringify(changes), seen: JSON.stringify(seen) }, at));
+				})
+				.then(function (words) {
+					if (words.clashes) tookLocalClash(words, at, box, value);
+					else mine.had[box] = localValues(words)[box];
+					return words;
 				});
 			view.local_saving.then(
 				function (words) {
@@ -3104,12 +3351,40 @@
 					});
 					var step = el.querySelector(".pim-local-step");
 					if (step) step.innerHTML = localStepHtml(mine);
-					saved(t("Saved"));
+					savedAll();
 				},
 				function () {
 					saved(t("Not saved"), "bad");
 				}
 			);
+		}
+
+		function tookLocalClash(words, at, box, typed) {
+			if (view.name !== "product" || view.id !== at.product) return tellLeftBehind(words.clashes);
+			function here(answer) {
+				if (view.local && ["locale", "place", "shop"].every(function (key) { return (view.local[key] || "") === (at[key] || ""); })) view.local = answer;
+				redraw();
+			}
+			words.clashes.forEach(function (row) {
+				addClash(
+					Object.assign({ key: ["local", at.locale, at.place, at.shop, row.box].join(".") }, row, {
+						label: row.label + ", " + words.label,
+						keepMine: function () {
+							var changes = {};
+							var seen = {};
+							changes[box] = typed;
+							seen[box] = row.now;
+							return call(LOCAL + "save", Object.assign({ changes: JSON.stringify(changes), seen: JSON.stringify(seen) }, at)).then(function (answer) {
+								if (answer.clashes) return tookLocalClash(answer, at, box, typed);
+								here(answer);
+							});
+						},
+						keepTheirs: function () {
+							return call(LOCAL + "text", at).then(here);
+						},
+					})
+				);
+			});
 		}
 
 		function stepLocal(method, button, args, done) {
@@ -3856,6 +4131,28 @@
 					}
 				}, said);
 			},
+			clash: function (button) {
+				var row = view.clashes.filter(function (one) {
+					return one.key === button.dataset.key;
+				})[0];
+				if (!row) return;
+				busy(button, true);
+				view.clashes = view.clashes.filter(function (one) {
+					return one !== row;
+				});
+				Promise.resolve(button.dataset.keep === "mine" ? row.keepMine() : row.keepTheirs()).then(
+					function () {
+						drawClashes();
+						savedAll();
+					},
+					function () {
+						// Refused or not sent: the choice stays on the page.
+						view.clashes = view.clashes.concat([row]);
+						drawClashes();
+						savedAll();
+					}
+				);
+			},
 			resave: function () {
 				flush().catch(said);
 			},
@@ -3910,6 +4207,14 @@
 				var unit = el.querySelector('[data-typed-unit="' + attribute + '"]');
 				var text = box.value.trim();
 				if (!text) return box.focus();
+				var dimension = view.product.differs_by.filter(function (one) {
+					return one.attribute === attribute;
+				})[0];
+				if (dimension && ["Integer", "Decimal", "Measurement"].indexOf(dimension.kind) !== -1) {
+					var read = readNumber(text);
+					if (read.problem) return complain(box, read.problem);
+					text = String(read.number);
+				}
 				var value = unit ? { value: text, uom: unit.value } : text;
 				var chosen = view.chosen[attribute] || [];
 				if (!has(chosen, value)) chosen.push({ value: value, label: unit ? text + " " + unit.value : text });
@@ -4207,8 +4512,15 @@
 			},
 			send: function (button) {
 				busy(button, true);
+				if (view.clashes.length) {
+					busy(button, false);
+					savedAll();
+					return lookAtClashes();
+				}
 				flush()
 					.then(function () {
+						// Found while saving the last box: the person chooses first.
+						if (view.clashes.length) throw new Error("clash");
 						return call("send_for_check", { name: view.id });
 					})
 					.then(
@@ -4273,6 +4585,7 @@
 
 		function goBack() {
 			if (Object.keys(view.waiting || {}).length) return;
+			if ((view.clashes || []).length) return lookAtClashes();
 			if (scope.history.length > 1 && view.name === "product" && /pim-home\/products/.test(String(frappe.route_history && (frappe.route_history.slice(-2)[0] || []).join("/")))) {
 				return scope.history.back();
 			}
@@ -4417,19 +4730,24 @@
 				var at = form.elements;
 				var button = form.querySelector('[type="submit"]');
 				busy(button, true);
-				call(SIZES + "save", {
+				var seen = {};
+				((view.packs_drawn || view.packs).rows || []).forEach(function (row) {
+					seen[row.offer] = row;
+				});
+				var asked = {
 					product: view.id,
 					offer: form.dataset.offer,
 					every_version: at.every && at.every.checked ? 1 : 0,
 					values: JSON.stringify(Object.assign(measuredIn(form), { source: at.source.value, fragile: at.fragile.checked ? 1 : 0 })),
-				}).then(
+				};
+				savePack(mine, asked, seen).then(
 					function (packs) {
-						if (view !== mine) return;
+						if (view !== mine || !packs) return busy(button, false);
 						view.packs = packs;
 						view.pack = "";
 						if (packs.drawings) drawn(call("product", { name: mine.id }));
 						redraw();
-						saved(t("Saved"));
+						savedAll();
 						focus('.pim-part[data-key="packs"] .pim-part-head');
 					},
 					function () {
@@ -4438,8 +4756,10 @@
 				);
 			},
 			pack: function (form) {
-				var many = parseInt(form.elements.quantity.value, 10);
-				if (!(many > 1)) return complain(form, t("Write how many are in the pack, 2 or more."));
+				var read = readNumber(form.elements.quantity.value || 0);
+				if (read.problem) return complain(form, read.problem);
+				var many = read.number;
+				if (many < 2 || many % 1) return complain(form, t("Write how many are in the pack, 2 or more."));
 				var unit = form.elements.pack_unit.value;
 				call("add_pack", { name: view.id, label: t("{0} of {1}", [unit, many]), quantity: many, pack_unit: unit }).then(function (answer) {
 					view.packing = false;
@@ -4656,23 +4976,90 @@
 		}
 
 		function savePrice(box) {
-			var price = box.value.replace(/,/g, "").trim();
-			if (!price || isNaN(price) || Number(price) <= 0) {
-				return frappe.show_alert({ message: esc(t("Write the price in figures, such as 45.00.")), indicator: "orange" });
+			var read = readNumber(box.value);
+			if (!read.problem && read.number <= 0) read.problem = t("Write the price in figures, such as 45.00.");
+			if (!box.value.trim()) read.problem = t("Write the price in figures, such as 45.00.");
+			if (read.problem) {
+				saved(t("Not saved"), "bad");
+				return frappe.show_alert({ message: esc(read.problem), indicator: "orange" }, 12);
+			}
+			// The price the box was drawn with, or the last one saved from it.
+			sendPrice(box.dataset.price, read.number, box.defaultValue).then(function (answer) {
+				if (!answer || !el.contains(box)) return;
+				box.defaultValue = answer.price;
+				if (box !== scope.document.activeElement) box.value = answer.price;
+			}, said);
+		}
+
+		// Gives nothing back when somebody else has set another price: then the person chooses.
+		function sendPrice(item, price, seen) {
+			var mine = view;
+			function holds(now) {
+				mine.prices.rows.forEach(function (row) {
+					if (row.item_code === item) row.price = now;
+				});
 			}
 			saved(t("Saving…"));
-			call(PRICES + "set_selling_price", { item_code: box.dataset.price, price: price }).then(
+			return call(PRICES + "set_selling_price", { item_code: item, price: price, seen: seen }).then(
 				function (answer) {
-					view.prices.rows.forEach(function (row) {
-						if (row.item_code === box.dataset.price) row.price = answer.price;
-					});
-					arrived(view.product, null);
-					saved(t("Saved"));
+					holds(answer.price);
+					var clash = answer.clash;
+					var named = mine.prices.rows.filter(function (row) {
+						return row.item_code === item;
+					})[0];
+					if (mine !== view) {
+						return clash && tellLeftBehind([Object.assign({ label: t("Selling price"), mine: price }, clash)]);
+					}
+					if (!clash) {
+						arrived(view.product, null);
+						savedAll();
+						return answer;
+					}
+					addClash(
+						Object.assign({ key: "price." + item, label: t("Selling price") + ", " + (named ? named.label : item), mine: String(price), theirs: String(answer.price) }, clash, {
+							keepMine: function () {
+								return sendPrice(item, price, answer.price).then(redraw);
+							},
+							keepTheirs: redraw,
+						})
+					);
 				},
-				function () {
+				function (error) {
 					saved(t("Not saved"), "bad");
+					throw error;
 				}
 			);
+		}
+
+		// The same for the size and weight of a pack, which is saved as one form.
+		function savePack(mine, asked, seen) {
+			return call(SIZES + "save", Object.assign({ seen: JSON.stringify(seen) }, asked)).then(function (packs) {
+				var clash = packs.clash;
+				if (!clash) return packs;
+				clash.label = t("Packed size and weight") + ", " + clash.label;
+				if (mine !== view) return void tellLeftBehind([clash]);
+				var now = {};
+				packs.rows.forEach(function (row) {
+					now[row.offer] = row;
+				});
+				addClash(
+					Object.assign({ key: "pack." + asked.offer }, clash, {
+						keepMine: function () {
+							return savePack(mine, asked, now).then(function (answer) {
+								if (answer && mine === view) {
+									view.packs = answer;
+									view.pack = "";
+									redraw();
+								}
+							});
+						},
+						keepTheirs: function () {
+							view.packs = packs;
+							redraw();
+						},
+					})
+				);
+			});
 		}
 
 		el.addEventListener("keydown", function (event) {
@@ -4690,7 +5077,7 @@
 		});
 
 		scope.addEventListener("beforeunload", function (event) {
-			if (view.name === "product" && (view.saving || Object.keys(view.waiting).length)) event.preventDefault();
+			if (view.name === "product" && (view.saving || Object.keys(view.waiting).length || view.clashes.length)) event.preventDefault();
 		});
 
 		return { show: show };
@@ -4699,6 +5086,11 @@
 	return {
 		start: start,
 		esc: esc,
+		readNumber: readNumber,
+		boxValues: boxValues,
+		clashesHtml: clashesHtml,
+		takeBoxes: takeBoxes,
+		refused: refused,
 		combinations: combinations,
 		shopOrder: shopOrder,
 		goesWithOrder: goesWithOrder,

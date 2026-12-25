@@ -477,6 +477,28 @@ class TestSellingPriceOnTheSimplePage(PIMTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			simple_price.set_selling_price(self.item, 0)
 
+	def test_a_price_is_taken_only_as_plain_figures(self):
+		"""The page has understood what was typed (D63); this module never guesses."""
+		for price in ("1,5", "12,50", "1,250", "nan", "inf", "1e3", "-5", "", "0"):
+			with self.subTest(price=price), self.assertRaises(frappe.ValidationError):
+				simple_price.set_selling_price(self.item, price)
+		self.assertEqual(simple_price.set_selling_price(self.item, "12.50"), {"price": 12.5})
+
+	def test_two_people_at_one_price(self):
+		"""Nobody's price is replaced without a word, and one's own never stops one (D63)."""
+		sellers = [
+			make_user(f"sp.price.seller{number}@example.com", "Sales Master Manager").name
+			for number in range(2)
+		]
+		frappe.set_user(sellers[0])
+		simple_price.set_selling_price(self.item, "45", seen="")
+		frappe.set_user(sellers[1])
+		answer = simple_price.set_selling_price(self.item, "50", seen="")
+		self.assertEqual(answer["price"], 45)
+		self.assertTrue(answer["clash"]["by"] and answer["clash"]["when"])
+		self.assertEqual(simple_price.set_selling_price(self.item, "50", seen="45"), {"price": 50})
+		self.assertEqual(simple_price.set_selling_price(self.item, "55", seen="45"), {"price": 55})
+
 	def test_a_price_that_has_ended_is_not_shown_or_changed(self):
 		price_list = simple_price.usual_price_list()
 		own = frappe.get_doc(
