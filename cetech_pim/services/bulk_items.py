@@ -23,7 +23,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, strip_html
 
-from cetech_pim.services.attributes import allowed_units
+from cetech_pim.services.attributes import allowed_units, choice_named
 from cetech_pim.services.items import may_make_items, unit_for_new_item
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.number_reader import read_detail
@@ -417,7 +417,7 @@ def _typed(dimension, value):
 	if value in (None, ""):
 		return None
 	if kind == "Select":
-		return {"value_option": str(value).strip()}
+		return {"value_option": choice_named(dimension.attribute, value)}
 	if kind == "Integer":
 		number = read_detail(dimension.attribute, value, label=dimension.attribute_name)
 		if number != int(number):

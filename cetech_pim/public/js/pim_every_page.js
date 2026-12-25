@@ -60,6 +60,7 @@
 	// -----------------
 
 	function onPage() {
+		easierForAll();
 		var route = root.frappe.get_route ? root.frappe.get_route() : [];
 		if (!pages[route[1]]) return;
 		if (route[0] === "List") {
@@ -73,6 +74,45 @@
 				return report && report.report_name === route[1] && report.page ? report : null;
 			}, dressReport);
 		}
+	}
+
+	// Two things Frappe's own frame leaves out, on every page: a phone may zoom in, and the small
+	// arrows of the side menu have a name for people who hear the page.
+	function easierForAll() {
+		var doc = root.document;
+		if (!doc || !doc.querySelector) return;
+		var view = doc.querySelector('meta[name="viewport"]');
+		var words = view ? view.getAttribute("content") : "";
+		if (/user-scalable|maximum-scale/.test(words)) view.setAttribute("content", zoomable(words));
+		// The menu is drawn a moment after the page.
+		when(function () {
+			var arrows = doc.querySelectorAll("button.drop-icon:not([aria-label])");
+			return arrows.length ? arrows : null;
+		}, nameArrows);
+	}
+
+	function zoomable(content) {
+		return content
+			.split(",")
+			.map(function (part) {
+				return part.trim();
+			})
+			.filter(function (part) {
+				return !/^(user-scalable|maximum-scale)\s*=/.test(part);
+			})
+			.join(", ");
+	}
+
+	function nameArrows(arrows) {
+		Array.prototype.forEach.call(arrows, function (arrow) {
+			var item = arrow.closest(".sidebar-item-container, .item-anchor");
+			var label = item && item.querySelector(".sidebar-item-label");
+			var name = label ? label.textContent.trim() : "";
+			arrow.setAttribute(
+				"aria-label",
+				name ? translate("Open or close {0}", [translate(name)]) : translate("Open or close this part of the menu")
+			);
+		});
 	}
 
 	function when(find, work, looks) {
@@ -357,6 +397,8 @@
 		dressReport: dressReport,
 		dressForm: dressForm,
 		retitle: retitle,
+		zoomable: zoomable,
+		nameArrows: nameArrows,
 		split: split,
 		buttonLabels: buttonLabels,
 	};

@@ -539,6 +539,7 @@ function productHtml(view) {
 	}
 	html += "<div data-clashes>" + clashesHtml(view.clashes) + "</div>";
 	html += stoppedHtml(p);
+	html += batchesHtml(p);
 	html += inShopsHtml(p);
 	html += p.can_edit ? editHtml(view) : readHtml(view);
 	return html + '</div><aside class="pim-next">' + nextHtml(view) + "</aside></div>";

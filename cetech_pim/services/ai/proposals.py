@@ -43,7 +43,7 @@ from cetech_pim.services.ai.settings import (
 	release_hold,
 	require_may_start_runs,
 )
-from cetech_pim.services.attributes import format_number
+from cetech_pim.services.attributes import SELECT_TYPES, format_number
 from cetech_pim.services.content import plain_text
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.number_reader import is_unclear, may_be_below_zero, understood
@@ -687,7 +687,7 @@ def make_proposal(product, run, data, offer):
 					risk.specification_risk(
 						attribute["name"], code, unit, unit and frappe.db.get_value("UOM", unit, "symbol")
 					)
-					or risk.text_risk(value),
+					or risk.text_risk(choice_labels(attribute, checked["value"])),
 				),
 				"decision": "Waiting",
 			}
@@ -807,6 +807,21 @@ def _shown(value, unit):
 # ---------------------------------------------------------------- values of specifications
 
 
+# Between several choices of one specification, as in a sheet.
+CHOICE_SEPARATOR = ";"
+
+
+def choice_labels(attribute, value):
+	"""The words staff know for the codes a proposal keeps for a choice; anything else as it is."""
+	if attribute.get("data_type") not in SELECT_TYPES:
+		return value
+	options = attribute.get("options") or {}
+	parts = [part.strip() for part in cstr(value).split(CHOICE_SEPARATOR)]
+	return f"{CHOICE_SEPARATOR} ".join(
+		cstr(options[part]["label"]) if part in options else part for part in parts if part
+	)
+
+
 def typed_value(attribute, value, unit=""):
 	"""Check one specification value against what the specification takes.
 
@@ -853,12 +868,16 @@ def typed_value(attribute, value, unit=""):
 			return {"value": str(getdate(value))}
 		except Exception:
 			return {"error": _("it is not a date.")}
-	if data_type == "Select":
+	if data_type in SELECT_TYPES:
 		options = attribute.get("options") or {}
-		for code, option in options.items():
-			if value.lower() in (code.lower(), cstr(option["label"]).lower()):
-				return {"value": code}
-		return {"error": _("it is not one of the choices.")}
+		codes = {
+			word.lower(): code for code, option in options.items() for word in (cstr(option["label"]), code)
+		}
+		parts = value.split(CHOICE_SEPARATOR) if data_type == "Multi Select" else [value]
+		found = [codes.get(part.strip().lower()) for part in parts if part.strip()]
+		if not found or None in found:
+			return {"error": _("it is not one of the choices.")}
+		return {"value": f"{CHOICE_SEPARATOR} ".join(dict.fromkeys(found))}
 	if data_type == "URL":
 		if not value.lower().startswith(("http://", "https://")):
 			return {"error": _("it is not a web address in full.")}

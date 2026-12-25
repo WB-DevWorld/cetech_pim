@@ -24,6 +24,7 @@
 		["now_must_have", "Only good to have here. In the newest list they must be filled in"],
 		["now_good_to_have", "Must be filled in here. In the newest list they are only good to have"],
 		["not_asked", "Asked for here and not in the newest list. Some may be your own"],
+		["stays_text", "Typed as text here. In the newest list they are picked from choices. Here they stay a text"],
 	];
 
 	function translate(text, args) {
