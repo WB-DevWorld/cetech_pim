@@ -39,7 +39,7 @@ from cetech_pim.tests.factories import (
 )
 
 # The edition in kinds.json, and the checksum of what its kinds ask.
-LAST_EDITION = ("2026-12-24", "b532669597599396")
+LAST_EDITION = ("2026-12-24.2", "4f950ff40e89e715")
 
 
 def samples():
