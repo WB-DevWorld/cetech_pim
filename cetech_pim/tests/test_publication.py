@@ -280,7 +280,7 @@ class TestPublicationContract(PIMTestCase):
 		first = prepare_publication_snapshot(built["listing"].name)
 		editor, reviewer, manager = built["people"]
 		model = self._act(frappe.get_doc("PIM Product Model", built["model"].name), "Reopen", manager.name)
-		model.lifecycle_status = "Discontinued"
+		model.lifecycle_status = "Draft"
 		model.save()
 		model = self._approve(model, editor, reviewer, manager)
 		self.assertEqual(current_payload_hash(built["listing"].name), first.payload_hash)

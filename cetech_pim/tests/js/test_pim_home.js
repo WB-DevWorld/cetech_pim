@@ -478,6 +478,30 @@ test("the page says for each shop whether the product is there, and what to do",
 	assert.match(page.productHtml(view({ in_shops: [rows[1]], can_edit: false })), /Is it in the shop/);
 });
 
+test("a stopped product says who stopped it and why, and each shop's line shows", () => {
+	const rows = [{ title: "Shop", label: "Not sold here", tone: "gray", key: "not_listed" }];
+	const selling = { stopped: true, by: "Ama <A>", on: "25 Dec, 14:05", reason: "Loose <head>", retired: "", can_stop: false, can_sell_again: true };
+	const html = page.productHtml(view({ in_shops: rows, selling }));
+	assert.match(html, /Ama &lt;A&gt; stopped it on 25 Dec, 14:05/);
+	assert.match(html, /Loose &lt;head&gt;/);
+	assert.match(html, /data-act="sell-again"/);
+	assert.match(html, /Is it in the shop\?/);
+	assert.doesNotMatch(html, /data-act="stop-selling"/);
+	assert.doesNotMatch(page.productHtml(view({ selling: Object.assign({}, selling, { can_sell_again: false }) })), /data-act="sell-again"/);
+	const retired = page.productHtml(view({ selling: { stopped: false, retired: "Discontinued", can_stop: false } }));
+	assert.match(retired, /Its Lifecycle Status is Discontinued/);
+	assert.doesNotMatch(retired, /sell-again/);
+});
+
+test("the stop button shows only to who may press it, at any stage", () => {
+	assert.doesNotMatch(page.productHtml(view()), /stop-selling|data-key="stopped"/);
+	const approved = { can_edit: false, can_send: false, stage: { key: "approved", label: "Approved", tone: "green" } };
+	const may = { stopped: false, retired: "", can_stop: true };
+	assert.match(page.productHtml(view(Object.assign({ selling: may }, approved))), /data-act="stop-selling">Stop selling this/);
+	assert.match(page.productHtml(view({ selling: may })), /data-act="stop-selling"/);
+	assert.doesNotMatch(page.productHtml(view(Object.assign({ selling: { can_stop: false } }, approved))), /stop-selling/);
+});
+
 test("a drawing is offered only while it is switched on and something was measured", () => {
 	const packs = { can_edit: true, photos: [], size_units: ["Centimeter"], weight_units: ["Kg"], rows: [] };
 	assert.equal(page.drawingHtml(packs), "");

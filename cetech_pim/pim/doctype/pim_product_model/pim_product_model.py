@@ -24,8 +24,9 @@ class PIMProductModel(Document):
 		# First, so that the review below sees a confirmed Google category as the change it is.
 		apply_google_category(self)
 		validate_product_model(self)
-		from cetech_pim.services.where_sold import validate_not_sold_on
+		from cetech_pim.services.where_sold import mark_not_sold_online, validate_not_sold_on
 
+		mark_not_sold_online(self)
 		validate_not_sold_on(self)
 		from cetech_pim.services.goes_with import validate_goes_with
 

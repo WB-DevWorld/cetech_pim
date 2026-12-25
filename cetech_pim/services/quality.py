@@ -446,7 +446,7 @@ def default_quality_rules():
 			"severity": "Error",
 			"blocks_readiness": 1,
 			"sort_order": 210,
-			"description": "The product is kept off this sales surface: it is Not Sold Online, the surface is on its Not Sold On list, or its owning business is on the surface's list of businesses whose goods are not sold there.",
+			"description": "The product is kept off this sales surface: it is Not Sold Online, Discontinued or Archived, the surface is on its Not Sold On list, or its owning business is on the surface's list of businesses whose goods are not sold there.",
 		},
 		{
 			"rule_code": "listing_no_chosen_picture",

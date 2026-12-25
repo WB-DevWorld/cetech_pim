@@ -17,6 +17,8 @@ What one press does:
 - `send_back`: Request Changes on the product and on its listings, with one reason.
 - `make_changes`: Reopen on the product, and on listings whose own approval is out of date.
 
+Stop selling this and its undo are in `services/stop_selling.py` (D64).
+
 Nothing here writes an ERPNext Item, a price or stock. An Item for a version is made, where PIM
 Settings allows it, by `services/items.py`, as on the SKU form. Prices on the page are read and
 saved by the pricing module, which this module does not import.
@@ -40,6 +42,7 @@ from cetech_pim.services import (
 	local_text,
 	picture_copies,
 	places,
+	stop_selling,
 )
 from cetech_pim.services.attributes import allowed_units, format_measurement, format_number, never_answered
 from cetech_pim.services.check_in_measures import product_barcode
@@ -571,6 +574,7 @@ def product(name):
 	left, later = _still_needed(doc, versions, places)
 	pictures = marks_on(product_pictures(doc.name)["pictures"])
 	documents = product_documents(doc.name)["documents"]
+	at_shops = in_shops(doc.name)
 	return {
 		"name": doc.name,
 		"product_name": doc.product_name,
@@ -590,7 +594,8 @@ def product(name):
 		"pictures": pictures,
 		"documents": documents,
 		"shops": shops(doc.name, pictures, documents),
-		"in_shops": in_shops(doc.name),
+		"in_shops": at_shops,
+		"selling": stop_selling.for_page(doc, at_shops),
 		"goes_with": goes_with.for_page(doc),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
@@ -1728,10 +1733,16 @@ def make_ready_for_shops(name):
 def _shop_copies(doc):
 	"""How many approved listings there are, and how many of them the store app can take as they are."""
 	from cetech_pim.publication.snapshots import latest_snapshot, snapshot_is_current
+	from cetech_pim.services.where_sold import sale_bar
 
 	if doc.editorial_state != "Approved" or not frappe.has_permission("PIM Publication Snapshot", "create"):
 		return None
 	approved = [row for row in _listings(doc.name) if row.editorial_state == "Approved"]
+	barred = {place for place in {row.sales_surface for row in approved} if sale_bar(doc.name, place)}
+	if approved and all(row.sales_surface in barred for row in approved):
+		# Stopped (D64): there is nothing to make ready until it is sold again.
+		return None
+	approved = [row for row in approved if row.sales_surface not in barred]
 	ready = 0
 	for listing in approved:
 		snapshot = latest_snapshot(listing.name)
