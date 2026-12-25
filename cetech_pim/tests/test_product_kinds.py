@@ -39,7 +39,7 @@ from cetech_pim.tests.factories import (
 )
 
 # The edition in kinds.json, and the checksum of what its kinds ask.
-LAST_EDITION = ("2026-12-24.2", "4f950ff40e89e715")
+LAST_EDITION = ("2026-12-25", "0ac189af5ca4c5b2")
 
 
 def samples():
@@ -141,11 +141,39 @@ class TestTheLists(PIMTestCase):
 			"Wood Stoves": {"fuel_type", "safety_words"},
 			"Lighters & Matches": {"hazards", "safety_words"},
 			"Rugby Headgear": {"standards_mark"},
+			"Paintball & Airsoft Goggles & Masks": {"standards_mark"},
+			"Cooktops": {"fuel_type", "mains_voltage", "safety_words"},
+			"Water Heaters": {"fuel_type", "mains_voltage", "safety_words"},
+			"Contact Lenses": {"how_to_use", "best_before_on_pack", "safety_words"},
+			"Ammunition": {"age_limit", "safety_words"},
+			"Paintball Guns": {"age_limit", "safety_words"},
 		}.items():
 			path = next(path for path in ids if path.endswith(f" > {name}"))
 			with self.subTest(path):
 				kind = kinds()[kind_for_google_path(path, ids)]
 				self.assertLessEqual(must, set(kind["required"]))
+
+	def test_nothing_is_asked_that_the_goods_do_not_have(self):
+		"""Counted by Matlao's team (CETECH-ERPNext issue 157, 25 Dec 2026)."""
+		_version, rows = read_taxonomy_file(data_file("en"))
+		ids = {path: google_id for google_id, path in rows.items()}
+		for name, never in {
+			"Gun Cleaning Cloths & Swabs": {"age_limit", "safety_words"},
+			"Archery Gloves & Releases": {"age_limit", "safety_words"},
+			"Shooting Targets": {"age_limit", "safety_words"},
+			"Hunting & Shooting Jackets": {"age_limit", "safety_words"},
+			"Contact Lens Cases": {"how_to_use", "best_before_on_pack"},
+			"Compressed Skin Care Mask Sheets": {"ingredients"},
+			"Wig Caps": {"gender", "age_group"},
+			"Cooktops": {"power"},
+			"Patio Heaters": {"power"},
+			"Wigs": {"net_weight"},
+			"Hair Extensions": {"cap_type"},
+		}.items():
+			path = next(path for path in ids if path.endswith(f" > {name}"))
+			with self.subTest(path):
+				kind = kinds()[kind_for_google_path(path, ids)]
+				self.assertFalse(never & set(kind["required"]))
 
 	def test_only_parts_must_say_what_they_fit(self):
 		"""A drill bit or a car polish has no make and model it fits (found in the rehearsal, 24 Dec 2026)."""

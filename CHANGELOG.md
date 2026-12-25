@@ -47,6 +47,11 @@ Upgrading: `bench migrate` (one new record type, PIM Use Count, a report and a l
   - **Nothing waits for it.** The browser sends a minute of use in one call; a call that fails is forgotten and shows nothing.
   - Code: `services/use_counts.py`, `public/js/pim_use_counts.js`, `report/pim_what_is_used`. Tests: `test_use_counts`, `test_pim_use_counts.js`.
 - **The simple page's script is in files of one job each** (audit R16). Nothing changes for staff. `pim_home.js` was 5,255 lines; it is now about 550, and the rest is in 18 files beside it (the longest about 570 lines), which Frappe puts into the one script when it reads the page. No build step, no further request, no patch. How the files fit together: `docs/HOW_IT_WORKS.md`. Tests: `test_pim_home_files.js` (4), `test_simple_pages` (1 more); the JS tests read the page as Frappe does.
+- **Ready-made kinds, third round** (D52, 25 Dec 2026; counted by Matlao's team on CETECH-ERPNext issue 157). 157 kinds, edition 2026-12-25. Families that are there already stay as they are; **Compare with the newest list** shows what is new.
+  - Wigs are a kind of their own and must say their cap or lace. Bundles, closures and braiding hair are another and must say the net weight and the pieces in the pack. Bone straight and Yaki are textures.
+  - Cookers, ovens, water heaters and patio heaters must say what they run on, and no longer their power in watts, which a gas cooker doesn't have.
+  - Goods for hunting, archery and shooting ranges that are no weapons, such as gloves, goggles and bags, no longer ask for a lowest age.
+  - Contact lens cases, dry mask sheets and wig caps no longer ask for what only a substance or clothing has.
 
 ## 0.34.0 — 2026-12-25
 
