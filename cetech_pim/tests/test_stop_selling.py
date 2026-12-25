@@ -109,7 +109,7 @@ class TestStopSelling(StopCase):
 
 	def test_opening_a_stopped_product_shows_no_error_and_nothing_to_make_ready(self):
 		name = self.approved()
-		self.assertEqual(simple.product(name)["shop_copies"], {"approved": 1, "ready": 1})
+		self.assertEqual(simple.product(name)["shop_copies"], {"approved": 1, "ready": 1, "why": []})
 		stop_selling.stop_selling(name, "Recall")
 		frappe.clear_messages()
 		listing = frappe.db.get_value("PIM Listing", {"product_model": name}, "name")

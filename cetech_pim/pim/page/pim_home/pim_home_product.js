@@ -298,7 +298,12 @@ function detailHtml(detail, p) {
 		var number = detail.kind === "Integer" || detail.kind === "Decimal";
 		control = input(id, box, value === null ? "" : value, kinds[detail.kind] || "text", number ? 'inputmode="decimal"' : "");
 	}
-	return field(detail.label, control, options);
+	return field(detail.label, control + saidBy(detail.said_by), options);
+}
+
+// Who or what said a detail, for whoever checks the product (D68).
+function saidBy(words) {
+	return words ? '<p class="pim-help">' + esc(words) + "</p>" : "";
 }
 
 function placesHtml(p) {

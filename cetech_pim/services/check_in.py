@@ -503,9 +503,12 @@ def _keep_words(doc, product):
 		if row.read_text:
 			lines.append(f"{slot_label(row.slot)}:\n{row.read_text}")
 	if lines:
-		evidence_service.add_evidence(
-			product, "note", text="\n\n".join(lines), source=_("Read from the check-in photos")
-		)
+		evidence_service.add_evidence(product, "note", text="\n\n".join(lines), source=words_source())
+
+
+def words_source():
+	"""The source of that note, by which a value read from it is known (`value_source.of_proposal`)."""
+	return _("Read from the check-in photos")
 
 
 def _suggest(product):

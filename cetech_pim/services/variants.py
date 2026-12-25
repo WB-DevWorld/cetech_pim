@@ -20,6 +20,7 @@ from frappe import _
 
 from cetech_pim.services.attributes import attribute_requirement_met, format_number, validate_typed_value
 from cetech_pim.services.read_once import once
+from cetech_pim.services.value_source import mark
 
 VALUE_COLUMNS = (
 	"attribute",
@@ -134,6 +135,7 @@ def validate_variant_values(doc):
 			)
 		option = options.get(row.value_option) if row.value_option else None
 		validate_typed_value(row, dimension, option=option, previous=before)
+	mark(doc, "variant_values")
 
 	if rows:
 		ordered = [row for dimension in dimensions for row in rows if row.attribute == dimension.attribute]

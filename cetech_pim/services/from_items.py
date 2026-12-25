@@ -28,6 +28,7 @@ from cetech_pim.services.bulk_items import create_items, offer_name
 from cetech_pim.services.content import plain_text
 from cetech_pim.services.items import OWNER_FIELD
 from cetech_pim.services.number_reader import read_number
+from cetech_pim.services.value_source import ERP_ITEM, said_by
 from cetech_pim.services.variants import family_variant_dimensions
 
 PRODUCT = "PIM Product Model"
@@ -172,7 +173,8 @@ def make(codes, product_family):
 					_("Not started this time, so that the page does not wait too long. Choose it again."),
 					frappe.ValidationError,
 				)
-			made.append(_product(goods, product_family, dimensions))
+			with said_by(ERP_ITEM):
+				made.append(_product(goods, product_family, dimensions))
 		except simple.ROW_ERRORS as exc:
 			frappe.db.rollback(save_point=point)
 			frappe.clear_messages()

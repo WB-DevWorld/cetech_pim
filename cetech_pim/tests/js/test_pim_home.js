@@ -619,6 +619,18 @@ test("a version can be corrected while the product is a draft, and not by a read
 	assert.doesNotMatch(page.versionsHtml({ product: { ...product, can_add_items: false } }), /data-act=/);
 });
 
+test("whoever checks sees who or what said a detail, and an old one says nothing", () => {
+	const said = "Suggested by the AI, accepted by Ama <b> on 25-12-2026.";
+	const detail = { attribute: "grade", label: "Grade", kind: "Text", has_box: true, value: "A", shown: "A", said_by: said };
+	const words = /<p class="pim-help">Suggested by the AI, accepted by Ama &lt;b&gt; on 25-12-2026\.<\/p>/;
+	assert.match(page.detailHtml(detail), words);
+	assert.doesNotMatch(page.detailHtml({ ...detail, said_by: "" }), /pim-help/);
+	const old = { attribute: "use", label: "Use", kind: "Text", has_box: true, value: "B", shown: "B", said_by: "" };
+	const read = page.productHtml(view({ can_edit: false, details: [detail, old] }));
+	assert.match(read, new RegExp("<dt>Grade</dt><dd>A" + words.source + "</dd>"));
+	assert.match(read, /<dt>Use<\/dt><dd>B<\/dd>/);
+});
+
 test("a missing choice says who can add it", () => {
 	const detail = { attribute: "colour", label: "Colour", kind: "Select", has_box: true, options: [], value: null };
 	assert.match(page.detailHtml(detail, { can_add_choices: true }), /data-act="add-choice" data-attribute="colour"/);
