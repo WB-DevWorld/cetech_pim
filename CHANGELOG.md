@@ -2,12 +2,13 @@
 
 ## Unreleased
 
+## 0.35.0 — 2026-12-25
+
+Upgrading: `bench migrate`: new fields, a record type, a report and two patches. Before it: list the products whose Lifecycle Status is Discontinued or Archived, because they go off sale online; and decide about **Keep "Make It Ready" as a Separate Step** in PIM Settings, because approving now also makes a product ready for the shops. Works with cetech_commerce_bridge 0.28.1; the sending of stops first needs 0.29.0.
+
 Upgrading: `bench migrate`: new fields and two patches (`v0_35.numbers_below_zero`, see below, and `v0_35.listings_of_retired_products` works out again what the listings of Discontinued and Archived products say of themselves; no approval and no product is changed). **A product already marked Discontinued or Archived goes off sale online after this**: at a Medusa shop in the first hourly round, at a WooCommerce shop that has Take Stopped Products off Sale ticked. To see them first, on the present version, open the product list and filter Lifecycle Status by Discontinued, then by Archived; that changes nothing.
-
 Upgrading: `bench migrate` (two new boxes in PIM Settings, both unticked). **Approving now also makes a product ready for the shops.** Where a store connection sends products by itself, an approval is therefore enough for the product to reach that shop. To keep the second press, tick **Keep "Make It Ready" as a Separate Step** in PIM Settings before anybody approves. Products approved earlier that were never made ready stay as they are.
-
 Upgrading: `bench migrate` (one new record type, PIM Use Count, a report and a line in the menu; no patch, and no product, approval or sealed copy is written). Counting starts by itself.
-
 - **Numbers with a comma, and two people at one box** (D63, 25 Dec 2026).
   - **"1,5" is one and a half, everywhere.** It was saved as 15, and "12,50" as 1250. One reader now takes every typed number: on the product's page, in sheets, for sizes and weights, prices, versions, Items from ERPNext and values the AI read. "1,250.00", "1.250,00", "1,250,000" and "1 250" are understood. "1,250" alone is asked about with both readings, and a sheet names the line. `nan`, `inf` and letters are refused in plain words. After a save the box shows what was understood.
   - **A number below zero is refused as a typing mistake**, except for a measurement in degrees and for an attribute with the new tick **Can Be Below Zero**. The upgrade ticks it on every attribute that holds such a number already.
