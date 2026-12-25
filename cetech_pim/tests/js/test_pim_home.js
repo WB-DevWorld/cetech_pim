@@ -108,6 +108,40 @@ test("the start asks for a name and a kind, and marks pictures as able to wait",
 	assert.match(html, /you can add them later/);
 });
 
+test("adding a product asks one question, and the form waits for the answer 'only its name'", () => {
+	const families = [{ value: "a", label: "Hand Tool" }];
+	const html = page.addHtml({ files: [], family: "", families });
+	assert.match(html, /What do you have in front of you\?/);
+	assert.match(html, /data-go="photos"[^]*data-go="items"[^]*data-act="by-name"/);
+	assert.match(html, /<form[^>]* hidden>/);
+	assert.doesNotMatch(page.addHtml({ files: [], family: "", families, by_name: true }), /<form[^>]* hidden>/);
+});
+
+test("a page with nothing on it says what to do first, to each person their own", () => {
+	const home = (changes) => page.homeHtml(Object.assign({ groups: [], counts: {} }, changes));
+	assert.match(home({ can_add: true }), /To start, press Add a product/);
+	assert.match(home({ checks: true }), /note under the bell/);
+	assert.match(home({}), /Find a product below to read it/);
+});
+
+test("the approver is told what is empty as advice, and what approving does", () => {
+	const waiting = { can_edit: false, can_send: false, can_pass: true, passes_to: "Approved", stage: { key: "approve" }, worth: [{ part: "words", text: "Write the title in Google" }] };
+	const html = page.nextHtml(view(Object.assign({ approving_readies: true }, waiting)));
+	assert.match(html, /It stops nothing[^]*<li>Write the title in Google/);
+	assert.match(html, /data-act="pass"/);
+	assert.match(html, /Approving also makes it ready for the shops/);
+	assert.doesNotMatch(page.nextHtml(view(Object.assign({ approving_readies: false }, waiting))), /Approving also/);
+});
+
+test("an approved product that is not ready says why and offers the button", () => {
+	const approved = { can_edit: false, can_send: false, stage: { key: "approved", label: "Approved" } };
+	const html = page.nextHtml(view(Object.assign({ shop_copies: { approved: 1, ready: 0, why: ["<b>Closed</b>"] } }, approved)));
+	assert.match(html, /What stands in the way:[^]*&lt;b&gt;Closed/);
+	assert.match(html, /data-act="shops"/);
+	const plain = page.nextHtml(view(Object.assign({ shop_copies: { approved: 1, ready: 0 } }, approved)));
+	assert.doesNotMatch(plain, /stands in the way/);
+});
+
 test("someone who may not add a product is not shown the button", () => {
 	assert.doesNotMatch(page.homeHtml({ can_add: false, groups: [], counts: {} }), /data-go="add"/);
 });

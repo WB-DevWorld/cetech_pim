@@ -14,6 +14,7 @@ What one press does:
 
 - `send_for_check`: Begin Enrichment and Submit for Review, on the product and then on its listings.
 - `pass_product`: the steps forward the person may take (Mark Reviewed, Approve), product first.
+  Approving also makes it ready for the shops, unless PIM Settings keeps that apart (D65).
 - `send_back`: Request Changes on the product and on its listings, with one reason.
 - `make_changes`: Reopen on the product, and on listings whose own approval is out of date.
 
@@ -39,6 +40,8 @@ from cetech_pim.services import (
 	local_text,
 	picture_copies,
 	places,
+	ready_for_shops,
+	review_notices,
 )
 from cetech_pim.services.attributes import allowed_units, never_answered
 from cetech_pim.services.check_in_measures import product_barcode
@@ -48,6 +51,7 @@ from cetech_pim.services.items import create_sku_with_item, may_make_items, read
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
+from cetech_pim.services.read_once import one_reading
 from cetech_pim.services.shop_media import shops
 from cetech_pim.services.variants import product_variant_dimensions
 from cetech_pim.services.version_pictures import choices as picture_versions
@@ -178,6 +182,7 @@ def home():
 		"first_name": frappe.db.get_value("User", user, "first_name") or "",
 		"can_add": _can_add(),
 		"photos": check_in.waiting(),
+		"checks": bool(roles & {"PIM Reviewer", "PIM Manager", "System Manager"}),
 		"groups": groups,
 		"counts": counts,
 	}
@@ -560,6 +565,11 @@ def usual_category(product_family):
 @frappe.whitelist()
 def product(name):
 	"""Everything the product page shows, from every record the product is kept in."""
+	with one_reading():
+		return _product_page(name)
+
+
+def _product_page(name):
 	doc = _readable(name)
 	actions = _actions(doc)
 	is_open = _is_open(doc.editorial_state)
@@ -567,6 +577,7 @@ def product(name):
 	versions = _versions(doc.name)
 	places = _places(doc)
 	left, later = _still_needed(doc, versions, places)
+	text = _text(doc.name)
 	pictures = marks_on(product_pictures(doc.name)["pictures"])
 	documents = product_documents(doc.name)["documents"]
 	return {
@@ -583,7 +594,7 @@ def product(name):
 		"no_manufacturer_model": cint(doc.no_manufacturer_model),
 		"stage": stage_of(doc),
 		"sent_back": _sent_back(doc),
-		"text": _text(doc.name),
+		"text": text,
 		"details": _details(doc),
 		"pictures": pictures,
 		"documents": documents,
@@ -596,7 +607,7 @@ def product(name):
 		"places": places,
 		"left": left,
 		"later": later,
-		"worth": _worth_doing(doc),
+		"worth": _worth_doing(doc, text),
 		"checkers": _checkers(doc),
 		"can_edit": can_edit,
 		"can_add_choices": can_edit and kind_setup.may_set_up(),
@@ -606,6 +617,7 @@ def product(name):
 		"can_send": is_open and bool(set(actions) & {"Begin Enrichment", "Submit for Review"}),
 		"can_pass": bool(set(actions) & set(FORWARD)),
 		"passes_to": "Approved" if _approves(actions) else "Reviewed",
+		"approving_readies": not ready_for_shops.separate_step(),
 		"can_send_back": "Request Changes" in actions,
 		"can_reopen": "Reopen" in actions,
 		"can_give": bool(_roles() & {"PIM Manager", "System Manager"}) and is_open,
@@ -924,9 +936,9 @@ def _still_needed(doc, versions, places):
 	The first list is exactly what the review step itself refuses (`services/readiness.py`), so
 	the page never says "ready" where the step says no. The second does not hold the product up.
 	"""
-	from cetech_pim.services.health import assess_product
+	from cetech_pim.services.health import assess_stored
 
-	assessment = assess_product(doc)
+	assessment = assess_stored(doc)
 	left, seen = [], set()
 
 	def add(rows, part, text):
@@ -974,13 +986,23 @@ def _still_needed(doc, versions, places):
 	return left, later
 
 
-def _worth_doing(doc):
-	"""What holds nothing up, but is easier now than after the check, when the product is closed."""
-	if doc.get("google_category") or doc.get("google_category_state"):
+def _worth_doing(doc, text):
+	"""What holds nothing up, but is easier now than after the check, when the product is closed.
+
+	The person who approves reads the same list (D65).
+	"""
+	if doc.editorial_state == "Approved":
 		return []
-	if not frappe.db.exists("PIM Google Category", {}):
-		return []
-	return [{"part": "basics", "text": _("Choose Google's category")}]
+	rows = []
+	if not doc.brand:
+		rows.append({"part": "basics", "text": _("Choose the brand, if it has one")})
+	if not cstr(text["seo_title"]).strip():
+		rows.append({"part": "words", "text": _("Write the title in Google")})
+	if not (doc.get("google_category") or doc.get("google_category_state")) and frappe.db.exists(
+		"PIM Google Category", {}
+	):
+		rows.append({"part": "basics", "text": _("Choose Google's category")})
+	return rows
 
 
 def _checkers(doc):
@@ -1473,15 +1495,25 @@ def pass_product(name):
 	"""One press by the person who checks or approves: every step forward they may take, product first."""
 	doc = _readable(name)
 	before = doc.editorial_state
-	doc = _step_on(doc, FORWARD)
+	# One press may take two steps: only where the product ends up is told (services/review_notices.py),
+	# and its places are made ready here, after the last of them is approved.
+	frappe.flags[review_notices.HOLD_FLAG] = doc.name
+	frappe.flags[ready_for_shops.PAGE_FLAG] = True
+	try:
+		doc = _step_on(doc, FORWARD)
+		problems = _listings_on(doc.name, FORWARD) if doc.editorial_state != before else []
+	finally:
+		frappe.flags[review_notices.HOLD_FLAG] = None
+		frappe.flags[ready_for_shops.PAGE_FLAG] = None
 	if doc.editorial_state == before:
 		frappe.throw(
 			_("You cannot pass this product on now. Reload the page to see where it is."),
 			frappe.ValidationError,
 		)
-	problems = _listings_on(doc.name, FORWARD)
 	if doc.editorial_state == "Approved":
-		_tell(doc, _("{0} is approved").format(frappe.bold(escape_html(doc.product_name))))
+		problems += ready_for_shops.seal_after_approval(_approved_listings(doc.name))
+	else:
+		review_notices.tell_next(doc)
 	return {"problems": problems, "product": product(doc.name), "next": _next_waiting(doc.name)}
 
 
@@ -1502,12 +1534,6 @@ def send_back(name, reason):
 		if "Request Changes" in _actions(listing):
 			note_change_reason(LISTING, listing.name, reason)
 			apply_workflow(listing, "Request Changes")
-	_tell(
-		doc,
-		_("{0} was sent back to you: {1}").format(
-			frappe.bold(escape_html(doc.product_name)), escape_html(cstr(reason).strip()[:140])
-		),
-	)
 	return {"product": product(doc.name), "next": _next_waiting(doc.name)}
 
 
@@ -1525,17 +1551,17 @@ def make_changes(name):
 @frappe.whitelist(methods=["POST"])
 def make_ready_for_shops(name):
 	"""Seal the approved listings, which is what the store app takes. It sends nothing itself."""
-	from cetech_pim.publication.snapshots import prepare_listing_snapshots
-
 	doc = _readable(name)
-	approved = [listing.name for listing in _listings(doc.name) if listing.editorial_state == "Approved"]
+	approved = _approved_listings(doc.name)
 	if not approved:
 		frappe.throw(
 			_("This product is not approved in any place yet. Approve it first."), frappe.ValidationError
 		)
-	result = prepare_listing_snapshots(approved)
-	problems = [f"{row['title']}: {row['message']}" for row in result["rows"] if not row["ok"]]
-	return {"problems": problems, "product": product(doc.name)}
+	return {"problems": ready_for_shops.seal(approved), "product": product(doc.name)}
+
+
+def _approved_listings(name):
+	return [listing.name for listing in _listings(name) if listing.editorial_state == "Approved"]
 
 
 def _shop_copies(doc):
@@ -1545,12 +1571,14 @@ def _shop_copies(doc):
 	if doc.editorial_state != "Approved" or not frappe.has_permission("PIM Publication Snapshot", "create"):
 		return None
 	approved = [row for row in _listings(doc.name) if row.editorial_state == "Approved"]
-	ready = 0
+	ready, why = 0, []
 	for listing in approved:
 		snapshot = latest_snapshot(listing.name)
 		if snapshot and snapshot_is_current(snapshot):
 			ready += 1
-	return {"approved": len(approved), "ready": ready}
+		else:
+			why += ready_for_shops.why_not_ready(listing.name)
+	return {"approved": len(approved), "ready": ready, "why": list(dict.fromkeys(why))}
 
 
 def _listings(name):
@@ -1665,26 +1693,6 @@ def _close_todos(name):
 		row = frappe.get_doc("ToDo", todo)
 		row.status = "Closed"
 		row.save(ignore_permissions=True)
-
-
-def _tell(doc, subject):
-	"""A note under the bell for the person who sent the product."""
-	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
-
-	user = doc.submitted_by or doc.owner
-	if not user or user == frappe.session.user:
-		return
-	enqueue_create_notification(
-		[user],
-		{
-			"type": "Alert",
-			"document_type": PRODUCT,
-			"document_name": doc.name,
-			"subject": subject,
-			"from_user": frappe.session.user,
-			"link": f"/desk/pim-home/product/{doc.name}",
-		},
-	)
 
 
 # ---------------------------------------------------------------- small helpers

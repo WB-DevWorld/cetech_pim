@@ -123,6 +123,9 @@ doctype_list_js = {
 # include app icons in desk
 # app_include_icons = "cetech_pim/public/icons.svg"
 
+# The menu without set-up and full records, for people who only enter products (D65).
+extend_bootinfo = ["cetech_pim.services.menu.short_menu"]
+
 # Home Pages
 # ----------
 
@@ -266,6 +269,8 @@ scheduler_events = {
 	"cron": {
 		# Runs that wait for a busy AI provider carry on by themselves. No run waits, nothing is done.
 		"*/5 * * * *": ["cetech_pim.services.ai.waiting.carry_on"],
+		# How many products wait for each person, where PIM Settings asks for the note (D65; off).
+		"30 7 * * *": ["cetech_pim.services.review_notices.daily_summary"],
 	},
 }
 

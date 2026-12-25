@@ -315,7 +315,40 @@
 		);
 	}
 
+	// Frappe draws the page first and puts its menu beside it afterwards, which pushed everything to
+	// the right by the width of the menu (0.164 as Google counts it, where 0.1 is good). On the PIM's
+	// own pages the space is kept free until the menu stands in it (css/pim_every_page.css).
+	function keepMenuSpace(path, folded, body) {
+		if (folded || !/^\/(desk|app)\/([^/]+\/)?pim-(home|many-photos)(\/|$)/.test(path)) return false;
+		body.classList.add("pim-menu-comes");
+		return true;
+	}
+
+	// Only while the desk opens: afterwards a page without a menu has its whole width, as before.
+	function openWithMenuSpace() {
+		var body = root.document && root.document.body;
+		if (!body || !root.location) return;
+		var folded = false;
+		try {
+			folded = root.localStorage.getItem("desk-sidebar-collapsed") === "1";
+		} catch (error) {
+			// Without storage Frappe opens the menu whole.
+		}
+		if (!keepMenuSpace(root.location.pathname, folded, body)) return;
+		var looks = 0;
+		var timer = root.setInterval(function () {
+			var menu = body.querySelector(":scope > .body-sidebar-container");
+			looks += 1;
+			if (looks < 200 && !(menu && menu.offsetWidth)) return;
+			root.clearInterval(timer);
+			body.classList.remove("pim-menu-comes");
+		}, 100);
+	}
+
+	openWithMenuSpace();
+
 	return {
+		keepMenuSpace: keepMenuSpace,
 		saysAI: saysAI,
 		describe: describe,
 		pages: pages,

@@ -45,6 +45,10 @@ class PIMProductModel(Document):
 	def on_update(self):
 		persist_product_findings(self)
 		_refresh_related_listings(self.name)
+		from cetech_pim.services import ready_for_shops, review_notices
+
+		review_notices.product_moved(self)
+		ready_for_shops.approved(self)
 
 	def on_trash(self):
 		from cetech_pim.services.review import refuse_deleting_approved

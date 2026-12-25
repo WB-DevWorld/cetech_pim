@@ -247,6 +247,8 @@
 		"PIM Settings": {
 			keep: [
 				"different_person_approval",
+				"keep_ready_step",
+				"daily_summary",
 				"make_erp_items",
 				"editors_make_erp_items",
 				"new_item_stock_uom",

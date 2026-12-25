@@ -20,7 +20,7 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 
 ## Which job do you have?
 
-Every product starts in one of three ways. Pick yours, follow its steps, and then finish the product's page as under "The short way" below.
+**My Work > Add a product** asks one question: what do you have in front of you? Its three answers are the three jobs here, and **Only its name: type it in** is for a product you have neither goods nor a stock item of yet. Pick yours, follow its steps, and then finish the product's page as under "The short way" below.
 
 **1. The goods are already in ERPNext** (they have a stock item).
 
@@ -82,7 +82,7 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 
 **Is it in the shop?** Once a product is approved, its page says for each shop whether it is there and, if not, what to do. A site without the store app does not show this part.
 
-**Reviewer:** open a product from My Work, read it as a customer would, then **Looks right** or **Send back**. Send back asks what has to change. The next product is offered straight away. **Manager:** the same, with **Approve**, and then **Make it ready for the shops**. Under **More**, a Manager can **Give it to someone**; it then stands first on that person's My Work. To change an approved product: **Make changes**; it is checked and approved again.
+**Reviewer:** open a product from My Work, read it as a customer would, then **Looks right** or **Send back**. Send back asks what has to change. The next product is offered straight away. **Manager:** the same, with **Approve**. Approving also makes the product ready for the shops: a shop that is switched on takes it on its next round. If something stood in the way, the page says what, and **Make it ready for the shops** tries again; the approval stays. Where a PIM Manager has ticked **Keep "Make It Ready" as a Separate Step** in PIM Settings, you press that button yourself after approving. Before you approve, the page also names what is empty but stops nothing, such as the brand or the title in Google. **Notes under the bell:** when a product is sent for checking, the Reviewers get one; when it waits for approval, the Managers; and whoever sent it is told when it is approved or sent back. In PIM Settings, **One Note Each Morning** adds one with how many products wait for you. Under **More**, a Manager can **Give it to someone**; it then stands first on that person's My Work. To change an approved product: **Make changes**; it is checked and approved again.
 
 **A stock item that is not in ERPNext yet:** where a PIM Manager has ticked **The PIM Makes ERPNext Items** and **Editors Too** in PIM Settings, leave the stock item box saying "A new stock item is made" and the PIM makes it. Check **What is it counted in?** first (Nos for single pieces, Meter for cable or rope), because the unit is hard to change later. If the page asks which shop or business sells it, choose that first.
 
@@ -96,7 +96,7 @@ The Items, brands and units must already be in ERPNext, and the families, attrib
 
 ## Editor: enter one product
 
-This is the long way. Use the menu on the left, under **Full Records**: Products (Product Model), Items (SKU), Ways It Is Sold (Offer), Places It Is Listed (Listing), Names and Descriptions (Localized Content).
+This is the long way. Open these from **More > Open the full form** on a product, or type their names in the search box (Ctrl+K). They also stand in the menu on the left under **Full Records**, for a Reviewer or a Manager; the menu of somebody who only edits leaves out Full Records, Setup and Channels: Products (Product Model), Items (SKU), Ways It Is Sold (Offer), Places It Is Listed (Listing), Names and Descriptions (Localized Content).
 
 1. **Product Model > Add a product.** The list is titled **Products**. Give the name, the family, the brand if there is one, and the category. Save. You do not type a code for the product: the PIM gives it one, and you find the product by its name.
 2. **Specifications.** Open the **Details** tab of the product. In the table there, add a row for each value that is the same for every item, such as Material. The line opens as soon as you choose the attribute, so that you can enter its value. A number left empty is refused; type 0 only when the answer is 0. For a measurement, enter the number and choose the unit. Where the Manager has listed the units for a measurement, only those are offered.
