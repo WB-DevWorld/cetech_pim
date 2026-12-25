@@ -166,7 +166,7 @@
    "fieldtype": "Check",
    "label": "Submitter Cannot Review or Approve",
    "default": "1",
-   "description": "When ticked, the person who sends a product or listing for review cannot also mark it reviewed or approve it. Someone else has to. Untick only when one person must be able to do every step, for example on a training site."
+   "description": "When ticked, the person who sends a product or listing for review cannot also mark it reviewed or approve it. Someone else has to. Untick only when one person must be able to do every step, for example on a training site. Every System Manager is told when this box is ticked or unticked, and by whom."
   },
   {
    "default": "0",
