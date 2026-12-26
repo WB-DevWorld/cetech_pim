@@ -46,6 +46,7 @@ from cetech_pim.services import (
 	picture_copies,
 	places,
 	ready_for_shops,
+	refined_pictures,
 	review_notices,
 	stop_selling,
 	twins,
@@ -187,6 +188,11 @@ def home():
 				{"google_category_state": "Sent back", "google_category_proposed_by": user},
 			)
 		)
+	refined = refined_pictures.waiting_for_me()
+	if refined:
+		# Pictures the AI refined for this person (D78): each opens at the product's pictures.
+		group = _group("refined", _("Refined pictures for you to look at"), {"name": ["in", refined]})
+		groups.append(group | {"rows": [row | {"part": "pictures"} for row in group["rows"]]})
 	groups.append(_local_texts_group())
 	groups.append(
 		_local_texts_group(
@@ -687,6 +693,8 @@ def _product_page(name):
 		"shop_copies": _shop_copies(doc),
 		# Only while PIM Settings has White Backgrounds for Pictures ticked (D46).
 		**picture_copies.for_page(doc.name),
+		# Only while pictures can be refined with AI, and for who may (D78).
+		**(refined_pictures.for_page(doc.name) if can_edit else {}),
 	}
 
 

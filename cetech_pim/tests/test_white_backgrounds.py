@@ -130,6 +130,26 @@ class TestWhiteBackgrounds(TestPictureCopies):
 		self.assertFalse(frappe.db.get_value("PIM Product Media", self.original.name, "enabled"))
 		self.assertTrue(frappe.db.get_value("PIM Media Asset", self.original.media_asset, "enabled"))
 
+	def test_one_picture_is_made_white_by_itself(self):
+		from cetech_pim.tests.test_ai_writeups import _add_picture
+
+		self.with_photo(photo())
+		_add_picture(
+			self, self.product.name, role="alternate_image", content=_bytes(photo()), file_name="wb-side.png"
+		)
+		side = frappe.db.get_value(
+			"PIM Product Media",
+			{"product_model": self.product.name, "media_role": "alternate_image", "enabled": 1},
+		)
+		self.as_user(self.editor)
+		answer = picture_copies.make_white_backgrounds(self.product.name, product_media=side)
+		self.assertEqual((answer["made"], answer["not_cleared"]), (1, []))
+		[copy] = answer["product"]["white_backgrounds"]["copies"]
+		self.assertEqual(frappe.db.get_value("PIM Picture Copy", copy["name"], "product_media"), side)
+		# The main picture was not touched: it has no copy, and can still be asked for.
+		self.assertEqual(frappe.db.count("PIM Picture Copy", {"product_media": self.original.name}), 0)
+		self.assertEqual(picture_copies.make_white_backgrounds(self.product.name)["made"], 1)
+
 	def test_a_photo_that_cannot_be_cleared_gives_a_reason_and_no_copy(self):
 		self.with_photo(photo((200, 200, 200), (201, 201, 201), shadow=False))
 		self.as_user(self.editor)

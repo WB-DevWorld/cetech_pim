@@ -184,6 +184,25 @@ Object.assign(acts, {
 			}
 		);
 	},
+	// One picture only: the others are left as they are.
+	"white-one": function (button) {
+		var mine = view;
+		busy(button, true);
+		call(WHITE + "make_white_backgrounds", { product: view.id, product_media: button.dataset.placement }).then(
+			function (answer) {
+				if (view !== mine) return;
+				took_product(answer.product);
+				if (answer.made) return focus(".pim-white button");
+				var why = answer.not_cleared.map(function (row) {
+					return row.why;
+				});
+				frappe.msgprint({ title: t("No white background was made"), message: esc(why.join(" ") || t("This picture has a clean copy already, or could not be opened.")), indicator: "orange" });
+			},
+			function () {
+				busy(button, false);
+			}
+		);
+	},
 	"white-choose": function (button) {
 		var mine = view;
 		busy(button, true);

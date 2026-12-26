@@ -114,6 +114,28 @@ class TestPictureCopies(PIMTestCase):
 		# The accepted copy is not copied again.
 		self.assertEqual(picture_copies.make_picture_copies(self.product.name)["made"], 0)
 
+	def test_a_copy_is_made_of_one_picture_by_itself(self):
+		_add_picture(self, self.product.name, role="alternate_image", file_name="drill-side.png")
+		side = frappe.db.get_value(
+			"PIM Product Media",
+			{"product_model": self.product.name, "media_role": "alternate_image", "enabled": 1},
+		)
+		self.as_user(self.editor)
+		made = picture_copies.make_picture_copies(self.product.name, product_media=side)
+		self.assertEqual((made["made"], made["already"]), (1, 0))
+		copies = picture_copies.picture_copies(self.product.name)["copies"]
+		self.assertEqual([copy.product_media for copy in copies], [side])
+		# Asked for again, it is there already; the other picture still has none.
+		self.assertEqual(
+			picture_copies.make_picture_copies(self.product.name, product_media=side)["already"], 1
+		)
+		self.assertEqual(picture_copies.make_picture_copies(self.product.name)["made"], 1)
+		with self.assertRaisesRegex(frappe.ValidationError, "no longer on the product"):
+			picture_copies.make_picture_copies(self.product.name, product_media="PIM-PMED-NONE")
+		frappe.set_user(self.reviewer.name)
+		with self.assertRaises(frappe.PermissionError):
+			picture_copies.make_picture_copies(self.product.name, product_media=side)
+
 	def test_a_refused_copy_changes_nothing(self):
 		self.as_user(self.editor)
 		picture_copies.make_picture_copies(self.product.name)

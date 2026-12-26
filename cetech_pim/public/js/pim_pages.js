@@ -126,7 +126,7 @@
 		},
 		"PIM Picture Copy": {
 			title: "Cleaned Copies of Pictures",
-			about: "Tidied copies waiting beside the original. Accept one and it takes the original's place.",
+			about: "Tidied copies waiting beside the original: accept one and it takes its place. A picture refined by AI is kept or not on the product's page.",
 			empty: "No cleaned copy yet",
 			none: "No cleaned copy found",
 		},

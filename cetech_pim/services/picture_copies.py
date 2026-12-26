@@ -21,6 +21,12 @@ page offers the copies too. Such a copy is marked Background Removed: yes, Made 
 
 Copies are made and accepted only while the product is in Draft or Enrichment, as its pictures
 are changed (the media lock of 0.18.3).
+
+A copy can be made of one picture by itself, as well as of every picture of the product (D78).
+
+The same record also holds a picture refined by AI (D78), marked Made by AI: yes. Such a copy is not
+made, listed or decided here but in `refined_pictures.py`, because its rules differ: it never takes
+its photo's place, it is placed beside it.
 """
 
 import io
@@ -214,18 +220,20 @@ def _pictures(product):
 
 
 @frappe.whitelist()
-def make_picture_copies(product):
+def make_picture_copies(product, product_media=None):
 	"""Make a cleaned copy of each picture on the product that has none waiting.
+
+	With ``product_media``, the placement of one picture on the product, only of that one.
 
 	Only while the product is in Draft or Enrichment, as accepting a copy (W52, checker,
 	4 Dec 2026). Each copy is a new file attached to the product, so a copy made while the
 	product waited for review appeared in its list of attachments, although its pictures could
 	not be changed then and the copy could not be accepted.
 	"""
-	return _make_copies(product, clear=clears_backgrounds())
+	return _make_copies(product, clear=clears_backgrounds(), only=product_media)
 
 
-def _make_copies(product, clear=False, only_cleared=False):
+def _make_copies(product, clear=False, only_cleared=False, only=None):
 	_require_product(product, write=True)
 	lock = _lock(frappe.db.get_value("PIM Product Model", product, "editorial_state"), product)
 	if lock:
@@ -233,8 +241,16 @@ def _make_copies(product, clear=False, only_cleared=False):
 	size = load_settings().picture_size
 	made = already = unreadable = 0
 	not_cleared = []
-	for placement, asset in _pictures(product):
-		if frappe.db.exists(COPY, {"product_media": placement.name, "status": "Offered"}):
+	pictures = _pictures(product)
+	if only:
+		pictures = [(placement, asset) for placement, asset in pictures if placement.name == cstr(only)]
+		if not pictures:
+			frappe.throw(
+				_("This picture is no longer on the product, or no copy can be made of it. Reload the page."),
+				frappe.ValidationError,
+			)
+	for placement, asset in pictures:
+		if frappe.db.exists(COPY, {"product_media": placement.name, "status": "Offered", "made_by_ai": 0}):
 			already += 1
 			continue
 		if frappe.db.exists(COPY, {"new_asset": asset.name, "status": "Accepted"}):
@@ -306,7 +322,7 @@ def for_page(product):
 		return {}
 	waiting = frappe.get_all(
 		COPY,
-		filters={"product_model": product, "status": "Offered", "background_removed": 1},
+		filters={"product_model": product, "status": "Offered", "background_removed": 1, "made_by_ai": 0},
 		fields=["name", "original_asset", "copy_url"],
 		order_by="creation asc",
 	)
@@ -316,8 +332,11 @@ def for_page(product):
 
 
 @frappe.whitelist(methods=["POST"])
-def make_white_backgrounds(product):
-	"""The button on the simple page. Offers only copies whose background could be made white."""
+def make_white_backgrounds(product, product_media=None):
+	"""The button on the simple page. Offers only copies whose background could be made white.
+
+	With ``product_media``, only of that one picture.
+	"""
 	from cetech_pim.services import simple
 
 	if not clears_backgrounds():
@@ -325,7 +344,7 @@ def make_white_backgrounds(product):
 			_("White backgrounds are switched off. A PIM Manager switches them on in PIM Settings."),
 			frappe.ValidationError,
 		)
-	answer = _make_copies(product, clear=True, only_cleared=True)
+	answer = _make_copies(product, clear=True, only_cleared=True, only=product_media)
 	return {**answer, "product": simple.product(product)}
 
 
@@ -343,7 +362,7 @@ def picture_copies(product):
 	_require_product(product)
 	rows = frappe.get_all(
 		COPY,
-		filters={"product_model": product, "status": "Offered"},
+		filters={"product_model": product, "status": "Offered", "made_by_ai": 0},
 		fields=["name", "product_media", "original_asset", "media_role", "copy_url", "copy_size", "notes"],
 		order_by="creation asc",
 	)
@@ -385,6 +404,14 @@ def decide_picture_copy(copy, decision):
 	frappe.db.get_value(COPY, copy, "name", for_update=True)
 	doc = frappe.get_doc(COPY, copy)
 	_require_product(doc.product_model, write=True)
+	if cint(doc.made_by_ai):
+		# It would take its photo's place here, which a picture refined by AI never does (D78).
+		frappe.throw(
+			_(
+				"This picture was refined by AI. Keep it or not under Pictures on the product's own page, where it stands beside its photo."
+			),
+			frappe.ValidationError,
+		)
 	if doc.status != "Offered":
 		frappe.throw(_("This copy was already decided. Reload the page."), frappe.ValidationError)
 	decision = cstr(decision).strip().lower()

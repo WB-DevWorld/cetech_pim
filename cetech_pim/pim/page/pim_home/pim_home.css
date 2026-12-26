@@ -313,3 +313,13 @@
 .pim-source-list legend { font-size: 14px; font-weight: 600; margin-bottom: 4px; border: 0; }
 .pim-source-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; margin: 0; font-weight: 400; overflow-wrap: anywhere; cursor: pointer; }
 .pim-source-row input { flex: none; width: 20px; height: 20px; margin: 0; }
+
+/* Pictures refined by AI (D78): each result beside its photo */
+.pim-refined figure { margin: 0; min-width: 0; }
+.pim-refined img { width: 100%; aspect-ratio: 1; object-fit: contain; border: 1px solid var(--border-color); border-radius: 10px; background: #fff; }
+.pim-refined figcaption { margin-top: 4px; font-size: 13px; color: var(--text-muted); }
+.pim-refined p { margin: 10px 0; }
+.pim-refined + .pim-refined { padding-top: 12px; border-top: 1px solid var(--border-color); }
+.pim-refine-again { margin-top: 8px; }
+.pim-refine-start .pim-source-row .pim-muted { display: block; font-size: 13px; }
+.pim-made-with-ai { color: var(--text-muted); }

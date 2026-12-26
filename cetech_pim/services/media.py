@@ -27,6 +27,9 @@ SOURCE_EXTERNAL_URL = "External URL"
 SOURCE_TYPES = (SOURCE_FRAPPE_FILE, SOURCE_EXTERNAL_URL)
 PRIMARY_IMAGE_ROLE = "primary_image"
 PRODUCT = "PIM Product Model"
+# Set while the PIM itself ticks Made with AI on a picture its AI refined (D78,
+# `refined_pictures.py`). Nobody else ticks or unticks it.
+MADE_WITH_AI_FLAG = "pim_made_with_ai"
 
 BUILTIN_MEDIA_ROLES = (
 	{
@@ -351,7 +354,20 @@ def validate_media_asset(doc):
 		doc.file = None
 		doc.external_url = _clean_external_url(doc.external_url)
 		_clear_file_cache(doc)
+	_keep_ai_mark(doc)
 	_reject_kind_change_breaking_placements(doc)
+
+
+def _keep_ai_mark(doc):
+	"""Made with AI is said of the file the PIM's AI refined, by the PIM alone (D78).
+
+	It stays while the picture keeps that file, and goes when another file is put in its place.
+	"""
+	if doc.flags.get(MADE_WITH_AI_FLAG):
+		return
+	before = doc.get_doc_before_save()
+	same_file = bool(before and before.source_type == doc.source_type and before.file == doc.file)
+	doc.made_with_ai = int(before.get("made_with_ai") or 0) if same_file else 0
 
 
 def validate_product_media(doc):
@@ -1192,6 +1208,7 @@ def product_pictures(product_model):
 				"source_type",
 				"file_url",
 				"external_url",
+				"made_with_ai",
 			],
 		)
 	}
@@ -1216,6 +1233,8 @@ def product_pictures(product_model):
 			"label": asset.asset_name or asset.name,
 			"alt_text": placement.alt_text or "",
 			"url": url,
+			# A picture the PIM's AI refined and a person kept (D78): the page says so.
+			"made_with_ai": bool(int(asset.made_with_ai or 0)),
 		}
 		placement.asset_code = asset.asset_code
 		pictures.append((shared_order(placement), picture))

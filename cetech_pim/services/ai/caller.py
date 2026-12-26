@@ -31,6 +31,20 @@ brief). Read on 28 Nov 2026:
   https://api.openai.com/v1/audio/transcriptions as a form with `file` (up to 25 MB; mp3, mp4,
   m4a, ogg, wav, webm), `model` and `prompt`; the answer is {"text", "usage"}, where usage may be
   {"type": "duration", "seconds"}. Anthropic takes no recordings.
+- OpenAI, editing a picture with a text instruction (D78; read on 26 Dec 2026 in OpenAI's API
+  reference, through Context7): POST https://api.openai.com/v1/images/edits as JSON with `images`
+  (one to sixteen of {"image_url"}, each a web address or a base64 data address of at most
+  20,971,520 characters), `prompt` (up to 32,000 characters), `model` (`gpt-image-2.6-sunburst`
+  for fine detail, the default there, or `gpt-image-2.6-flare`), `n`, `size` (`auto`, `1024x1024`,
+  `1536x1024`, `1024x1536`) and `quality` (`low`, `medium`, `high`, and more). `input_fidelity` is
+  to be left out for these models. The answer is {"data": [{"b64_json"}], "usage": {"input_tokens",
+  "output_tokens", ...}}, a PNG unless `output_format` asks for another kind. The same address also
+  takes a form with the file; JSON is used because it needs nothing new of `_post`. What a refusal
+  by its safety system looks like was not on the pages read: an answer 400 whose code or words
+  name moderation or safety is taken for one (`read_openai_picture`). Anthropic edits no pictures.
+
+A picture is sent through `PICTURE_EDITORS`: one small function for each provider that can edit
+one. Another provider is added by writing its function and naming it there; nothing else changes.
 """
 
 import json
@@ -47,6 +61,7 @@ ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2026-10-21"
 OPENAI_URL = "https://api.openai.com/v1/responses"
 OPENAI_VOICE_URL = "https://api.openai.com/v1/audio/transcriptions"
+OPENAI_PICTURE_URL = "https://api.openai.com/v1/images/edits"
 EFFORT = "low"
 TIMEOUT = (10, 180)  # seconds to connect, seconds to wait for the answer
 TRIES = 3
@@ -105,6 +120,16 @@ def send(permit, request):
 		body = {"model": sound.model, "prompt": request.prompt.system}
 		files = {"files": {"file": (sound.filename, sound.content, sound.media_type)}}
 		reader = read_transcription
+	elif request.picture:
+		edit = PICTURE_EDITORS.get(settings.provider)
+		if not edit:
+			return Answer(
+				ERROR,
+				message=_(
+					"{0} edits no pictures. A PIM Manager chooses another provider in AI Settings, or unticks Refine Pictures with AI there."
+				).format(settings.provider),
+			)
+		url, headers, body, reader = edit(key, request)
 	elif settings.provider == ANTHROPIC:
 		url, headers, body = ANTHROPIC_URL, anthropic_headers(key), anthropic_body(settings.model, request)
 		reader = read_anthropic
@@ -231,6 +256,70 @@ def openai_body(model, request):
 			}
 		},
 	}
+
+
+def openai_picture(key, request):
+	"""How OpenAI is asked to edit one picture: the address, the headers, the body, and who reads the answer.
+
+	The prompt is the fixed rules with what staff added after them (`refining.py`). One picture goes
+	in and one comes back.
+	"""
+	picture = request.picture
+	body = {
+		"model": picture.model,
+		"prompt": request.prompt.system,
+		"images": [{"image_url": f"data:{picture.media_type};base64,{picture.data}"}],
+		"n": 1,
+		"size": picture.size,
+		"quality": picture.quality,
+	}
+	return OPENAI_PICTURE_URL, openai_headers(key), body, read_openai_picture
+
+
+# Who can edit a picture, and how each is asked. Anthropic edits none.
+PICTURE_EDITORS = {OPENAI: openai_picture}
+
+
+def read_openai_picture(response):
+	body = _json(response)
+	request_id = response.headers.get("x-request-id") or ""
+	if response.status_code != 200 or not isinstance(body, dict):
+		error = body.get("error") if isinstance(body, dict) else None
+		error = error if isinstance(error, dict) else {}
+		words = f"{error.get('code') or ''} {error.get('type') or ''} {error.get('message') or ''}".lower()
+		if response.status_code == 400 and ("moderation" in words or "safety" in words):
+			return Answer(
+				REFUSED,
+				request_id=request_id,
+				message=_(
+					"The provider declined to refine this picture. Check that it shows the product only, or choose another prompt, and start again."
+				)
+				+ _said(error.get("message")),
+			)
+		if response.status_code == 413:
+			return Answer(
+				ERROR,
+				request_id=request_id,
+				message=_(
+					"The picture was too large for the provider. Add a smaller copy of it to the product and start again."
+				),
+			)
+		return Answer(ERROR, request_id=request_id, message=_error_text(response, body))
+	usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
+	answer = Answer(
+		OK,
+		tokens_in=int(usage.get("input_tokens") or 0),
+		tokens_out=int(usage.get("output_tokens") or 0),
+		request_id=request_id,
+	)
+	pictures = body.get("data") if isinstance(body.get("data"), list) else []
+	first = pictures[0] if pictures and isinstance(pictures[0], dict) else {}
+	if not isinstance(first.get("b64_json"), str) or not first["b64_json"]:
+		answer.status = BAD_ANSWER
+		answer.message = _("The provider's answer held no picture, so nothing was kept. Start again.")
+		return answer
+	answer.data = {"picture": first["b64_json"]}
+	return answer
 
 
 def read_anthropic(response):

@@ -11,6 +11,7 @@ stays empty and is listed as a question.
   for each call before it is made).
 - `prompts`: the named, versioned prompts and the request built from the chosen evidence only.
 - `photos`: the prompt that reads the photos of a check-in; `local_words`: the one for a place.
+- `refining`: the fixed rules for refining a picture (D78), and the picture as it is sent.
 - `page`: the suggestions as the simple product page shows them, beside each box.
 - `caller`: the one module of the PIM that makes an outside call. Nothing else may.
 - `proposals`: runs, one product or many, in the background; each answer is checked and kept as

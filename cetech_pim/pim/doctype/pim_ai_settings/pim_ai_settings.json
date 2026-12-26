@@ -22,7 +22,14 @@
   "price_out",
   "max_output_tokens",
   "pictures_tab",
-  "picture_size"
+  "picture_size",
+  "refine_section",
+  "refine_pictures",
+  "picture_model",
+  "picture_quality",
+  "refine_column",
+  "picture_price_in",
+  "picture_price_out"
  ],
  "fields": [
   {
@@ -145,11 +152,60 @@
    "label": "Size of Cleaned Pictures (pixels)",
    "default": "1200",
    "description": "A cleaned copy is a white square this many pixels wide, at least 800. Making one sends nothing out."
+  },
+  {
+   "fieldname": "refine_section",
+   "fieldtype": "Section Break",
+   "label": "Pictures Refined by AI"
+  },
+  {
+   "fieldname": "refine_pictures",
+   "fieldtype": "Check",
+   "label": "Refine Pictures with AI",
+   "default": "0",
+   "description": "Off to start with. While this is ticked, Switched On is ticked and the provider is OpenAI, a PIM Editor or a PIM Manager can have the AI refine a product's pictures: the background, the light, the crop and small flaws of the photo. The AI is told never to change the goods, the photo is always kept, and a person compares each result with its photo before it is used. Anthropic edits no pictures, so with Anthropic this box changes nothing."
+  },
+  {
+   "fieldname": "picture_model",
+   "fieldtype": "Data",
+   "label": "Model That Refines Pictures",
+   "default": "gpt-image-2.6-sunburst",
+   "depends_on": "eval:doc.refine_pictures",
+   "description": "OpenAI's name for the model. gpt-image-2.6-sunburst keeps fine detail; gpt-image-2.6-flare is quicker."
+  },
+  {
+   "fieldname": "picture_quality",
+   "fieldtype": "Select",
+   "label": "Quality of Refined Pictures",
+   "options": "Low\nMedium\nHigh",
+   "default": "High",
+   "depends_on": "eval:doc.refine_pictures",
+   "description": "High keeps the most of small print and labels. A picture costs a few US cents; the run's log says what each one cost."
+  },
+  {
+   "fieldname": "refine_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "picture_price_in",
+   "fieldtype": "Float",
+   "label": "Price per Million Picture Tokens Sent (US$)",
+   "default": "8",
+   "depends_on": "eval:doc.refine_pictures",
+   "description": "From the provider's price page for the model. The words sent with a picture are counted at this price too."
+  },
+  {
+   "fieldname": "picture_price_out",
+   "fieldtype": "Float",
+   "label": "Price per Million Picture Tokens Received (US$)",
+   "default": "30",
+   "depends_on": "eval:doc.refine_pictures",
+   "description": "Every picture is counted within the two limits under Spending, and stops at them like every other run."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 22:45:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Settings",
@@ -178,6 +234,6 @@
  "sort_order": "DESC",
  "states": [],
  "track_changes": 0,
- "description": "How the PIM asks an AI provider for write-ups: the switch, the provider and its key, the prices and the spending limits.",
+ "description": "How the PIM asks an AI provider for write-ups and for refined pictures: the switches, the provider and its key, the prices and the spending limits.",
  "issingle": 1
 }

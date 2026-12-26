@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 23:30:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Media Asset",
@@ -87,6 +87,7 @@
   "file",
   "external_url",
   "description",
+  "made_with_ai",
   "cache_section",
   "file_name",
   "file_url",
@@ -157,6 +158,16 @@
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Description"
+  },
+  {
+   "fieldname": "made_with_ai",
+   "fieldtype": "Check",
+   "label": "Made with AI",
+   "default": "0",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1,
+   "description": "Ticked by the PIM on a picture its AI refined. The picture's file says so too, for shops and for Google. Nobody ticks it by hand."
   },
   {
    "fieldname": "cache_section",

@@ -217,6 +217,8 @@ function whiteHtml(p) {
 }
 
 function pictureStrip(p) {
+	var white = p.white_backgrounds;
+	var whiteOne = Boolean(white && white.may && !white.copies.length && p.pictures.length > 1);
 	var html = '<div class="pim-pictures">';
 	p.pictures.forEach(function (picture, at) {
 		html +=
@@ -227,6 +229,8 @@ function pictureStrip(p) {
 			'">' +
 			(picture.is_main ? '<span class="pim-main">' + esc(t("Main")) + "</span>" : "");
 		if ((picture.versions || []).length) html += '<span class="pim-picture-shows">' + esc(t("Shows {0}", [shownVersions(picture)])) + "</span>";
+		// D78: a picture the AI refined says so wherever it is shown.
+		if (picture.made_with_ai) html += '<span class="pim-picture-shows pim-made-with-ai">' + esc(t("Refined with AI")) + "</span>";
 		if (p.can_edit) {
 			html += '<span class="pim-picture-tools">';
 			if (!picture.is_main) {
@@ -251,6 +255,17 @@ function pictureStrip(p) {
 					esc(t("Say which version {0} shows", [picture.alt_text || picture.label])) +
 					'">' +
 					esc(t("Version")) +
+					"</button>";
+			}
+			// D46: one picture's background on its own, while nothing waits to be chosen.
+			if (whiteOne) {
+				html +=
+					'<button class="pim-btn small" data-act="white-one" data-placement="' +
+					esc(picture.product_media) +
+					'" aria-label="' +
+					esc(t("Make the background of {0} white", [picture.alt_text || picture.label])) +
+					'">' +
+					esc(t("White")) +
 					"</button>";
 			}
 			html +=
