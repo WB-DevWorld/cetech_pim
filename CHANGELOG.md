@@ -8,7 +8,6 @@ For pictures refined by AI (D78): no new record type. New boxes: five in AI Sett
 
 For selling units (D77): one new record type, PIM Product Media Unit (the rows of a new table on a product's picture), and three new boxes: **Ways of Selling It Shows** on a product's picture, **Sold To** on a way of selling (every one that exists reads Everyone) and **Company** on a private paper (empty on every paper that exists). No product, approval, sealed copy, shop or ERPNext record is changed by the upgrade.
 
-
 - **A SKU for each company that sells a product** (D73, 26 Dec 2026). An item keeps its one stock item, its one Item code and its one PIM code. Each company that sells it now has a second code of its own, its **company SKU**, from the same counter and with the same prefix, so no item, pack or company ever shares a code and a code still says nothing.
   - Nobody types or changes it. A company has one for an item, for good: it is switched off, not deleted.
   - It is given to the business that owns the goods by whoever may add versions, and to any other company by a PIM Manager, with **Add a company that sells this** beside the version on the product's page. The page shows each version's company SKUs, read only.
