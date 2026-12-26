@@ -378,6 +378,29 @@ class TestCanTheTillSellIt(PIMTestCase):
 		self.assertNotIn(str(RATE), sent)
 		self.assertNotIn(str(COUNT), sent)
 
+	def test_someone_who_may_set_prices_is_sent_to_the_price_box_of_the_page(self):
+		name = self.product()
+		line = next(line for line in self.row(name)["missing"] if line["key"] == "price")
+		self.assertIn("Whoever looks after prices sets it in ERPNext", line["who"])
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value("Selling Settings", "selling_price_list", self.retail)
+		frappe.get_doc("User", self.manager).add_roles("Sales Master Manager")
+		# The till sells at the list the page's price box is for, but this login may not set prices.
+		frappe.set_user(self.editor)
+		line = next(line for line in self.row(name)["missing"] if line["key"] == "price")
+		self.assertIn("Whoever looks after prices sets it in ERPNext", line["who"])
+		frappe.set_user(self.manager)
+		line = next(line for line in self.row(name)["missing"] if line["key"] == "price")
+		self.assertEqual(
+			line["who"], "You can set it on this page, under Selling price. The PIM makes no price by itself."
+		)
+		# A till that sells at another list is not helped by that box.
+		frappe.set_user("Administrator")
+		frappe.db.set_value("POS Profile", self.counter, "selling_price_list", self.trade)
+		frappe.set_user(self.manager)
+		line = next(line for line in self.row(name)["missing"] if line["key"] == "price")
+		self.assertIn("in ERPNext", line["who"])
+
 	def test_two_tills_nobody_is_told_apart_are_said_once(self):
 		pos_profile("Till Counter Two", self.owner, self.back, self.retail)
 		name = self.product()

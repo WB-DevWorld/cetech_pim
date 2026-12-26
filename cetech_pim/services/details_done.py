@@ -333,6 +333,8 @@ def for_page(doc, versions):
 		"done": done,
 		"can_press": can_press,
 		"owner_needed": owner_needed,
+		# Whose company SKU the press gives, where an Item does not name another owner of its own.
+		"owner": (owner_for(doc.name) or "") if can_press else "",
 		"company_skus": company_skus.for_page(versions, owners),
 		"can_add_company": manager,
 		"companies": company_skus.companies() if manager or owner_needed else [],

@@ -1,0 +1,221 @@
+// General details are done, the company SKU of each company that sells a version, and whether the
+// till can sell it (D73). Included in pim_home.js, which holds the names used here and says how the
+// page is put together.
+
+// ---- The versions the press would save ----------------------------------------------------
+
+// What the person has put in under the versions and not saved yet. Empty while that form is not on
+// the page, while a choice is still missing, and where no stock item has been chosen and the PIM
+// makes none.
+function pendingVersions(view) {
+	var p = view.product;
+	if (!p.can_add_items || (p.versions.length && !view.adding)) return [];
+	if (missingDimensions(p.differs_by, view.chosen || {}).length) return [];
+	var rows = versionRows(view);
+	var chosen = rows.some(function (row) {
+		return row.erp_item;
+	});
+	return p.makes_items || chosen ? rows : [];
+}
+
+// ---- The company SKUs of a version --------------------------------------------------------
+
+function companySkusHtml(p, version) {
+	var rows = ((p.general || {}).company_skus || {})[version.sku] || [];
+	if (!rows.length) return "";
+	var codes = rows.map(function (row) {
+		return t("{0} for {1}", [row.code, row.company]);
+	});
+	return '<span class="pim-muted pim-company-skus">' + esc(t("Company SKU: {0}", [codes.join(" · ")])) + "</span>";
+}
+
+function companyButton(p, version) {
+	if (!(p.general || {}).can_add_company) return "";
+	return (
+		'<button class="pim-btn small" data-act="add-company" data-sku="' +
+		esc(version.sku) +
+		'" data-label="' +
+		esc(version.label || version.item_name || version.item) +
+		'">' +
+		esc(t("Add a company that sells this")) +
+		"</button>"
+	);
+}
+
+// ---- General details are done -------------------------------------------------------------
+
+// Shown to whoever may press, and to everyone once somebody has.
+function generalHtml(view) {
+	var general = view.product.general;
+	if (!general || (!general.done && !general.can_press)) return "";
+	return (
+		'<section class="pim-part pim-read pim-general" data-key="general"><h2>' +
+		esc(t("General details")) +
+		"</h2>" +
+		(general.done ? generalDoneHtml(view) : generalToDoHtml(view)) +
+		"</section>"
+	);
+}
+
+function generalToDoHtml(view) {
+	var p = view.product;
+	var general = p.general;
+	var html =
+		"<p>" +
+		esc(t("Press the button when the name, the kind of product, the category, the details marked as needed and the stock item are in. Each version then has its codes, and the shop counter does not have to wait for the pictures and the words.")) +
+		"</p>";
+	if (general.owner_needed) {
+		html +=
+			'<div class="pim-field"><span class="pim-label">' +
+			esc(t("Which business owns the goods?")) +
+			"</span>" +
+			(general.companies.length
+				? '<div class="pim-chips">' +
+					general.companies
+						.map(function (name) {
+							return '<button type="button" class="pim-chip" data-act="owner" data-value="' + esc(name) + '">' + esc(name) + "</button>";
+						})
+						.join("") +
+					"</div>"
+				: '<p class="pim-muted">' + esc(t("No company is set up in ERPNext yet. Ask whoever looks after ERPNext.")) + "</p>") +
+			'<p class="pim-help">' +
+			esc(t("It gets the first company SKU. A PIM Manager adds any other company that sells it.")) +
+			"</p></div>";
+	} else if (general.owner) {
+		html += '<p class="pim-help">' + esc(t("The goods belong to {0}. It gets the first company SKU.", [general.owner])) + "</p>";
+	}
+	html += stillNeededHtml(view);
+	var pending = pendingVersions(view);
+	var making = pending.filter(function (row) {
+		return !row.erp_item;
+	}).length;
+	if (pending.length && !p.differs_by.length) {
+		html += '<p class="pim-help">' + esc(making ? t("The press also has the PIM make its stock item in ERPNext, as Save and continue does.") : t("The press also saves the stock item you have chosen.")) + "</p>";
+	} else if (pending.length) {
+		html +=
+			'<p class="pim-help">' +
+			esc(t("The press also saves the {0} you have put in.", [count(pending.length, "version", "versions")])) +
+			(making ? " " + esc(t("The PIM makes {0} in ERPNext for them.", [count(making, "new stock item", "new stock items")])) : "") +
+			"</p>";
+	}
+	return html + '<div class="pim-actions"><button class="pim-btn primary" data-act="details-done">' + esc(t("General details are done")) + "</button></div>";
+}
+
+// What the server still asked for at the last press, each with the part it is filled in on.
+function stillNeededHtml(view) {
+	var rows = view.general_left || [];
+	if (!rows.length) return "";
+	var general = view.product.general;
+	var titles = {};
+	parts(view.product, null).forEach(function (part) {
+		titles[part.key] = part.title;
+	});
+	return (
+		'<div class="pim-note" role="alert"><strong>' +
+		esc(t("Not done yet. When you pressed, this was still needed:")) +
+		'</strong><ul class="pim-needs">' +
+		rows
+			.map(function (row) {
+				if (row.part === "general") {
+					return "<li>" + esc(general.owner_needed ? t("{0}, just above", [row.text]) : t("{0}, on the full form", [row.text])) + "</li>";
+				}
+				return (
+					'<li><button class="pim-btn link" data-act="open" data-part="' +
+					esc(row.part) +
+					'">' +
+					esc(row.text) +
+					"</button>" +
+					(titles[row.part] ? ' <span class="pim-muted">' + esc(t("under {0}", [titles[row.part]])) + "</span>" : "") +
+					"</li>"
+				);
+			})
+			.join("") +
+		"</ul></div>"
+	);
+}
+
+function generalDoneHtml(view) {
+	var general = view.product.general;
+	var html =
+		'<p><span class="pim-pill pim-green">' +
+		esc(t("Done")) +
+		'</span> <span class="pim-muted">' +
+		esc([general.done.by, general.done.on].filter(Boolean).join(", ")) +
+		"</span></p>";
+	if ((view.general_said || []).length) {
+		html +=
+			'<ul class="pim-said" role="status">' +
+			view.general_said
+				.map(function (line) {
+					return "<li>" + esc(line) + "</li>";
+				})
+				.join("") +
+			"</ul>";
+	}
+	if (general.can_press && general.without_code) {
+		html +=
+			'<div class="pim-note"><p>' +
+			esc(general.without_code === 1 ? t("1 version has no company SKU yet.") : t("{0} versions have no company SKU yet.", [general.without_code])) +
+			'</p><button class="pim-btn small" data-act="details-done">' +
+			esc(t("Give the missing company SKUs")) +
+			"</button></div>";
+	}
+	return html + stillNeededHtml(view) + "<div data-till>" + tillHtml(view) + "</div>";
+}
+
+// ---- Can the till sell it? ----------------------------------------------------------------
+
+function tillPill(yes) {
+	return '<span class="pim-pill ' + (yes ? "pim-green" : "pim-orange") + '">' + esc(yes ? t("Yes") : t("Not yet")) + "</span>";
+}
+
+// Yes or no for each version, what is missing and who usually does it. Never a price or a count.
+function tillHtml(view) {
+	var till = view.till;
+	if (!till) return "";
+	var html = "<h3>" + esc(t("Can the till sell it?")) + "</h3>";
+	if (till.none) {
+		html += "<p>" + tillPill(false) + " " + esc(till.none.text) + '</p><p class="pim-help">' + esc(till.none.who) + "</p>";
+	} else {
+		html += '<ul class="pim-lines pim-till">';
+		till.rows.forEach(function (row) {
+			var at = row.tills
+				.filter(function (one) {
+					return one.can;
+				})
+				.map(function (one) {
+					return one.till;
+				})
+				.filter(function (name, index, all) {
+					return all.indexOf(name) === index;
+				});
+			html +=
+				"<li><span><strong>" +
+				esc(row.label) +
+				'</strong><span class="pim-muted">' +
+				esc([row.code, row.answer && at.length ? t("at {0}", [at.join(", ")]) : ""].filter(Boolean).join(" · ")) +
+				"</span></span>" +
+				tillPill(row.answer);
+			if (row.missing.length) {
+				html +=
+					'<ul class="pim-till-missing">' +
+					row.missing
+						.map(function (line) {
+							return "<li>" + esc(line.text) + ' <span class="pim-muted">' + esc(line.who) + "</span></li>";
+						})
+						.join("") +
+					"</ul>";
+			}
+			html += "</li>";
+		});
+		html += "</ul>";
+	}
+	return (
+		html +
+		'<p class="pim-help">' +
+		esc(t("Read from ERPNext. The PIM sets no price and books no stock by itself.")) +
+		'</p><button class="pim-btn small" data-act="ask-till">' +
+		esc(t("Look again")) +
+		"</button>"
+	);
+}

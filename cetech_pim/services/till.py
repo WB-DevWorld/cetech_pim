@@ -82,6 +82,7 @@ def can_the_till_sell(name, versions):
 		sellers.setdefault(row.sku, []).append(row.company)
 	tills = _tills({company for companies in sellers.values() for company in companies})
 	priced = _priced(codes, {till.price_list for till in tills if till.price_list})
+	price_box = _price_box()
 	stocked = _stocked(codes, {till.warehouse for till in tills if till.warehouse})
 	rows = []
 	for version in versions:
@@ -114,7 +115,15 @@ def can_the_till_sell(name, versions):
 				if not sells:
 					missing.append(_line("group", label))
 				if not price:
-					missing.append(_line("price", label, price_list=till.price_list if names else ""))
+					here = bool(price_box and till.price_list == price_box)
+					missing.append(
+						_line(
+							"price",
+							label,
+							who=PRICE_HERE if here else None,
+							price_list=till.price_list if names else "",
+						)
+					)
 				if stock is False:
 					missing.append(_line("stock", label))
 			if version["item"] not in with_barcode:
@@ -182,9 +191,27 @@ LINES = {
 }
 
 
-def _line(key, *names, **more):
-	text, who = LINES[key]
-	return {"key": key, "text": str(text).format(*names), "who": str(who), **more}
+# For someone who may set prices, where the till sells at the list the page's own price box is for.
+PRICE_HERE = _lt("You can set it on this page, under Selling price. The PIM makes no price by itself.")
+
+
+def _line(key, *names, who=None, **more):
+	text, usual = LINES[key]
+	return {"key": key, "text": str(text).format(*names), "who": str(who or usual), **more}
+
+
+def _price_box():
+	"""The price list of the Selling price part of the product's page, for someone who may set prices there.
+
+	Read as the pricing module reads it (Selling Settings' list, else Standard Selling). That module
+	is not imported here: nothing else of the PIM imports it (D34).
+	"""
+	if not all(frappe.has_permission("Item Price", right) for right in ("read", "create", "write")):
+		return None
+	for name in (frappe.db.get_single_value("Selling Settings", "selling_price_list"), "Standard Selling"):
+		if name and frappe.db.get_value("Price List", name, "enabled"):
+			return name
+	return None
 
 
 def _item_missing(item):

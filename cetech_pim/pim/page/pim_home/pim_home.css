@@ -284,3 +284,12 @@
 .pim-lines > li:has(> .pim-version-acts) { flex-wrap: wrap; }
 .pim-version-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .pim-chips + .pim-btn.link { margin-top: 6px; }
+/* D73: General details are done, the company SKUs of a version, and whether the till can sell it. */
+.pim-general h3 { font-size: 16px; font-weight: 600; margin: 20px 0 4px; }
+.pim-general .pim-actions { margin-top: 12px; }
+.pim-said { margin: 0 0 12px; padding-left: 20px; }
+.pim-till > li { flex-wrap: wrap; }
+.pim-till-missing { flex-basis: 100%; margin: 0; padding-left: 20px; }
+.pim-till-missing > li { padding: 2px 0; }
+.pim-till-missing .pim-muted { display: inline; }
+.pim-till + .pim-help { margin-bottom: 8px !important; }

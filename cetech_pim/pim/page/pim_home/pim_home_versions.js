@@ -66,18 +66,32 @@ function batchesHtml(p) {
 	return '<div class="pim-note" data-key="batches"><strong>' + esc(lines[0]) + "</strong>" + lines.slice(1).map((line) => "<p>" + esc(line) + "</p>").join("") + "</div>";
 }
 
+// The versions put in and not saved yet, as the server takes them: for their own button and for the
+// press General details are done (D73), so that both save the same.
+function versionRows(view) {
+	var p = view.product;
+	var rows = p.differs_by.length ? newVersions(p.differs_by, view.chosen, p.versions) : [{ values: {}, label: "" }];
+	return rows.map(function (row) {
+		var item = (view.items[row.label] || {}).value || "";
+		return { values: row.values, label: row.label, erp_item: item, barcode: !item && p.item_barcode ? itemBarcode(view, row.label, rows.length) : "" };
+	});
+}
+
 function versionsHtml(view) {
 	var p = view.product;
 	var html = "";
 	if (p.versions.length) {
 		html += '<ul class="pim-lines">';
 		p.versions.forEach(function (version) {
+			var company = companyButton(p, version);
 			html +=
 				"<li><span><strong>" +
 				esc(version.label || version.item_name || version.item) +
 				'</strong><span class="pim-muted">' +
 				esc([version.item, version.code !== version.item ? version.code : ""].filter(Boolean).join(" · ")) +
-				"</span></span><span>" +
+				"</span>" +
+				companySkusHtml(p, version) +
+				"</span><span>" +
 				version.sold_as
 					.map(function (offer) {
 						return '<span class="pim-tag">' + esc(offer.label) + "</span>";
@@ -87,8 +101,10 @@ function versionsHtml(view) {
 				(p.can_add_items
 					? '<span class="pim-version-acts">' +
 						(version.made_here ? "" : '<button class="pim-btn small" data-act="change-item" data-kind="item" data-sku="' + esc(version.sku) + '" data-value="">' + esc(t("Change stock item")) + "</button>") +
-						'<button class="pim-btn small" data-act="remove-version" data-sku="' + esc(version.sku) + '" data-label="' + esc(version.label || version.item_name || version.item) + '">' + esc(t("Remove")) + "</button></span>"
-					: "") +
+						'<button class="pim-btn small" data-act="remove-version" data-sku="' + esc(version.sku) + '" data-label="' + esc(version.label || version.item_name || version.item) + '">' + esc(t("Remove")) + "</button>" + company + "</span>"
+					: company
+						? '<span class="pim-version-acts">' + company + "</span>"
+						: "") +
 				"</li>";
 		});
 		html += "</ul>";

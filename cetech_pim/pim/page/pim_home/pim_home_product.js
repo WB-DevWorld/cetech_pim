@@ -542,6 +542,7 @@ function productHtml(view) {
 	html += batchesHtml(p);
 	html += inShopsHtml(p);
 	html += p.can_edit ? editHtml(view) : readHtml(view);
+	html += generalHtml(view);
 	return html + '</div><aside class="pim-next">' + nextHtml(view) + "</aside></div>";
 }
 
