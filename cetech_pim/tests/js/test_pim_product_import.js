@@ -461,6 +461,51 @@ test("a check needs the sheet, reports, and only then offers the import", () => 
 	assert.equal(list.refreshes, 1);
 });
 
+// ---- the same product twice (D73)
+
+const TWINS = [
+	{ line: 2, product_name: "Claw-Hammer <16 oz>", looks_like: [{ product: "PIM-PM-00007", item: "", line: null, label: "Claw Hammer 16oz", why: "Same name", code: "PIM-000123", kind: "Hand tools" }] },
+	{
+		line: 9,
+		product_name: "claw hammer, 16OZ",
+		looks_like: [
+			{ product: "PIM PM/8", item: "", line: null, label: "Claw Hammer $& 16oz", why: "Same brand and model number", code: "", kind: "" },
+			{ product: "", item: "", line: 2, label: "Claw-Hammer <16 oz>", why: "Same name", code: "", kind: "" },
+		],
+	},
+];
+
+test("a check lists the new products that may be there already, and offers the import all the same", () => {
+	const desk = services();
+	const dialog = api.open(listview(), desk);
+	dialog.state.family = "paint";
+	dialog.state.sheet = "/private/files/paint.csv";
+	dialog.options.primary_action();
+	desk.log.calls[0].callback({ message: Object.assign({}, CHECKED, { twins: TWINS }) });
+	const report = dialog.fields_dict.report.$wrapper.content;
+	assert.match(report, /2 new products may be in the PIM already, or twice in this sheet\. Look at them before you import\./);
+	// A product the PIM has opens beside the report, by its code and name, with why and its kind.
+	assert.match(report, /<li>Line 2, Claw-Hammer &lt;16 oz&gt;: looks like <a href='\/desk\/pim-product-model\/PIM-PM-00007' target='_blank' rel='noopener' style='text-decoration:underline'>PIM-000123, Claw Hammer 16oz<\/a>, which the PIM has \(Same name, Hand tools\)<\/li>/);
+	// Another line of the same sheet is named by its line. Names are only ever text.
+	assert.match(report, /<li>Line 9, claw hammer, 16OZ: looks like <a href='\/desk\/pim-product-model\/PIM%20PM%2F8' [^>]*>Claw Hammer \$&amp; 16oz<\/a>, which the PIM has \(Same brand and model number\); line 2 of this sheet, Claw-Hammer &lt;16 oz&gt; \(Same name\)<\/li>/);
+	assert.match(report, /write its name in the sheet exactly as it stands here and check again/);
+	assert.match(report, /If it is a different product, import as it is\. Nothing is left out because of this list\./);
+	// It comes under the count and above the products, and holds nothing up.
+	assert.ok(report.indexOf("Ready to import") < report.indexOf("pim-import-twins"));
+	assert.ok(report.indexOf("pim-import-twins") < report.indexOf("indicator-pill"));
+	assert.equal(dialog.secondary.hidden, false);
+	assert.equal(dialog.secondary.label, "Import 1 product");
+});
+
+test("one likely twin reads as one, and a check without any says nothing of them", () => {
+	assert.match(api.twinsHtml(TWINS.slice(0, 1)), /^<div class='pim-import-twins'><p><b>1 new product may be in the PIM already, or twice in this sheet\. Look at it before you import\.<\/b>/);
+	assert.equal(api.twinsHtml([]), "");
+	assert.equal(api.twinsHtml(undefined), "");
+	assert.doesNotMatch(api.reportHtml(Object.assign({}, CHECKED, { twins: [] })), /pim-import-twins/);
+	// The report of an import, and one made before this version, have no list at all.
+	assert.doesNotMatch(api.reportHtml(Object.assign({}, CHECKED, { saved: true })), /pim-import-twins/);
+});
+
 const LONG = { job: "j1", saved: false, product_family: "paint", file_url: "/private/files/long.xlsx", lines: 400, done: 0, total: 0 };
 
 test("a long sheet is followed in the background until its report is there", () => {

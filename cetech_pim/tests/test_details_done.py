@@ -8,11 +8,12 @@ saves them, each version gets the company SKU of the business that owns its good
 the review's first step, and the product keeps who pressed and when. It makes no price and no stock.
 """
 
+import json
 import re
 
 import frappe
 
-from cetech_pim.services import company_skus, details_done, simple
+from cetech_pim.services import batches, company_skus, details_done, simple
 from cetech_pim.services.sku_codes import CODE_PATTERN, SERIES_KEY, ensure_code_counter
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
@@ -331,6 +332,62 @@ class TestGeneralDetailsAreDone(PIMTestCase):
 		self.assertFalse(frappe.db.exists("Item", given.code))
 		self.assertEqual(_money_and_stock(), untouched)
 		self.assertEqual(answer["product"]["general"]["company_skus"][version.name][0]["code"], given.code)
+
+	# ---- goods that expire (D70): advice beside the press, never a reason to refuse it
+
+	def drinks(self, on=1):
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("PIM Product Family", "drinks"):
+			make_family("drinks", "Drinks", [])
+		frappe.db.set_single_value("PIM Settings", batches.SWITCH, on)
+		# ERPNext's own tick, so that the page has nothing to say about it.
+		frappe.db.set_single_value("Stock Settings", "enable_serial_and_batch_no_for_item", 1)
+		frappe.set_user(self.editor)
+
+	def test_advice_about_batches_stands_beside_the_press_and_never_stops_it(self):
+		self.drinks()
+		name = self.filled("Details juice", kind="drinks")
+		before = simple.product(name)["general"]["batches"]
+		self.assertEqual([row["key"] for row in before], ["why", "no_item"])
+		# It is no part of what the press asks for, before or after.
+		self.assertEqual(details_done.still_needed(name, [self.linked(0)]), [])
+		answer = details_done.press(name, [self.linked(0)], "1 piece")
+		self.assertTrue(answer["first"])
+		self.assertEqual(self.record(name).details_done_by, self.editor)
+		self.assertNotIn("batch", json.dumps(answer["did"]).lower())
+		# The page that comes back names the stock item that is still to tick, and who can.
+		why, tick = answer["product"]["general"]["batches"]
+		self.assertEqual((why["key"], tick["key"]), ("why", "tick"))
+		self.assertIn(f"on the stock item {self.items[0]} before the first goods come in", tick["text"])
+		self.assertIn("Ask whoever looks after stock", tick["who"])
+		# The PIM ticked nothing on the Item: a person does.
+		self.assertEqual(
+			frappe.db.get_value("Item", self.items[0], ["has_batch_no", "has_expiry_date"]), (0, 0)
+		)
+		# A Reviewer, who cannot press, reads the section without it.
+		frappe.set_user(self.reviewer)
+		self.assertEqual(simple.product(name)["general"]["batches"], [])
+
+	def test_an_item_the_pim_makes_at_the_press_is_not_ticked_and_the_page_says_so(self):
+		self.drinks()
+		self.let_the_pim_make_items(editors=1)
+		name = self.filled("Details made juice", kind="drinks")
+		answer = details_done.press(name, ONE, "1 piece", "Nos")
+		(version,) = self.versions(name)
+		self.assertEqual(frappe.db.get_value(VERSION, version.name, "item_made_by_pim"), 1)
+		self.assertEqual(
+			frappe.db.get_value("Item", version.erp_item, ["has_batch_no", "has_expiry_date"]), (0, 0)
+		)
+		tick = answer["product"]["general"]["batches"][1]
+		self.assertIn(f"on the stock item {version.erp_item} before the first goods come in", tick["text"])
+
+	def test_with_the_batches_switch_off_the_press_and_its_page_are_what_they_were(self):
+		self.drinks(on=0)
+		name = self.filled("Details quiet juice", kind="drinks")
+		self.assertEqual(simple.product(name)["general"]["batches"], [])
+		answer = details_done.press(name, [self.linked(0)], "1 piece")
+		self.assertEqual(answer["product"]["general"]["batches"], [])
+		self.assertEqual(answer["product"]["batches"], [])
 
 	# ---- who may press
 

@@ -84,7 +84,7 @@ function generalToDoHtml(view) {
 	} else if (general.owner) {
 		html += '<p class="pim-help">' + esc(t("The goods belong to {0}. It gets the first company SKU.", [general.owner])) + "</p>";
 	}
-	html += stillNeededHtml(view);
+	html += stillNeededHtml(view) + batchAdviceHtml(p);
 	var pending = pendingVersions(view);
 	var making = pending.filter(function (row) {
 		return !row.erp_item;
@@ -99,6 +99,36 @@ function generalToDoHtml(view) {
 			"</p>";
 	}
 	return html + '<div class="pim-actions"><button class="pim-btn primary" data-act="details-done">' + esc(t("General details are done")) + "</button></div>";
+}
+
+// Goods that expire (D70): what is still to tick on the stock item, and who can. Only where a PIM
+// Manager has switched it on, and only for whoever may press.
+function batchAdvice(p) {
+	return (p.general || {}).batches || [];
+}
+
+// It stands with what is still to do and is no part of it: the press never waits for it. The first
+// line says why, as in the note at the top of the page; the others what to do, each with who can.
+function batchAdviceHtml(p) {
+	var rows = batchAdvice(p);
+	if (!rows.length) return "";
+	return (
+		'<div class="pim-note" data-key="batch-advice"><strong>' +
+		esc(rows[0].text) +
+		"</strong>" +
+		(p.general.done ? "" : "<p>" + esc(t("This is advice. It does not stop the press.")) + "</p>") +
+		(rows.length > 1
+			? '<ul class="pim-batch-advice">' +
+				rows
+					.slice(1)
+					.map(function (row) {
+						return "<li>" + esc(row.text) + (row.who ? ' <span class="pim-muted">' + esc(row.who) + "</span>" : "") + "</li>";
+					})
+					.join("") +
+				"</ul>"
+			: "") +
+		"</div>"
+	);
 }
 
 // What the server still asked for at the last press, each with the part it is filled in on.
@@ -160,7 +190,7 @@ function generalDoneHtml(view) {
 			esc(t("Give the missing company SKUs")) +
 			"</button></div>";
 	}
-	return html + stillNeededHtml(view) + "<div data-till>" + tillHtml(view) + "</div>";
+	return html + stillNeededHtml(view) + batchAdviceHtml(view.product) + "<div data-till>" + tillHtml(view) + "</div>";
 }
 
 // ---- Can the till sell it? ----------------------------------------------------------------

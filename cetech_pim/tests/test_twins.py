@@ -37,6 +37,8 @@ class TestTwins(PIMTestCase):
 				frappe.get_doc({"doctype": "Brand", "brand": brand}).insert()
 		self.editor = make_user("tw.editor@example.test", "PIM Editor").name
 		self.viewer = make_user("tw.viewer@example.test", "PIM Viewer").name
+		# A login of ERPNext with no part in the PIM.
+		self.outsider = make_user("tw.outsider@example.test", "Item Manager").name
 		frappe.set_user(self.editor)
 
 	def tearDown(self):
@@ -226,6 +228,92 @@ class TestTwins(PIMTestCase):
 		# The same product for two reasons is shown once, with the surer one.
 		rows = twins.twins("Twin sure saw", "Twinco", "S-1", EAN)
 		self.assertEqual([(row["product"], row["why"]) for row in rows], [(by_barcode, "Same barcode")])
+
+	# ---- many at once, for the check of a sheet
+
+	def test_a_sheet_s_new_products_are_compared_with_what_is_there_and_with_each_other(self):
+		hammer = simple.add_product("Claw Hammer 16oz", "tw_tool")["name"]
+		drill = simple.add_product(
+			"Cordless drill", "tw_tool", brand="Twinco", manufacturer_model="HCH-0016"
+		)["name"]
+		found = twins.among(
+			[
+				{"line": 2, "product_name": "claw-hammer 16 OZ", "brand": "", "manufacturer_model": ""},
+				{
+					"line": 3,
+					"product_name": "Blue drill",
+					"brand": "twinco",
+					"manufacturer_model": "hch 0016",
+				},
+				{"line": 5, "product_name": "Spirit level", "brand": "Twinco", "manufacturer_model": ""},
+				{"line": 6, "product_name": "Claw hammer, 16oz", "brand": None, "manufacturer_model": None},
+				{"line": 7, "product_name": "Blue-Drill", "brand": "Twinco", "manufacturer_model": "HCH0016"},
+			]
+		)
+		# A row without a twin is left out.
+		self.assertEqual(sorted(found), [2, 3, 6, 7])
+		self.assertEqual(
+			found[2],
+			[
+				{
+					"product": hammer,
+					"item": "",
+					"line": None,
+					"label": "Claw Hammer 16oz",
+					"why": "Same name",
+					"code": "",
+					"kind": "Twin Tool",
+				}
+			],
+		)
+
+		def short(line):
+			return [(twin["product"], twin["line"], twin["why"]) for twin in found[line]]
+
+		self.assertEqual(short(3), [(drill, None, "Same brand and model number")])
+		# What the PIM has comes first, then the row above in the same sheet.
+		self.assertEqual(short(6), [(hammer, None, "Same name"), ("", 2, "Same name")])
+		# The row above has the same name too: it is shown once, with the surer reason.
+		self.assertEqual(
+			short(7),
+			[(drill, None, "Same brand and model number"), ("", 3, "Same brand and model number")],
+		)
+		self.assertEqual(found[7][1]["label"], "Blue drill")
+
+	def test_in_a_sheet_too_a_short_name_says_nothing_and_five_are_enough(self):
+		simple.add_product("A-B", "tw_tool")
+		for name in (
+			"Twin cap saw",
+			"Twin-cap saw",
+			"Twin cap-saw",
+			"Twin capsaw",
+			"Twin. Cap. Saw",
+			"T win cap saw",
+		):
+			simple.add_product(name, "tw_tool", different=1)
+		found = twins.among(
+			[
+				{"line": 2, "product_name": "AB", "brand": "", "manufacturer_model": ""},
+				{"line": 3, "product_name": "twin cap saw!", "brand": "", "manufacturer_model": ""},
+				# A model number of one sign says too little, as on the page.
+				{"line": 4, "product_name": "Twin plane", "brand": "Twinco", "manufacturer_model": "7"},
+				{"line": 5, "product_name": "Twin chisel", "brand": "Twinco", "manufacturer_model": "7"},
+			]
+		)
+		self.assertEqual(list(found), [3])
+		self.assertEqual(len(found[3]), twins.MOST)
+		self.assertEqual({twin["why"] for twin in found[3]}, {"Same name"})
+
+	def test_the_look_over_a_sheet_reads_only_what_the_person_may_open_and_writes_nothing(self):
+		first = simple.add_product("Claw Hammer 16oz", "tw_tool")["name"]
+		before = (frappe.db.count(PRODUCT), frappe.db.get_value(PRODUCT, first, "modified"))
+		rows = [{"line": 2, "product_name": "claw hammer 16oz", "brand": "", "manufacturer_model": ""}]
+		self.assertEqual([twin["product"] for twin in twins.among(rows)[2]], [first])
+		self.assertEqual((frappe.db.count(PRODUCT), frappe.db.get_value(PRODUCT, first, "modified")), before)
+		# Somebody who may open no product at all is told nothing about them.
+		frappe.set_user(self.outsider)
+		with self.assertRaises(frappe.PermissionError):
+			twins.among(rows)
 
 	# ---- who
 

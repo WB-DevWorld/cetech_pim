@@ -154,6 +154,55 @@ test("after the press: who and when, what it did, and the till's box", () => {
 
 // ---- the company SKUs on a version
 
+// ---- goods that expire (D70): advice with the press, which never waits for it
+
+const batchAdvice = [
+	{ key: "why", text: "These goods need a batch number and an expiry date in ERPNext.", who: "" },
+	{ key: "tick", text: "Tick Has Batch No on the stock item <b>A-1</b> before the first goods come in.", who: "Ask whoever looks after stock." },
+];
+
+test("advice about batches stands with what is still to do, and the button stays", () => {
+	assert.doesNotMatch(page.generalHtml(view()), /batch-advice/);
+	assert.equal(page.batchAdviceHtml(product({ general: general({ batches: [] }) })), "");
+	const seen = view({ general: general({ batches: batchAdvice }) }, { general_left: [{ part: "basics", text: "Choose a category" }] });
+	const html = page.generalHtml(seen);
+	// Why first, as in the note at the top of the page, and that the press does not wait for it.
+	assert.match(html, /data-key="batch-advice"><strong>These goods need a batch number and an expiry date in ERPNext\.<\/strong><p>This is advice\. It does not stop the press\.<\/p><ul/);
+	// What the server says is only ever text, and who can do it stands beside it.
+	assert.match(html, /<li>Tick Has Batch No on the stock item &lt;b&gt;A-1&lt;\/b&gt; before the first goods come in\. <span class="pim-muted">Ask whoever looks after stock\.<\/span><\/li>/);
+	// It comes after the list of what is missing and is no part of it: nothing in it opens a part.
+	assert.ok(html.indexOf("Not done yet") < html.indexOf("batch-advice"));
+	assert.doesNotMatch(html.slice(html.indexOf("batch-advice")).split("</ul>")[0], /data-act/);
+	assert.match(html, /data-act="details-done">General details are done</);
+});
+
+test("after the press the advice stays until the stock item is ticked", () => {
+	const html = page.generalHtml(view({ versions: [hammer], general: general({ done, batches: batchAdvice }) }));
+	assert.match(html, /data-key="batch-advice"><strong>These goods need a batch number and an expiry date in ERPNext\.<\/strong><ul class="pim-batch-advice"><li>Tick Has Batch No/);
+	assert.doesNotMatch(html, /does not stop the press/);
+	// One line alone, such as the question how long paint keeps, is said without a list.
+	const paint = page.generalHtml(view({ versions: [hammer], general: general({ done, batches: [{ key: "keeps_for", text: "Fill in Keeps for, in months, under Details.", who: "" }] }) }));
+	assert.match(paint, /data-key="batch-advice"><strong>Fill in Keeps for, in months, under Details\.<\/strong><\/div>/);
+	assert.ok(html.indexOf("batch-advice") < html.indexOf("data-till"));
+	assert.doesNotMatch(page.generalHtml(view({ versions: [hammer], general: general({ done }) })), /batch-advice/);
+});
+
+test("someone who cannot change a stock item reads the short advice at the top of the page too", () => {
+	const editor = product({ general: general({ batches: batchAdvice }) });
+	const top = page.batchesHtml(editor);
+	assert.match(top, /data-key="batches"><strong>These goods need a batch number and an expiry date in ERPNext\.<\/strong>/);
+	assert.match(top, /<p>Tick Has Batch No on the stock item &lt;b&gt;A-1&lt;\/b&gt; before the first goods come in\. Ask whoever looks after stock\.<\/p>/);
+	// It is on the page from the moment the product is added, above its parts.
+	const whole = page.productHtml(view({ general: general({ batches: batchAdvice }) }));
+	assert.ok(whole.indexOf('data-key="batches"') > 0 && whole.indexOf('data-key="batches"') < whole.indexOf('data-key="general"'));
+	// Whoever can act keeps the longer note the server writes for them.
+	const keeper = page.batchesHtml(product({ batches: ["They need a batch.", "On the Item, under Inventory."], general: general({ batches: batchAdvice }) }));
+	assert.match(keeper, /<strong>They need a batch\.<\/strong><p>On the Item, under Inventory\.<\/p>/);
+	assert.doesNotMatch(keeper, /Ask whoever looks after stock/);
+	// Somebody who may not press is sent no advice, and sees no note.
+	assert.equal(page.batchesHtml(product({ general: general({ can_press: false, batches: [] }) })), "");
+});
+
 test("a version shows the company SKU of each company that sells it, read only", () => {
 	const skus = { "SKU-1": [{ company: "Owner Ltd", code: "PIM-000102", owner: true }, { company: "Shop <b>Ltd</b>", code: "PIM-000140", owner: false }] };
 	const html = page.versionsHtml(view({ versions: [hammer], general: general({ done, company_skus: skus }) }));

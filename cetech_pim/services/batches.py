@@ -9,6 +9,14 @@ says which ready-made kinds need a batch number and an expiry date. It proposes;
 
 While PIM Settings has Batches for Goods That Expire ticked, the product's page says which of its
 Items lack them and what can still be done, and the report PIM Items Without Batches lists them all.
+
+Whoever adds a product, or presses General details are done (D73), is mostly not the person who can
+tick an Item. So the same switch also gives that person short advice (`advice`): tick batches on the
+stock item before the first goods come in, because ERPNext cannot switch them on afterwards, and
+who can do it; or, once stock has moved without batches, that it is too late for this stock item and
+what to do instead. It is advice: it is never among the things the press asks for. By Frank's
+decision of 25 Dec 2026 the PIM ticks nothing on an Item itself, also not on one it makes.
+
 This module only reads. It changes no Item and no setting of ERPNext, and stops nothing.
 """
 
@@ -18,6 +26,7 @@ from frappe.utils import cint
 
 from cetech_pim.services import product_kinds
 from cetech_pim.services.items import ITEM_MAKER_ROLES, may_make_items
+from cetech_pim.services.read_once import once
 
 SWITCH = "batches_for_goods_that_expire"
 KEEPS_FOR = "shelf_life_months"
@@ -131,13 +140,18 @@ def may_act():
 	)
 
 
-def for_page(doc, versions):
-	"""What the product's page says about batches, as sentences. Nothing while the switch is off."""
-	if not switched_on() or not may_act():
-		return []
+def _found(doc, versions):
+	"""Which of the product's Items lack a batch, by what can still be done; None where nothing is to say.
+
+	Read once for one page, which may say it in two places.
+	"""
+	return once(("batches_found", doc.name), lambda: _find(doc, versions))
+
+
+def _find(doc, versions):
 	needed = product_needs(doc.name, doc.product_family)
 	if not needed:
-		return []
+		return None
 	codes = [version["item"] for version in versions if version["item"]]
 	items = frappe.get_all(
 		"Item",
@@ -147,31 +161,123 @@ def for_page(doc, versions):
 	)
 	short = [item for item in items if lacking(needed, item)]
 	if codes and not short:
+		return None
+	without = [item.name for item in short if not item.has_batch_no]
+	# Whether stock has moved matters only once it is known that a batch is needed.
+	moved = set() if needed.ask else stock_moved(without)
+	return frappe._dict(
+		needed=needed,
+		no_item=not codes,
+		untouched=[name for name in without if name not in moved],
+		moved=sorted(moved),
+		undated=[item.name for item in short if item.has_batch_no],
+	)
+
+
+def for_page(doc, versions):
+	"""What the product's page says about batches, as sentences. Nothing while the switch is off."""
+	if not switched_on() or not may_act():
 		return []
+	found = _found(doc, versions)
+	if not found:
+		return []
+	needed = found.needed
 	if needed.ask:
 		return [_ask_first()]
 	lines = [_why(needed)]
-	if not codes:
+	if found.no_item:
 		lines.append(_("When its stock item is made: {0}").format(_ticks(needed)))
-	moved = stock_moved(item.name for item in short if not item.has_batch_no)
-	untouched = [item.name for item in short if not item.has_batch_no and item.name not in moved]
-	if untouched:
+	if found.untouched:
 		lines.append(
 			_("No stock has moved yet for {0}, so it can still be done. {1}").format(
-				", ".join(untouched), _ticks(needed)
+				", ".join(found.untouched), _ticks(needed)
 			)
 		)
-	if not activated() and (untouched or not codes):
+	if not activated() and (found.untouched or found.no_item):
 		lines.append(_activate_first())
-	if moved:
+	if found.moved:
 		lines.append(
-			_("Stock has already moved for {0}. {1}").format(
-				", ".join(sorted(moved)), _new_item_needed(needed)
+			_("Stock has already moved for {0}. {1}").format(", ".join(found.moved), _new_item_needed(needed))
+		)
+	if found.undated:
+		lines.append(
+			_("{0} has batches but no expiry date. {1}").format(", ".join(found.undated), _tick_date())
+		)
+	return lines
+
+
+def advice(doc, versions):
+	"""For whoever adds the product or presses General details are done: ``[{"key", "text", "who"}]``.
+
+	Only what cannot be put right later: a stock item without batches, before or after its first
+	stock. An expiry date can be ticked at any time, so that is left to the page's own note and the
+	report. Nothing while the switch is off. The caller decides who reads it.
+	"""
+	if not switched_on():
+		return []
+	found = _found(doc, versions)
+	if not found:
+		return []
+	needed = found.needed
+	if needed.ask:
+		return [_row("keeps_for", _ask_first())]
+	rows = []
+	if found.no_item:
+		rows.append(
+			_row(
+				"no_item",
+				_(
+					"When its stock item is made, tick {0} on it before the first goods come in, because ERPNext cannot switch batches on afterwards."
+				).format(_boxes(needed)),
+				_who_ticks(),
 			)
 		)
-	if undated := [item.name for item in short if item.has_batch_no]:
-		lines.append(_("{0} has batches but no expiry date. {1}").format(", ".join(undated), _tick_date()))
-	return lines
+	if found.untouched:
+		rows.append(
+			_row(
+				"tick",
+				_(
+					"Tick {0} on {1} before the first goods come in, because ERPNext cannot switch batches on afterwards."
+				).format(_boxes(needed), _named(found.untouched)),
+				_who_ticks(),
+			)
+		)
+	if rows and not activated():
+		rows.append(_row("activate", _activate_first()))
+	if found.moved:
+		rows.append(
+			_row(
+				"moved",
+				_(
+					"Stock has already moved for {0} without batches. It is too late to switch them on there: ERPNext does not allow it once stock has moved."
+				).format(_named(found.moved)),
+				_(
+					"Ask whoever looks after stock for a new stock item with {0} ticked, and to move the stock to it. Until then, write down the supplier, batch and date of each delivery."
+				).format(_boxes(needed)),
+			)
+		)
+	if not rows:
+		return []
+	return [_row("why", _why(needed)), *rows]
+
+
+def _row(key, text, who=""):
+	return {"key": key, "text": text, "who": who}
+
+
+def _named(items):
+	"""1 stock item, 2 stock items: the codes with the right form of the word."""
+	words = _("the stock item {0}") if len(items) == 1 else _("the stock items {0}")
+	return words.format(", ".join(items))
+
+
+def _who_ticks():
+	"""Who can tick an Item: the reader, where ERPNext lets this login change one."""
+	if frappe.has_permission("Item", "write"):
+		return _("You can do it: open the Item in ERPNext and look under Inventory.")
+	return _(
+		"Your login cannot change a stock item. Ask whoever looks after stock to do it, on the Item in ERPNext under Inventory."
+	)
 
 
 def what_can_be_done(needed, item, moved):
@@ -219,11 +325,14 @@ def _activate_first():
 	)
 
 
+def _boxes(needed):
+	return _("Has Batch No and Has Expiry Date") if needed.expiry else _("Has Batch No")
+
+
 def _new_item_needed(needed):
-	ticks = _("Has Batch No and Has Expiry Date") if needed.expiry else _("Has Batch No")
 	return _(
 		"ERPNext does not switch batches on any more. A new Item with {0} ticked is needed, and the stock has to be moved to it. Ask whoever looks after stock. Until then, write down the supplier, batch and date of each delivery."
-	).format(ticks)
+	).format(_boxes(needed))
 
 
 def _tick_date():

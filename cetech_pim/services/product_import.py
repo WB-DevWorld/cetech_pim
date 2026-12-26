@@ -14,6 +14,13 @@ reports is what an import would do. An import saves each product whose
 lines are all in order and leaves out, whole, each product with a problem.
 Nothing is half-saved.
 
+A product is found again by its name as it is written, so "Claw Hammer 16oz"
+and "Claw-Hammer 16 oz" would become two. So the check also lists each new
+product of the sheet that looks like one the PIM has, or like one above it
+in the sheet, as a person adding one by hand is shown them (D73,
+`services/twins.py`). The list is for a person to read: it leaves no product
+out, and the import is what it was.
+
 A sheet of more than 150 lines is checked and imported by the server's
 background worker, one product after the other, each saved for good or left
 out whole as it goes; the page shows how far it is (`services/long_sheets.py`).
@@ -31,7 +38,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, strip_html
 
-from cetech_pim.services import long_sheets, sheet_files
+from cetech_pim.services import long_sheets, sheet_files, twins
 from cetech_pim.services.attributes import allowed_units
 from cetech_pim.services.bulk_items import TABLE_TYPES
 from cetech_pim.services.items import may_make_items
@@ -404,8 +411,45 @@ def _run(product_family, rows, save, each=None, change=False):
 		frappe.db.rollback(save_point="pim_import_all")
 	if not save:
 		_without_codes_of_a_check(result)
+		# After everything of the check is taken back, so that the sheet's own products are not found.
+		result["twins"] = _likely_twins(products, result["products"])
 	frappe.clear_messages()
 	return _counted(result)
+
+
+def _likely_twins(groups, reports):
+	"""For the check: the new products of the sheet that the PIM may have already (D73).
+
+	``[{"line", "product_name", "looks_like": [twin, ...]}]``, a twin being a product that is there
+	or one above it in the sheet (`twins.among`). Only what an import would make is looked at: a
+	product that is found by its name gets its items added and is no second one, and a product with
+	a mistake is left out until the sheet is corrected and checked again.
+	"""
+	rows = []
+	for group, report in zip(groups, reports, strict=True):
+		if report["existing"] or not report["ok"]:
+			continue
+		first = group["lines"][0]
+		model = first["cells"].get("manufacturer_model")
+		rows.append(
+			{
+				"line": first["line"],
+				"product_name": group["name"],
+				"brand": first["cells"].get("brand"),
+				# "None" in that cell says that the product has no model number.
+				"manufacturer_model": "" if _norm(model) in NONE_WORDS else model,
+			}
+		)
+	try:
+		found = twins.among(rows) if rows else {}
+	except frappe.PermissionError:
+		# Somebody who may add products and open none is shown none. The check is not held up.
+		return []
+	return [
+		{"line": row["line"], "product_name": row["product_name"], "looks_like": found[row["line"]]}
+		for row in rows
+		if row["line"] in found
+	]
 
 
 def _without_codes_of_a_check(result):

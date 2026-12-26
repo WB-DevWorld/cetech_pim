@@ -105,6 +105,7 @@ class TestProductImport(PIMTestCase):
 		by_heading = {
 			"name": "Product name",
 			"code": "Product code",
+			"brand": "Brand",
 			"model": "Manufacturer model",
 			"category": "Category",
 			"title": "Title",
@@ -426,6 +427,155 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(len(product.attribute_values), 0)
 		self.assertTrue(frappe.db.exists("PIM SKU", {"erp_item": "PI-SCREW", "product_model": "pi_existing"}))
 
+	# ---------------------------------------------------------------- the same product twice (D73)
+
+	def test_a_check_lists_a_new_product_that_looks_like_one_the_pim_has(self):
+		there = make_model("pi_twin", "Import Claw Hammer 16oz", self.other_family.name, [])
+		rows = [
+			HEADINGS,
+			self._line(name="Import Claw-Hammer 16 oz", finish="Matt"),
+			self._line(name="Import Gloss Paint", finish="Gloss"),
+		]
+		products = frappe.db.count("PIM Product Model")
+		checked = self._run(rows, save=False)
+		self.assertEqual(
+			checked["twins"],
+			[
+				{
+					"line": 2,
+					"product_name": "Import Claw-Hammer 16 oz",
+					"looks_like": [
+						{
+							"product": there.name,
+							"item": "",
+							"line": None,
+							"label": "Import Claw Hammer 16oz",
+							"why": "Same name",
+							"code": "",
+							"kind": "Import other",
+						}
+					],
+				}
+			],
+		)
+		# It is for a person to look at. The check is in order and counts what it counted before.
+		self.assertTrue(checked["ok"])
+		self.assertEqual((checked["counts"]["products_in_order"], checked["counts"]["new_products"]), (2, 2))
+		self.assertEqual([product["message"] for product in checked["products"]], ["", ""])
+		self.assertEqual(frappe.db.count("PIM Product Model"), products)
+		# A PIM Manager is shown the same.
+		manager = make_user("pi.manager@example.test", "PIM Manager")
+		self.assertEqual(self._run(rows, save=False, user=manager)["twins"], checked["twins"])
+
+		# Loading is not refused, and its report is what it was.
+		saved = self._run(rows, save=True)
+		self.assertTrue(saved["ok"])
+		self.assertNotIn("twins", saved)
+		self.assertEqual(saved["counts"]["new_products"], 2)
+		self.assertTrue(frappe.db.exists("PIM Product Model", {"product_name": "Import Claw-Hammer 16 oz"}))
+		# From then on the line is that product, found by its name, and no new one.
+		again = self._run(rows, save=False)
+		self.assertEqual((again["counts"]["new_products"], again["twins"]), (0, []))
+
+	def test_a_check_lists_two_products_of_one_sheet_that_look_alike(self):
+		rows = [
+			HEADINGS,
+			self._line(name="Import Claw Hammer 16oz", finish="Matt"),
+			self._line(name="Import Gloss Paint", finish="Gloss"),
+			self._line(name="import claw-hammer, 16 OZ", finish="Matt"),
+		]
+		checked = self._run(rows, save=False)
+		self.assertTrue(checked["ok"])
+		self.assertEqual(checked["counts"]["new_products"], 3)
+		self.assertEqual(
+			checked["twins"],
+			[
+				{
+					"line": 4,
+					"product_name": "import claw-hammer, 16 OZ",
+					"looks_like": [
+						{
+							"product": "",
+							"item": "",
+							"line": 2,
+							"label": "Import Claw Hammer 16oz",
+							"why": "Same name",
+							"code": "",
+							"kind": "",
+						}
+					],
+				}
+			],
+		)
+		# The check took its own products back before it looked: nothing of the sheet was "there".
+		self.assertFalse(frappe.db.exists("PIM Product Model", {"product_name": "Import Claw Hammer 16oz"}))
+
+	def test_the_same_brand_and_model_number_is_a_sign_and_none_is_no_model_number(self):
+		if not frappe.db.exists("Brand", "Pitwin"):
+			frappe.get_doc({"doctype": "Brand", "brand": "Pitwin"}).insert()
+		there = make_model(
+			"pi_twin_drill",
+			"Import drill",
+			self.other_family.name,
+			[],
+			brand="Pitwin",
+			manufacturer_model="GSB-13",
+		)
+		rows = [
+			HEADINGS,
+			self._line(name="Import cordless drill", brand="Pitwin", model="gsb 13", finish="Matt"),
+			self._line(name="Import bit set", brand="Pitwin", model="none", finish="Matt"),
+			self._line(name="Import blade set", brand="Pitwin", model="None", finish="Matt"),
+		]
+		checked = self._run(rows, save=False)
+		self.assertTrue(checked["ok"], checked)
+		self.assertEqual(
+			[
+				(row["line"], [(twin["product"], twin["why"]) for twin in row["looks_like"]])
+				for row in checked["twins"]
+			],
+			[(2, [(there.name, "Same brand and model number")])],
+		)
+
+	def test_a_product_found_by_its_name_and_one_that_is_left_out_are_not_listed(self):
+		# The sheet's first product is this one: its items are added, so it is no second product.
+		make_model("pi_twin_there", "Import Matt Paint", self.family.name, [])
+		make_model("pi_twin_spelt", "Import-Matt Paint", self.other_family.name, [])
+		make_model("pi_twin_gloss", "Import Gloss Paint", self.other_family.name, [])
+		rows = self._paint()
+		rows.append(
+			self._line(
+				name="Import Gloss-Paint", item="PI-SCREW", volume="10", unit=self.litre, colour="Purple"
+			)
+		)
+		checked = self._run(rows, save=False)
+		self.assertTrue(checked["products"][0]["existing"])
+		self.assertFalse(checked["products"][1]["ok"])
+		self.assertEqual(checked["twins"], [])
+		# Once its line is corrected it would be made, and so it is looked at.
+		rows[-1] = self._line(
+			name="Import Gloss-Paint", item="PI-SCREW", volume="10", unit=self.litre, colour="Grey"
+		)
+		corrected = self._run(rows, save=False)
+		self.assertTrue(corrected["ok"], corrected)
+		self.assertEqual(
+			[(row["line"], row["looks_like"][0]["label"]) for row in corrected["twins"]],
+			[(5, "Import Gloss Paint")],
+		)
+
+	def test_a_sheet_that_is_not_started_has_no_list(self):
+		refused = self._run([["Product name", "Nonsense"], ["Import Matt Paint", "x"]], save=False)
+		self.assertFalse(refused["ok"])
+		self.assertNotIn("twins", refused)
+
+	def test_the_check_is_not_held_up_where_the_person_may_open_no_product(self):
+		make_model("pi_twin_closed", "Import-Gloss Paint", self.other_family.name, [])
+		rows = [HEADINGS, self._line(name="Import Gloss Paint", finish="Gloss")]
+		with patch.object(product_import.twins, "among", side_effect=frappe.PermissionError):
+			checked = self._run(rows, save=False)
+		self.assertTrue(checked["ok"])
+		self.assertEqual((checked["counts"]["new_products"], checked["twins"]), (1, []))
+
 	def test_the_sheet_as_it_is_handed_out_has_no_product_code_and_imports(self):
 		keep = [index for index, heading in enumerate(HEADINGS) if heading != "Product code"]
 		rows = [[row[index] for index in keep] for row in self._paint()]
@@ -658,6 +808,21 @@ class TestProductImport(PIMTestCase):
 		self.assertEqual(
 			frappe.db.count("PIM SKU", {"product_model": ["like", "%"], "erp_item": "PI-4-CREAM"}), 1
 		)
+
+	def test_the_check_of_a_long_sheet_lists_likely_twins_too(self):
+		there = make_model("pi_twin_long", "Import-Primer", self.other_family.name, [])
+		url = self._long()
+		checked = check_sheet(self.family.name, url)
+		self.assertEqual(checked["state"], "done")
+		self.assertTrue(checked["result"]["ok"], checked)
+		self.assertEqual(
+			[(row["line"], row["looks_like"][0]["product"]) for row in checked["result"]["twins"]],
+			[(5, there.name)],
+		)
+		saved = import_sheet(self.family.name, url)
+		self.assertTrue(saved["result"]["ok"], saved)
+		self.assertNotIn("twins", saved["result"])
+		self.assertTrue(frappe.db.exists("PIM Product Model", {"product_name": "Import Primer"}))
 
 	def test_a_long_sheet_with_a_wrong_product_saves_the_others(self):
 		rows = self._paint()

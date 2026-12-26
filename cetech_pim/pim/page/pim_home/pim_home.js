@@ -564,6 +564,7 @@
 		generalHtml: generalHtml,
 		tillHtml: tillHtml,
 		batchesHtml: batchesHtml,
+		batchAdviceHtml: batchAdviceHtml,
 		alike: alike,
 		kindOf: kindOf,
 		plainLetters: plainLetters,
