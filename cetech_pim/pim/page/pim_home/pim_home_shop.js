@@ -240,6 +240,7 @@ function shopCopyNotesHtml(view) {
 	if (words.sent_back_reason) html += '<div class="pim-note"><strong>' + esc(t("Sent back:")) + "</strong><p>" + esc(words.sent_back_reason) + "</p></div>";
 	if (words.look_again) html += '<div class="pim-note">' + esc(t("The main text has changed since this was approved. Read it again and check that it is still right.")) + "</div>";
 	html += '<div class="pim-local-copied">' + copiedHtml(words) + "</div>";
+	html += '<div class="pim-local-same">' + sameAsHtml(words) + "</div>";
 	if (words.can_edit && words.place && (words.areas.length || words.local_words.length)) {
 		html += '<details class="pim-more"><summary>' + esc(t("What to know about {0}", [words.where || words.place_name])) + "</summary>";
 		if (words.areas.length) html += "<p><strong>" + esc(t("Popular areas")) + "</strong> " + esc(words.areas.join(", ")) + "</p>";

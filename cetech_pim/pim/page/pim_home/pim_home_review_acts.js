@@ -83,8 +83,8 @@ Object.assign(acts, {
 	},
 	back: function () {
 		var own = Boolean(view.product.own_submission);
-		askReason(function (reason) {
-			return call("send_back", { name: view.id, reason: reason }).then(function (answer) {
+		askReason(function (reason, step) {
+			return call("send_back", { name: view.id, reason: reason, step: step || "" }).then(function (answer) {
 				if (!pathOn(view)) frappe.show_alert({ message: esc(t("Sent back")), indicator: "green" });
 				view.after = own ? undefined : answer.next || null;
 				view.did = own ? "taken_back" : "sent_back";
@@ -92,7 +92,7 @@ Object.assign(acts, {
 				pageTop();
 				if (pathOn(view)) publishDrawn();
 			});
-		});
+		}, reasonSteps(view));
 	},
 	reopen: function () {
 		frappe.confirm(t("Open this product for changes? It is checked and approved again afterwards."), function () {

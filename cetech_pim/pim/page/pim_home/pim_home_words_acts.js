@@ -33,7 +33,7 @@ function saveLocal(box, value) {
 	view.local_saving.then(
 		function (words) {
 			if (view.local !== mine) return;
-			["stage", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy", "ask_before_send"].forEach(function (key) {
+			["stage", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy", "ask_before_send", "same_as"].forEach(function (key) {
 				mine[key] = words[key];
 			});
 			var step = el.querySelector(".pim-local-step");
@@ -42,6 +42,8 @@ function saveLocal(box, value) {
 			if (phrases) phrases.innerHTML = phrasesHtml(mine);
 			var copied = el.querySelector(".pim-local-copied");
 			if (copied) copied.innerHTML = copiedHtml(mine);
+			var same = el.querySelector(".pim-local-same");
+			if (same) same.innerHTML = sameAsHtml(mine);
 			if (pathOn(view)) pathFresh();
 			savedAll();
 		},
@@ -223,11 +225,17 @@ Object.assign(acts, {
 			stepLocal("send", button, null, t("Sent for checking")).catch(said);
 		}
 		// Words for every shop are asked about once, while PIM Settings asks for this advice (D74).
-		if (!mine.ask_before_send || mine.asked_before_send) return send();
-		frappe.confirm(esc(mine.ask_before_send), function () {
-			mine.asked_before_send = true;
-			send();
-		});
+		function advised() {
+			if (!mine.ask_before_send || mine.asked_before_send) return send();
+			frappe.confirm(esc(mine.ask_before_send), function () {
+				mine.asked_before_send = true;
+				send();
+			});
+		}
+		// The same words as another shop's (D81): asked every time while it is so, and the dark
+		// button is the one that sends nothing.
+		if (!mine.same_as) return advised();
+		askSameWords(mine.same_as, advised);
 	},
 	"local-approve": function (button) {
 		stepLocal("approve", button, null, t("Approved")).catch(said);

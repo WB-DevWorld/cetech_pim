@@ -254,7 +254,7 @@ function publishCheckHtml(view) {
 				? p.approving_readies
 					? t("Approving also makes it ready for the shops: each shop it is sold in is sent it.")
 					: t("After approving, “Make it ready for the shops” is one more press here.")
-				: t("It then goes to {0} for approval.", [whoChecks(p, "approve")])
+				: t("It then goes to {0} for approval.", [whoApproves(p)])
 		) +
 		" " +
 		esc(t("Request changes sends it back to the editor with your reason.")) +
@@ -414,25 +414,61 @@ function publishBodyHtml(view) {
 // ---- A product that was sent back -------------------------------------------------------------
 
 // The reason stays in sight on every step until the product is sent again, with the way to where
-// it is repaired: the first step with something open, else Step 2, and from "Review and publish"
-// always a step where things are changed.
+// it is repaired. Where whoever sent it back said which step it is about, that step is named and is
+// one press away (the product's row in My Work opens there too). Where nobody said, only the reader
+// knows, and from "Review and publish" each step is a press away.
 function sentBackHtml(view) {
 	var p = view.product;
 	if (!p.sent_back) return "";
+	var about = sentBackStep(view);
 	var html = '<div class="pim-note pim-sent-back"><strong>' + esc(t("{0} sent it back:", [p.sent_back.by])) + "</strong><p>" + esc(p.sent_back.reason).replace(/\n/g, "<br>") + "</p>";
+	if (about) html += '<p class="pim-sent-back-about">' + esc(about.key === view.step ? t("It is about this step.") : t("It is about {0}.", [pathName(about)])) + "</p>";
 	if (p.can_edit) {
+		var there = about && about.key !== view.step ? '<button type="button" class="pim-btn small" data-act="path-go" data-step="' + esc(about.key) + '">' + esc(t("Open {0}", [pathName(about)])) + "</button>" : "";
 		if (view.step === "publish") {
-			// Nobody but the reader knows which step the reason is about: each one is a press away.
 			// Sending is said only to whoever may send: a PIM Manager may change it and not send it.
-			html += '<p class="pim-help">' + esc(p.can_send ? t("Open the step it is about, put it right there, and send it for review again from here.") : t("Open the step it is about to put it right. A PIM Editor sends it for review again.")) + '</p><div class="pim-sent-back-steps">';
-			(p.path ? p.path.steps : []).forEach(function (step) {
-				if (step.key === "publish") return;
-				html += '<button type="button" class="pim-btn small" data-act="path-go" data-step="' + esc(step.key) + '">' + esc(pathName(step)) + "</button>";
-			});
-			html += "</div>";
+			if (about) {
+				html += '<p class="pim-help">' + esc(p.can_send ? t("Put it right there, and send it for review again from here.") : t("Put it right there. A PIM Editor sends it for review again.")) + '</p><div class="pim-sent-back-steps">' + there + "</div>";
+			} else {
+				html += '<p class="pim-help">' + esc(p.can_send ? t("Open the step it is about, put it right there, and send it for review again from here.") : t("Open the step it is about to put it right. A PIM Editor sends it for review again.")) + '</p><div class="pim-sent-back-steps">';
+				(p.path ? p.path.steps : []).forEach(function (step) {
+					if (step.key === "publish") return;
+					html += '<button type="button" class="pim-btn small" data-act="path-go" data-step="' + esc(step.key) + '">' + esc(pathName(step)) + "</button>";
+				});
+				html += "</div>";
+			}
 		} else {
+			if (there) html += '<div class="pim-sent-back-steps">' + there + "</div>";
 			html += '<p class="pim-help">' + esc(p.can_send ? t("When it is repaired, send it again:") : t("When it is repaired, a PIM Editor sends it again:")) + ' <button type="button" class="pim-btn link" data-act="path-go" data-step="publish">' + esc(t("Go to Review and publish")) + "</button></p>";
 		}
 	}
 	return html + "</div>";
+}
+
+// The step a product was sent back about, as the page's own row of it; null where nobody said.
+function sentBackStep(view) {
+	var p = view.product;
+	var key = p.sent_back && p.sent_back.step;
+	if (!key || !p.path) return null;
+	return (
+		p.path.steps.filter(function (step) {
+			return step.key === key && step.number;
+		})[0] || null
+	);
+}
+
+// The steps a reason can be about, for the window that asks what has to change: the four numbered
+// steps by name, after "not said". Empty while the old page is switched on.
+function reasonSteps(view) {
+	var p = view.product;
+	if (!p.path) return [];
+	return [{ label: t("More than one step, or I am not sure"), value: "" }].concat(
+		p.path.steps
+			.filter(function (step) {
+				return step.number;
+			})
+			.map(function (step) {
+				return { label: pathName(step), value: step.key };
+			})
+	);
 }

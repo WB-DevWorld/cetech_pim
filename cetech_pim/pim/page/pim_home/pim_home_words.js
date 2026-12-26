@@ -238,6 +238,19 @@ function copiedHtml(words) {
 	return words.copy_note ? '<div class="pim-note">' + esc(words.copy_note) + "</div>" : "";
 }
 
+// These words say what another shop's words say (D81). A warning that stays while it is so: it
+// stops nothing, and says so.
+function sameAsHtml(words) {
+	var same = words.same_as;
+	if (!same) return "";
+	return '<div class="pim-note pim-same-words"><strong>' + esc(t("These words say the same as the words for {0}", [same.shop])) + "</strong><p>" + esc(sameAsWords(same)) + "</p></div>";
+}
+
+// The sentence of that warning, on the page and in the question before sending.
+function sameAsWords(same) {
+	return t("The same: {0}. Customers of {1} should read words written for them, and a search engine usually shows only one of two pages that say the same. Change what is different for {1}. You can still send them as they are.", [same.boxes, same.for]);
+}
+
 // The search phrases: how many the shop would get, and advice that stops nothing.
 function phrasesHtml(words) {
 	var p = words.phrases;
@@ -276,6 +289,7 @@ function localHtml(view) {
 		html += '<div class="pim-note">' + esc(t("The main text has changed since this was approved. Read it again and check that it is still right.")) + "</div>";
 	}
 	html += '<div class="pim-local-copied">' + copiedHtml(words) + "</div>";
+	html += '<div class="pim-local-same">' + sameAsHtml(words) + "</div>";
 	if (words.can_edit && words.place) {
 		html += '<p class="pim-help pim-top-help">' + esc(t("Write only what is different for customers in {0}. Leave the rest empty.", [words.place_name])) + "</p>";
 		if (words.areas.length || words.local_words.length) {

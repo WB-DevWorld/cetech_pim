@@ -284,6 +284,66 @@ class TestListsAndTheReview(PathCase):
 		page = simple.product(name)
 		self.assertTrue(page["can_edit"])
 		self.assertEqual(page["path"]["at"], "publish")
+		# Nobody said which step it is about: every step is offered, and the lists say the review.
+		self.assertIsNone(page["sent_back"]["step"])
+		self.assertEqual(self.rows(name)[0]["step"]["key"], "publish")
+
+	def test_a_product_sent_back_about_a_step_is_listed_and_opened_at_that_step(self):
+		"""Found by walking a review: the product came back with a reason and four steps to choose
+		from, and the page's dark button led to something the reason was not about."""
+		name = self.filled()
+		product_path.go_on(name, "general")
+		simple.send_for_check(name)
+		frappe.set_user(self.reviewer)
+		simple.send_back(name, "The pack of 6 has no picture of its own.", "pictures")
+		frappe.set_user(self.editor)
+		self.assertEqual(frappe.db.get_value("PIM Product Model", name, "changes_requested_step"), "Step 4")
+		page = simple.product(name)
+		self.assertEqual(page["sent_back"]["step"], "pictures")
+		# Where the product has got to is unchanged; only where it opens and what the lists say.
+		self.assertEqual(page["path"]["at"], "publish")
+		self.assertEqual(self.stored(name), "Review and publish")
+		self.assertEqual(
+			self.rows(name)[0]["step"],
+			{"key": "pictures", "number": 4, "of": 4, "title": "Choose and check pictures"},
+		)
+		mine = [row for group in simple.home()["groups"] for row in group["rows"] if row["name"] == name]
+		self.assertTrue(mine)
+		self.assertEqual({row["step"]["key"] for row in mine}, {"pictures"})
+		# Sent again, the round is over: nothing says a step any more.
+		simple.send_for_check(name)
+		self.assertIsNone(frappe.db.get_value("PIM Product Model", name, "changes_requested_step"))
+		self.assertEqual(self.rows(name)[0]["step"]["key"], "publish")
+
+	def test_a_step_that_is_not_one_of_the_four_is_read_as_not_said(self):
+		name = self.filled()
+		simple.send_for_check(name)
+		for step in ("publish", "nothing", "", None, "Step 9"):
+			frappe.set_user(self.reviewer)
+			simple.send_back(name, "The title is wrong.", step)
+			frappe.set_user(self.editor)
+			self.assertIsNone(frappe.db.get_value("PIM Product Model", name, "changes_requested_step"), step)
+			self.assertIsNone(simple.product(name)["sent_back"]["step"], step)
+			simple.send_for_check(name)
+
+	def test_the_step_a_reason_is_about_cannot_be_written_from_a_form(self):
+		name = self.filled()
+		simple.send_for_check(name)
+		frappe.set_user(self.reviewer)
+		simple.send_back(name, "The title is wrong.", "general")
+		frappe.set_user(self.editor)
+		doc = frappe.get_doc("PIM Product Model", name)
+		doc.changes_requested_step = "Step 1"
+		doc.save()
+		self.assertEqual(frappe.db.get_value("PIM Product Model", name, "changes_requested_step"), "Step 2")
+		# A step said for a try that was refused is not taken by the next one.
+		from cetech_pim.services import review
+
+		simple.send_for_check(name)
+		frappe.set_user(self.reviewer)
+		review.note_change_reason("PIM Product Model", name, "First try.", "Step 3")
+		simple.send_back(name, "Second try, about no step.")
+		self.assertIsNone(frappe.db.get_value("PIM Product Model", name, "changes_requested_step"))
 
 	def test_with_the_old_page_switched_on_nothing_says_a_step(self):
 		name = self.added()

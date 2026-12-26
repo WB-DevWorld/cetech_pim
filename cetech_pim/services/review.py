@@ -31,12 +31,18 @@ PRODUCT_AUDIT = (
 	"changes_requested_by",
 	"changes_requested_on",
 	"changes_requested_reason",
+	"changes_requested_step",
 )
-LISTING_AUDIT = PRODUCT_AUDIT
+# The step a reason is about is a step of the product's page: a listing has none.
+ABOUT_STEP = "changes_requested_step"
+LISTING_AUDIT = tuple(field for field in PRODUCT_AUDIT if field != ABOUT_STEP)
 REVIEWED_RECORDS = ("PIM Product Model", "PIM Listing")
 # What a person wrote when asked what has to change is kept for these seconds, for the
 # Request Changes step that follows it.
 CHANGE_REASON_KEY = "pim_change_reason"
+# The steps a reason can be about, as the product keeps them (`changes_requested_step`). The review
+# is not one of them: nothing is changed there.
+ABOUT_STEPS = ("Step 1", "Step 2", "Step 3", "Step 4")
 CHANGE_REASON_SECONDS = 10 * 60
 CHANGE_REASON_LENGTH = 1000
 PRODUCT_FIELDS = (
@@ -464,11 +470,15 @@ def _apply_transition(doc, previous, kind):
 		doc.changes_requested_by = None
 		doc.changes_requested_on = None
 		doc.changes_requested_reason = None
+		if kind == "product":
+			doc.set(ABOUT_STEP, None)
 	elif new == "Enrichment" and old in ("Ready for Review", "Reviewed"):
 		# Request Changes. Who sent it back, when, and what they wrote when the form asked.
 		doc.changes_requested_by = frappe.session.user
 		doc.changes_requested_on = frappe.utils.now()
 		doc.changes_requested_reason = _take_change_reason(doc.doctype, doc.name)
+		if kind == "product":
+			doc.set(ABOUT_STEP, _take_change_step(doc.doctype, doc.name))
 	elif new == "Reviewed":
 		_require_ready(doc, kind)
 		_require_another_person(doc, kind, "review")
@@ -494,13 +504,16 @@ def _apply_transition(doc, previous, kind):
 
 
 @frappe.whitelist()
-def note_change_reason(doctype, name, reason):
+def note_change_reason(doctype, name, reason, step=None):
 	"""Keep what has to change, for the Request Changes step the person takes next.
 
 	The form asks before it sends the record back, and the step itself reloads the record,
 	so the words cannot travel with it. They are kept for that person and that record for a
 	few minutes and written on the record when it goes back to Enrichment (`_apply_transition`).
 	Nothing is written here, and a step that is refused leaves no trace.
+
+	``step``: for a product, the step of its page the reason is about, as the record keeps it
+	("Step 1" to "Step 4"); anything else is kept as "not said".
 	"""
 	if doctype not in REVIEWED_RECORDS or not name or not frappe.db.exists(doctype, name):
 		frappe.throw(_("This record does not exist any more. Reload the page."), frappe.ValidationError)
@@ -519,6 +532,12 @@ def note_change_reason(doctype, name, reason):
 		reason[:CHANGE_REASON_LENGTH],
 		expires_in_sec=CHANGE_REASON_SECONDS,
 	)
+	# Always written, so that a step said for an earlier try that was refused is not taken now.
+	frappe.cache.set_value(
+		_change_step_key(doctype, name),
+		step if step in ABOUT_STEPS else "",
+		expires_in_sec=CHANGE_REASON_SECONDS,
+	)
 	return {"kept": True}
 
 
@@ -531,6 +550,17 @@ def _take_change_reason(doctype, name):
 	reason = frappe.cache.get_value(key)
 	frappe.cache.delete_value(key)
 	return reason or None
+
+
+def _change_step_key(doctype, name):
+	return f"{CHANGE_REASON_KEY}:step:{frappe.session.user}:{doctype}:{name}"
+
+
+def _take_change_step(doctype, name):
+	key = _change_step_key(doctype, name)
+	step = frappe.cache.get_value(key)
+	frappe.cache.delete_value(key)
+	return step if step in ABOUT_STEPS else None
 
 
 def may_delete_approved():

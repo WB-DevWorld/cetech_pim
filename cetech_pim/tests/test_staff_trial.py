@@ -281,3 +281,26 @@ class TestStaffTrial(PIMTestCase):
 		checkers = simple.product(name)["checkers"]
 		self.assertLessEqual(len(checkers), 3)
 		self.assertNotIn(frappe.db.get_value("User", self.editor, "full_name"), checkers)
+
+	def test_whoever_checks_is_told_who_approves_next(self):
+		"""Found by walking a review as a Reviewer: before "Pass on for approval" the page named the
+		people who check, the Reviewer among them, as the people it would go to."""
+		name = self.start()
+		frappe.db.set_value("User", self.reviewer, "full_name", "Trial Reviewer")
+		frappe.db.set_value("User", self.manager, "full_name", "Trial Manager")
+		# While the editor still has it, approval is not the step after this one.
+		self.assertEqual(simple.product(name)["approvers"], [])
+		frappe.db.set_value(
+			"PIM Product Model", name, {"editorial_state": "Ready for Review", "submitted_by": self.editor}
+		)
+		frappe.set_user(self.reviewer)
+		page = simple.product(name)
+		self.assertIn("Trial Manager", page["approvers"])
+		self.assertNotIn("Trial Reviewer", page["approvers"])
+		self.assertLessEqual(len(page["approvers"]), 3)
+		self.assertIn("Trial Reviewer", page["checkers"])
+		# Once it waits for approval, the people it is with are the checkers, and nobody comes after.
+		frappe.set_user("Administrator")
+		frappe.db.set_value("PIM Product Model", name, "editorial_state", "Reviewed")
+		frappe.set_user(self.reviewer)
+		self.assertEqual(simple.product(name)["approvers"], [])

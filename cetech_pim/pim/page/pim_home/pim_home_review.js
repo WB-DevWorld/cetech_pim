@@ -164,6 +164,13 @@ function whoChecks(p, stage) {
 	return names.length ? names.join(t(" or ")) : stage === "approve" ? t("a PIM Manager") : t("a PIM Reviewer");
 }
 
+// Who approves after whoever checks has passed it on. `checkers` are the people it is with now, so
+// they are never the answer to this; without names it is the role.
+function whoApproves(p) {
+	var names = p.approvers || [];
+	return names.length ? names.join(t(" or ")) : t("a PIM Manager");
+}
+
 function needList(rows) {
 	return (
 		'<ul class="pim-needs">' +

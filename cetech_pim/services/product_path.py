@@ -27,6 +27,8 @@ NUMBERED = 4
 # What is kept on the record for each: a value, and what staff read in a list filter.
 STORED = ("Step 1", "Step 2", "Step 3", "Step 4", "Review and publish")
 OPEN_STATES = ("Draft", "Enrichment")
+# Where whoever sent a product back said which step the reason is about (services/review.py).
+ABOUT = "changes_requested_step"
 
 
 def titles():
@@ -76,6 +78,16 @@ def reached(row):
 	return "words" if row.get("details_done_on") else "source"
 
 
+def about(row):
+	"""The step a product was sent back about, where whoever sent it back said which: one of the
+	four numbered steps. None where nobody said, and once it has been sent again (the record
+	clears it then). It grants nothing: it only says where the page opens and what the lists say."""
+	if (row.get("editorial_state") or "Draft") != "Enrichment" or not row.get("changes_requested_by"):
+		return None
+	key = _key(row.get(ABOUT))
+	return key if key in STEPS[:NUMBERED] else None
+
+
 def for_page(doc):
 	"""What the product's page needs to show the steps; None while the old page is switched on."""
 	if not switched_on():
@@ -102,8 +114,9 @@ def step_rows():
 
 
 def for_row(row):
-	"""The step of one row of a list, as the lists show it."""
-	return for_key(reached(row))
+	"""The step of one row of a list, as the lists show it. A product that came back about a step
+	is listed with that step, and its row opens there: it is where the person puts it right."""
+	return for_key(about(row) or reached(row))
 
 
 def for_key(key):

@@ -323,6 +323,11 @@ test("a part of the old page opens the step that holds it", () => {
 	assert.equal(page.pathOpenAt(reached), "general");
 	assert.equal(page.pathOpenAt(reached, "pictures"), "pictures");
 	assert.equal(page.pathOpenAt(reached, "nothing"), "general");
+	// A product that came back about a step opens at that step, unless the address asks for another.
+	const cameBack = product({ path: { at: "publish", steps: STEPS, paper_kinds: [] }, sent_back: { by: "A Reviewer", reason: "x", step: "pictures" } });
+	assert.equal(page.pathOpenAt(cameBack), "pictures");
+	assert.equal(page.pathOpenAt(cameBack, "words"), "words");
+	assert.equal(page.pathOpenAt(product({ path: { at: "publish", steps: STEPS, paper_kinds: [] }, sent_back: { by: "A Reviewer", reason: "x", step: null } })), "publish");
 	// The old page has no step to open at.
 	assert.equal(page.pathOpenAt(product({ path: null }), "words"), "");
 });

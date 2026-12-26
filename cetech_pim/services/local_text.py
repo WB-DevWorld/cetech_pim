@@ -587,6 +587,9 @@ def text(product, locale, place=None, shop=None):
 		"can_send": bool(spot and doc and state in (DRAFT, SENT_BACK) and _may_write()),
 		# Advice on words for every shop (D74). Sending is never refused for it.
 		"ask_before_send": _ask_before_send(spot) if spot and doc and state in (DRAFT, SENT_BACK) else "",
+		# The same words as another shop's (D81): said on the page, and asked once more before
+		# they are sent. A warning; sending is never refused for it.
+		"same_as": _same_as_another_shop(doc, spot) if spot and doc and state in (DRAFT, SENT_BACK) else None,
 		"can_approve": bool(doc and state == WAITING and _may_approve(doc)),
 		"can_send_back": bool(doc and state == WAITING and (_approves() or _sent_by_me(doc))),
 		"own": bool(doc and state == WAITING and _sent_by_me(doc)),
@@ -1185,6 +1188,88 @@ def _ask_before_send(spot):
 	return _(
 		"These words are for every shop. Each shop does better with its own words. Send them for checking as they are?"
 	)
+
+
+def _same_as_another_shop(doc, spot):
+	"""The other shop whose words for this product say what these say, and in which boxes (D81).
+
+	Two shops may show the same words: nothing is refused. But a shop's words are written for that
+	shop's customers, and two shops that say the same thing compete for the same search, so the
+	page warns while it is so and asks again before the words are sent.
+
+	What counts as the same: a description that says what the other shop's says, as everywhere else
+	here; or, where no description is written, the same title with the same search phrases, which
+	is a copy nobody changed. A title alone is often a name and is not warned about. Texts in
+	another language are not looked at (a copy that still has to be translated is refused by
+	`problems_with`), and neither are the words of this shop for another place (refused there too).
+	"""
+	if not spot.shop:
+		return None
+	described = [field for field in ("short_description", "long_description") if text_present(doc.get(field))]
+	title, phrases = _plain_lower(doc.get("title")), _phrase_set(doc.get(KEYWORDS))
+	if not described and not (title and phrases):
+		return None
+	others = frappe.get_all(
+		DOCTYPE,
+		filters={
+			"product_model": doc.product_model,
+			"enabled": 1,
+			"name": ["!=", doc.name],
+			"sales_surface": ["not in", ["", spot.shop]],
+		},
+		fields=[
+			"place",
+			"sales_surface",
+			"locale",
+			"title",
+			"short_description",
+			"long_description",
+			KEYWORDS,
+		],
+		order_by="modified desc",
+	)
+	if not others:
+		return None
+	shops = _shops()
+	named = {row.name: row.place_name for row in places.enabled_places()}
+	words = _place_words(list(named))
+	labels = {
+		"title": _("the title"),
+		"short_description": _("the short description"),
+		"long_description": _("the full description"),
+		KEYWORDS: _("the search phrases"),
+	}
+	for other in others:
+		if other.sales_surface not in shops or _language(other.locale) != _language(doc.locale):
+			continue
+		same = [
+			field
+			for field in described
+			if text_present(other.get(field))
+			and same_words(plain_text(doc.get(field)), plain_text(other.get(field)), words)
+		]
+		if (
+			not described
+			and title == _plain_lower(other.get("title"))
+			and phrases == _phrase_set(other.get(KEYWORDS))
+		):
+			same = ["title", KEYWORDS]
+		if same:
+			shop = shops[other.sales_surface]
+			return {
+				"shop": f"{shop} ({named[other.place]})" if other.place in named else shop,
+				"boxes": ", ".join(str(labels[field]) for field in same),
+				"for": spot.shop_name,
+			}
+	return None
+
+
+def _plain_lower(value):
+	return plain_text(value).strip().lower() if text_present(value) else ""
+
+
+def _phrase_set(value):
+	return {line.lower() for line in _lines(value)}
 
 
 def _suggested_for_me(fields):

@@ -196,3 +196,17 @@ test("a product counted on My Work for its shops opens at its words", () => {
 	const usual = page.homeHtml(Object.assign({ groups: [{ key: "mine", title: "Finish what you started", count: 1, rows: [Object.assign({}, row, { part: undefined })] }] }, home));
 	assert.match(usual, /href="\/desk\/pim-home\/product\/p1" data-go="product" data-name="p1">/);
 });
+
+test("words that say the same as another shop's are warned about on the page, and nothing is refused", () => {
+	const same = { shop: "Matlao shop (Ghana)", boxes: "the short description, the full description", for: "CETECH web shop" };
+	const html = page.sameAsHtml({ same_as: same });
+	assert.match(html, /These words say the same as the words for Matlao shop \(Ghana\)/);
+	assert.match(html, /The same: the short description, the full description\./);
+	assert.match(html, /Change what is different for CETECH web shop\./);
+	assert.match(html, /You can still send them as they are\./);
+	assert.ok(!/must|cannot|refused/i.test(html));
+	assert.equal(page.sameAsHtml({ same_as: null }), "");
+	assert.equal(page.sameAsHtml({}), "");
+	// A shop's name is shown as text.
+	assert.ok(!page.sameAsHtml({ same_as: { shop: "<b>x</b>", boxes: "", for: "" } }).includes("<b>x</b>"));
+});

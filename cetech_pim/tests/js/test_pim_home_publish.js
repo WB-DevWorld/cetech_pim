@@ -308,6 +308,16 @@ test("whoever sent it sees who has it now and how the outcome is learnt, with no
 	assert.ok(may.includes('data-act="back">Take it back<'));
 });
 
+test("whoever checks is told who approves next, not who checks beside them", () => {
+	const checking = { stage: { key: "check", label: "Being checked", tone: "blue" }, can_pass: true, passes_to: "Reviewed", can_send_back: true, checkers: ["A Reviewer", "Another Reviewer"] };
+	const named = page.publishActHtml(view("publish", reader(Object.assign({ approvers: ["A Manager"] }, checking))));
+	assert.ok(named.includes("It then goes to A Manager for approval."));
+	assert.ok(!named.includes("It then goes to A Reviewer"));
+	// Without a name it is the role, never the people it is with now.
+	const role = page.publishActHtml(view("publish", reader(checking)));
+	assert.ok(role.includes("It then goes to a PIM Manager for approval."));
+});
+
 test("a checker who passed it on is not told how a sender learns the outcome", () => {
 	const html = page.publishActHtml(view("publish", reader({ stage: { key: "approve", label: "Waits for approval", tone: "blue" }, checkers: ["A Manager"] }), { did: "passed", after: { name: "p2", product_name: "Lantern" } }));
 	assert.ok(html.includes("Passed on for approval."));
@@ -573,6 +583,44 @@ test("the reason a product came back is on every step, with the way to send it a
 	const reads = page.sentBackHtml(view("publish", reader(back)));
 	assert.ok(reads.includes("The title is wrong."));
 	assert.ok(!reads.includes("<button"));
+});
+
+test("a product sent back about a step names that step and leads there in one press", () => {
+	const back = { sent_back: { by: "A Reviewer", reason: "The pack of 6 has no picture.", step: "pictures" }, stage: { key: "sent_back", label: "Sent back", tone: "red" } };
+	// From Review and publish: the step is named, it is the only one offered, and it is not dark.
+	const onReview = page.sentBackHtml(view("publish", back));
+	assert.ok(onReview.includes("It is about Step 4: Choose and check pictures."));
+	assert.ok(/data-act="path-go" data-step="pictures">Open Step 4: Choose and check pictures</.test(onReview));
+	["source", "general", "words"].forEach((key) => assert.ok(!onReview.includes('data-step="' + key + '"')));
+	assert.ok(onReview.includes("Put it right there, and send it for review again from here."));
+	assert.equal(dark(onReview), 0);
+	// On another step the way to the named step is offered, beside the way to send it again.
+	const elsewhere = page.sentBackHtml(view("general", back));
+	assert.ok(elsewhere.includes("It is about Step 4: Choose and check pictures."));
+	assert.ok(elsewhere.includes('data-act="path-go" data-step="pictures"'));
+	assert.ok(elsewhere.includes('data-step="publish">Go to Review and publish<'));
+	// On the step itself nothing leads away but the way to send it again.
+	const there = page.sentBackHtml(view("pictures", back));
+	assert.ok(there.includes("It is about this step."));
+	assert.ok(!there.includes('data-step="pictures"'));
+	assert.ok(there.includes('data-step="publish">Go to Review and publish<'));
+	// Whoever cannot change it reads which step and is offered no button.
+	const reads = page.sentBackHtml(view("publish", reader(back)));
+	assert.ok(reads.includes("It is about Step 4: Choose and check pictures."));
+	assert.ok(!reads.includes("<button"));
+	// A step the page does not have, or the review, is read as "not said".
+	["nothing", "publish"].forEach((step) => {
+		const unsaid = page.sentBackHtml(view("publish", { sent_back: { by: "A Reviewer", reason: "x", step: step } }));
+		assert.ok(!unsaid.includes("It is about"));
+		assert.ok(unsaid.includes('data-step="source"'));
+	});
+});
+
+test("the window that asks what has to change offers the four numbered steps after not said", () => {
+	const steps = page.reasonSteps(view("publish"));
+	assert.deepEqual(steps.map((one) => one.value), ["", "source", "general", "words", "pictures"]);
+	assert.equal(steps[0].label, "More than one step, or I am not sure");
+	assert.equal(steps[4].label, "Step 4: Choose and check pictures");
 });
 
 test("a reason with markup in it is shown as text", () => {
