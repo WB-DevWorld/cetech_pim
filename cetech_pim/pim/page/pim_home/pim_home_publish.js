@@ -210,6 +210,8 @@ function publishSendHtml(view) {
 	var html = '<h3 class="pim-publish-ask" tabindex="-1">';
 	html += esc(count ? (count === 1 ? t("1 thing is still open") : t("{0} things are still open", [count])) : t("Nothing is open. It can go for review.")) + "</h3>";
 	html += publishOpenHtml(view);
+	var same = Boolean(p.sent_back && p.sent_back.unchanged);
+	if (same) html += publishUnchangedHtml(view);
 	if (!p.can_send) return html + '<p class="pim-muted">' + esc(t("A PIM Editor sends it for review.")) + "</p>";
 	if (first) {
 		html +=
@@ -223,7 +225,7 @@ function publishSendHtml(view) {
 	}
 	// What the review itself requires is the server's list. With that empty it may be sent.
 	if (!p.left.length) {
-		html += '<button type="button" class="pim-btn big wide' + (first ? "" : " primary") + '" data-act="send">' + esc(first ? t("Send for review as it is") : t("Send for review")) + "</button>";
+		html += '<button type="button" class="pim-btn big wide' + (first || same ? "" : " primary") + '" data-act="send">' + esc(first || same ? t("Send for review as it is") : t("Send for review")) + "</button>";
 		html += '<p class="pim-help">' + esc(t("Somebody else checks it: {0}.", [whoChecks(p, "check")])) + " " + esc(publishOutcomeHelp()) + "</p>";
 	} else {
 		html += '<p class="pim-help">' + esc(t("It can be sent for review once this is done. Somebody else then checks it: {0}.", [whoChecks(p, "check")])) + "</p>";
@@ -232,6 +234,19 @@ function publishSendHtml(view) {
 		html += '<p class="pim-muted">' + esc(t("Worth filling in first. It holds nothing up, and it is easier now than after the review:")) + "</p>" + needList(p.worth);
 	}
 	return html;
+}
+
+// A product that was sent back and on which nothing was changed since. It may be sent all the same:
+// the reason may be about words for one shop, which have their own check.
+function publishUnchangedHtml(view) {
+	var p = view.product;
+	var about = sentBackStep(view);
+	var html = '<div class="pim-note pim-unchanged"><strong>' + esc(t("Nothing on the product itself has changed since it was sent back.")) + "</strong><p>";
+	html += esc(t("Words and search phrases written for one shop only do not count here: they are checked on their own.")) + "</p>";
+	if (about && p.can_edit && !publishOpenCount(view)) {
+		html += '<button type="button" class="pim-btn primary big wide" data-act="path-go" data-step="' + esc(about.key) + '">' + esc(t("Put it right in {0}", [pathName(about)])) + "</button>";
+	}
+	return html + "</div>";
 }
 
 // Whoever checks or approves: the question, the way on, and the other answer beside it.

@@ -162,6 +162,11 @@ test("the steps of the strip say where the product is, apart from the step on th
 	assert.equal(at.source.note, "Step 1 · Something is still open");
 	assert.equal(at.words.state, "here");
 	assert.equal(at.words.note, "Step 3 · The product is here");
+	// The step it was sent back about is named, and is not "Done" before the product is sent again.
+	const back = page.pathRows(view("words", { path: { at: "publish", steps: STEPS, paper_kinds: [] }, product_name: "Toothbrush", sent_back: { by: "R", reason: "x", step: "general" } }));
+	assert.equal(back[1].state, "open");
+	assert.equal(back[1].note, "Step 2 · Sent back: put this right");
+	assert.ok(!back[0].note.includes("Sent back"));
 	// The review has no number.
 	assert.doesNotMatch(at.publish.note, /Step/);
 });

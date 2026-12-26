@@ -165,6 +165,13 @@ test("a person's own answer wins over what the page would choose", () => {
 	assert.equal(page.shopUsesMain(view({ local: words(), words_own: true })), false);
 	assert.equal(page.shopUsesMain(view({ local: words(), words_own: false }, { text: mainText })), true);
 	assert.equal(page.shopUsesMain(view({ local: words({ locale: "fr" }), words_own: false })), true);
+	// What was sent back stands in its boxes, ready to be put right, also when it is complete.
+	const back = (step) => ({ text: mainText, sent_back: { by: "A Reviewer", reason: "The title is wrong.", step: step } });
+	assert.equal(page.shopUsesMain(view({ local: words() }, back("words"))), true);
+	assert.equal(page.shopUsesMain(view({ local: words() }, back(null))), true);
+	assert.equal(page.shopUsesMain(view({ local: words() }, back("pictures"))), false);
+	assert.equal(page.shopUsesMain(view({ local: words({ locale: "fr" }) }, back("words"))), false);
+	assert.equal(page.shopUsesMain(view({ local: words(), words_own: true }, back("words"))), false);
 	// No answer yet is no answer.
 	assert.equal(page.shopUsesMain(view({ local: words(), words_own: null })), true);
 	// Somebody who may not change the product is never given its main words, whatever was pressed.

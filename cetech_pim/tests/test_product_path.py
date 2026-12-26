@@ -334,6 +334,34 @@ class TestListsAndTheReview(PathCase):
 		self.assertIsNone(frappe.db.get_value("PIM Product Model", name, "changes_requested_step"))
 		self.assertEqual(self.rows(name)[0]["step"]["key"], "publish")
 
+	def test_the_page_says_when_nothing_was_changed_since_it_was_sent_back(self):
+		"""Found by walking a repair: the right words were typed into another box, and the product
+		was sent, checked and passed on with the text the reviewer had refused."""
+		name = self.filled()
+		simple.send_for_check(name)
+		frappe.set_user(self.reviewer)
+		simple.send_back(name, "The title is wrong.", "words")
+		frappe.set_user(self.editor)
+		self.assertTrue(simple.product(name)["sent_back"]["unchanged"])
+		# Going to another step is no change; a change to the product is.
+		product_path.go_on(name, "publish")
+		self.assertTrue(simple.product(name)["sent_back"]["unchanged"])
+		doc = frappe.get_doc("PIM Product Model", name)
+		doc.product_name = "Lantern, put right"
+		# Nobody writes the kept revision from a form.
+		doc.changes_requested_revision = 99
+		doc.save()
+		self.assertFalse(simple.product(name)["sent_back"]["unchanged"])
+		# It is a word on the page and stops nothing; the next round starts empty.
+		simple.send_for_check(name)
+		self.assertEqual(frappe.db.get_value("PIM Product Model", name, "changes_requested_revision"), 0)
+		# A product sent back before this was kept: nothing is known, so nothing is said.
+		frappe.set_user(self.reviewer)
+		simple.send_back(name, "Once more.")
+		frappe.set_user(self.editor)
+		frappe.db.set_value("PIM Product Model", name, "changes_requested_revision", 0)
+		self.assertFalse(simple.product(name)["sent_back"]["unchanged"])
+
 	def test_a_step_that_is_not_one_of_the_four_is_read_as_not_said(self):
 		name = self.filled()
 		simple.send_for_check(name)

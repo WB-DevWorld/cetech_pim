@@ -585,6 +585,21 @@ test("the reason a product came back is on every step, with the way to send it a
 	assert.ok(!reads.includes("<button"));
 });
 
+test("a product on which nothing was changed since it was sent back says so before it is sent again", () => {
+	const back = (changes) => ({ sent_back: Object.assign({ by: "A Reviewer", reason: "The title is wrong.", step: "words", unchanged: true }, changes || {}), stage: { key: "sent_back", label: "Sent back", tone: "red" } });
+	const said = "Nothing on the product itself has changed since it was sent back.";
+	const same = page.publishActHtml(view("publish", back()));
+	assert.ok(same.includes(said));
+	// It is said, not refused, and sending is not the dark button.
+	assert.ok(/class="pim-btn big wide" data-act="send">Send for review as it is</.test(same));
+	assert.equal(dark(same), 1);
+	assert.ok(!page.publishActHtml(view("publish", back({ unchanged: false }))).includes(said));
+	assert.ok(!page.publishActHtml(view("publish")).includes(said));
+	// Where nobody said a step there is none to lead to.
+	assert.ok(!page.publishActHtml(view("publish", back({ step: null }))).includes("Put it right in"));
+	assert.ok(dark(page.publishActHtml(view("publish", back({ step: null })))) <= 1);
+});
+
 test("a product sent back about a step names that step and leads there in one press", () => {
 	const back = { sent_back: { by: "A Reviewer", reason: "The pack of 6 has no picture.", step: "pictures" }, stage: { key: "sent_back", label: "Sent back", tone: "red" } };
 	// From Review and publish: the step is named, it is the only one offered, and it is not dark.

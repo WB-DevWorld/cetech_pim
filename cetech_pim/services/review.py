@@ -32,10 +32,14 @@ PRODUCT_AUDIT = (
 	"changes_requested_on",
 	"changes_requested_reason",
 	"changes_requested_step",
+	"changes_requested_revision",
 )
 # The step a reason is about is a step of the product's page: a listing has none.
 ABOUT_STEP = "changes_requested_step"
-LISTING_AUDIT = tuple(field for field in PRODUCT_AUDIT if field != ABOUT_STEP)
+# The revision a product had when it was sent back: while it still has it, nothing on the product
+# has been changed since. The product's page says so before it is sent again; nothing is refused.
+SENT_BACK_REVISION = "changes_requested_revision"
+LISTING_AUDIT = tuple(field for field in PRODUCT_AUDIT if field not in (ABOUT_STEP, SENT_BACK_REVISION))
 REVIEWED_RECORDS = ("PIM Product Model", "PIM Listing")
 # What a person wrote when asked what has to change is kept for these seconds, for the
 # Request Changes step that follows it.
@@ -472,6 +476,7 @@ def _apply_transition(doc, previous, kind):
 		doc.changes_requested_reason = None
 		if kind == "product":
 			doc.set(ABOUT_STEP, None)
+			doc.set(SENT_BACK_REVISION, 0)
 	elif new == "Enrichment" and old in ("Ready for Review", "Reviewed"):
 		# Request Changes. Who sent it back, when, and what they wrote when the form asked.
 		doc.changes_requested_by = frappe.session.user
@@ -479,6 +484,7 @@ def _apply_transition(doc, previous, kind):
 		doc.changes_requested_reason = _take_change_reason(doc.doctype, doc.name)
 		if kind == "product":
 			doc.set(ABOUT_STEP, _take_change_step(doc.doctype, doc.name))
+			doc.set(SENT_BACK_REVISION, frappe.utils.cint(doc.editorial_revision))
 	elif new == "Reviewed":
 		_require_ready(doc, kind)
 		_require_another_person(doc, kind, "review")

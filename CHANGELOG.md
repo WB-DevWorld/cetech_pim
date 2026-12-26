@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A product that was sent back is put right where it is wrong** (D81 point 14, 26 Dec 2026; found by walking a trial product on staging through two rounds of review). Upgrading: `bench migrate` for one new field nobody types (Revision Sent Back, hidden); no patch, no switch.
+  - **The fault.** A title was sent back. In Step 3 the boxes stood empty with the refused text in grey under them, and the text itself could be changed only behind a small link. The repair was typed into the search phrases, the product was sent again without a word, and it was passed on with the text that had been refused.
+  - **Now.** While a product is sent back about Step 3, or nobody said about which step, that step opens with the product's main words in their boxes, ready to be changed. A shop with words of its own still shows its own, and a person can still choose to write words for one shop only.
+  - **Said before it is sent again.** Where nothing on the product was changed since it came back, Review and publish says so, leads to the step the reason named, and the button reads "Send for review as it is". Nothing is refused: the reason may be about words for one shop, which have their own check.
+  - The row of steps says "Sent back: put this right" on the step that was named, where it said "Done".
+  - In steps, Save size and weight is no longer a second dark button: a product that was just sent for review had it as its only one.
 - **Step 3 says how the shop delivers in the market being prepared** (D81 point 13, 26 Dec 2026; the owner's staff workflow, "Delivery belongs here", and the fault the walk of two shops found). Upgrading: no migration, no patch, no new box or switch; it works with the store app release that has `delivery(product, surface, country=None)`, and with an older one the card says it is for the shop as a whole.
   - **The fault.** The card "How this shop delivers it" asked about the shop as a whole. Whoever prepared a second country, one with no delivery set-up, read the first country's set-up under it.
   - **Now.** The page hands the store app the country of the market in view: the country of its place, or with no place the country a PIM Manager gave the shop. The heading reads "How Ghana shop delivers it in Togo", and the first line under it says what the answer is for: "This is for Togo, the market you are preparing.", "This is for Ghana, the country of the market you are preparing (Ghana, Accra).", or "This is for Ghana, the country Ghana shop sells in." where no place is chosen.

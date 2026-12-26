@@ -166,6 +166,9 @@ function pathRows(view) {
 		var done = pathDone(view, step.key);
 		var before = PATH_ORDER.indexOf(step.key) < PATH_ORDER.indexOf(at);
 		var state = done ? "done" : step.key === at ? "here" : before ? "open" : "todo";
+		// The step it was sent back about is not "Done" until the product is sent again.
+		var back = view.product.sent_back && view.product.sent_back.step === step.key;
+		if (back) state = "open";
 		var words = { done: t("Done"), here: t("The product is here"), open: t("Something is still open"), todo: t("Not started") }[state];
 		return {
 			key: step.key,
@@ -173,7 +176,7 @@ function pathRows(view) {
 			number: step.number || "",
 			state: state,
 			shown: step.key === view.step,
-			note: step.number ? t("Step {0} · {1}", [step.number, words]) : words,
+			note: step.number ? t("Step {0} · {1}", [step.number, back ? t("Sent back: put this right") : words]) : words,
 		};
 	});
 }

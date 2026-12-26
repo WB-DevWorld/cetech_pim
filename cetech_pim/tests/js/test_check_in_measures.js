@@ -51,6 +51,10 @@ test("what was measured at check-in stands in the boxes until it is saved", () =
 	assert.match(html, /name="s0"[^>]*value="30"/);
 	assert.match(html, /<option selected>Inch/);
 	assert.match(html, /value="Measured" checked/);
+	// Dark on the old page; in steps the one dark button is the step's own.
+	assert.match(html, /pim-btn primary" type="submit">Save size and weight/);
+	const inSteps = page.packsHtml({ packs, step: "publish", product: { path: {} } });
+	assert.match(inSteps, /pim-btn" type="submit">Save size and weight/);
 	const two = page.packsHtml({ packs: Object.assign({}, packs, { rows: [row, Object.assign({}, row, { offer: "O2", waiting: undefined })] }) });
 	assert.match(two, /Measured at check-in, not saved here yet/);
 	assert.match(two, /Not filled in yet/);
