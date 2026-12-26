@@ -24,6 +24,7 @@ from cetech_pim.publication.sync_log import append_sync_log, safe_error_message
 from cetech_pim.services import imported
 from cetech_pim.services.ai.written import written_with_ai
 from cetech_pim.services.attributes import specification_groups
+from cetech_pim.services.company_skus import company_sku_owner, company_skus
 from cetech_pim.services.content import normalize_slug, plain_text
 from cetech_pim.services.examples import REMOVAL_FLAG
 from cetech_pim.services.goes_with import goes_with
@@ -70,6 +71,8 @@ __all__ = [
 	"assert_no_secrets",
 	"broad_google_categories",
 	"canonical_json",
+	"company_sku_owner",
+	"company_skus",
 	"create_sku_with_item",
 	"evaluate_publication_eligibility",
 	"family_variant_dimensions",

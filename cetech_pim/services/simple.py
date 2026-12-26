@@ -38,6 +38,7 @@ from cetech_pim.services import (
 	bulk_items,
 	check_in,
 	clashes,
+	details_done,
 	goes_with,
 	google_chooser,
 	kind_setup,
@@ -619,6 +620,8 @@ def _product_page(name):
 		# Only while PIM Settings has Batches for Goods That Expire ticked (D70).
 		"batches": batches.for_page(doc, versions),
 		"goes_with": goes_with.for_page(doc),
+		# General details are done, and the company SKUs of each version (D73).
+		"general": details_done.for_page(doc, versions),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
 		"picture_versions": picture_versions(doc.name),
