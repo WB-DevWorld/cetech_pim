@@ -40,10 +40,11 @@ function sureOfNewItems(rows) {
 	var making = rows.filter(function (row) {
 		return !row.erp_item;
 	}).length;
+	var shop = view.product.shop_chosen;
 	return new Promise(function (resolve, reject) {
 		if (!making) return resolve();
 		frappe.confirm(
-			esc(t("The PIM will make {0} in ERPNext for what you have put in. A stock item is hard to take back. Go on?", [count(making, "new stock item", "new stock items")])),
+			(shop ? "<p>" + esc(t("Sold by: {0}.", [shop.label])) + "</p>" : "") + esc(t("The PIM will make {0} in ERPNext for what you have put in. A stock item is hard to take back. Go on?", [count(making, "new stock item", "new stock items")])),
 			resolve,
 			reject
 		);

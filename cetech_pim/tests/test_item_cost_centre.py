@@ -3,11 +3,13 @@
 
 """Every Item needs its shop's or business's cost centre, when PIM Settings asks (18 Dec 2026)."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.desk.search import search_link
 
 from cetech_pim.install import ensure_catalogue_read_permissions
-from cetech_pim.services import item_cost_centre, items
+from cetech_pim.services import item_cost_centre, items, simple
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	default_uom,
@@ -297,3 +299,27 @@ class TestThePIMGivesTheCostCentre(PIMTestCase):
 				self.assertFalse(frappe.has_permission("Cost Center", ptype), ptype)
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_the_page_offers_the_goods_own_shops_first_and_says_whose_each_is(self):
+		product = frappe.get_doc("PIM Product Model", self.model.name)
+		product.db_set("owning_business", self.company)
+		rows = simple.choices("shop", product=product.name)
+		found = {row["value"]: row for row in rows}
+		self.assertEqual(found[self.shop]["hint"], self.company)
+		self.assertNotIn(self.group, found)
+		self.assertNotIn(self.default, found, "refused on the save, so not offered")
+		own = [row["hint"] == self.company for row in rows]
+		self.assertEqual(own, sorted(own, reverse=True), "the goods' own shops come first")
+
+	def test_the_page_names_the_shop_chosen_and_goods_of_another_business(self):
+		product = frappe.get_doc("PIM Product Model", self.model.name)
+		self.assertIsNone(simple._chosen_shop(product))
+		product.set(item_cost_centre.CHOICE, self.shop)
+		with patch.object(simple, "owner_for", return_value=self.company):
+			chosen = simple._chosen_shop(product)
+		self.assertEqual(
+			(chosen["value"], chosen["business"], chosen["goods_of"]), (self.shop, self.company, "")
+		)
+		self.assertIn(self.company, chosen["label"])
+		with patch.object(simple, "owner_for", return_value="Another business"):
+			self.assertEqual(simple._chosen_shop(product)["goods_of"], "Another business")

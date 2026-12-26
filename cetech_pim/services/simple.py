@@ -66,7 +66,15 @@ from cetech_pim.services.attributes import (
 from cetech_pim.services.check_in_measures import product_barcode
 from cetech_pim.services.description_html import advice, as_paragraphs, limits, words_of
 from cetech_pim.services.in_shops import in_shops
-from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making, tell_units
+from cetech_pim.services.item_cost_centre import CHOICE as SHOP_CHOICE
+from cetech_pim.services.item_cost_centre import why_not_a_shop
+from cetech_pim.services.items import (
+	create_sku_with_item,
+	may_make_items,
+	owner_for,
+	read_item_making,
+	tell_units,
+)
 from cetech_pim.services.items import for_page as item_units
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.locales import primary_locale
@@ -89,6 +97,8 @@ FORWARD = ("Mark Reviewed", "Approve")
 ROWS_ON_HOME = 6
 ROWS_IN_LIST = 24
 CHOICES_SHOWN = 30
+# Shops read before the goods' own are put first and those that would be refused are left out.
+SHOPS_READ = 200
 MAX_VERSIONS_SHOWN = 200
 # The product's own boxes the page may change, one at a time, as they are left.
 PRODUCT_BOXES = (
@@ -435,8 +445,11 @@ def products(search=None, stage=None, start=0):
 
 
 @frappe.whitelist()
-def choices(kind, search=None, attribute=None):
-	"""What a pick box offers, as ``[{"value", "label", "hint"}]``. Read with the person's own rights."""
+def choices(kind, search=None, attribute=None, product=None):
+	"""What a pick box offers, as ``[{"value", "label", "hint"}]``. Read with the person's own rights.
+
+	``product`` is the product the box is on: its shops come first in the list of shops.
+	"""
 	_require_reader()
 	text = cstr(search).strip()[:140]
 	like = f"%{text}%"
@@ -492,20 +505,7 @@ def choices(kind, search=None, attribute=None):
 			choices += [_choice(code, name or code, note) | {"disabled": True} for code, name in taken]
 		return choices[:CHOICES_SHOWN]
 	if kind == "shop":
-		return [
-			_choice(row.name, row.cost_center_name)
-			for row in frappe.get_list(
-				"Cost Center",
-				filters={
-					"is_group": 0,
-					"disabled": 0,
-					**({"cost_center_name": ["like", like]} if text else {}),
-				},
-				fields=["name", "cost_center_name"],
-				order_by="cost_center_name asc",
-				limit=CHOICES_SHOWN,
-			)
-		]
+		return _shop_choices(like if text else None, product)
 	if kind == "unit":
 		from cetech_pim.services.attributes import unit_query
 
@@ -522,6 +522,53 @@ def choices(kind, search=None, attribute=None):
 		)
 		return [_choice(row.name, row.product_name, row.brand) for row in rows]
 	frappe.throw(_("There is nothing to choose from here. Reload the page."), frappe.ValidationError)
+
+
+def _shop_choices(like, product=None):
+	"""The shops and businesses an Item can go under, each with its business; the goods' own first.
+
+	Two businesses may each have a shop of the same name, so the business is always said. A cost
+	centre that would be refused on the save (`item_cost_centre.why_not_a_shop`) is not offered.
+	"""
+	rows = frappe.get_list(
+		"Cost Center",
+		filters={"is_group": 0, "disabled": 0, **({"cost_center_name": ["like", like]} if like else {})},
+		fields=["name", "cost_center_name"],
+		order_by="cost_center_name asc",
+		limit=SHOPS_READ,
+	)
+	company = dict(
+		frappe.get_all(
+			"Cost Center",
+			filters={"name": ["in", [row.name for row in rows] or [""]]},
+			fields=["name", "company"],
+			as_list=True,
+		)
+	)
+	owner = None
+	if product:
+		frappe.get_doc(PRODUCT, product).check_permission("read")
+		owner = owner_for(product)
+	rows = [row for row in rows if not why_not_a_shop(row.name)]
+	rows.sort(key=lambda row: company.get(row.name) != owner)
+	return [_choice(row.name, row.cost_center_name, company.get(row.name)) for row in rows[:CHOICES_SHOWN]]
+
+
+def _chosen_shop(doc):
+	"""The shop the product names for its new Items, and the goods' owner where that is another business."""
+	centre = doc.get(SHOP_CHOICE)
+	found = centre and frappe.db.get_value(
+		"Cost Center", centre, ["cost_center_name", "company"], as_dict=True
+	)
+	if not found:
+		return None
+	owner = owner_for(doc.name)
+	return {
+		"value": centre,
+		"label": f"{found.cost_center_name} ({found.company})",
+		"business": found.company,
+		"goods_of": owner if owner and owner != found.company else "",
+	}
 
 
 def _choice(value, label, hint=None):
@@ -742,6 +789,7 @@ def _new_item_needs(doc):
 	making = read_item_making(doc.name)
 	needs = {
 		"shop_needed": making["cost_centre_missing"],
+		"shop_chosen": _chosen_shop(doc),
 		"item_unit": making["stock_uom"] or _erpnext_unit(),
 	}
 	if item_settings().barcodes:
