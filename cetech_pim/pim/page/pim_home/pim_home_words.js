@@ -101,7 +101,30 @@ function wordsForHtml(view) {
 		"</span>" +
 		icon("down") +
 		"</button></div>" +
+		sharedWordsHtml(view.product) +
 		(!words && view.product && (view.product.words || {}).can_copy ? copyButtonHtml() : "")
+	);
+}
+
+// The shops that show words not written for them, while PIM Settings asks for this advice (D74).
+function sharedWordsHtml(p) {
+	var shops = ((p || {}).words || {}).shared || [];
+	if (!shops.length) return "";
+	var names = shops.map(function (row) {
+		return row.label;
+	});
+	return (
+		'<div class="pim-note"><strong>' +
+		esc(t(shops.length === 1 ? "{0} has no words of its own for this product." : "These shops have no words of their own for this product: {0}.", [names.join(", ")])) +
+		"</strong><p>" +
+		esc(t("Each shop does better with its own words. Write them, or copy and change them.")) +
+		"</p>" +
+		shops
+			.map(function (row) {
+				return '<button type="button" class="pim-btn small" data-act="words-shop" data-shop="' + esc(row.value) + '" data-label="' + esc(row.label) + '">' + esc(t("Write words for {0}", [row.label])) + "</button>";
+			})
+			.join(" ") +
+		"</div>"
 	);
 }
 

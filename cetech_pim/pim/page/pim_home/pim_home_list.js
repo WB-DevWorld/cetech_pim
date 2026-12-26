@@ -6,9 +6,11 @@ function rowHtml(row) {
 	return (
 		'<a class="pim-row" href="/desk/pim-home/product/' +
 		encodeURIComponent(row.name) +
+		(row.part ? "/" + encodeURIComponent(row.part) : "") +
 		'" data-go="product" data-name="' +
 		esc(row.name) +
 		'"' +
+		(row.part ? ' data-part="' + esc(row.part) + '"' : "") +
 		(row.words_for ? ' data-words="' + esc(JSON.stringify(row.words_for)) + '"' : "") +
 		">" +
 		thumb(row.picture) +

@@ -16,6 +16,10 @@ from cetech_pim.tests.factories import (
 	make_family,
 	make_group,
 	make_instance,
+	make_item,
+	make_listing,
+	make_offer,
+	make_sku,
 	make_surface,
 	make_system,
 	make_user,
@@ -388,3 +392,141 @@ class TestTheShopFirst(WordsCase):
 		self.assertEqual(answer["every_shop"], 1)
 		written = {row["value"]: row["written"] for row in answer["shops"]}
 		self.assertEqual(written, {self.one: 1, self.other: 0})
+
+
+class TestSharedWords(WordsCase):
+	def setUp(self):
+		super().setUp()
+		frappe.set_user("Administrator")
+		self.instance = frappe.db.get_value("PIM Sales Surface", self.one, "external_instance")
+		sku = make_sku(self.product, make_item("WS-ITEM", item_name="WS Claw Hammer").name)
+		self.offer = make_offer("ws-each", sku.name, "Each", quantity=1).name
+		frappe.set_user(self.editor)
+
+	def listed_in(self, *shops):
+		frappe.set_user("Administrator")
+		for shop in shops:
+			make_listing(self.offer, shop)
+		frappe.set_user(self.editor)
+
+	def advise(self, on=1):
+		frappe.db.set_single_value("PIM Settings", "advise_shared_words", on)
+
+	def shared(self):
+		return [row["label"] for row in simple.product(self.product)["words"]["shared"]]
+
+	def test_while_the_advice_is_off_nothing_is_said(self):
+		self.listed_in(self.one, self.other)
+		self.assertEqual(frappe.db.get_single_value("PIM Settings", "advise_shared_words"), 0)
+		self.assertEqual(self.shared(), [])
+		self.assertEqual(self.my_work("local_shared")["count"], 0)
+		page = self.write(self.accra, short_description=OSU)
+		self.assertEqual(page["ask_before_send"], "")
+		self.assertEqual(local_text.send(self.product, EN, self.accra)["stage"]["key"], "check")
+
+	def test_each_shop_without_words_of_its_own_is_named(self):
+		self.listed_in(self.one, self.other)
+		self.advise()
+		self.assertEqual(self.shared(), ["WS Shop a", "WS Shop b"])
+		mine = self.my_work("local_shared")
+		self.assertEqual(
+			(mine["count"], mine["rows"][0]["name"], mine["rows"][0]["part"]), (1, self.product, "words")
+		)
+		# Words for every shop are not a shop's own.
+		self.write(self.accra, short_description=OSU)
+		self.assertEqual(self.shared(), ["WS Shop a", "WS Shop b"])
+		self.write(self.accra, shop=self.one, short_description="Brought to your door in a day.")
+		self.assertEqual(self.shared(), ["WS Shop b"])
+		self.assertEqual(self.my_work("local_shared")["count"], 1)
+		self.write(None, shop=self.other, short_description="Sold by the box of ten.")
+		self.assertEqual(self.shared(), [])
+		self.assertEqual(self.my_work("local_shared")["count"], 0)
+
+	def test_a_product_in_one_shop_or_at_a_till_is_not_talked_about(self):
+		self.advise()
+		self.listed_in(self.one)
+		self.assertEqual(self.shared(), [])
+		frappe.set_user("Administrator")
+		till = make_surface("ws_till", "WS Till", self.instance, surface_kind="POS").name
+		self.listed_in(till)
+		self.assertEqual(self.shared(), [])
+		self.assertEqual(self.my_work("local_shared")["count"], 0)
+
+	def test_sending_words_for_every_shop_asks_and_refuses_nothing(self):
+		self.advise()
+		page = self.write(self.accra, short_description=OSU)
+		self.assertIn("Each shop does better with its own words.", page["ask_before_send"])
+		own = self.write(self.accra, shop=self.one, short_description="Brought to your door in a day.")
+		self.assertEqual(own["ask_before_send"], "")
+		self.assertEqual(local_text.send(self.product, EN, self.accra)["stage"]["key"], "check")
+		# Once sent there is nothing left to ask about.
+		self.assertEqual(local_text.text(self.product, EN, self.accra)["ask_before_send"], "")
+
+	def test_the_advice_is_for_whoever_writes_words(self):
+		self.listed_in(self.one, self.other)
+		self.advise()
+		frappe.set_user(self.reviewer)
+		self.assertEqual(self.shared(), [])
+		self.assertEqual(self.my_work("local_shared")["count"], 0)
+		frappe.set_user(self.manager)
+		self.assertEqual(self.shared(), ["WS Shop a", "WS Shop b"])
+		self.assertEqual(self.my_work("local_shared")["count"], 1)
+
+
+class TestWordsOfAnotherCountry(WordsCase):
+	def setUp(self):
+		super().setUp()
+		self.approved(self.ghana, title="Hammer for Ghana", search_words=TEN)
+		self.approved(self.accra, short_description=OSU)
+		self.approved(self.togo, short_description="Sent from Lomé to every town within three days.")
+		self.approved(self.lome, FR, title="Marteau de charpentier")
+		self.approved(None, shop=self.one, short_description="Sold by the box of ten in this shop.")
+		self.approved(self.togo, shop=self.other, title="Hammer for the other shop")
+
+	def places_for(self, shop, country):
+		return [row["place"] for row in local_text.approved_local_texts(self.product, shop, country)]
+
+	def test_a_shop_of_one_country_is_not_given_anothers_words(self):
+		everything = [None, self.ghana, self.accra, self.togo, self.lome]
+		self.assertEqual(self.places_for(self.one, None), everything)
+		for togo in ("Togo", "tg", "TG"):
+			self.assertEqual(self.places_for(self.one, togo), [None, self.togo, self.lome])
+		self.assertEqual(self.places_for(self.one, "Ghana"), [None, self.ghana, self.accra])
+		# The shop's own words for a place of another country stay out as well.
+		self.assertEqual(self.places_for(self.other, "Ghana"), [self.ghana, self.accra])
+		self.assertEqual(self.places_for(self.other, "Togo"), [self.togo, self.togo, self.lome])
+		# A country nobody knows gets no words for any place.
+		self.assertEqual(self.places_for(self.one, "Atlantis"), [None])
+		self.assertEqual(self.places_for(None, "Atlantis"), [])
+
+	def test_without_a_country_the_answer_is_as_it_was(self):
+		ghana = local_text.approved_local_texts(self.product)[0]
+		self.assertEqual((ghana["text"], len(ghana["search_words"])), ({"title": "Hammer for Ghana"}, 10))
+		# Every approved copy as release 0.36.0 stored it: the boxes, and no phrases.
+		for name, held in frappe.get_all(
+			"PIM Local Text",
+			filters={"product_model": self.product},
+			fields=["name", "approved_copy"],
+			as_list=True,
+		):
+			old = {field: json.loads(held)[field] for field in local_text.FIELDS}
+			frappe.db.set_value("PIM Local Text", name, "approved_copy", json.dumps(old, ensure_ascii=False))
+		for shop in (None, self.one, self.other):
+			before = as_before(self.product, shop)
+			now = local_text.approved_local_texts(self.product, shop)
+			for nothing in (None, ""):
+				again = local_text.approved_local_texts(self.product, shop, nothing)
+				self.assertEqual(json.dumps(now), json.dumps(again))
+			# Byte for byte what release 0.36.0 gave, with the one new key at the end of each row.
+			self.assertTrue(all(list(row)[-1] == "search_words" and row["search_words"] == [] for row in now))
+			without = [{key: value for key, value in row.items() if key != "search_words"} for row in now]
+			self.assertEqual(json.dumps(without, ensure_ascii=False), json.dumps(before, ensure_ascii=False))
+			taken = [{field: row[field] for field in STORE_APP_READS} for row in now]
+			self.assertEqual(taken, [{field: row[field] for field in STORE_APP_READS} for row in before])
+		self.assertEqual(len(as_before(self.product, self.one)), 5)
+
+	def test_the_other_app_takes_it_from_the_public_surface(self):
+		from cetech_pim import api
+
+		rows = api.approved_local_texts(self.product, self.one, country="GH")
+		self.assertEqual([row["country"] for row in rows], [None, "GH", "GH"])

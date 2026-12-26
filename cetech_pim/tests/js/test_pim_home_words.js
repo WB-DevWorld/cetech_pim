@@ -162,3 +162,36 @@ test("copying is offered to whoever may write, on words for a shop and on the ma
 	const french = words({ place: "", shop: "", can_send: false, phrases: null });
 	assert.match(page.localHtml({ local: french }), /Checked together with the product\.<\/p><button[^>]*data-act="local-copy"/);
 });
+
+function productView(shared, local) {
+	return { local: local || null, product: { words: { main_locale: "en-GH", can_copy: true, shared: shared } } };
+}
+
+test("with the advice on, each shop without words of its own is named with a way to write them", () => {
+	const html = page.wordsForHtml(productView([{ value: "gh", label: "Ghana shop" }, { value: "tg", label: "Togo shop" }]));
+	assert.match(html, /These shops have no words of their own for this product: Ghana shop, Togo shop\./);
+	assert.match(html, /Each shop does better with its own words\. Write them, or copy and change them\./);
+	assert.match(html, /data-act="words-shop" data-shop="tg" data-label="Togo shop">Write words for Togo shop/);
+	assert.match(page.wordsForHtml(productView([{ value: "tg", label: "Togo shop" }])), /Togo shop has no words of its own for this product\./);
+	// It stands above the words of a place too, because the shops are the product's.
+	assert.match(page.wordsForHtml(productView([{ value: "tg", label: "Togo shop" }], words())), /Togo shop has no words of its own/);
+});
+
+test("with the advice off, or nothing to say, the words part is as it was", () => {
+	const plain = page.wordsForHtml(productView([]));
+	assert.doesNotMatch(plain, /pim-note|words-shop/);
+	assert.match(plain, /Everywhere, main text/);
+	assert.match(plain, /data-act="local-copy"/);
+	// Somebody who may not write gets no button, and a product read before this release has no words part.
+	assert.doesNotMatch(page.wordsForHtml({ local: null, product: { words: { can_copy: false, shared: [] } } }), /local-copy/);
+	assert.doesNotMatch(page.wordsForHtml({ local: null, product: {} }), /local-copy|pim-note/);
+});
+
+test("a product counted on My Work for its shops opens at its words", () => {
+	const row = { name: "p1", product_name: "Hammer", brand: "", kind: "", stage: draft, left: 0, part: "words" };
+	const home = { first_name: "Ama", can_add: false, photos: [], checks: false, counts: { drafts: 0, waiting: 0, approved: 0 } };
+	const html = page.homeHtml(Object.assign({ groups: [{ key: "local_shared", title: "In shops without words of their own", count: 1, rows: [row] }] }, home));
+	assert.match(html, /href="\/desk\/pim-home\/product\/p1\/words" data-go="product" data-name="p1" data-part="words"/);
+	const usual = page.homeHtml(Object.assign({ groups: [{ key: "mine", title: "Finish what you started", count: 1, rows: [Object.assign({}, row, { part: undefined })] }] }, home));
+	assert.match(usual, /href="\/desk\/pim-home\/product\/p1" data-go="product" data-name="p1">/);
+});

@@ -22,6 +22,8 @@
   "long_description_limit",
   "descriptions_column",
   "refuse_longer_descriptions",
+  "shop_words_section",
+  "advise_shared_words",
   "review_tab",
   "different_person_approval",
   "keep_ready_step",
@@ -158,6 +160,18 @@
    "description": "Ticked: a description that is written or changed and is longer than this is not saved. Not ticked: the page only says so. Text that is already there stays as it is either way."
   },
   {
+   "fieldname": "shop_words_section",
+   "fieldtype": "Section Break",
+   "label": "Words for Each Shop"
+  },
+  {
+   "fieldname": "advise_shared_words",
+   "fieldtype": "Check",
+   "label": "Advise When Shops Share the Same Words",
+   "default": "0",
+   "description": "When ticked, a product that is in two or more shops says on its page which of them show words that were not written for them, My Work counts those products for whoever writes words, and sending words for every shop asks once before it sends. It is advice: nothing is refused, and nothing in a shop changes."
+  },
+  {
    "fieldname": "review_tab",
    "fieldtype": "Tab Break",
    "label": "Checking"
@@ -277,7 +291,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-25 21:00:00.000000",
+ "modified": "2026-12-26 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

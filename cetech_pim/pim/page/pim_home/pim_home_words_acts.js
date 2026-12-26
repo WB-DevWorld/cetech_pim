@@ -206,8 +206,23 @@ Object.assign(acts, {
 			pickWords({ copy: true });
 		}, said);
 	},
+	"words-shop": function (button) {
+		var to = { shop: button.dataset.shop, shopName: button.dataset.label };
+		Promise.all([flush(), view.local_saving]).then(function () {
+			pickWords(to);
+		}, said);
+	},
 	"local-send": function (button) {
-		stepLocal("send", button, null, t("Sent for checking")).catch(said);
+		var mine = view.local;
+		function send() {
+			stepLocal("send", button, null, t("Sent for checking")).catch(said);
+		}
+		// Words for every shop are asked about once, while PIM Settings asks for this advice (D74).
+		if (!mine.ask_before_send || mine.asked_before_send) return send();
+		frappe.confirm(esc(mine.ask_before_send), function () {
+			mine.asked_before_send = true;
+			send();
+		});
 	},
 	"local-approve": function (button) {
 		stepLocal("approve", button, null, t("Approved")).catch(said);
