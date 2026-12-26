@@ -150,6 +150,7 @@ function tipHtml(tip) {
 	var html = '<div class="pim-tip"><span class="pim-tip-head">' + esc(tip.head) + "</span>";
 	html += tip.html ? '<div class="pim-formatted">' + tip.html + "</div>" : "<p>" + esc(tip.value).replace(/\n/g, "<br>") + "</p>";
 	if (tip.risk) html += '<p class="pim-help">' + esc(tip.may_use ? t("Check this one with care: {0}. You will be asked where you read it.", [tip.risk]) : t("A PIM Manager decides on this one: {0}.", [tip.risk])) + "</p>";
+	if (tip.not_found) html += '<p class="pim-help pim-not-found">' + esc(t("Not found in the source: check it yourself.")) + "</p>";
 	(tip.read_from || []).forEach(function (source) {
 		html += source.picture
 			? '<a class="pim-from" href="' + esc(source.picture) + '" target="_blank" rel="noopener"><img alt="" src="' + esc(source.picture) + '">' + esc(source.label) + "</a>"

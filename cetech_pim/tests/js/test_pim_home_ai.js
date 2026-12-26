@@ -241,3 +241,24 @@ test("while the AI reads, the page says so; a reading that failed says why and c
 	assert.doesNotMatch(off, /source-choose/);
 	assert.match(off, /source-together/);
 });
+
+// ---- Is the value really in the source? (D72)
+
+test("a suggestion whose words are not in its source says so, and can still be used", () => {
+	const tip = { head: "Suggested", value: "24 Volt", may_use: true, data: 'data-act="answer" data-row="r1"', read_from: [{ label: "Box label", picture: "" }] };
+	const plain = page.tipHtml(tip);
+	assert.doesNotMatch(plain, /Not found in the source/);
+	const marked = page.tipHtml(Object.assign({}, tip, { not_found: true }));
+	assert.match(marked, /<p class="pim-help pim-not-found">Not found in the source: check it yourself\.<\/p><span class="pim-from">Box label<\/span>/);
+	assert.match(marked, /<p>24 Volt<\/p>/);
+	assert.match(marked, /data-use="1">Use<[\s\S]*data-use="0">Leave out</);
+});
+
+test("the full proposal page says the same beside the value", () => {
+	const proposal = require("../../pim/doctype/pim_ai_proposal/pim_ai_proposal.js");
+	const value = { row: "r1", label: "Voltage", target: "spec", proposed: "24 Volt", current: "", evidence: [], risk: "", decision: "Waiting", may_accept: true, may_refuse: true, lock: "" };
+	assert.doesNotMatch(proposal.valueHtml(value), /Not found in the source/);
+	const marked = proposal.valueHtml(Object.assign({}, value, { not_found: true }));
+	assert.match(marked, /Not found in the source: check it yourself\./);
+	assert.match(marked, /24 Volt/);
+});

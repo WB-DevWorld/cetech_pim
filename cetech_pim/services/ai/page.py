@@ -81,6 +81,8 @@ def suggestions(product):
 					for source in row["evidence"]
 				],
 				"risk": row["risk"],
+				# Its words are in none of the sources it names: the page says so (D72).
+				"not_found": bool(row["not_found"]),
 				"may_use": row["may_accept"],
 				"needs_note": bool(row["risk"]),
 			}

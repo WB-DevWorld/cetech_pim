@@ -549,5 +549,6 @@
 		sourceTextHtml: sourceTextHtml,
 		aiBanner: aiBanner,
 		localAskHtml: localAskHtml,
+		tipHtml: tipHtml,
 	};
 });

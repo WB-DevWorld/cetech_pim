@@ -189,6 +189,13 @@
 				? shownValue(value, value.current, value.current_html)
 				: '<div class="text-muted">' + escapeHtml(translate("Nothing yet")) + "</div>") +
 			"</div></div>";
+		// Plain code looked for the value's words in the sources it names (D72). It decides nothing.
+		if (value.not_found) {
+			html +=
+				'<div class="text-warning small" style="margin-top:6px">' +
+				escapeHtml(translate("Not found in the source: check it yourself.")) +
+				"</div>";
+		}
 		html += evidenceHtml(value.evidence);
 		html += decisionHtml(value);
 		html += buttonsHtml(value);

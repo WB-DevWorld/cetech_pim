@@ -14,8 +14,8 @@ import frappe
 
 from cetech_pim.services import check_in, local_text, source_text, voice_notes
 from cetech_pim.services import evidence as evidence_service
+from cetech_pim.services.ai import decisions, in_source, prompts, proposals, reading
 from cetech_pim.services.ai import page as ai_page
-from cetech_pim.services.ai import prompts, proposals, reading
 from cetech_pim.tests.factories import make_item, make_offer, make_sku
 from cetech_pim.tests.test_ai_writeups import (
 	StandIn,
@@ -528,3 +528,94 @@ class TestLaterWork(SourceTextCase):
 		self.assertEqual(window["chosen"], 3)
 		row = next(row for row in window["evidence"] if row.kind == "Source text")
 		self.assertEqual(row.summary, "What the pack says.")
+
+
+class TestIsItInTheSource(SourceTextCase):
+	"""Plain code looks for a suggested value's words in the sources it names. It only says so."""
+
+	def test_words_are_compared_without_capitals_spacing_and_units(self):
+		for value, text in (
+			("Cream", "Label on the box: 18 V, colour CREAM."),
+			("18", "Rated 18V"),
+			("18 Volt", "18 V"),
+			("1.5", "Weight 1,5 kg"),
+			("1.50", "1.5 kg"),
+			("1250", "1,250 pieces"),
+			("Crème", "creme"),
+			("Stainless steel", "steel, stainless"),
+			("Yes", "Nothing about it"),
+			("", "anything"),
+		):
+			self.assertTrue(in_source.found(value, text), (value, text))
+		for value, text in (
+			("24", "Rated 18 V"),
+			("18", "Rated 180 V"),
+			("1.5", "15 kg"),
+			("Steel", "Stainless body"),
+			("Cream", ""),
+		):
+			self.assertFalse(in_source.found(value, text), (value, text))
+
+	def proposed(self, **changes):
+		answer = good_answer()
+		answer.update(changes)
+		stand_in = StandIn(anthropic_ok(answer))
+		with patch.object(caller, "_post", stand_in), patch.object(caller, "_sleep", lambda seconds: None):
+			result = proposals.start_write_up(self.product.name)
+		return self.proposal_of(result)
+
+	def marks(self, proposal):
+		view = decisions.proposal_view(proposal.name)
+		self.assertFalse(any(row["not_found"] for row in view["values"] if row["target"] != proposals.SPEC))
+		return {row["label"]: row["not_found"] for row in view["values"] if row["target"] == proposals.SPEC}
+
+	def test_a_value_that_is_not_in_its_source_is_marked_and_stays(self):
+		self.as_user(self.editor)
+		# The box label says 18 V and cream. The shop's text names steel, and no plastic.
+		marks = self.marks(self.proposed())
+		self.assertEqual((marks["Voltage"], marks["Colour"], marks["Material"]), (False, False, True))
+		wrong = [dict(row) for row in good_answer()["specifications"]]
+		next(row for row in wrong if row["attribute"] == "aiw_voltage")["value"] = "24"
+		proposal = self.proposed(specifications=wrong)
+		self.assertTrue(self.marks(proposal)["Voltage"])
+		# The value is all there, on the simple page too, and a person may still decide on it.
+		page = ai_page.suggestions(self.product.name)
+		tip = next(tip for tip in page["rows"] if tip["label"] == "Voltage")
+		self.assertEqual((tip["not_found"], "24" in tip["value"]), (True, True))
+		colour = next(tip for tip in page["rows"] if tip["label"] == "Colour")
+		self.assertIs(colour["not_found"], False)
+		# An electrical rating is a PIM Manager's to accept, marked or not.
+		self.as_user(self.manager)
+		decisions.decide(proposal.name, tip["row"], decisions.ACCEPT, note="Read on the motor plate.")
+		view = decisions.proposal_view(proposal.name)
+		decided = next(row for row in view["values"] if row["row"] == tip["row"])
+		# Once a person has answered, the mark has done its work.
+		self.assertEqual((decided["decision"], decided["not_found"]), ("Accepted", False))
+
+	def test_a_picture_nobody_has_read_gives_no_mark_and_a_read_one_does(self):
+		self.as_user(self.editor)
+		_add_picture(self, self.product.name)
+		page = source_text.sources(self.product.name)
+		picture = next(row["evidence"] for row in page["sources"] if row["kind"] == "Picture")
+		texts = in_source.texts_of([picture, self.note])
+		self.assertIsNone(texts[picture])
+		# The value may be on the picture: nothing can be said.
+		self.assertFalse(in_source.not_found("24", [picture], texts))
+		self.assertFalse(in_source.not_found("24", [picture, self.note], texts))
+		self.assertTrue(in_source.not_found("24", [self.note], texts))
+		self.assertFalse(in_source.not_found("18", [self.note], texts))
+		source_text.keep_reading(self.product.name, picture, {"text": "TOTAL 18V cordless"})
+		texts = in_source.texts_of([picture])
+		self.assertTrue(in_source.not_found("24", [picture], texts))
+		self.assertFalse(in_source.not_found("18", [picture], texts))
+		self.assertFalse(in_source.not_found("24", [], texts))
+
+	def test_the_checked_source_text_is_looked_into_without_its_tags(self):
+		self.as_user(self.editor)
+		page = source_text.save(
+			self.product.name, "<h3>Label</h3><p>Chuck: <strong>13</strong> mm keyless</p>"
+		)
+		texts = in_source.texts_of([page["name"]])
+		self.assertFalse(in_source.not_found("13", [page["name"]], texts))
+		self.assertFalse(in_source.not_found("Keyless", [page["name"]], texts))
+		self.assertTrue(in_source.not_found("strong", [page["name"]], texts))

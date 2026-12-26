@@ -289,6 +289,7 @@
 .pim-how { margin-top: 8px; }
 .pim-how > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; margin-bottom: 4px; }
 .pim-how textarea, .pim-how select { width: 100%; }
+.pim-not-found { color: var(--text-on-orange, #a33e00); font-weight: 500; }
 .pim-source { margin-bottom: 12px; }
 .pim-source > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; font-size: 16px; font-weight: 600; }
 .pim-source[open] > summary { margin-bottom: 8px; }
