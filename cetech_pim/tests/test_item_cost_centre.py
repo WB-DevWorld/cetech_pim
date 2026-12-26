@@ -317,7 +317,9 @@ class TestThePIMGivesTheCostCentre(PIMTestCase):
 		product.set(item_cost_centre.CHOICE, self.shop)
 		with patch.object(simple, "owner_for", return_value=self.company):
 			chosen = simple._chosen_shop(product)
-		self.assertEqual((chosen["value"], chosen["business"], chosen["goods_of"]), (self.shop, self.company, ""))
+		self.assertEqual(
+			(chosen["value"], chosen["business"], chosen["goods_of"]), (self.shop, self.company, "")
+		)
 		self.assertIn(self.company, chosen["label"])
 		with patch.object(simple, "owner_for", return_value="Another business"):
 			self.assertEqual(simple._chosen_shop(product)["goods_of"], "Another business")
