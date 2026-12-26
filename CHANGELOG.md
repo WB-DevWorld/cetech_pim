@@ -10,6 +10,11 @@
   - A place that is not in use is refused ("This market is not in use. Reload the page.") before any app is asked. Reading only: asking changes nothing, and it needs read permission on the product, as before.
   - **Who can put it right is a sentence.** The store app names who ("A PIM Manager"); the card drew that name alone under the lines, where it read as a stray word. It now says "Who can put it right: A PIM Manager."
   - Code: `services/product_path.py` (`delivery(product, surface, place)`, `_market`, `_takes_a_country`), `pim_home_shop.js` (`shopDeliveryAsked`, `shopDeliveryFor`), `pim_home_shop_acts.js` (`askDelivery`). Tests: `test_product_path` (12 new), `tests/js/test_pim_home_shop.js` (2 new). Pages: `docs/DECISIONS.md` (D81 point 13), `docs/HOW_IT_WORKS.md`, `docs/PILOT_STAFF_GUIDE.md`. Tried with tests on a test bench; not seen in a browser.
+
+## 0.39.1 — 2026-12-26
+
+**Upgrade:** `bench migrate`, no patch, and no record that exists is changed. One new box on a product, **Step It Is About**, which nobody types. Three repairs to the product page in four steps of 0.39.0, found by walking the review and two shops as each role.
+
 - **Found by walking the review and two shops as each role, and repaired** (D81, 26 Dec 2026; the walks are `sites/journeys/walk/` in CETECH-ERPNext). Upgrading: `bench migrate`, no patch; one new box on a product, **Step It Is About**, which nobody types.
   - **Whoever requests changes says which step it is about.** The window "What has to change?" asks **Which step is it about?**: one of the four steps, or "More than one step, or I am not sure". The product is then listed in My Work with that step, opens at it, and its note says "It is about Step 4: Choose and check pictures" with one button that opens it; on that step it says "It is about this step." Before, the note offered all four steps and left the choice to the reader. Where nobody said, it is as before. The box is cleared when the product is sent again, cannot be written from a form, and grants nothing: it only says where the page opens. A PIM Listing has no such box.
   - **Fixed: before "Pass on for approval" the page named the wrong people.** It said "It then goes to" the people who check, the reader among them. It now names the PIM Managers who approve (`approvers` in the page's answer), or "a PIM Manager" without names.
