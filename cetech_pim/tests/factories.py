@@ -113,7 +113,12 @@ def leaf_item_group():
 
 
 def default_uom(preferred="Nos"):
-	"""Return an enabled UOM, creating it when the site has not seeded units yet."""
+	"""Return an enabled UOM, creating it when the site has not seeded units yet.
+
+	A unit made here is counted whole where ERPNext's own set-up counts it whole. Another app's tests can
+	run on the same site afterwards and must find the unit as on a real site: on 26 Dec 2026 a test of the
+	store app met "Nos" without that tick on the image's test site, where these tests had run first.
+	"""
 	if frappe.db.exists("UOM", preferred):
 		enabled = (
 			frappe.db.get_value("UOM", preferred, "enabled")
@@ -122,8 +127,31 @@ def default_uom(preferred="Nos"):
 		)
 		if enabled:
 			return preferred
-	created = frappe.get_doc({"doctype": "UOM", "uom_name": preferred, "enabled": 1}).insert()
+	created = frappe.get_doc(
+		{
+			"doctype": "UOM",
+			"uom_name": preferred,
+			"enabled": 1,
+			"must_be_whole_number": whole_in_erpnext(preferred),
+		}
+	).insert()
 	return created.name
+
+
+def whole_in_erpnext(unit):
+	"""1 where ERPNext's own list of units (its set-up wizard's `uom_data.json`) counts `unit` whole, else 0."""
+	import json
+
+	try:
+		path = frappe.get_app_path("erpnext", "setup", "setup_wizard", "data", "uom_data.json")
+		with open(path, encoding="utf-8") as f:
+			units = json.load(f)
+	except (OSError, ValueError):
+		return 0
+	for row in units:
+		if row.get("uom_name") == unit:
+			return 1 if row.get("must_be_whole_number") else 0
+	return 0
 
 
 def make_item(item_code, **kwargs):

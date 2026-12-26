@@ -40,6 +40,15 @@ def switch(units=1, making=1, editors=0):
 		frappe.db.set_single_value("PIM Settings", "new_item_stock_uom", default_uom())
 
 
+def loose_unit():
+	"""A unit goods are sold in parts of, made here and never counted whole: whether the site's own
+	units take half a piece is the site's business, and a test that needs one that does makes it."""
+	name = "PIM Test Loose Unit"
+	if not frappe.db.exists("UOM", name):
+		frappe.get_doc({"doctype": "UOM", "uom_name": name, "enabled": 1, "must_be_whole_number": 0}).insert()
+	return name
+
+
 def unit_rows(item):
 	"""The Item's table of units as ERPNext holds it, without the stock unit's own row."""
 	stock_uom = frappe.db.get_value("Item", item, "stock_uom")
@@ -71,6 +80,7 @@ class ItemUnits(PIMTestCase):
 			"iu_family", "Item units", [{"attribute": colour, "variant_dimension": 1, "sort_order": 1}]
 		)
 		self.model = make_model("iu_model", "Toothbrush", family.name).name
+		self.colour = colour
 		frappe.set_user(self.manager)
 		self.made = {}
 		for code in ("red", "blue"):
@@ -197,10 +207,23 @@ class TestThePIMTellsERPNextAPack(ItemUnits):
 
 	def test_only_a_named_pack_of_a_whole_number_is_a_unit(self):
 		switch()
+		# Half of something is offered only of goods counted in a unit that takes parts. The stock unit
+		# of the other versions is counted whole where ERPNext counts it whole, so one version gets a
+		# unit of its own.
+		loose = loose_unit()
+		option = make_option(self.colour, "iu_green", "Green").name
+		frappe.set_user(self.manager)
+		try:
+			green = frappe._dict(
+				items.create_sku_with_item(self.model, {self.colour: option}, stock_uom=loose)
+			)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Item", green.erp_item, "stock_uom"), loose)
 		rows = frappe.db.count(UNIT_ROWS)
 		self.pack(self.red.sku, "1 piece", 1, None)
 		self.pack(self.red.sku, "10 together", 10, None)
-		self.pack(self.red.sku, "Half a kilo", 0.5, "Bag")
+		self.pack(green.sku, "Half a kilo", 0.5, "Bag")
 		self.pack(self.blue.sku, "Carton, switched off", 72, "Carton", enabled=0)
 		self.assertEqual(frappe.db.count(UNIT_ROWS), rows)
 		self.assertEqual(self.notes(), {"lines": [], "can_tell": False})
