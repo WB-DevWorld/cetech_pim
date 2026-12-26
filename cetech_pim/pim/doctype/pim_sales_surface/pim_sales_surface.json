@@ -15,6 +15,10 @@
   "transactional",
   "requires_erp_uom_mapping",
   "description",
+  "words_section",
+  "sells_in_country",
+  "words_column",
+  "shop_language",
   "shows_tab",
   "businesses_not_sold_here",
   "allowed_audiences",
@@ -103,6 +107,31 @@
    "label": "Description"
   },
   {
+   "fieldname": "words_section",
+   "fieldtype": "Section Break",
+   "label": "Words for This Shop",
+   "depends_on": "eval:!['POS', 'Internal Catalogue'].includes(doc.surface_kind)",
+   "description": "Both are optional. They only fill in the first choices when somebody starts words for this shop on a product's page. Where goods are sold, delivered and taxed is decided in ERPNext and the store app, not here."
+  },
+  {
+   "fieldname": "sells_in_country",
+   "fieldtype": "Link",
+   "label": "Country This Shop Sells In",
+   "options": "Country",
+   "description": "The words for this shop start with this country. Another can still be chosen. It needs a place for the country, switched on under Places to Write For."
+  },
+  {
+   "fieldname": "words_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "shop_language",
+   "fieldtype": "Link",
+   "label": "Its Language",
+   "options": "Language",
+   "description": "The words for this shop start in this language. Another can still be chosen."
+  },
+  {
    "fieldname": "shows_tab",
    "fieldtype": "Tab Break",
    "label": "What It Shows"
@@ -150,7 +179,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 23:20:00.000000",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sales Surface",

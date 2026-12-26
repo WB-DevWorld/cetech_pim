@@ -100,8 +100,116 @@ function wordsForHtml(view) {
 		esc(words ? words.label : t("Everywhere, main text")) +
 		"</span>" +
 		icon("down") +
-		"</button></div>"
+		"</button></div>" +
+		(!words && view.product && (view.product.words || {}).can_copy ? copyButtonHtml() : "")
 	);
+}
+
+// Words for another shop, country or language start from the ones on the page (D74).
+function copyButtonHtml() {
+	return '<button type="button" class="pim-btn" data-act="local-copy">' + esc(t("Copy these words to another shop, country or language")) + "</button>";
+}
+
+// ---- The picker: the shop first, then the country, the place and the language (D74) ---------
+
+// The rows of the chosen shop. Where the shop says which country and language its words start in,
+// those come alone, and the rest waits behind a button. A shop that says nothing shows every row.
+function wordsRowsFor(answer, to) {
+	var rows = answer.rows.map(function (row, index) {
+		return { row: row, index: index };
+	});
+	// The main text of another language is no text for a shop, and nothing is copied onto it.
+	if (to.copy || (to.shop === "" && answer.shops.length)) {
+		rows = rows.filter(function (item) {
+			return item.row.place || to.shop;
+		});
+	}
+	var start = answer.start || {};
+	var near = rows;
+	["country", "locale"].forEach(function (key) {
+		var fit = near.filter(function (item) {
+			return start[key] && item.row[key] === start[key];
+		});
+		if (fit.length) near = fit;
+	});
+	var narrowed = !to.all && near.length < rows.length;
+	return { rows: narrowed ? near : rows, narrowed: narrowed };
+}
+
+function wordsRowHtml(item) {
+	var row = item.row;
+	return (
+		'<button data-index="' +
+		item.index +
+		'"><strong>' +
+		esc(row.label) +
+		"</strong>" +
+		(row.hint ? '<span class="pim-muted">' + esc(row.hint) + "</span> " : "") +
+		(row.stage.key === "none" ? '<span class="pim-muted">' + esc(row.stage.label) + "</span>" : pill(row.stage)) +
+		"</button>"
+	);
+}
+
+// What the picker lists. `to.shop` is not there until a shop is chosen; it is "" for every shop.
+// `to.copy` is true while it asks where a copy goes, and `find` is what was typed to search.
+function wordsOptionsHtml(answer, to, find) {
+	find = plainLetters(find);
+	function matches(label) {
+		return plainLetters(label).indexOf(find) !== -1;
+	}
+	var html = "";
+	var asksShop = to.shop === undefined && answer.shops.length > 0;
+	if (!to.copy && to.shop === undefined && matches(answer.main_label)) html += "<button data-main><strong>" + esc(answer.main_label) + "</strong></button>";
+	if (asksShop) {
+		if (!to.copy) {
+			answer.rows.forEach(function (row, index) {
+				if (!row.place && matches(row.label)) html += wordsRowHtml({ row: row, index: index });
+			});
+		}
+		var shops = answer.shops.filter(function (row) {
+			return matches(row.label + " " + (row.hint || ""));
+		});
+		if (shops.length) html += '<p class="pim-options-head">' + esc(to.copy ? t("Which shop are the words copied to?") : t("Which shop are these words for?")) + "</p>";
+		shops.forEach(function (row) {
+			html +=
+				'<button data-shop="' +
+				esc(row.value) +
+				'" data-label="' +
+				esc(row.label) +
+				'"><strong>' +
+				esc(row.label) +
+				"</strong>" +
+				(row.hint ? '<span class="pim-muted">' + esc(row.hint) + "</span> " : "") +
+				(row.written ? '<span class="pim-muted">' + esc(count(row.written, "text", "texts")) + "</span>" : "") +
+				"</button>";
+		});
+		if (matches(t("Every shop"))) {
+			html +=
+				'<p class="pim-options-head">' +
+				esc(t("Second choice: the same words in every shop")) +
+				'</p><button data-shop="" data-label=""><strong>' +
+				esc(t("Every shop")) +
+				'</strong><span class="pim-muted">' +
+				esc(t("Each shop does better with its own words.")) +
+				"</span>" +
+				(answer.every_shop ? ' <span class="pim-muted">' + esc(count(answer.every_shop, "text", "texts")) + "</span>" : "") +
+				"</button>";
+		}
+		return html;
+	}
+	var mine = wordsRowsFor(answer, to);
+	mine.rows.forEach(function (item) {
+		if (matches(item.row.label)) html += wordsRowHtml(item);
+	});
+	if (mine.narrowed) html += '<button data-all><strong>' + esc(t("Another country or language")) + "</strong></button>";
+	if (to.shop !== undefined) html += '<button data-back><strong>' + esc(t("Choose another shop")) + "</strong></button>";
+	return html;
+}
+
+function wordsSheetTitle(to) {
+	if (to.shop === undefined) return to.copy ? t("Copy these words to") : t("Words for");
+	if (!to.shop) return to.copy ? t("Copy to every shop") : t("Words for every shop");
+	return to.copy ? t("Copy to {0}", [to.shopName]) : t("Words for {0}", [to.shopName]);
 }
 
 // What an empty box shows, so nobody copies the same words into every place.
@@ -122,6 +230,7 @@ function localHtml(view) {
 	if (words.look_again) {
 		html += '<div class="pim-note">' + esc(t("The main text has changed since this was approved. Read it again and check that it is still right.")) + "</div>";
 	}
+	html += '<div class="pim-local-copied">' + copiedHtml(words) + "</div>";
 	if (words.can_edit && words.place) {
 		html += '<p class="pim-help pim-top-help">' + esc(t("Write only what is different for customers in {0}. Leave the rest empty.", [words.place_name])) + "</p>";
 		if (words.areas.length || words.local_words.length) {
@@ -134,6 +243,30 @@ function localHtml(view) {
 	if (words.can_edit) html += localAskHtml(words);
 	html += words.can_edit ? localBoxes(view, words) : localRead(words);
 	return html + '<div class="pim-local-step">' + localStepHtml(words) + "</div>";
+}
+
+// A copy says what is still its source's, until every description differs.
+function copiedHtml(words) {
+	return words.copy_note ? '<div class="pim-note">' + esc(words.copy_note) + "</div>" : "";
+}
+
+// The search phrases: how many the shop would get, and advice that stops nothing.
+function phrasesHtml(words) {
+	var p = words.phrases;
+	if (!p) return "";
+	return (
+		'<p class="pim-length' +
+		(p.count ? (p.count < p.fewest ? " low" : " good") : "") +
+		'">' +
+		esc(t("{0} of at least {1} search phrases", [p.count, p.fewest])) +
+		'</p><div class="pim-advice">' +
+		p.advice
+			.map(function (line) {
+				return "<p>" + esc(line) + "</p>";
+			})
+			.join("") +
+		"</div>"
+	);
 }
 
 function localAskHtml(words) {
@@ -178,9 +311,9 @@ function localBoxes(view, words) {
 		) +
 		localTip(words, "long_description") +
 		(words.place || words.shop
-			? field(t("Words customers search for"), area("pim-l-search", "search_words", 2), {
+			? field(t("Words customers search for"), area("pim-l-search", "search_words", 4) + '<div class="pim-local-phrases">' + phrasesHtml(words) + "</div>", {
 					id: "pim-l-search",
-					help: t("One on each line, from Ahrefs or heard in the shop. They help whoever writes; customers do not see them."),
+					help: t("One on each line, or with commas between them, from Ahrefs or heard in the shop. They are checked with the text and sent to the shop as tags or search words. Never list them inside the description."),
 				})
 			: "")
 	);
@@ -198,6 +331,12 @@ function localRead(words) {
 		html += own ? '<div class="pim-formatted">' + own + "</div>" : '<p class="pim-help">' + esc(insteadHtml(words, row[0]) || t("Nothing written")) + "</p>";
 		html += "</div>";
 	});
+	if (words.phrases) {
+		// They are checked and approved with the text, so whoever checks reads them as the shop gets them.
+		html += '<div class="pim-field"><span class="pim-label">' + esc(t("Words customers search for")) + "</span>";
+		html += words.phrases.sent.length ? wordList(words.phrases.sent) : '<p class="pim-help">' + esc(t("Nothing written")) + "</p>";
+		html += phrasesHtml(words) + "</div>";
+	}
 	return html;
 }
 
@@ -207,7 +346,7 @@ function localValues(words) {
 
 // Where this text stands and the one step to take with it.
 function localStepHtml(words) {
-	if (!words.place && !words.shop) return '<p class="pim-help">' + esc(t("Checked together with the product.")) + "</p>";
+	if (!words.place && !words.shop) return '<p class="pim-help">' + esc(t("Checked together with the product.")) + "</p>" + (words.can_copy ? copyButtonHtml() : "");
 	var html = pill(words.stage);
 	if (words.live) html += ' <span class="pim-muted">' + esc(t("The shops keep the approved words until these are approved.")) + "</span>";
 	if (words.can_send) html += '<button class="pim-btn primary wide" data-act="local-send">' + esc(t("Send these words for checking")) + "</button>";
@@ -223,5 +362,6 @@ function localStepHtml(words) {
 	} else if (words.own) {
 		html += '<p class="pim-help">' + esc(t("A PIM Manager reads it next.")) + '</p><button class="pim-btn" data-act="local-back">' + esc(t("Take it back")) + "</button>";
 	}
+	if (words.can_copy) html += copyButtonHtml();
 	return html;
 }

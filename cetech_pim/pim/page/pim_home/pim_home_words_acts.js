@@ -3,8 +3,10 @@
 
 // ---- Words for a language, a place or a shop ------------------------------------------
 
+// Which words are on the page. With none chosen it is the main text in the catalogue's language.
 function wordsAt() {
-	return { product: view.id, locale: view.local.locale, place: view.local.place, shop: view.local.shop };
+	var words = view.local || { locale: (view.product.words || {}).main_locale, place: "", shop: "" };
+	return { product: view.id, locale: words.locale, place: words.place, shop: words.shop };
 }
 
 // One save after the other, each box as it is left. The boxes themselves are not drawn again.
@@ -31,11 +33,15 @@ function saveLocal(box, value) {
 	view.local_saving.then(
 		function (words) {
 			if (view.local !== mine) return;
-			["stage", "can_send", "live", "name", "look_again"].forEach(function (key) {
+			["stage", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy"].forEach(function (key) {
 				mine[key] = words[key];
 			});
 			var step = el.querySelector(".pim-local-step");
 			if (step) step.innerHTML = localStepHtml(mine);
+			var phrases = el.querySelector(".pim-local-phrases");
+			if (phrases) phrases.innerHTML = phrasesHtml(mine);
+			var copied = el.querySelector(".pim-local-copied");
+			if (copied) copied.innerHTML = copiedHtml(mine);
 			savedAll();
 		},
 		function () {
@@ -92,11 +98,14 @@ function stepLocal(method, button, args, done) {
 		);
 }
 
-// The one picker: every language and place, and the shops that need words of their own.
-function pickWords(shop, shopName) {
-	call(LOCAL + "choices", { product: view.id, shop: shop || "" }).then(function (answer) {
+// The one picker (D74): the shop first, then its country, the place and the language. What it lists is
+// worked out in pim_home_words.js. With `to.copy` the row that is pressed gets a copy of the words on
+// the page; without it the row is opened.
+function pickWords(to) {
+	to = to || {};
+	call(LOCAL + "choices", { product: view.id, shop: to.shop || "" }).then(function (answer) {
 		var sheet = scope.document.createElement("dialog");
-		var heading = shop ? t("Only in {0}", [shopName]) : t("Words for");
+		var heading = wordsSheetTitle(to);
 		sheet.className = "pim-sheet";
 		sheet.setAttribute("aria-label", heading);
 		sheet.innerHTML =
@@ -111,30 +120,13 @@ function pickWords(shop, shopName) {
 			'<input type="search" aria-label="' +
 			esc(t("Search")) +
 			'" placeholder="' +
-			esc(t("Type a country, a city or a language")) +
+			esc(t("Type a shop, a country, a city or a language")) +
 			'"></div><div class="pim-options"></div>';
 		el.appendChild(sheet);
 		var box = sheet.querySelector("input");
 		var list = sheet.querySelector(".pim-options");
 		function fill() {
-			var find = plainLetters(box.value);
-			function matches(label) {
-				return plainLetters(label).indexOf(find) !== -1;
-			}
-			var html = "";
-			if (!shop && matches(answer.main_label)) html += "<button data-main><strong>" + esc(answer.main_label) + "</strong></button>";
-			answer.rows.forEach(function (row, index) {
-				if (!matches(row.label)) return;
-				html += '<button data-index="' + index + '"><strong>' + esc(row.label) + "</strong>" + (row.stage.key === "none" ? '<span class="pim-muted">' + esc(row.stage.label) + "</span>" : pill(row.stage)) + "</button>";
-			});
-			var shops = shop ? [] : answer.shops.filter(function (row) { return matches(row.label); });
-			if (shops.length) {
-				html += '<p class="pim-options-head">' + esc(t("True in one shop only, such as its own branch?")) + "</p>";
-				shops.forEach(function (row) {
-					html += '<button data-shop="' + esc(row.value) + '" data-label="' + esc(row.label) + '"><strong>' + esc(t("Only in {0}", [row.label])) + "</strong>" + (row.written ? '<span class="pim-muted">' + esc(count(row.written, "text", "texts")) + "</span>" : "") + "</button>";
-				});
-			}
-			list.innerHTML = html || '<p class="pim-muted pim-none">' + esc(t("Nothing found. A PIM Manager adds a place under Places.")) + "</p>";
+			list.innerHTML = wordsOptionsHtml(answer, to, box.value) || '<p class="pim-muted pim-none">' + esc(t("Nothing found. A PIM Manager adds a place under Places.")) + "</p>";
 		}
 		function finish() {
 			sheet.close();
@@ -149,14 +141,20 @@ function pickWords(shop, shopName) {
 			var hit = event.target.closest("button");
 			if (event.target === sheet || (hit && "close" in hit.dataset)) return finish();
 			if (!hit) return;
+			if ("all" in hit.dataset) {
+				to.all = true;
+				return fill();
+			}
 			finish();
-			if (hit.dataset.shop) return pickWords(hit.dataset.shop, hit.dataset.label);
+			if ("back" in hit.dataset) return pickWords({ copy: to.copy });
+			if ("shop" in hit.dataset) return pickWords({ shop: hit.dataset.shop, shopName: hit.dataset.label, copy: to.copy });
 			if ("main" in hit.dataset) {
 				view.local = null;
 				return redraw();
 			}
 			var row = answer.rows[Number(hit.dataset.index)];
-			call(LOCAL + "text", { product: view.id, locale: row.locale, place: row.place, shop: shop || "" }).then(function (words) {
+			var at = { product: view.id, locale: row.locale, place: row.place, shop: to.shop || "" };
+			(to.copy ? copyWords(at) : call(LOCAL + "text", at)).then(function (words) {
 				view.local = words;
 				redraw();
 				var button = el.querySelector('[data-act="words-for"]');
@@ -166,6 +164,20 @@ function pickWords(shop, shopName) {
 		sheet.showModal();
 		fill();
 	}, said);
+}
+
+// A copy of the words on the page for another shop, place or language. Where that one has words
+// already, nothing is copied and they are opened.
+function copyWords(at) {
+	var from = wordsAt();
+	return call(LOCAL + "copy", { product: view.id, locale: from.locale, place: from.place, shop: from.shop, to_locale: at.locale, to_place: at.place, to_shop: at.shop }).then(function (words) {
+		frappe.show_alert(
+			words.copied
+				? { message: esc(t("Copied. Now change what is different there.")), indicator: "green" }
+				: { message: esc(t("There are words for {0} already, so nothing was copied. Here they are.", [words.label])), indicator: "orange" }
+		);
+		return words;
+	});
 }
 
 Object.assign(acts, {
@@ -187,6 +199,11 @@ Object.assign(acts, {
 	"words-for": function () {
 		Promise.all([flush(), view.local_saving]).then(function () {
 			pickWords();
+		}, said);
+	},
+	"local-copy": function () {
+		Promise.all([flush(), view.local_saving]).then(function () {
+			pickWords({ copy: true });
 		}, said);
 	},
 	"local-send": function (button) {
