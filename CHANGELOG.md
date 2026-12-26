@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Prices from the landed cost, two repairs seen on staging** (D71, 26 Dec 2026). Upgrading: nothing to do, no patch.
+  - The report Selling Prices From Cost said **No pricing policy** of every Item that had a cost and had not been worked out yet, although its business had a policy. Such an Item now says **Not worked out yet**; No pricing policy is kept for an Item whose business has no policy with this price list.
+  - Ticking or unticking **Estimated Costs Count Too**, or choosing another **Cost the Floors Are Worked Out From**, in ItemProduct Pricing Settings now works the Items out again in the background by itself, those that have a cost now and those that had floors before. Until now a person had to know to press Work Out All Floors Again. Prices change only as the settings and the policies already say.
+  - Code: `itemproduct_pricing/catalogue.py`, `engine.settings_changed`. Tests: `test_prices_from_cost` (3 more).
+
 ## 0.38.0 — 2026-12-26
 
 **Upgrade:** `bench migrate`, no patch, and no record that exists is changed. One new box in PIM Settings under ERPNext Items, **The PIM Also Writes the Units of Its Items**, unticked: until a PIM Manager ticks it (with The PIM Makes ERPNext Items), the PIM writes no unit and touches no Item, and every page is as it was. Everything else is tests and words. Goes with cetech_commerce_bridge 0.32.0.

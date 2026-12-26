@@ -625,6 +625,30 @@ def tax_template_changed(doc, method=None):
 			policy_changed(policy)
 
 
+def settings_changed(doc):
+	"""Settings on_update: another choice of which cost counts changes which Items have a price.
+
+	Every Item that has a cost now, or had floors before, is worked out again in the background, so
+	that nobody has to know that a button must be pressed after the tick.
+	"""
+	if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
+		return 0
+	before = doc.get_doc_before_save()
+	if before is None or all(
+		(before.get(name) or "") == (doc.get(name) or "") for name in ("use_estimates", "cost_source")
+	):
+		return 0
+	frappe.clear_document_cache(SETTINGS, SETTINGS)
+	items = sorted(set(costed_items()) | set(frappe.get_all(FLOOR, pluck="item_code")))
+	if items:
+		_in_background(items)
+		frappe.msgprint(
+			_("{0} items are being worked out again in the background.").format(len(items)),
+			alert=True,
+		)
+	return len(items)
+
+
 @frappe.whitelist()
 def recalculate_all():
 	"""Settings button: work out every Item's floors again (in the background)."""
