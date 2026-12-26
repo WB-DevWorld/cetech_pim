@@ -1,0 +1,272 @@
+{
+ "actions": [],
+ "creation": "2026-12-25 23:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "What one stock unit of an Item costs to bring in, part by part. The prices are worked out from it.",
+ "field_order": [
+  "item_code",
+  "item_name",
+  "cost_basis",
+  "column_break_total",
+  "landed_cost",
+  "company",
+  "company_currency",
+  "parts_section",
+  "purchase_price",
+  "purchase_currency",
+  "exchange_rate",
+  "freight",
+  "insurance",
+  "column_break_parts",
+  "duty",
+  "clearing",
+  "local_transport",
+  "other_cost",
+  "total_section",
+  "total_typed",
+  "column_break_tax",
+  "recoverable_tax",
+  "source_section",
+  "cost_date",
+  "source_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "Item",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "fetch_from": "item_code.item_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cost_basis",
+   "fieldtype": "Select",
+   "label": "How the Cost Is Known",
+   "options": "Real cost\nEstimate\nWorked back from the price",
+   "default": "Real cost",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Real cost: read from invoices, freight and customs papers. Estimate: somebody's best guess. Worked back from the price: today's price with the tax and the markup taken off. Only a real cost sets prices, unless ItemProduct Pricing Settings says that estimates count too."
+  },
+  {
+   "fieldname": "column_break_total",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "landed_cost",
+   "fieldtype": "Currency",
+   "label": "Landed Cost of One Stock Unit",
+   "options": "company_currency",
+   "read_only": 1,
+   "bold": 1,
+   "in_list_view": 1,
+   "description": "Added up when you save. The markup and the tax come on top of this."
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Owning Business",
+   "options": "Company",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company_currency",
+   "fieldtype": "Link",
+   "label": "Currency of the Business",
+   "options": "Currency",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "parts_section",
+   "fieldtype": "Section Break",
+   "label": "What It Is Made Of, for One Stock Unit"
+  },
+  {
+   "fieldname": "purchase_price",
+   "fieldtype": "Currency",
+   "label": "Price Paid to the Supplier",
+   "options": "purchase_currency",
+   "non_negative": 1,
+   "description": "Without any VAT that is claimed back."
+  },
+  {
+   "fieldname": "purchase_currency",
+   "fieldtype": "Link",
+   "label": "Supplier's Currency",
+   "options": "Currency",
+   "description": "Left empty, the currency of the business."
+  },
+  {
+   "fieldname": "exchange_rate",
+   "fieldtype": "Float",
+   "label": "Exchange Rate",
+   "precision": "6",
+   "non_negative": 1,
+   "description": "How much of the business's currency one unit of the supplier's currency cost. Needed only when the two are different."
+  },
+  {
+   "fieldname": "freight",
+   "fieldtype": "Currency",
+   "label": "Freight",
+   "options": "company_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "insurance",
+   "fieldtype": "Currency",
+   "label": "Insurance",
+   "options": "company_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_parts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "duty",
+   "fieldtype": "Currency",
+   "label": "Import Duty and Levies Not Claimed Back",
+   "options": "company_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "clearing",
+   "fieldtype": "Currency",
+   "label": "Clearing and Port Charges",
+   "options": "company_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "local_transport",
+   "fieldtype": "Currency",
+   "label": "Transport to the Shop",
+   "options": "company_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "other_cost",
+   "fieldtype": "Currency",
+   "label": "Other Costs",
+   "options": "company_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "total_section",
+   "fieldtype": "Section Break",
+   "label": "Or Only the Total"
+  },
+  {
+   "fieldname": "total_typed",
+   "fieldtype": "Currency",
+   "label": "Total Landed Cost",
+   "description": "Use this when only the total is known. Leave the parts above empty.",
+   "options": "company_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_tax",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "recoverable_tax",
+   "fieldtype": "Currency",
+   "label": "VAT, NHIL and GETFund Claimed Back",
+   "description": "Kept for the record only. It is not part of the cost, because the business gets it back.",
+   "options": "company_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "source_section",
+   "fieldtype": "Section Break",
+   "label": "Where the Figures Come From"
+  },
+  {
+   "fieldname": "cost_date",
+   "fieldtype": "Date",
+   "label": "Date of the Cost",
+   "default": "Today"
+  },
+  {
+   "fieldname": "source_note",
+   "fieldtype": "Small Text",
+   "label": "Papers or Person",
+   "description": "For example the supplier's invoice number, or who gave the estimate."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-25 23:00:00",
+ "modified_by": "Administrator",
+ "module": "ItemProduct Pricing",
+ "name": "Item Landed Cost",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "import": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "import": 1
+  },
+  {
+   "role": "Purchase Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "import": 1
+  },
+  {
+   "role": "Pricing Approver",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:item_code",
+ "track_changes": 1,
+ "allow_import": 1,
+ "title_field": "item_name",
+ "search_fields": "item_name,cost_basis"
+}

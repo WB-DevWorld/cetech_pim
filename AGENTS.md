@@ -9,7 +9,7 @@ Product knowledge: families, attributes, products, items and CT codes, offers, l
 
 ## Never here
 - Anything that names a store. The PIM never imports the Commerce Bridge.
-- Prices, stock, orders, customers, ledger records. Item price, cost or stock (rule 1, `cetech_pim/tests/test_safety_boundary.py`). One exception (D34): the module ItemProduct Pricing (`cetech_pim/itemproduct_pricing/`) works out price floors and may write an Item Price when a person asks; it imports nothing else of the PIM and nothing else imports it, so it can become its own app.
+- Prices, stock, orders, customers, ledger records. Item price, cost or stock (rule 1, `cetech_pim/tests/test_safety_boundary.py`). One exception (D34): the module ItemProduct Pricing (`cetech_pim/itemproduct_pricing/`) works out prices from the landed cost and may write an Item Price when a person asks, or by itself where a pricing policy says so (D71); it imports nothing else of the PIM and nothing else imports it, so it can become its own app.
 - Dockerfiles, images, Compose, server scripts, ERPNext set-up. They live in CETECH-ERPNext.
 - Credentials of any kind.
 

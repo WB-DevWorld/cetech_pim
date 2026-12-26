@@ -31,7 +31,7 @@ def _in_use():
 
 
 def _record(item_code, company, cost, voucher_type, voucher_no, posting_date):
-	name = frappe.db.exists(engine.PURCHASE_COST_RECORD, item_code)
+	name = frappe.db.exists(engine.PURCHASE_COST_RECORD, {"item_code": item_code})
 	record = (
 		frappe.get_doc(engine.PURCHASE_COST_RECORD, name)
 		if name
@@ -95,13 +95,13 @@ def receipt_cancelled(doc, method=None):
 	"""Purchase Receipt / Purchase Invoice on_cancel: take back the cost this voucher recorded."""
 	if not frappe.db.exists("DocType", engine.PURCHASE_COST_RECORD):
 		return
-	for name in frappe.get_all(
+	for record in frappe.get_all(
 		engine.PURCHASE_COST_RECORD,
 		filters={"voucher_type": doc.doctype, "voucher_no": doc.name},
-		pluck="name",
+		fields=["name", "item_code"],
 	):
-		frappe.delete_doc(engine.PURCHASE_COST_RECORD, name, ignore_permissions=True, force=True)
-		engine.refresh_item_floors(name)
+		frappe.delete_doc(engine.PURCHASE_COST_RECORD, record.name, ignore_permissions=True, force=True)
+		engine.refresh_item_floors(record.item_code)
 
 
 def landed_cost_voucher_changed(doc, method=None):

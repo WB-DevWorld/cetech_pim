@@ -174,7 +174,9 @@ class TestFloors(_FloorCase):
 		name = frappe.db.get_value("Price Floor", {"item_code": "PRICING-006", "price_list": self.wholesale})
 		meta = frappe.get_meta("Price Floor")
 		hidden = {field.fieldname for field in meta.fields if field.permlevel == setup.COST_LEVEL}
-		self.assertEqual(hidden, {"landed_cost", "margin", "working"})
+		self.assertEqual(
+			hidden, {"landed_cost", "cost_basis", "extra_cost", "margin", "margin_amount", "working"}
+		)
 		cost_roles = {row.role for row in meta.permissions if row.permlevel == setup.COST_LEVEL and row.read}
 		self.assertEqual(cost_roles, set(setup.COST_ROLES))
 		seller = make_user("pricing-seller@example.com", "Sales User")
@@ -735,7 +737,7 @@ class TestModuleStaysApart(PIMTestCase):
 
 	def test_the_rest_of_the_pim_imports_nothing_of_the_module(self):
 		for path in self.python_files(APP_ROOT, inside=False):
-			if os.path.basename(path) == "test_itemproduct_pricing.py":
+			if os.path.basename(path) in ("test_itemproduct_pricing.py", "test_prices_from_cost.py"):
 				continue
 			for name in self.imports(path):
 				self.assertFalse(name.startswith("cetech_pim.itemproduct_pricing"), f"{path} imports {name}")

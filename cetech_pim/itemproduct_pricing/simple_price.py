@@ -16,6 +16,8 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, flt, format_datetime, get_fullname
 
+from cetech_pim.itemproduct_pricing.engine import price_record
+
 ITEMS_AT_ONCE = 200
 PLAIN_FIGURES = re.compile(r"[0-9]{1,12}(\.[0-9]+)?")
 
@@ -25,31 +27,6 @@ def usual_price_list():
 	for name in (frappe.db.get_single_value("Selling Settings", "selling_price_list"), "Standard Selling"):
 		if name and frappe.db.get_value("Price List", name, "enabled"):
 			return name
-	return None
-
-
-def _price_record(item_code, price_list):
-	"""The price of one stock unit for anyone: not a customer's own, a batch's or an expired one."""
-	unit = frappe.db.get_value("Item", item_code, "stock_uom")
-	today = frappe.utils.getdate()
-	for row in frappe.get_all(
-		"Item Price",
-		filters={
-			"item_code": item_code,
-			"price_list": price_list,
-			"selling": 1,
-			"customer": ["is", "not set"],
-			"batch_no": ["is", "not set"],
-			"packing_unit": ["in", [0, 1]],
-		},
-		fields=["name", "price_list_rate", "uom", "valid_from", "valid_upto"],
-		order_by="valid_from desc, creation desc",
-	):
-		if row.uom and row.uom != unit:
-			continue
-		if (row.valid_from and row.valid_from > today) or (row.valid_upto and row.valid_upto < today):
-			continue
-		return row
 	return None
 
 
@@ -64,7 +41,7 @@ def selling_prices(items):
 		code = cstr(item.get("item_code"))
 		if not code or not frappe.db.exists("Item", code):
 			continue
-		record = _price_record(code, price_list)
+		record = price_record(code, price_list)
 		rows.append(
 			{
 				"item_code": code,
@@ -110,7 +87,7 @@ def set_selling_price(item_code, price, seen=None):
 	rate = _typed_price(price)
 	if not item_code or not frappe.db.exists("Item", item_code):
 		frappe.throw(_("This stock item does not exist any more. Reload the page."), frappe.ValidationError)
-	record = _price_record(item_code, price_list)
+	record = price_record(item_code, price_list)
 	if record:
 		doc = frappe.get_doc("Item Price", record.name, for_update=True)
 		now = flt(doc.price_list_rate)

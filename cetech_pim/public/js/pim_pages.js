@@ -43,6 +43,10 @@
 			empty: "Nothing counted yet",
 			none: "Nothing found",
 		},
+		"Selling Prices From Cost": {
+			title: "Selling Prices From Cost",
+			about: "Every item that is sold: its landed cost, the markup, the tax, the price that makes, and the price now. Choose a price list first.",
+		},
 		"Prices Below Floor": {
 			title: "Prices That Are Too Low",
 			about: "Selling prices under the lowest price allowed, and by how much. Press a name to open the item.",
@@ -305,7 +309,7 @@
 
 		// Prices. Their help is about money, so all of it stays in sight.
 		"ItemProduct Pricing Settings": {
-			keep: ["enforcement", "default_company", "refuse_without_floor", "cost_source", "apply_floor"],
+			keep: ["enforcement", "default_company", "refuse_without_floor", "cost_source", "use_estimates", "apply_floor"],
 		},
 		"Pricing Policy": {
 			title: "Pricing Policies",
@@ -313,7 +317,7 @@
 			empty: "No pricing policy yet",
 			none: "No pricing policy found",
 			add: "Add a pricing policy",
-			keep: ["item_group", "margin_basis", "minimum_margin", "extra_percent", "extra_amount", "tax_template"],
+			keep: ["item_group", "margin_basis", "minimum_margin", "extra_percent", "extra_amount", "tax_template", "apply_floor"],
 		},
 		"Price Floor": {
 			title: "Lowest Selling Prices",
@@ -321,6 +325,20 @@
 			empty: "No lowest price yet",
 			none: "No lowest price found",
 			keep: ["floor_price", "floor_before_vat"],
+		},
+		"Item Landed Cost": {
+			title: "Landed Costs",
+			about: "What one unit of each item costs to bring in: the supplier's price, freight, duty, clearing. The prices are worked out from it.",
+			empty: "No landed cost yet",
+			none: "No landed cost found",
+			add: "Add a landed cost",
+			keep: ["cost_basis", "landed_cost", "purchase_price", "exchange_rate", "total_typed", "recoverable_tax"],
+		},
+		"Price History": {
+			title: "Price History",
+			about: "Every change of a selling price or a landed cost: from what to what, who, when and why.",
+			empty: "No change yet",
+			none: "No change found",
 		},
 		"Price Floor Exception": {
 			title: "Permissions to Sell Lower",

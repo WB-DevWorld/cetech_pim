@@ -4,7 +4,7 @@
 """Set-up of ItemProduct Pricing, run on install and on every migrate (safe to run again).
 
 - the role Pricing Approver;
-- two fields on Item, in their own section: Landed Cost, and the table of floors (shown by
+- three fields on Item, in their own section: Landed Cost, Keep This Item's Price, and the table of floors (shown by
   public/js/itemproduct_pricing_item.js);
 - the settings record, starting at "Do nothing";
 - who may see them: the section is on its own permission level (COST_LEVEL), which only
@@ -57,9 +57,18 @@ def item_fields():
 				"permlevel": COST_LEVEL,
 			},
 			{
+				"fieldname": "itemproduct_keep_price",
+				"fieldtype": "Check",
+				"label": "Keep This Item's Price As It Is",
+				"insert_after": "itemproduct_landed_cost",
+				"description": "Tick when a person decided the price. The system still shows the worked-out price, but never changes this one by itself.",
+				"no_copy": 1,
+				"permlevel": COST_LEVEL,
+			},
+			{
 				"fieldname": "itemproduct_floor_column",
 				"fieldtype": "Column Break",
-				"insert_after": "itemproduct_landed_cost",
+				"insert_after": "itemproduct_keep_price",
 				"permlevel": COST_LEVEL,
 			},
 			{

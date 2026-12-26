@@ -20,8 +20,9 @@ unless a Pricing Approver has submitted a **Price Floor Exception** for that Ite
 list, or every list) that is in date and allows the price. Returns, free lines and sales to the
 group's own companies (internal customers, ADR-0011) are not checked.
 
-What it writes: Price Floor records (its own), and an Item Price only when a person presses "Use
-as the price". Never stock, ledger, Item or Pricing Rule records. The PIM's safety test holds the
+What it writes: its own records (Price Floor, Purchase Cost, Item Landed Cost, Price History), and an
+Item Price when a person presses a button for it, or by itself where the settings or a policy say so
+(``apply_floors_as_prices``; off to start). Never stock, ledger, Item or Pricing Rule records. The PIM's safety test holds the
 rest of the PIM to rule 1 and this module to exactly this (``tests/test_itemproduct_pricing``).
 
 It survives ERPNext upgrades: nothing in ERPNext is changed; it hangs on Frappe document events
@@ -36,6 +37,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, nowdate
 
+from cetech_pim.itemproduct_pricing import history
 from cetech_pim.itemproduct_pricing.setup import may_see_cost
 
 SETTINGS = "ItemProduct Pricing Settings"
@@ -57,6 +59,9 @@ PURCHASE_COST_RECORD = "Purchase Cost"
 SHOW_ONLY = "Show the floors only"
 APPLY_WHERE_NONE = "Put the floor on as the price where a list has no price"
 APPLY_AND_RAISE = "Also raise a price that is below its floor"
+APPLY_AND_FOLLOW = "Keep the price at the worked-out price, up and down"
+# Ticked on an Item whose price a person decided: no price of it is ever set by itself.
+KEEP_PRICE = "itemproduct_keep_price"
 OWNER_FIELD = "owning_company"
 
 DO_NOTHING, WARN, REFUSE = "Do nothing", "Warn", "Refuse"
@@ -128,6 +133,10 @@ def work_out(cost, margin, policy, vat_rate=0.0, include_vat=False):
 	return frappe._dict(
 		floor_price=floor_price,
 		floor_before_vat=floor_before_vat,
+		# The parts of the price: cost + extra cost + markup + tax is the price, to the pesewa.
+		extra_cost=flt(base - cost, 6),
+		margin_amount=flt(floor_before_vat - base, 6),
+		vat_amount=flt(floor_price - floor_before_vat, 6),
 		working="; ".join(lines),
 	)
 
@@ -155,7 +164,19 @@ def settings():
 		refuse_without_floor=cint(values.get("refuse_without_floor")),
 		cost_source=values.get("cost_source") or TYPED_COST,
 		apply_floor=values.get("apply_floor") or SHOW_ONLY,
+		use_estimates=cint(values.get("use_estimates")),
 	)
+
+
+def company_currency(company):
+	return (company and frappe.get_cached_value("Company", company, "default_currency")) or (
+		frappe.db.get_default("currency")
+	)
+
+
+def item_is_going(item_code):
+	"""True while the Item is being deleted, so that its costs' own deletion works nothing out."""
+	return frappe.flags.itemproduct_item_going == item_code
 
 
 def item_company(item):
@@ -164,24 +185,15 @@ def item_company(item):
 	return owner or settings().default_company or frappe.defaults.get_global_default("company")
 
 
-def item_cost(item):
-	"""The cost the floors are worked out from: the typed Landed Cost, or the latest purchase cost
-	when the settings say so and the Item has one."""
-	if settings().cost_source == PURCHASE_COST and frappe.db.exists("DocType", PURCHASE_COST_RECORD):
-		bought = flt(frappe.db.get_value(PURCHASE_COST_RECORD, item.get("name"), "cost"))
-		if bought > 0:
-			return bought
-	return flt(item.get(LANDED_COST))
-
-
 def costed_items(filters=None):
-	"""Item codes that have a cost: a typed Landed Cost, or a purchase cost when it is used."""
+	"""Item codes that have a cost in use (costs.cost_of)."""
+	from cetech_pim.itemproduct_pricing import costs
+
 	filters = filters or {}
 	items = set(frappe.get_all("Item", filters={**filters, LANDED_COST: [">", 0]}, pluck="name"))
-	if settings().cost_source == PURCHASE_COST and frappe.db.exists("DocType", PURCHASE_COST_RECORD):
-		bought = frappe.get_all(PURCHASE_COST_RECORD, filters={"cost": [">", 0]}, pluck="item_code")
-		if bought:
-			items |= set(frappe.get_all("Item", filters={**filters, "name": ["in", bought]}, pluck="name"))
+	known = costs.codes_with_cost()
+	if known:
+		items |= known & set(frappe.get_all("Item", filters=filters, pluck="name"))
 	return sorted(items)
 
 
@@ -215,23 +227,91 @@ def find_policy(company, item_group):
 	return None
 
 
+def _policy_tax_template(policy):
+	template = policy.get("tax_template") or frappe.db.get_value(
+		"Sales Taxes and Charges Template",
+		{"company": policy.company, "is_default": 1, "disabled": 0},
+		"name",
+	)
+	if not template or cint(frappe.db.get_value("Sales Taxes and Charges Template", template, "disabled")):
+		return None
+	return template
+
+
 def vat_rate(policy):
 	"""VAT + NHIL + GETFund in percent, from the policy's template or the company's default one."""
-	template = policy.get("tax_template")
+	template = _policy_tax_template(policy)
 	if not template:
-		template = frappe.db.get_value(
-			"Sales Taxes and Charges Template",
-			{"company": policy.company, "is_default": 1, "disabled": 0},
-			"name",
-		)
-	if not template or cint(frappe.db.get_value("Sales Taxes and Charges Template", template, "disabled")):
 		return 0.0
-	rows = frappe.get_all(
+	return flt(sum(_tax_rows(template).values()), 4)
+
+
+def _tax_rows(template):
+	"""{account: rate} of a sales tax template's rows on the net total."""
+	rates = {}
+	for row in frappe.get_all(
 		"Sales Taxes and Charges",
 		filters={"parenttype": "Sales Taxes and Charges Template", "parent": template},
-		fields=["charge_type", "rate"],
-	)
-	return flt(sum(flt(row.rate) for row in rows if row.charge_type == "On Net Total"), 4)
+		fields=["charge_type", "rate", "account_head"],
+	):
+		if row.charge_type == "On Net Total":
+			rates[row.account_head] = flt(rates.get(row.account_head)) + flt(row.rate)
+	return rates
+
+
+def _item_tax_template(item, company):
+	"""The Item Tax Template ERPNext gives a sale of this Item: its own, else its nearest group's."""
+	places = [("Item", item.get("name"))]
+	group = item.get("item_group")
+	while group:
+		places.append(("Item Group", group))
+		group = frappe.get_cached_value("Item Group", group, "parent_item_group")
+	today = getdate(nowdate())
+	for parenttype, parent in places:
+		rows = [
+			row
+			for row in frappe.get_all(
+				"Item Tax",
+				filters={"parenttype": parenttype, "parent": parent},
+				fields=["item_tax_template", "tax_category", "valid_from", "maximum_net_rate"],
+				order_by="valid_from desc, idx asc",
+			)
+			if not row.tax_category
+			and not flt(row.maximum_net_rate)
+			and (not row.valid_from or getdate(row.valid_from) <= today)
+		]
+		for row in rows:
+			template = frappe.get_cached_value(
+				"Item Tax Template", row.item_tax_template, ["name", "company", "disabled"], as_dict=True
+			)
+			if template and template.company == company and not cint(template.disabled):
+				return template.name
+	return None
+
+
+def item_vat_rate(item, policy):
+	"""The tax rate in this Item's price: the policy's, except for goods taxed differently.
+
+	Goods that are exempt or at another rate carry an Item Tax Template in ERPNext, on the Item or its
+	item group. Its rates take the place of the sales template's, account by account, as on an invoice.
+	Returns the rate, and whether the goods have a tax treatment of their own.
+	"""
+	usual = vat_rate(policy)
+	own = _item_tax_template(item, policy.get("company"))
+	if not own:
+		return usual, False
+	template = _policy_tax_template(policy)
+	if not template:
+		return usual, False
+	rates = _tax_rows(template)
+	for row in frappe.get_all(
+		"Item Tax Template Detail",
+		filters={"parent": own},
+		fields=["tax_type", "tax_rate", "not_applicable"],
+	):
+		if row.tax_type in rates:
+			rates[row.tax_type] = 0.0 if cint(row.not_applicable) else flt(row.tax_rate)
+	return flt(sum(rates.values()), 4), True
 
 
 def validate_policy(doc):
@@ -269,8 +349,30 @@ def validate_policy(doc):
 		if row.price_list in seen:
 			frappe.throw(_("Price list {0} is named twice.").format(row.price_list))
 		seen.add(row.price_list)
+		check_currency(doc.company, row.price_list)
+	if cint(doc.enabled) and any(cint(row.prices_include_vat) for row in doc.get("price_lists") or []):
+		if not vat_rate(doc):
+			frappe.msgprint(
+				_(
+					"No tax rate was found for {0}, so the prices are worked out without tax. Choose a Tax Template for VAT, or leave it so if this business charges none."
+				).format(doc.company),
+				title=_("No tax in the prices"),
+				indicator="orange",
+			)
 	doc.example = example_text(doc)
 	doc.policy_title = policy_title(doc)
+
+
+def check_currency(company, price_list):
+	"""Costs are in the company's currency; a list in another one would get a wrong price."""
+	currency = frappe.db.get_value("Price List", price_list, "currency")
+	own = company_currency(company)
+	if currency and own and currency != own:
+		frappe.throw(
+			_(
+				"The prices of {0} are in {1}, but the costs of {2} are in {3}. Choose a price list in {3}."
+			).format(price_list, currency, company, own)
+		)
 
 
 def policy_title(policy):
@@ -310,14 +412,17 @@ def example_text(policy):
 
 def floors_for(item):
 	"""The floors an Item should have now: a list of dicts (empty when it has no cost or policy)."""
-	cost = item_cost(item)
-	if cost <= 0:
+	from cetech_pim.itemproduct_pricing import costs
+
+	known = costs.cost_of(item)
+	cost = known.cost
+	if cost <= 0 or cint(item.get("has_variants")):
 		return [], None
 	company = item_company(item)
 	policy = find_policy(company, item.get("item_group"))
 	if not policy:
 		return [], None
-	rate = vat_rate(policy)
+	rate, _own_tax = item_vat_rate(item, policy)
 	rows = []
 	any_sale = work_out(cost, policy.minimum_margin, policy)
 	rows.append(
@@ -345,18 +450,29 @@ def floors_for(item):
 			)
 		)
 	for row in rows:
-		row.update(company=company, pricing_policy=policy.name, landed_cost=cost)
+		row.update(company=company, pricing_policy=policy.name, landed_cost=cost, cost_basis=known.basis)
 	return rows, policy
 
 
 def refresh_item_floors(item_code):
 	"""Make an Item's Price Floor records match its landed cost and policy. Returns how many it has."""
 	item = frappe.get_doc("Item", item_code)
-	wanted, _policy = floors_for(item)
-	existing = {
-		(row.price_list or ""): row.name
-		for row in frappe.get_all(FLOOR, filters={"item_code": item_code}, fields=["name", "price_list"])
-	}
+	wanted, policy = floors_for(item)
+	have = frappe.get_all(
+		FLOOR, filters={"item_code": item_code}, fields=["name", "price_list", "landed_cost"]
+	)
+	existing = {(row.price_list or ""): row.name for row in have}
+	history.write(
+		history.COST,
+		item_code,
+		have[0].landed_cost if have else 0,
+		wanted[0]["landed_cost"] if wanted else 0,
+		currency=company_currency(item_company(item)),
+		uom=item.stock_uom,
+		reason=_("Cost used: {0}").format(_(wanted[0]["cost_basis"]))
+		if wanted
+		else _("No cost in use any more"),
+	)
 	kept = set()
 	for row in wanted:
 		key = row["price_list"] or ""
@@ -372,7 +488,8 @@ def refresh_item_floors(item_code):
 	for key, name in existing.items():
 		if key not in kept:
 			frappe.delete_doc(FLOOR, name, ignore_permissions=True, force=True)
-	apply_floors_as_prices(item_code)
+	if policy:
+		apply_floors_as_prices(item, policy)
 	return len(wanted)
 
 
@@ -380,18 +497,32 @@ def item_changed(doc, method=None):
 	"""Item on_update: work the floors out again when the cost, group or owner changed."""
 	if frappe.flags.in_install or frappe.flags.in_migrate:
 		return
-	fields = [LANDED_COST, "item_group"]
+	fields = [LANDED_COST, "item_group", KEEP_PRICE]
 	if doc.meta.has_field(OWNER_FIELD):
 		fields.append(OWNER_FIELD)
 	before = doc.get_doc_before_save()
-	if before is not None and not any(before.get(field) != doc.get(field) for field in fields):
-		return
 	if before is None and not flt(doc.get(LANDED_COST)):
 		return
+	if before is not None:
+		same_tax = _taxes_of(before) == _taxes_of(doc)
+		if same_tax and not any(before.get(field) != doc.get(field) for field in fields):
+			return
 	refresh_item_floors(doc.name)
 
 
+def _taxes_of(item):
+	return [(row.item_tax_template, str(row.valid_from or "")) for row in item.get("taxes") or []]
+
+
 def item_trashed(doc, method=None):
+	"""Item on_trash: its floors and costs go with it; its price history stays."""
+	frappe.flags.itemproduct_item_going = doc.name
+	try:
+		for doctype in ("Item Landed Cost", PURCHASE_COST_RECORD):
+			for name in frappe.get_all(doctype, filters={"item_code": doc.name}, pluck="name"):
+				frappe.delete_doc(doctype, name, ignore_permissions=True, force=True)
+	finally:
+		frappe.flags.itemproduct_item_going = None
 	for name in frappe.get_all(FLOOR, filters={"item_code": doc.name}, pluck="name"):
 		frappe.delete_doc(FLOOR, name, ignore_permissions=True, force=True)
 
@@ -428,7 +559,7 @@ def policy_changed(doc, method=None):
 		)
 	items = items_of_policy(doc)
 	if len(items) > 200 and not frappe.flags.in_test:
-		frappe.enqueue(refresh_many, item_codes=items, queue="long", timeout=3600)
+		_in_background(items)
 		frappe.msgprint(
 			_("The floors of {0} items are being worked out again in the background.").format(len(items))
 		)
@@ -436,9 +567,62 @@ def policy_changed(doc, method=None):
 	refresh_many(items)
 
 
-def refresh_many(item_codes):
-	for code in item_codes:
-		refresh_item_floors(code)
+def _in_background(items):
+	# After the commit: a worker that started at once would read the policy as it was before.
+	frappe.enqueue(
+		refresh_many,
+		item_codes=items,
+		save_as_you_go=True,
+		queue="long",
+		timeout=3600,
+		enqueue_after_commit=True,
+	)
+
+
+def refresh_many(item_codes, save_as_you_go=False):
+	"""Work many Items out. One that fails is left as it was and written to the Error Log.
+
+	save_as_you_go: commit every 100 Items, for the background job, so that a long run neither holds
+	its locks to the end nor loses everything when it is stopped. Returns the Items that failed.
+	"""
+	failed = []
+	for number, code in enumerate(item_codes, start=1):
+		frappe.db.savepoint("itemproduct_item")
+		messages = len(frappe.local.message_log)
+		try:
+			refresh_item_floors(code)
+		except Exception:
+			frappe.db.rollback(save_point="itemproduct_item")
+			del frappe.local.message_log[messages:]
+			frappe.log_error(title=f"ItemProduct Pricing: {code} was not worked out")
+			failed.append(code)
+		if save_as_you_go and number % 100 == 0:
+			frappe.db.commit()
+	return failed
+
+
+def tax_template_changed(doc, method=None):
+	"""Sales Taxes and Charges Template on_update: a new rate, or another default, changes the prices."""
+	if frappe.flags.in_install or frappe.flags.in_migrate:
+		return
+	before = doc.get_doc_before_save()
+
+	def read(template):
+		return (
+			cint(template.get("is_default")),
+			cint(template.get("disabled")),
+			[(row.charge_type, row.account_head, flt(row.rate)) for row in template.get("taxes") or []],
+		)
+
+	if before is not None and read(before) == read(doc):
+		return
+	for row in frappe.get_all(
+		POLICY, filters={"company": doc.company, "enabled": 1}, fields=["name", "tax_template"]
+	):
+		if row.tax_template in (None, "", doc.name):
+			policy = frappe.get_doc(POLICY, row.name)
+			policy.db_set("example", example_text(policy), update_modified=False)
+			policy_changed(policy)
 
 
 @frappe.whitelist()
@@ -446,7 +630,7 @@ def recalculate_all():
 	"""Settings button: work out every Item's floors again (in the background)."""
 	frappe.only_for(("System Manager", "Accounts Manager"))
 	items = costed_items()
-	frappe.enqueue(refresh_many, item_codes=items, queue="long", timeout=3600)
+	_in_background(items)
 	return len(items)
 
 
@@ -474,17 +658,19 @@ def item_floors(item_code):
 			"working",
 			"company",
 			"pricing_policy",
+			"landed_cost",
+			"cost_basis",
+			"extra_cost",
+			"margin",
+			"margin_amount",
+			"vat_rate",
+			"vat_amount",
 		],
 		order_by="price_list asc",
 	)
 	for row in rows:
-		row.current_price = (
-			frappe.db.get_value(
-				"Item Price", {"item_code": item_code, "price_list": row.price_list}, "price_list_rate"
-			)
-			if row.price_list
-			else None
-		)
+		now = price_record(item_code, row.price_list) if row.price_list else None
+		row.current_price = now.price_list_rate if now else None
 	return {
 		"floors": rows,
 		"may_set_price": bool(frappe.has_permission("Item Price", "create")),
@@ -505,27 +691,41 @@ def use_floor_as_price(floor):
 	row = frappe.get_doc(FLOOR, floor)
 	if not row.price_list:
 		frappe.throw(_("The floor for any sale belongs to no price list, so it cannot be used as a price."))
-	price = put_price(row.item_code, row.price_list, row.floor_price)
+	with history.because(_("A person pressed Use as the price")):
+		price = put_price(row.item_code, row.price_list, row.floor_price)
 	return price.name
 
 
-def _price_name(item_code, price_list):
-	return frappe.db.get_value(
+def price_record(item_code, price_list):
+	"""The price of one stock unit for anyone: not a customer's own, a batch's or an expired one."""
+	unit = frappe.db.get_value("Item", item_code, "stock_uom")
+	today = getdate(nowdate())
+	for row in frappe.get_all(
 		"Item Price",
-		{
+		filters={
 			"item_code": item_code,
 			"price_list": price_list,
-			"uom": ["in", ["", None, frappe.db.get_value("Item", item_code, "stock_uom")]],
+			"selling": 1,
+			"customer": ["is", "not set"],
+			"batch_no": ["is", "not set"],
+			"packing_unit": ["in", [0, 1]],
 		},
-		"name",
-	)
+		fields=["name", "price_list_rate", "uom", "valid_from", "valid_upto"],
+		order_by="valid_from desc, creation desc",
+	):
+		if row.uom and row.uom != unit:
+			continue
+		if (row.valid_from and row.valid_from > today) or (row.valid_upto and row.valid_upto < today):
+			continue
+		return row
+	return None
 
 
 def put_price(item_code, price_list, rate, ignore_permissions=False):
 	"""Make rate the Item Price of the price list (changing the one there is, else a new one)."""
-	name = _price_name(item_code, price_list)
-	if name:
-		price = frappe.get_doc("Item Price", name)
+	record = price_record(item_code, price_list)
+	if record:
+		price = frappe.get_doc("Item Price", record.name)
 		price.price_list_rate = rate
 	else:
 		price = frappe.new_doc("Item Price")
@@ -535,29 +735,43 @@ def put_price(item_code, price_list, rate, ignore_permissions=False):
 	return price
 
 
-def apply_floors_as_prices(item_code):
-	"""Requirement 6.5, when the settings ask: put each floor on its price list by itself.
+def apply_floors_as_prices(item, policy):
+	"""Requirement 6.5, when the policy or the settings ask: put each worked-out price on its list.
 
-	"Show the floors only" (the start) does nothing. "Where there is no price" makes an Item Price
-	at the floor for a list that has none. "Also raise a price below its floor" also lifts a price
-	under its floor up to it. A price at or above its floor is never lowered. Returns the lists set.
+	"Show the floors only" (the start) does nothing. "Where a list has no price" makes an Item Price
+	for a list that has none. "Also raise" also lifts a price under its floor up to it. "Keep the price
+	at the worked-out price" makes the price follow, up and down (D71).
+
+	Left alone in every case: a disabled Item; an Item whose price a person keeps (KEEP_PRICE); a cost
+	that was itself worked back from the price; and a list with tax in its prices when no tax rate is
+	found, because a missing tax template would lower every price. Returns the lists set.
 	"""
-	mode = settings().apply_floor
-	if mode not in (APPLY_WHERE_NONE, APPLY_AND_RAISE):
+	from cetech_pim.itemproduct_pricing import costs
+
+	mode = policy.get("apply_floor") or settings().apply_floor
+	if mode not in (APPLY_WHERE_NONE, APPLY_AND_RAISE, APPLY_AND_FOLLOW):
+		return []
+	if cint(item.get("disabled")) or cint(item.get(KEEP_PRICE)):
 		return []
 	done = []
 	for row in frappe.get_all(
 		FLOOR,
-		filters={"item_code": item_code, "price_list": ["is", "set"]},
-		fields=["price_list", "floor_price"],
+		filters={"item_code": item.name, "price_list": ["is", "set"]},
+		fields=["price_list", "floor_price", "prices_include_vat", "vat_rate", "cost_basis"],
 	):
-		name = _price_name(item_code, row.price_list)
-		if name:
-			if mode != APPLY_AND_RAISE:
+		if row.cost_basis == costs.WORKED_BACK:
+			continue
+		if not cint(frappe.db.get_value("Price List", row.price_list, "enabled")):
+			continue
+		if cint(row.prices_include_vat) and not flt(row.vat_rate) and not item_vat_rate(item, policy)[1]:
+			continue
+		record = price_record(item.name, row.price_list)
+		if record:
+			now, wanted = flt(record.price_list_rate, 2), flt(row.floor_price, 2)
+			if mode == APPLY_WHERE_NONE or now == wanted or (now > wanted and mode != APPLY_AND_FOLLOW):
 				continue
-			if flt(frappe.db.get_value("Item Price", name, "price_list_rate")) >= flt(row.floor_price):
-				continue
-		put_price(item_code, row.price_list, row.floor_price, ignore_permissions=True)
+		with history.because(_("Worked out from the landed cost, the markup and the tax")):
+			put_price(item.name, row.price_list, row.floor_price, ignore_permissions=True)
 		done.append(row.price_list)
 	return done
 
