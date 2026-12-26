@@ -24,7 +24,7 @@ function askShops(id, waits) {
 			if (view.name !== "product" || view.id !== id) return;
 			view.product.in_shops = rows || [];
 			var part = el.querySelector('[data-key="in-shops"]');
-			var html = inShopsHtml(view.product);
+			var html = pathOn(view) ? (view.step === "publish" ? publishShopsHtml(view) : "") : inShopsHtml(view.product);
 			if (part && html) part.outerHTML = html;
 			askShops(id, waits.slice(1));
 		});
@@ -47,9 +47,12 @@ Object.assign(acts, {
 			})
 			.then(
 				function (answer) {
+					// In steps the page itself says what happened and who has it now, and keeps saying it.
+					view.did = "sent";
 					took_product(answer.product);
-					el.scrollIntoView({ block: "start" });
-					frappe.show_alert({ message: esc(t("Sent for checking")), indicator: "green" });
+					pageTop();
+					if (pathOn(view)) publishDrawn();
+					else frappe.show_alert({ message: esc(t("Sent for checking")), indicator: "green" });
 					tellProblems(answer.problems);
 				},
 				function () {
@@ -64,11 +67,14 @@ Object.assign(acts, {
 				var approved = answer.product.stage.key === "approved";
 				var copies = answer.product.shop_copies;
 				var ready = approved && copies && copies.approved && copies.ready === copies.approved;
-				frappe.show_alert({ message: esc(ready ? t("Approved, and ready for the shops") : approved ? t("Approved") : t("Passed on for approval")), indicator: "green" });
+				if (!pathOn(view)) frappe.show_alert({ message: esc(ready ? t("Approved, and ready for the shops") : approved ? t("Approved") : t("Passed on for approval")), indicator: "green" });
 				tellProblems(answer.problems);
 				view.after = answer.next || null;
+				view.did = ready ? "approved_ready" : approved ? "approved" : "passed";
 				took_product(answer.product);
-				el.scrollIntoView({ block: "start" });
+				pageTop();
+				if (pathOn(view)) publishDrawn();
+				if (approved) askShops(view.id, [5000, 15000, 40000, 60000]);
 			},
 			function () {
 				busy(button, false);
@@ -76,18 +82,27 @@ Object.assign(acts, {
 		);
 	},
 	back: function () {
+		var own = Boolean(view.product.own_submission);
 		askReason(function (reason) {
 			return call("send_back", { name: view.id, reason: reason }).then(function (answer) {
-				frappe.show_alert({ message: esc(t("Sent back")), indicator: "green" });
-				view.after = answer.next || null;
+				if (!pathOn(view)) frappe.show_alert({ message: esc(t("Sent back")), indicator: "green" });
+				view.after = own ? undefined : answer.next || null;
+				view.did = own ? "taken_back" : "sent_back";
 				took_product(answer.product);
-				el.scrollIntoView({ block: "start" });
+				pageTop();
+				if (pathOn(view)) publishDrawn();
 			});
 		});
 	},
 	reopen: function () {
 		frappe.confirm(t("Open this product for changes? It is checked and approved again afterwards."), function () {
 			call("make_changes", { name: view.id }, { freeze: true }).then(function (product) {
+				if (product.path && view.step) {
+					// In steps the person stays where they are and chooses the step to change.
+					view.did = "reopened";
+					took_product(product);
+					return publishDrawn();
+				}
 				took_product(product);
 				openPart("words", false);
 			}, said);
@@ -121,8 +136,11 @@ Object.assign(acts, {
 		busy(button, true);
 		call("make_ready_for_shops", { name: view.id }).then(
 			function (answer) {
+				view.did = "ready";
 				took_product(answer.product);
 				tellProblems(answer.problems);
+				if (pathOn(view)) publishDrawn();
+				askShops(view.id, [5000, 15000, 40000, 60000]);
 			},
 			function () {
 				busy(button, false);

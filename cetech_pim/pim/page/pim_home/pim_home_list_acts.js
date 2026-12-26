@@ -7,6 +7,18 @@ function took(answer, afresh) {
 	draw(productsHtml(view));
 }
 
+// Coming back from a product: as many rows as were shown before, then the product's own row.
+function showAsFarAs(shown, id) {
+	if (!view.more || view.rows.length >= shown) return backAtRow(id);
+	var mine = ++asked;
+	call("products", { search: view.search, stage: view.stage, start: view.rows.length }).then(function (answer) {
+		if (mine !== asked || view.name !== "products") return;
+		took(answer, false);
+		if (answer.rows.length) showAsFarAs(shown, id);
+		else backAtRow(id);
+	}, said);
+}
+
 function ask(from) {
 	var mine = ++asked;
 	call("products", { search: view.search, stage: view.stage, start: from }).then(function (answer) {
@@ -16,10 +28,63 @@ function ask(from) {
 	}, said);
 }
 
+// The lists answer while a person types: Enter is not needed, and still works. Only the rows are
+// drawn again, so the box keeps the focus and what is being typed. On My Work what is found stands
+// under the box, and My Work stays.
+function searchTyped(text) {
+	var mine = ++asked;
+	var here = view;
+	view.search = text;
+	if (view.name === "home" && !text) {
+		var gone = el.querySelector(".pim-found");
+		if (gone) gone.remove();
+		return Promise.resolve();
+	}
+	return call("products", { search: text, stage: view.stage || "" }).then(function (answer) {
+		if (mine !== asked || view !== here) return;
+		if (view.name === "products") {
+			view.rows = answer.rows;
+			view.more = answer.more;
+			var rows = el.querySelector(".pim-list-rows");
+			if (rows) rows.outerHTML = listRowsHtml(view);
+			return;
+		}
+		var found = el.querySelector(".pim-found");
+		if (found) found.outerHTML = foundHtml(text, answer);
+		else el.querySelector(".pim-search").insertAdjacentHTML("afterend", foundHtml(text, answer));
+	}, said);
+}
+
+var typed = null;
+el.addEventListener("input", function (event) {
+	var box = event.target;
+	if (!box.closest || !box.closest(".pim-search")) return;
+	if (view.name !== "products" && view.name !== "home") return;
+	scope.clearTimeout(typed);
+	typed = scope.setTimeout(function () {
+		if ((view.name === "products" || view.name === "home") && el.contains(box)) searchTyped(box.value.trim());
+	}, 300);
+});
+
 Object.assign(acts, {
 	stage: function (button) {
 		view.stage = button.dataset.stage;
 		ask(0);
+	},
+	// The browser's kept copy of this page is dropped, so that the reload reads the new one
+	// (see the top of pim_home.js).
+	"reload-page": function () {
+		try {
+			scope.localStorage.removeItem("_page:pim-home");
+		} catch (error) {
+			// Nothing kept: the reload is enough.
+		}
+		scope.location.reload();
+	},
+	// From what My Work found to the whole list of it.
+	"found-all": function () {
+		frappe.route_options = { pim_search: view.search || "" };
+		go("products");
 	},
 	more: function () {
 		ask(view.rows.length);
@@ -29,6 +94,7 @@ Object.assign(acts, {
 Object.assign(forms, {
 	search: function (form) {
 		var text = form.elements.search.value.trim();
+		scope.clearTimeout(typed);
 		if (view.name === "products") {
 			view.search = text;
 			return ask(0);

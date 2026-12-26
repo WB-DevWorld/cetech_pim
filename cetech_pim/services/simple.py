@@ -44,6 +44,7 @@ from cetech_pim.services import (
 	google_chooser,
 	kind_setup,
 	local_text,
+	page_script,
 	picture_copies,
 	places,
 	product_path,
@@ -198,7 +199,7 @@ def home():
 	if refined:
 		# Pictures the AI refined for this person (D78): each opens at the product's pictures.
 		group = _group("refined", _("Refined pictures for you to look at"), {"name": ["in", refined]})
-		groups.append(group | {"rows": [row | {"part": "pictures"} for row in group["rows"]]})
+		groups.append(group | {"rows": [row | _opens_at("pictures", row) for row in group["rows"]]})
 	groups.append(_local_texts_group())
 	groups.append(
 		_local_texts_group(
@@ -213,7 +214,7 @@ def home():
 			"local_shared", _("Products in shops without words of their own"), {"name": ["in", shared]}
 		)
 		# Each opens at its words, where the shops are named.
-		groups.append(group | {"rows": [row | {"part": "words"} for row in group["rows"]]})
+		groups.append(group | {"rows": [row | _opens_at("words", row) for row in group["rows"]]})
 	groups = [group for group in groups if group["count"]]
 	counts = {
 		"drafts": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Draft", "Enrichment"]]}),
@@ -221,6 +222,8 @@ def home():
 		"approved": frappe.db.count(PRODUCT, {"editorial_state": "Approved"}),
 	}
 	return {
+		# The mark of the page's script now: a browser that runs an older one loads it afresh.
+		"page_mark": page_script.mark(),
 		"first_name": frappe.db.get_value("User", user, "first_name") or "",
 		"can_add": _can_add(),
 		"photos": check_in.waiting(),
@@ -228,6 +231,11 @@ def home():
 		"groups": groups,
 		"counts": counts,
 	}
+
+
+def _opens_at(part, row):
+	"""A row that opens at one part of its product: in steps it names the step of that part."""
+	return {"part": part, "step": row["step"] and product_path.for_key(part)}
 
 
 def _group(key, title, filters, or_filters=None):
@@ -281,6 +289,8 @@ def _local_texts_group(key="local", title=None, found=None):
 				"kind": places.language_name(row.locale),
 				"stage": local_text._stage(row.check_state),
 				"left": 0,
+				# These words are written and checked in Step 3, wherever the product itself stands.
+				"step": products[row.product_model]["step"] and product_path.for_key("words"),
 				"words_for": {
 					"place": row.place or "",
 					"shop": row.sales_surface or "",
@@ -654,6 +664,8 @@ def _product_page(name):
 	documents = product_documents(doc.name)["documents"]
 	at_shops = in_shops(doc.name)
 	return {
+		# As My Work carries it: a browser that runs an older script of the page loads it afresh.
+		"page_mark": page_script.mark(),
 		"name": doc.name,
 		"product_name": doc.product_name,
 		"product_family": doc.product_family,

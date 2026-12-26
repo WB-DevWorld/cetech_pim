@@ -12,6 +12,20 @@
 // All of them are one script in the browser, so they share every name and no name may be used twice.
 // A new button or form goes into `acts` or `forms` in the file of its job. The JS tests read the page
 // the way Frappe does (tests/js/support/pim_home_page.js).
+//
+// When a browser gets a changed page (read in Frappe 16.60: views/pageview.js, assets.js, desk.js).
+// The server reads these files afresh for every request of the page. The browser keeps the answer,
+// script included, in localStorage under "_page:pim-home" and runs that copy without asking again.
+// It drops the copy only when the Desk is loaded and one of these holds: the build version differs
+// (the time of sites/assets/assets.json, new after `bench build`), the copy is two days old, or the
+// Desk was reloaded twice within five seconds. A changed metadata version (`bench clear-cache`,
+// `bench migrate`) is meant to drop it too and does not: assets.js writes the new value into the
+// browser before desk.js compares. The "modified" of pim_home.json is not looked at at all. A tab
+// that stays open keeps its script in any case.
+// So the page looks after itself: the server sends a mark of its script (services/page_script.py)
+// with My Work, the list and each product, and where that differs from the mark of the script that
+// runs, the kept copy is dropped and the Desk is loaded again, once (checkScript below). Nothing
+// has to be raised or changed by hand for a release.
 
 (function (root, factory) {
 	var api = factory(root);
@@ -77,6 +91,7 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_refine.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_path.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_shop.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_publish.js" %}
 
 	// ---- The page itself ----------------------------------------------------------------------
 
@@ -220,22 +235,42 @@
 			} else if (where === "products") {
 				var options = frappe.route_options || {};
 				frappe.route_options = null;
-				view = { name: "products", rows: [], search: options.pim_search || "", stage: options.pim_stage || "", more: false };
+				// Back from a product that was opened from this list: the list as it was left.
+				var back = view.name === "product" && !options.pim_search && !options.pim_stage ? leftFor(view.id) : null;
+				if (back && back.list !== "products") back = null;
+				view = { name: "products", rows: [], search: back ? back.search || "" : options.pim_search || "", stage: back ? back.stage || "" : options.pim_stage || "", more: false };
 				open(Promise.all([call("products", { search: view.search, stage: view.stage }), call("home")]), function (answers) {
 					view.can_add = answers[1].can_add;
 					took(answers[0], true);
+					if (back) return showAsFarAs(back.shown, back.id);
 					if (view.search) focus(".pim-search input");
 				});
 			} else if (where === "product" && route[2]) {
 				view = blank(route[2]);
+				view.from = (leftFor(route[2]) || {}).list || "home";
 				// Frappe puts route options in the address, so an object comes back as its text.
 				var wanted = (frappe.route_options || {}).pim_words;
 				if (typeof wanted === "string") wanted = wanted ? JSON.parse(wanted) : null;
 				frappe.route_options = null;
+				// A link to a product that is not there (removed, or mistyped) gets a page of its own with
+				// the way on, in place of "could not be opened": trying again would not help.
+				var gone = false;
+				var notThere = { error_handlers: { DoesNotExistError: function () { gone = true; } } };
 				open(
-					Promise.all([call("product", { name: route[2] }), wanted ? call(LOCAL + "text", Object.assign({ product: route[2] }, wanted)) : null]),
+					Promise.all([call("product", { name: route[2] }, notThere), wanted ? call(LOCAL + "text", Object.assign({ product: route[2] }, wanted), notThere) : null]).catch(function (error) {
+						if (!gone) throw error;
+						return [null];
+					}),
 					function (answers) {
 						var product = answers[0];
+						if (!product) {
+							// Frappe's own box says "Not found" and offers nothing: the page says it instead.
+							closeFrappesBox();
+							view = { name: "missing" };
+							draw(missingHtml(route[2]));
+							return focus(".pim-missing h1");
+						}
+						checkScript(product.page_mark);
 						view.product = product;
 						view.local = answers[1];
 						view.open = product.can_edit ? (wanted || route[3] === "words" ? "words" : route[3] === "pictures" ? "pictures" : firstNeeded(product) || "pictures") : null;
@@ -264,6 +299,7 @@
 								draw(productHtml(view));
 								pathAddress(true);
 								if (view.step === "words") shopEnter();
+								if (view.step === "publish") publishEnter();
 								asks();
 							})
 						);
@@ -276,9 +312,19 @@
 					draw(googleListHtml(data));
 				});
 			} else {
+				var came = view.name === "product" ? leftFor(view.id) || { id: view.id } : null;
 				view = { name: "home" };
 				open(call("home"), function (data) {
+					data.updated = checkScript(data.page_mark);
 					draw(homeHtml(data));
+					if (!came) return;
+					// What was searched on My Work before the product was opened is found again.
+					var box = came.list === "home" && came.search ? el.querySelector(".pim-search input") : null;
+					if (!box) return backAtRow(came.id);
+					box.value = came.search;
+					searchTyped(came.search).then(function () {
+						backAtRow(came.id);
+					});
 				});
 			}
 		}
@@ -290,6 +336,15 @@
 		function lookAt(key) {
 			var section = el.querySelector('.pim-part[data-key="' + key + '"]');
 			if (section) section.scrollIntoView({ block: "start" });
+		}
+
+		// The Desk scrolls in a frame of its own, under its title bar. The page goes to its top by
+		// moving that frame: scrollIntoView on the page leaves its first line under the title bar.
+		function pageTop() {
+			var frame = el.parentElement;
+			while (frame && !/auto|scroll/.test(scope.getComputedStyle(frame).overflowY)) frame = frame.parentElement;
+			if (frame) frame.scrollTop = 0;
+			else scope.scrollTo(0, 0);
 		}
 
 		function redraw() {
@@ -321,14 +376,90 @@
 		function goBack() {
 			if (Object.keys(view.waiting || {}).length) return;
 			if ((view.clashes || []).length) return lookAtClashes();
-			if (scope.history.length > 1 && view.name === "product" && /pim-home\/products/.test(String(frappe.route_history && (frappe.route_history.slice(-2)[0] || []).join("/")))) {
-				return scope.history.back();
-			}
+			// To the list the person came from. The steps of a product are in the browser's history
+			// now, so its Back is no longer the way to the list.
+			if (view.name === "product" && view.from === "products") return go("products");
 			go();
+		}
+
+		// Which list a product was opened from, and how that list stood: what was searched, the
+		// filter, and how many rows were shown. Kept for this tab, so that a refresh of the product
+		// still knows the way back. Coming back, the list is as it was, with the product's row in hand.
+		function cameFrom(id) {
+			var left = { id: id, list: view.name === "products" ? "products" : "home", search: view.search || "" };
+			if (left.list === "products") Object.assign(left, { stage: view.stage, shown: view.rows.length });
+			try {
+				scope.sessionStorage.setItem("pim-home-left", JSON.stringify(left));
+			} catch (error) {
+				// A browser that keeps nothing: the way back leads to My Work.
+			}
+		}
+
+		function leftFor(id) {
+			try {
+				var left = JSON.parse(scope.sessionStorage.getItem("pim-home-left") || "null");
+				return left && left.id === id ? left : null;
+			} catch (error) {
+				return null;
+			}
+		}
+
+		// The row of the product a person comes back from gets the focus, which also brings it into sight.
+		function backAtRow(id) {
+			var row = [].filter.call(el.querySelectorAll("a.pim-row"), function (one) {
+				return one.dataset.name === id;
+			})[0];
+			if (!row) return;
+			row.classList.add("pim-row-from");
+			row.focus();
 		}
 
 		function reload() {
 			return call("product", { name: view.id }).then(took_product, said);
+		}
+
+		// The browser may run a kept copy of this script that is older than the server's (the top of
+		// this file says why). Where the server's mark differs from the mark of the script that runs,
+		// the kept copy is dropped and the Desk is loaded again: once for each mark, and never twice
+		// within half a minute, so that it cannot go round in a circle whatever a server answers.
+		// Where it is not loaded again, true is answered and My Work says so with a button.
+		var runsMark = null;
+		function checkScript(mark) {
+			var runs = ((scope.locals || {}).Page || {})["pim-home"];
+			if (!mark || !runs || !runs.script) return false;
+			runsMark = runsMark || scriptMark(runs.script);
+			if (runsMark === mark) return false;
+			var again = false;
+			try {
+				var kept = scope.sessionStorage;
+				scope.localStorage.removeItem("_page:pim-home");
+				var last = Number(kept.getItem("pim-home-loaded-at")) || 0;
+				again = kept.getItem("pim-home-loaded-for") !== mark && Date.now() - last > 30000;
+				if (again) {
+					kept.setItem("pim-home-loaded-for", mark);
+					kept.setItem("pim-home-loaded-at", String(Date.now()));
+				}
+			} catch (error) {
+				// A browser that keeps nothing: no loading again by itself, the button is offered.
+				again = false;
+			}
+			if (again) scope.location.reload();
+			return true;
+		}
+
+		// Closes the box Frappe opens by itself for an answer the page has just said in its own words.
+		// A box that is still fading in takes no closing, so it is closed once it is in.
+		function closeFrappesBox() {
+			var box = frappe.msg_dialog && frappe.msg_dialog.$wrapper;
+			if (!box) return;
+			var close = function () {
+				frappe.hide_msgprint(true);
+			};
+			close();
+			box.one("shown.bs.modal", close);
+			scope.setTimeout(function () {
+				box.off("shown.bs.modal", close);
+			}, 1000);
 		}
 
 		{% include "cetech_pim/pim/page/pim_home/pim_home_shared_acts.js" %}
@@ -345,6 +476,7 @@
 		{% include "cetech_pim/pim/page/pim_home/pim_home_refine_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_path_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_shop_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_publish_acts.js" %}
 
 		el.addEventListener("click", function (event) {
 			var link = event.target.closest("[data-go]");
@@ -353,6 +485,9 @@
 				event.preventDefault();
 				if (link.dataset.go === "home") return go();
 				if (link.dataset.go === "product") {
+					cameFrom(link.dataset.name);
+					// In steps the row's own address names the step, and for a shop's words the shop.
+					if (link.dataset.route) return go.apply(null, JSON.parse(link.dataset.route));
 					if (link.dataset.words) frappe.route_options = { pim_words: link.dataset.words };
 					return link.dataset.part ? go("product", link.dataset.name, link.dataset.part) : go("product", link.dataset.name);
 				}
@@ -613,5 +748,40 @@
 		pathFirstPart: pathFirstPart,
 		pathFootHtml: pathFootHtml,
 		pathStepsHtml: pathStepsHtml,
+		pathStageHtml: pathStageHtml,
+		pathReceiptHtml: pathReceiptHtml,
+		pathTillLine: pathTillLine,
+		pathRows: pathRows,
+		shopAt: shopAt,
+		shopCanList: shopCanList,
+		shopMayWrite: shopMayWrite,
+		shopUsesMain: shopUsesMain,
+		shopCopyDone: shopCopyDone,
+		shopChoiceHtml: shopChoiceHtml,
+		shopPhrasesHtml: shopPhrasesHtml,
+		shopCopyHtml: shopCopyHtml,
+		shopDeliveryHtml: shopDeliveryHtml,
+		shopCheckHtml: shopCheckHtml,
+		shopStepHtml: shopStepHtml,
+		// Review and publish, Step 4, the rows of the lists and the page's own freshness.
+		rowRoute: rowRoute,
+		rowStepWords: rowStepWords,
+		rowNext: rowNext,
+		rowHtml: rowHtml,
+		leaveWords: leaveWords,
+		missingHtml: missingHtml,
+		listRowsHtml: listRowsHtml,
+		foundHtml: foundHtml,
+		scriptMark: scriptMark,
+		updatedHtml: updatedHtml,
+		pathCheckedHtml: pathCheckedHtml,
+		picturesForHtml: picturesForHtml,
+		picturesToDo: picturesToDo,
+		publishOpen: publishOpen,
+		publishActHtml: publishActHtml,
+		publishWordsHtml: publishWordsHtml,
+		publishShopsHtml: publishShopsHtml,
+		publishBodyHtml: publishBodyHtml,
+		sentBackHtml: sentBackHtml,
 	};
 });

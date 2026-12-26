@@ -25,6 +25,8 @@ function shopEnter() {
 		var at = shopAt(mine);
 		var only = mine.shops && mine.shops.shops.length === 1 ? mine.shops.shops[0] : null;
 		if (!at && only && !only.not_here && shopMayWrite(mine)) return shopPick(only.value, only.label);
+		// A shop came along from Step 4 or the address without its market: found here, or asked.
+		if (at && !at.known && !mine.market) return shopPick(at.shop, at.shopName, null, true);
 		// Only the question and its answers are drawn again: no box loses what is typed in it.
 		var block = el.querySelector("#pim-s3-dest");
 		if (block && !block.contains(scope.document.activeElement)) block.outerHTML = shopChoiceHtml(mine);
@@ -67,7 +69,8 @@ function shopFocus(part) {
 
 // One shop is chosen. A shop the product is prepared for the first time gets it on its list (a
 // draft there, sent nowhere until the product is approved); then its market is found or asked.
-function shopPick(shop, label, market) {
+// `quiet`: the shop was not chosen by a press just now, so nothing is put on any list.
+function shopPick(shop, label, market, quiet) {
 	var mine = view;
 	return Promise.all([flush(), mine.local_saving])
 		.then(function () {
@@ -79,7 +82,10 @@ function shopPick(shop, label, market) {
 			mine.words_own = null;
 			redraw();
 			var row = shopRow(mine, shop);
-			if (!(row && !row.on && !row.texts.length && mine.product.can_edit)) return null;
+			// A product without a stock item cannot be on a shop's list yet (the server would refuse
+			// it with a message box): its words are written all the same, and the line of the shop
+			// offers "Sell it at …" once it can be.
+			if (quiet || !(row && !row.on && !row.texts.length && mine.product.can_edit && shopCanList(mine.product))) return null;
 			return call("set_place", { name: mine.id, surface: shop, on: 1 }).then(
 				function (product) {
 					mine.product = product;

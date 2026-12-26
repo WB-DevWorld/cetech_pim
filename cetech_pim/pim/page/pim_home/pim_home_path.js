@@ -79,6 +79,8 @@ function pathParts(view, key) {
 				};
 			}
 			if (name === "name") return { key: "name", title: t("Name"), left: [], later: [], tips: 0, summary: p.product_name };
+			// In Step 4 the part about the shops is first of all about the shop that was chosen.
+			if (name === "shops" && all.shops && picturesShop(view)) return Object.assign({}, all.shops, { title: t("What {0} shows", [picturesShop(view).shopName]) });
 			return all[name];
 		})
 		.filter(Boolean);
@@ -91,12 +93,15 @@ function pathText(p, box) {
 }
 
 // What a person does in a stage, each line done or not. A line with `maybe` is never needed.
-function pathToDo(view, key) {
+// `facts`: only what the product's own record says, for the row of steps and for "Review and
+// publish". Without it Step 3 lists the work for the shop that is on the page.
+function pathToDo(view, key, facts) {
 	var p = view.product;
 	var rows = [];
 	// `maybe` is true for what is done only where it applies, and "advice" for what is advised.
 	function add(text, done, part, maybe) {
-		rows.push({ text: text, done: Boolean(done), part: part || "", maybe: Boolean(maybe), advice: maybe === "advice" });
+		// Any other word given as `maybe` is what the line says instead of "if it applies".
+		rows.push({ text: text, done: Boolean(done), part: part || "", maybe: Boolean(maybe), advice: maybe === "advice", note: typeof maybe === "string" && maybe !== "advice" ? maybe : "" });
 	}
 	function needed(part) {
 		return needs(p.left, part).concat(needs(p.later, part));
@@ -126,33 +131,23 @@ function pathToDo(view, key) {
 		if (general.owner_needed) add(t("Say which business owns the goods"), false, "general");
 		if (general.done || general.can_press) add(t("Finish general details: each version gets its company SKU"), general.done, "general");
 	} else if (key === "words") {
-		shopToDo(view, add, others);
+		if (facts) wordsFactsToDo(view, add, others);
+		else {
+			// Whoever checks these words has one thing to do here. It is said first.
+			if (view.local && view.local.can_approve) add(t("Read these words, then approve them or send them back"), false, "check");
+			shopToDo(view, add, others);
+		}
 	} else if (key === "pictures") {
-		add(
-			t("Choose the main picture"),
-			p.pictures.some(function (picture) {
-				return picture.is_main;
-			}),
-			"pictures"
-		);
-		others("pictures", /^Add a main picture$/);
-		if (p.refine && (p.refine.results || []).length) add(t("Look at the pictures the AI refined, and keep them or not"), false, "pictures");
-		if (p.shops && p.shops.rows.length && p.shops.files.length) add(t("Say which shop shows which pictures, where they differ"), false, "shops", true);
+		picturesToDo(view, add, others);
 	} else if (key === "publish") {
-		var stage = p.stage.key;
-		var sent = stage !== "draft" && stage !== "sent_back";
-		add(t("Everything the review asks for is filled in"), !p.left.length);
-		add(t("Send it for review"), sent);
-		add(t("A second person checks it"), sent && stage !== "check");
-		add(t("A PIM Manager approves it"), stage === "approved");
-		if (p.shop_copies) add(t("It is made ready for the shops"), stage === "approved" && p.shop_copies.approved > 0 && p.shop_copies.ready >= p.shop_copies.approved);
+		publishToDo(view, add);
 	}
 	return rows;
 }
 
 // Whether everything a stage needs is done. What is marked `maybe` never counts.
 function pathDone(view, key) {
-	return pathToDo(view, key).every(function (row) {
+	return pathToDo(view, key, true).every(function (row) {
 		return row.done || row.maybe;
 	});
 }
@@ -195,13 +190,14 @@ function pathToDoHtml(view, key) {
 		pathToDo(view, key)
 			.map(function (row) {
 				var text =
-					!row.done && row.part && (p.can_edit || (key === "words" && shopMayWrite(view)))
+					// A line that names a step only shows it: looking is always allowed.
+					row.part && (row.part.indexOf("step:") === 0 || row.part === "check" || (!row.done && (p.can_edit || (key === "words" && shopMayWrite(view)))))
 						? '<button type="button" class="pim-btn link" data-act="path-do" data-part="' + esc(row.part) + '">' + esc(row.text) + "</button>"
 						: "<span>" + esc(row.text) + "</span>";
 				var mark = row.done
 					? '<span class="pim-todo-mark done" aria-hidden="true">' + icon("tick") + "</span>"
 					: '<span class="pim-todo-mark" aria-hidden="true"></span>';
-				var note = row.done ? t("done") : row.advice ? t("advised") : row.maybe ? t("if it applies") : t("to do");
+				var note = row.done ? t("done") : row.note ? row.note : row.advice ? t("advised") : row.maybe ? t("if it applies") : t("to do");
 				return '<li class="' + (row.done ? "done" : row.maybe ? "maybe" : "todo") + '">' + mark + text + '<span class="pim-todo-state">' + esc(note) + "</span></li>";
 			})
 			.join("") +
@@ -232,9 +228,12 @@ function pathStageHtml(view) {
 			esc(t("Return to {0}", [where.title])) +
 			"</button></p>";
 	}
-	// Step 3 asks its first question here, and keeps the answer here.
+	// Step 3 asks its first question here, and keeps the answer here. Step 4 says whose pictures
+	// these are, and "Review and publish" asks its one question before the list of how far it is.
 	if (step.key === "words") html += shopChoiceHtml(view);
-	html += '<h3 class="pim-stage-list">' + esc(view.product.can_edit || (step.key === "words" && shopMayWrite(view)) ? t("What to do in this step") : t("What this step holds")) + "</h3>";
+	if (step.key === "pictures") html += picturesForHtml(view);
+	if (step.key === "publish") html += publishActHtml(view);
+	html += '<h3 class="pim-stage-list">' + esc(step.key === "publish" ? t("How far it is") : view.product.can_edit || (step.key === "words" && shopMayWrite(view)) ? t("What to do in this step") : t("What this step holds")) + "</h3>";
 	return html + pathToDoHtml(view, step.key) + "</section>";
 }
 
@@ -248,7 +247,7 @@ function pathFootHtml(view) {
 	var html = '<footer class="pim-stage-foot"><div class="pim-stage-ways">';
 	html += before
 		? '<button type="button" class="pim-btn pim-stage-back" data-act="path-go" data-step="' + esc(before.key) + '">' + esc(t("Back to {0}", [pathName(before)])) + "</button>"
-		: '<button type="button" class="pim-btn pim-stage-back" data-act="leave">' + esc(t("Return to My Work")) + "</button>";
+		: '<button type="button" class="pim-btn pim-stage-back" data-act="leave">' + esc(leaveWords(view)) + "</button>";
 	var says = "";
 	var open = pathToDo(view, view.step).filter(function (row) {
 		return !row.done && !row.maybe;
@@ -277,7 +276,8 @@ function pathFootHtml(view) {
 			? t("Step 2 is where you say what the product is and how it is sold. The checked text stays beside you there.")
 			: t("Better: check the text above first. The next steps, and the AI, are written from it. You can also go on and come back.");
 	} else if (view.step === "general" && p.general && p.general.can_press && !p.general.done) {
-		html += '<button type="button" class="pim-btn primary big pim-stage-on" data-act="details-done">' + esc(t("Finish general details")) + icon("right") + "</button>";
+		// While the press is on its way the button stays taken, also when the page is drawn again.
+		html += '<button type="button" class="pim-btn primary big pim-stage-on' + (view.finishing ? ' busy" disabled' : '"') + ' data-act="details-done">' + esc(t("Finish general details")) + icon("right") + "</button>";
 		says = t("One press: each version gets its company SKU, the till can sell it once it has a price and stock, and Step 3 opens. No online shop has it yet. You can come back and change these details.");
 	} else if (view.step === "general") {
 		html += onward(t("Continue to a shop and market"));
@@ -286,18 +286,22 @@ function pathFootHtml(view) {
 		var dest = shopAt(view);
 		var ready = dest && dest.known;
 		// While the step still asks which shop or market, that question is the task, not the way on.
-		html += onward(t("Continue to pictures"), !ready);
+		// So are words that wait for this person's check: approving them is the dark button then.
+		var approves = Boolean(view.local && view.local.can_approve);
+		html += onward(t("Continue to pictures"), !ready || approves);
 		says = !ready
 			? t("Choose the shop and its market above first. You can also go on and come back.")
-			: open.length
-				? t("Still to do here: {0}. You can go on and come back.", [
-						open
-							.map(function (row) {
-								return row.text;
-							})
-							.join("; "),
-					])
-				: t("Step 4 is where you choose the pictures {0} shows.", [dest.shopName || t("each shop")]);
+			: approves
+				? t("These words wait for you: approve them or send them back, above. Going on changes nothing.")
+				: open.length
+					? t("Still to do here: {0}. You can go on and come back.", [
+							open
+								.map(function (row) {
+									return row.text;
+								})
+								.join("; "),
+						])
+					: t("Step 4 is where you choose the pictures {0} shows.", [dest.shopName || t("each shop")]);
 	} else if (view.step === "pictures") {
 		html += onward(t("Continue to review and publish"));
 		says = t("Nothing is sent to anyone yet. The next page shows what is still open, and the button that sends it for review.");
@@ -387,7 +391,7 @@ function pathSourceHtml(view) {
 		'<section class="pim-card pim-source" data-key="source"><h2>' +
 		esc(t("What the pack and papers say")) +
 		'</h2><p class="pim-help pim-top-help">' +
-		esc(t("One text of everything on the pack, the photos and the papers. Once a person has checked it, the later stages and the AI work from it.")) +
+		esc(t("One text of everything on the pack, the photos and the papers. Once a person has checked it, the later steps and the AI work from it.")) +
 		"</p>" +
 		(s.can_change
 			? '<p class="pim-muted">' +
@@ -457,14 +461,27 @@ function pathStageBody(view) {
 	if (key === "words" && (shopMayWrite(view) || view.local)) {
 		return html + (p.can_edit ? aiBanner(view) : readPageHtml(view, true)) + shopStepHtml(view) + (p.can_edit ? pathPartsHtml(view) : readPlacesHtml(view) + readGoesHtml(view));
 	}
-	if (!p.can_edit) {
-		if (key === "publish") html += inShopsHtml(p) + '<section class="pim-card pim-stage-act">' + stepHtml(view) + afterHtml(view) + "</section>";
-		return html + pathReadHtml(view);
-	}
+	if (key === "publish") return html + publishBodyHtml(view);
+	if (!p.can_edit) return html + pathReadHtml(view);
 	if (key === "source") return html + pathPartsHtml(view) + pathSourceHtml(view);
 	if (key === "general") return html + aiBanner(view) + pathPartsHtml(view) + batchesHtml(p) + generalHtml(view);
-	if (key === "pictures") return html + pathPartsHtml(view);
-	return html + inShopsHtml(p) + '<section class="pim-card pim-stage-act">' + stepHtml(view) + afterHtml(view) + "</section>";
+	return html + pathPartsHtml(view);
+}
+
+// What Step 1 gave, at the head of Step 2: one line, there for as long as the text is checked, so
+// that a refresh and a later visit say the same as the moment after the press.
+function pathCheckedHtml(view) {
+	var s = view.source;
+	if (!s || !s.checked) return "";
+	return (
+		'<div class="pim-arrived pim-receipt pim-checked-line" role="status"><strong>' +
+		esc(t("The pack text is checked.")) +
+		'</strong><p class="pim-receipt-line">' +
+		esc([s.checked_by, s.checked_day].filter(Boolean).join(", ")) +
+		" · " +
+		esc(s.sent ? t("It stays beside you in every step, and the AI writes from it.") : t("It stays beside you in every step.")) +
+		"</p></div>"
+	);
 }
 
 // What Step 2 gave, at the head of Step 3: said once in full right after the press, and kept as one
@@ -545,7 +562,7 @@ function pathTillLine(view) {
 // The whole page of a product, one step of it.
 function stagedHtml(view) {
 	var p = view.product;
-	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-act="leave">' + esc(t("Return to My Work")) + "</button>";
+	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-act="leave">' + esc(leaveWords(view)) + "</button>";
 	html += '<span class="pim-saved" role="status" aria-live="polite"></span>';
 	html += '<div class="pim-menu"><button class="pim-btn" data-act="menu" aria-haspopup="true" aria-expanded="false">' + esc(t("More")) + icon("down") + '</button><div class="pim-menu-list" hidden>';
 	if (p.can_give) html += '<button data-act="give">' + esc(t("Give it to someone")) + "</button>";
@@ -553,13 +570,13 @@ function stagedHtml(view) {
 	html += '<div class="pim-product pim-staged" data-step="' + esc(view.step) + '"><header class="pim-head">' + headHtml(p) + "</header>";
 	html += '<div class="pim-path-top">' + wayHtml() + pathStepsHtml(view) + "</div>";
 	html += '<div class="pim-parts">';
-	if (p.sent_back) {
-		html += '<div class="pim-note"><strong>' + esc(t("{0} sent it back:", [p.sent_back.by])) + "</strong><p>" + esc(p.sent_back.reason).replace(/\n/g, "<br>") + "</p></div>";
-	}
+	html += sentBackHtml(view);
 	html += "<div data-clashes>" + clashesHtml(view.clashes) + "</div>";
 	html += stoppedHtml(p);
 	// What Step 2 gave is said first in Step 3, before anything is asked.
 	if (view.step === "words") html += pathReceiptHtml(view);
+	// And what Step 1 gave is said first in Step 2.
+	if (view.step === "general") html += pathCheckedHtml(view);
 	html += pathStageHtml(view) + pathStageBody(view) + pathFootHtml(view);
 	html += '</div><aside class="pim-next pim-stage-side">';
 	if (["general", "words", "pictures"].indexOf(view.step) !== -1) html += pathBesideHtml(view);

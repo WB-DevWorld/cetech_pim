@@ -11,3 +11,17 @@ On-screen text is checked against these wording rules before every release, with
     - A message does not give away names or records the person may not see.
     - Spelling as the app already has it: colour, catalogue. Short sentences. No jargon, no file or function names on screen.
 
+
+## A product's page in steps (D81)
+
+These names are the owner's (26 Dec 2026). They are written the same way on every screen, in every message and in the guides, and no other word stands for them.
+
+- **The whole way of a product**, in this order: Request and buying, Receiving, Prepare product, Selling, Fulfilment, Support.
+- **A numbered step** is written "Step n of 4" where its number matters, and "Step n: title" where it is named in a sentence or on a button. Never "phase", "tab" or "part 2". "Stage" keeps its older meaning, where a product stands in its review (Draft, Being checked, Approved), and is never written for a step.
+- **The five titles**: Check photos and documents (Step 1), Set up the product for sale (Step 2), Prepare a shop and market (Step 3), Choose and check pictures (Step 4), and Review and publish, which has no number and is never called Step 5.
+- **Above the title** of a step: "Prepare product · Step n of 4".
+- **The way back** names the step it goes to: "Back to Step 1: Check photos and documents". **The way out** is a different control and names the list the person came from: "Return to My Work", "Return to All products". "Back" alone, "Cancel" and "Close" are not used for either.
+- **A button names its outcome**, not the act of pressing: "Continue to general details", "Finish general details", "Continue to pictures", "Sell it at" with the shop's name. "Next", "OK", "Submit" and "Done" alone say nothing. A step has at most one dark button.
+- **Advised is never written as needed.** What stops nothing is called advice in its own sentence ("that is advice, and you can go on with fewer"), its line in a step's list says "advised", and it carries no "needed", "required" or "must". Search phrases are advice (D74). A line that applies only to some products says "if it applies".
+- **Unknown is said as unknown.** "Asking the till…", "The till could not be asked just now", "How this shop delivers is not known here": never "ready", "yes" or a green mark for something nobody has answered.
+- **The state of a step is said in words** beside its number: Done, The product is here, Something is still open, Not started. Colour alone says nothing.

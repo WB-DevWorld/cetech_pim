@@ -495,7 +495,11 @@ function partBody(view, key) {
 	}
 	if (key === "versions") return versionsHtml(view);
 	if (key === "places") return placesHtml(p);
-	if (key === "shops") return shopsHtml(p);
+	if (key === "shops") {
+		// In Step 4 the shop that was chosen in Step 3 comes first.
+		var mine = pathOn(view) && view.step === "pictures" ? picturesShop(view) : null;
+		return shopsHtml(p, mine ? mine.shop : "", (view.kept || {})["other-shops"]);
+	}
 	if (key === "goes_with") return goesWithHtml(p);
 	if (key === "packs") return packsHtml(view);
 	if (key === "prices") return pricesHtml(view);

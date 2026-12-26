@@ -4,6 +4,8 @@
 
 // Show a stage: its first part with something to do is open, and the page stands at its head.
 function pathShow(step, part) {
+	// What a press just did is said on the step where it was pressed, and not carried along.
+	view.did = null;
 	view.step = step;
 	view.open = part || pathFirstPart(view);
 	pathAddress();
@@ -13,10 +15,11 @@ function pathShow(step, part) {
 // The step is drawn from its head, so that which product this is stays in sight.
 function pathDrawn() {
 	redraw();
-	el.scrollIntoView({ block: "start" });
+	pageTop();
 	var heading = el.querySelector(".pim-stage-title");
 	if (heading) heading.focus({ preventScroll: true });
 	if (view.step === "words") shopEnter();
+	if (view.step === "publish") publishEnter();
 }
 
 // What a save changed in a step, drawn in place: the to-do list, the sentence under the way on, and
@@ -45,6 +48,11 @@ var PATH_SLUGS = { source: "step-1", general: "step-2", words: "step-3", picture
 
 function pathRoute() {
 	var route = ["pim-home", "product", view.id, PATH_SLUGS[view.step]];
+	// Step 4 names the shop alone: its pictures are the same in every market and language.
+	if (view.step === "pictures") {
+		var mine = picturesShop(view);
+		return mine ? route.concat([mine.shop]) : route;
+	}
 	var at = view.step === "words" ? shopAt(view) : null;
 	if (at && (at.shop || at.known)) {
 		route.push(at.shop || "-");
@@ -92,8 +100,23 @@ function pathSettle(want) {
 	var mine = view;
 	mine.step = want.step || pathOpenAt(mine.product, want.part);
 	mine.open = want.part && !want.step && mine.product.can_edit ? want.part : pathFirstPart(mine);
-	if (mine.step !== "words") return Promise.resolve();
+	mine.did = null;
 	var at = shopAt(mine);
+	if (mine.step === "pictures") {
+		// The shop the address names, where it is one of this product's and not the one in view already.
+		if (want.shop && !(at && at.shop === want.shop)) {
+			var named = (mine.product.places || []).filter(function (place) {
+				return place.surface === want.shop;
+			})[0];
+			if (named) {
+				mine.local = null;
+				mine.market = null;
+				mine.dest = { shop: named.surface, shopName: named.label };
+			}
+		}
+		return Promise.resolve();
+	}
+	if (mine.step !== "words") return Promise.resolve();
 	if (!want.shop && !want.every) {
 		// "Step 3" alone asks which shop. A link without any step keeps the words it was opened with.
 		if (want.step) {
@@ -130,6 +153,17 @@ function pathSettle(want) {
 				return shop.value === want.shop;
 			})[0];
 			if (row) mine.dest.shopName = row.label;
+			// Where the shop's market can be known without asking, its words are opened at once.
+			var first = shopFirstMarket(answer, want.shop);
+			if (!first) return null;
+			return call(LOCAL + "text", { product: mine.id, locale: first.locale, place: first.place || "", shop: want.shop }).then(
+				function (words) {
+					mine.local = words;
+					mine.market_open = false;
+					mine.words_own = null;
+				},
+				function () {}
+			);
 		},
 		function () {
 			mine.dest = null;
@@ -226,7 +260,8 @@ Object.assign(acts, {
 	"path-do": function (button) {
 		var key = button.dataset.part;
 		flush().then(function () {
-			if (["dest", "phrases", "copy", "delivery"].indexOf(key) !== -1) return shopFocus(el.querySelector("#pim-s3-" + key) ? key : "dest");
+			if (key.indexOf("step:") === 0) return pathShow(key.slice(5));
+			if (["dest", "phrases", "copy", "delivery", "check"].indexOf(key) !== -1) return shopFocus(el.querySelector("#pim-s3-" + key) ? key : "dest");
 			if (key === "general" || key === "source") {
 				var box = el.querySelector(key === "general" ? ".pim-general" : ".pim-source");
 				if (!box) return pathShow(pathStepOf(key));

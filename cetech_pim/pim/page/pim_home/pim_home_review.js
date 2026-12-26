@@ -58,10 +58,12 @@ function nextHtml(view) {
 }
 
 // After a check: straight on to the next one waiting.
-function afterHtml(view) {
+function afterHtml(view, plain) {
 	if (view.after === undefined) return "";
 	return view.after
-		? '<button class="pim-btn primary wide" data-go="product" data-name="' +
+		? '<button class="pim-btn' +
+				(plain ? "" : " primary") +
+				' wide" data-go="product" data-name="' +
 				esc(view.after.name) +
 				'">' +
 				esc(t("Next to check: {0}", [view.after.product_name])) +
@@ -246,7 +248,8 @@ function readPlacesHtml(view) {
 function readShopsHtml(view) {
 	var p = view.product;
 	if (!(p.shops && p.shops.rows.length && p.shops.files.length)) return "";
-	return '<section class="pim-part pim-read" data-key="shops"><h2>' + esc(t("Pictures in each shop")) + "</h2>" + shopsHtml(p) + "</section>";
+	var mine = pathOn(view) && view.step === "pictures" ? picturesShop(view) : null;
+	return '<section class="pim-part pim-read" data-key="shops"><h2>' + esc(t("Pictures in each shop")) + "</h2>" + shopsHtml(p, mine ? mine.shop : "", (view.kept || {})["other-shops"]) + "</section>";
 }
 
 function readGoesHtml(view) {

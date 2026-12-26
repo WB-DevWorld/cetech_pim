@@ -275,6 +275,9 @@
 .pim-white img { width: 100%; aspect-ratio: 1; object-fit: contain; border: 1px solid var(--border-color); border-radius: 10px; background: #fff; }
 .pim-white p { margin: 10px 0; }
 .pim-voice audio { width: 100%; margin-bottom: 12px; }
+/* The hidden file box stays inside its label. Without a frame of its own it stood under the whole
+   Desk and made the window itself scroll, which slid the Desk up when a line of the list was pressed. */
+.pim-voice, .pim-paper-add { position: relative; }
 .pim-voice .pim-file, .pim-paper-add .pim-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pim-voice label:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
 [data-google-box] p { margin-bottom: 6px; }
@@ -521,4 +524,190 @@
 	font-size: 15px;
 	font-weight: 600;
 	margin-top: 8px;
+}
+
+/* ---- Step 4's shop line, and "Review and publish" (pim_home_publish.js) ---------------------- */
+
+.pim-publish-act {
+	border-top: 1px solid var(--border-color);
+	margin-top: 12px;
+	padding-top: 4px;
+}
+
+.pim-publish-act > h3,
+.pim-publish-card > h3 {
+	font-size: 16px;
+	font-weight: 600;
+	margin: 10px 0 6px;
+}
+
+.pim-publish-act > h3:focus,
+.pim-publish-did:focus {
+	outline: none;
+}
+
+.pim-publish-act > h3:focus-visible,
+.pim-publish-did:focus-visible {
+	outline: 2px solid var(--pim-focus, #1f6feb);
+	outline-offset: 2px;
+}
+
+.pim-publish-did {
+	margin: 12px 0 0;
+}
+
+.pim-publish-act .pim-btn.wide {
+	margin-top: 8px;
+}
+
+.pim-publish-act .pim-pair {
+	margin-top: 10px;
+}
+
+.pim-publish-open {
+	list-style: none;
+	margin: 6px 0 4px;
+	padding: 0;
+}
+
+.pim-publish-open > li {
+	margin: 6px 0;
+}
+
+.pim-publish-open ul {
+	margin: 2px 0 0;
+	padding-left: 20px;
+}
+
+.pim-publish-card {
+	margin-top: 12px;
+}
+
+.pim-publish-rows,
+.pim-publish-shops {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.pim-publish-row,
+.pim-publish-shop {
+	border-top: 1px solid var(--border-color);
+	padding: 10px 0;
+}
+
+.pim-publish-row:first-child,
+.pim-publish-shop:first-child {
+	border-top: 0;
+}
+
+.pim-publish-row {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	justify-content: space-between;
+}
+
+.pim-publish-row p,
+.pim-publish-shop p {
+	margin: 2px 0 0;
+}
+
+.pim-publish-shop .pim-path {
+	margin: 8px 0 4px;
+}
+
+.pim-sent-back .pim-btn.small {
+	margin-top: 4px;
+}
+
+.pim-sent-back-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.pim-other-shops {
+	margin-top: 12px;
+}
+
+@media (max-width: 700px) {
+	.pim-publish-row {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.pim-publish-row-acts .pim-btn {
+		min-height: 44px;
+	}
+}
+
+/* A row of My Work and of the product list says the step its product stands at, and what it needs. */
+.pim-row-step {
+	color: var(--text-color);
+	font-size: 13px;
+	margin-top: 2px;
+	white-space: normal;
+}
+
+.pim-row-next {
+	color: var(--text-muted);
+	font-size: 13px;
+}
+
+.pim-row:focus-visible {
+	border-radius: 8px;
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+/* The row a person has just come back from. */
+.pim-row-from {
+	background: rgba(0, 0, 0, 0.03);
+	border-radius: 8px;
+	box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.03);
+}
+
+.pim-found h2 {
+	font-size: 16px;
+}
+
+.pim-missing h1 {
+	color: var(--text-color);
+	font-size: 22px;
+}
+
+.pim-missing .pim-pair {
+	justify-content: center;
+	margin-top: 16px;
+}
+
+/* On a phone the five steps of one shop stand under each other, each with its name and its state
+   in words: a row of five rings alone would say nothing there. */
+@media (max-width: 640px) {
+	.pim-publish-shop .pim-path ol {
+		grid-template-columns: 1fr;
+	}
+
+	.pim-publish-shop .pim-path li + li {
+		border-left: 0;
+		border-top: 1px solid var(--border-color);
+	}
+
+	.pim-publish-shop .pim-path .pim-path-plain {
+		flex-direction: row;
+		gap: 10px;
+		padding: 8px 12px;
+		text-align: left;
+	}
+
+	.pim-publish-shop .pim-path li:not(.shown) .pim-path-name {
+		clip-path: none;
+		font-size: 14px;
+		height: auto;
+		overflow: visible;
+		position: static;
+		width: auto;
+	}
 }

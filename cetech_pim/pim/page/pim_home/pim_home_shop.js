@@ -35,6 +35,13 @@ function shopMayWrite(view) {
 	return Boolean(p.can_edit || (p.words || {}).can_copy);
 }
 
+// Whether the product can be put on a shop's list: it needs a version with its stock item.
+function shopCanList(p) {
+	return (p.versions || []).some(function (version) {
+		return version.item_code || version.item;
+	});
+}
+
 function shopRow(view, value) {
 	return ((view.shops || {}).shops || []).filter(function (row) {
 		return row.value === value;
@@ -182,7 +189,9 @@ function shopChoiceHtml(view) {
 	if (row) {
 		html += ' <span class="pim-muted">' + esc(row.added ? t("On this shop's list since just now. It reaches the shop only after review and approval.") : row.on ? t("Sold here") : t("Not sold here yet")) + "</span>";
 		if (!row.on && !row.not_here && view.product.can_edit) {
-			html += ' <button type="button" class="pim-btn small" data-act="shop-sell" data-shop="' + esc(row.value) + '">' + esc(t("Sell it at {0}", [row.label])) + "</button>";
+			html += shopCanList(view.product)
+				? ' <button type="button" class="pim-btn small" data-act="shop-sell" data-shop="' + esc(row.value) + '">' + esc(t("Sell it at {0}", [row.label])) + "</button>"
+				: ' <span class="pim-muted">' + esc(t("It goes on this shop's list once it has its stock item, in Step 2. Its words can be written now.")) + "</span>";
 		}
 	}
 	html += ' <button type="button" class="pim-btn link" data-act="shop-other">' + esc(t("Choose another shop")) + "</button></dd></div>";

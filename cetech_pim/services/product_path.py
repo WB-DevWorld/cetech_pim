@@ -103,7 +103,11 @@ def step_rows():
 
 def for_row(row):
 	"""The step of one row of a list, as the lists show it."""
-	key = reached(row)
+	return for_key(reached(row))
+
+
+def for_key(key):
+	"""One step as the lists show it. A row about a shop's words names Step 3, where it opens."""
 	at = STEPS.index(key)
 	return {"key": key, "number": at + 1 if at < NUMBERED else 0, "of": NUMBERED, "title": titles()[key]}
 
@@ -133,8 +137,17 @@ def go_on(product, step):
 	"""
 	if step not in STEPS:
 		frappe.throw(_("That step is not known."), frappe.ValidationError)
+	from cetech_pim.services import simple
+
 	doc = frappe.get_doc("PIM Product Model", product)
 	doc.check_permission("write")
+	# The same rule as the page's own boxes: a Reviewer's login may write the record, to take the
+	# review's steps, and still edits no product.
+	if not simple._roles() & simple.EDITING_ROLES:
+		frappe.throw(
+			_("Your login may not change this product. Ask a PIM Editor to take it on."),
+			frappe.PermissionError,
+		)
 	if (doc.editorial_state or "Draft") not in OPEN_STATES:
 		return {"at": "publish"}
 	at_least(doc.name, step)
