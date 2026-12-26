@@ -504,3 +504,35 @@ class TestGeneralDetailsAreDone(PIMTestCase):
 		other = self.filled("Details other")
 		with self.assertRaises(frappe.DoesNotExistError):
 			company_skus.add_company(other, version.name, self.other)
+
+
+class TestGeneralDetailsSource(PIMTestCase):
+	def test_what_changes_something_is_a_post_and_no_check_is_lifted(self):
+		from pathlib import Path
+
+		from cetech_pim.services import till, twins
+
+		posts = {}
+		for module in (details_done, company_skus, till, twins):
+			source = Path(module.__file__).read_text(encoding="utf-8")
+			posts[module.__name__.rsplit(".", 1)[-1]] = set(
+				re.findall(r'@frappe\.whitelist\(methods=\["POST"\]\)\ndef (\w+)', source)
+			)
+			for lifted in ("ignore_permissions", "ignore_validate", "ignore_links", "ignore_mandatory"):
+				self.assertNotIn(lifted, source, module.__name__)
+		self.assertEqual(
+			posts, {"details_done": {"press"}, "company_skus": {"add_company"}, "till": set(), "twins": set()}
+		)
+		# The two that only read from ERPNext and the catalogue have nothing that writes.
+		for module in (till, twins):
+			source = Path(module.__file__).read_text(encoding="utf-8")
+			for writing in (
+				".insert(",
+				".save(",
+				"set_value",
+				"db_insert",
+				"db_set",
+				"frappe.db.sql",
+				".delete(",
+			):
+				self.assertNotIn(writing, source, module.__name__)
