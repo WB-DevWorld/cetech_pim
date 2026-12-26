@@ -167,6 +167,24 @@ test("a new stock item asks for its unit, filled from the settings, and a linked
 	assert.doesNotMatch(draw({ makes_items: false }), /data-item-unit/);
 });
 
+test("the shop chosen stays on the page until the stock item is made, and goods of another business are said", () => {
+	const draw = (changes, items) => {
+		const shown = view(Object.assign({ makes_items: true, item_unit: "Nos" }, changes));
+		shown.open = "versions";
+		Object.assign(shown.items, items);
+		return page.productHtml(shown);
+	};
+	const chosen = { value: "Main - F", label: "Main (F <Ltd>)", business: "F <Ltd>", goods_of: "" };
+	assert.match(draw({ shop_needed: true }), /Choose the shop/);
+	assert.doesNotMatch(draw({}), /Which shop or business sells it/);
+	const mine = draw({ shop_needed: false, shop_chosen: chosen });
+	assert.match(mine, /data-kind="shop" data-value="Main - F" data-box="product.shop_cost_centre"><span>Main \(F &lt;Ltd&gt;\)/);
+	assert.match(mine, /only until the stock item is made/);
+	assert.doesNotMatch(mine, /The goods belong to/);
+	assert.match(draw({ shop_chosen: Object.assign({}, chosen, { goods_of: "CB" }) }), /The goods belong to CB, and this shop is of F &lt;Ltd&gt;/);
+	assert.doesNotMatch(draw({ shop_chosen: chosen }, { "": { value: "A", label: "A" } }), /Which shop or business sells it/);
+});
+
 // ---- Starting from photos, suggestions and words for a place (D37)
 
 const slots = [

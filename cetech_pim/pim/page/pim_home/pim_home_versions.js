@@ -271,11 +271,25 @@ function addVersionsHtml(view) {
 				help: t("The unit for stock, such as Nos for single pieces or Meter for cable. It is hard to change later."),
 			});
 		}
-		if (makes && p.shop_needed) {
-			html += field(t("Which shop or business sells it?"), pickHtml("shop", "", "", t("Choose the shop"), "product.shop_cost_centre"), {
-				needed: true,
-				help: t("A new stock item needs this. You choose it once for the product."),
-			});
+		// Once chosen it stays on the page until the stock item is made, so that a wrong press can be put right.
+		var shop = p.shop_chosen;
+		if (makes && (p.shop_needed || shop)) {
+			html += field(
+				t("Which shop or business sells it?"),
+				pickHtml("shop", shop && shop.value, shop && shop.label, t("Choose the shop"), "product.shop_cost_centre"),
+				{
+					needed: true,
+					help: shop
+						? t("Is this right? It can be changed here only until the stock item is made.")
+						: t("A new stock item needs this. You choose it once for the product."),
+				}
+			);
+			if (shop && shop.goods_of) {
+				html +=
+					'<p class="pim-note" role="status">' +
+					esc(t("The goods belong to {0}, and this shop is of {1}. Keep it only if {1} sells them.", [shop.goods_of, shop.business])) +
+					"</p>";
+			}
 		}
 		if (!p.makes_items) {
 			html += '<p class="pim-help">' + esc(t("Not in the list? Ask whoever looks after stock to add it in ERPNext first.")) + "</p>";
