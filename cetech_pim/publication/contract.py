@@ -18,6 +18,8 @@ from cetech_pim.publication import CONTRACT_NAME, CONTRACT_VERSION
 from cetech_pim.publication.access import read_authorized
 from cetech_pim.publication.canonical import as_bool, as_decimal, as_integer
 from cetech_pim.services.name_translations import NameBook
+from cetech_pim.services.offers import sold_to
+from cetech_pim.services.unit_pictures import codes_for as unit_codes_for
 from cetech_pim.services.version_pictures import codes_for
 
 FORBIDDEN_SECRET_KEYS = frozenset(
@@ -75,7 +77,10 @@ def _walk(listing_name, require_content):
 	offer_part = _offer(offer, names)
 	media, media_choice = product_media(product.name, surface.name)
 	# Only where a picture is marked with its version, so that older sealed copies stay current.
-	variant.update(codes_for(sku.name, product.name, media))
+	of_version = codes_for(sku.name, product.name, media)
+	variant.update(of_version)
+	# The same for the way of selling it shows, such as the carton (D77).
+	offer_part.update(unit_codes_for(offer, product.name, media, of_version.get("pictures_of_others", ())))
 	logistics = _logistics(sku.name, offer.name, family)
 	erp_reference = _erp_reference(offer)
 	if content is None:
@@ -240,6 +245,8 @@ def _offer(offer, names):
 		"erp_conversion_factor": as_decimal(offer.erp_conversion_factor),
 		"minimum_quantity": as_decimal(offer.minimum_quantity),
 		"multiple_of": as_decimal(offer.multiple_of),
+		# Only where it is not for everyone (D77), so that older sealed copies stay current.
+		**({"sold_to": sold_to(offer)} if sold_to(offer) else {}),
 	}
 
 

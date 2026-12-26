@@ -15,6 +15,7 @@
   "quantity",
   "base_uom",
   "pack_unit",
+  "sold_to",
   "store_sku",
   "store_sku_locked",
   "constraints_section",
@@ -110,6 +111,14 @@
    "label": "Pack Unit",
    "options": "\nBox\nCarton\nPack\nBag\nRoll\nBundle\nSet\nPair\nDozen\nCase\nDrum\nBucket\nTin\nBottle\nSachet\nPallet",
    "description": "What the pack is called, such as Box or Carton. You can leave it empty."
+  },
+  {
+   "fieldname": "sold_to",
+   "fieldtype": "Select",
+   "label": "Sold To",
+   "options": "Everyone\nShop customers\nTrade customers",
+   "default": "Everyone",
+   "description": "Who this way of selling is meant for. Trade customers are businesses that buy to sell again or to use at work. Leave it on Everyone unless the pack is only for one of them. It is a note for staff for now: no shop reads it yet."
   },
   {
    "fieldname": "store_sku",
@@ -216,7 +225,7 @@
    "link_fieldname": "sellable_offer"
   }
  ],
- "modified": "2026-12-24 22:00:00.000000",
+ "modified": "2026-12-26 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sellable Offer",

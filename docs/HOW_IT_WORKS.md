@@ -86,7 +86,7 @@ ERPNext Item
 | PIM Category | Nested internal catalogue taxonomy. Not an Item Group or a product family |
 | PIM Product Category | Additional category placement. The primary category is a field on the product |
 | PIM Product Goes With | One product a customer may also need with this one, picked by a person. Not in the sealed copy; other apps read it with `cetech_pim.api.goes_with` (D51) |
-| PIM Private Paper | Proof that a product may be sold, such as a supplier's invoice. Never in the sealed copy, never sent to the AI provider (D53) |
+| PIM Private Paper | Proof that a product may be sold, such as a supplier's invoice. Never in the sealed copy, never sent to the AI provider (D53). It names the company it belongs to (D77) |
 | PIM AI Prompt | One prompt of the prompt library: a title, what it is used for, and what the AI is asked. Added after the PIM's own rules, never in their place (D72) |
 | PIM Application | Controlled vocabulary of product use, such as drainage or agriculture |
 | PIM Product Application | One application assigned to a product |
@@ -97,6 +97,7 @@ ERPNext Item
 | PIM Media Role | Stable role such as `primary_image` or `manual`, with the asset kinds it allows |
 | PIM Media Asset | Reusable image, document, or video. The binary is a Frappe File, or the source is an external URL |
 | PIM Product Media | Standalone placement of one asset on one product in one role |
+| PIM Product Media Unit | A way of selling, such as Carton of 72, that a picture shows (D77). Rows of the placement |
 | PIM Required Media Role | Global media requirement: role and minimum count |
 | PIM Family Media Requirement | Extra media requirement for one product family |
 | PIM SKU Logistics | Physical dimensions of one stock identity, plus a read-only ERP weight |
@@ -448,6 +449,19 @@ One Item is often sold several ways: by the piece, by the box, by the carton. Ea
 - The snapshot carries `identity.store_sku` (the stored value), `identity.pack_unit` and `identity.single_unit`. `identity.pack_code` is gone (publication contract 1.3).
 - The WooCommerce transform adds one selector, `Pack size`, when the participating snapshots are not all the same pack. Its options are the offer display labels in order of quantity. It is not a family attribute and needs no variant dimension.
 - Patch `v0_9.backfill_offer_store_sku` gives one-unit offers the SKU's code and fixes those with an approved listing. Patch `v0_13.plain_pack_codes` gives every pack made before a plain code, oldest first, and copies it onto the pack's listings.
+
+## Selling units (D77)
+
+The owner's description of the retail workflow (December 2026) asks which units a product is sold in, how they relate, which pictures show each of them, and which are for retail and which for wholesale. A unit a product is sold in is a PIM Sellable Offer, as above, and its relation to one piece is its quantity. D77 adds what was missing around it.
+
+- **The pack a picture shows.** `services/unit_pictures.py`, table `shown_units` (PIM Product Media Unit) on PIM Product Media. A mark is the pack's key (`key_of`: `sku_codes.pack_key` as text, such as `1`, `12 box`, `72 carton`) with the offer's name beside it for staff. It is on the pack and not on each offer, so every version sold that way has the picture, also one added later. A picture without a mark stands for every way the product is sold. `validate_units` takes a new mark only for a way the product is sold now, and only on a picture; a mark whose pack is no longer sold stays until somebody takes it off.
+- **The product's page.** `simple.product` gives `picture_units` (the ways the product is sold, where there are two or more) and `units` on each picture; `unit_pictures.mark` saves the ticks with the person's own rights, while the product is open for work.
+- **The sealed copy.** `offer.pictures` are the codes of the pictures marked with the listing's own pack, in that shop's order, without those that show only another version (`variant.pictures_of_others`, D43); `offer.pictures_of_others` are those marked only with another pack. Both are there only where a picture of the product is marked, so a sealed copy made before stays current. A mark is a change to check (`review.placement_is_material`).
+- **For other apps.** `cetech_pim.api.selling_unit_pictures()` gives `{offer code: [PIM Media Asset]}` for the shared pictures, in the shared order. An offer without a picture of its own is not in it.
+- **Advice.** `unit_pictures.advice`: a pack with an enabled listing on a sales surface that is not a till or a staff catalogue, and no enabled picture marked with it, is one line in the page's `worth` list (D65). It is not a quality rule and changes no readiness.
+- **Sold To.** `PIM Sellable Offer.sold_to`: Everyone (the default, and what an offer from before reads), Shop customers, Trade customers. `offers.sold_to` gives None for everyone. The sealed copy holds `offer.sold_to` only where it is not everyone, and a change is then material (`review.offer_presentation_is_material`). Nothing acts on it: a listing's audiences still say whom a sales surface shows it to, and no store app reads `sold_to` yet.
+- **A photo of the pallet.** `check_in.SLOTS` has `pallet` beside `carton`. Both are evidence; the pictures for customers are the photos of the product, or of the pack where it was never taken out.
+- **A private paper's company.** `PIM Private Paper.company`, a Link to Company. `private_papers._give_company` fills it for a new paper from `items.owner_for` (the product's Owning Business, else PIM Settings', D31), whatever came with the paper: Frappe fills a box called Company with the site's own company by itself. Frappe's User Permissions on Company then decide who finds the paper; `permissions.py` has no part in it. A paper with no company is found as before, unless the site has Apply Strict User Permissions ticked.
 
 ## Record codes (0.13)
 

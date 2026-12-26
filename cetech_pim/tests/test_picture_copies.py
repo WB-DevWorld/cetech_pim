@@ -5,12 +5,22 @@
 when a person accepts them. No outside call."""
 
 import io
+import json
 
 import frappe
 
-from cetech_pim.services import picture_copies
+from cetech_pim.services import picture_copies, unit_pictures
 from cetech_pim.tests.base import PIMTestCase
-from cetech_pim.tests.factories import make_attribute, make_family, make_group, make_model, make_user
+from cetech_pim.tests.factories import (
+	make_attribute,
+	make_family,
+	make_group,
+	make_item,
+	make_model,
+	make_offer,
+	make_sku,
+	make_user,
+)
 from cetech_pim.tests.test_ai_writeups import _add_picture, _png_bytes
 
 
@@ -113,6 +123,21 @@ class TestPictureCopies(PIMTestCase):
 		self.assertEqual(main, [answer["media_asset"]])
 		# The accepted copy is not copied again.
 		self.assertEqual(picture_copies.make_picture_copies(self.product.name)["made"], 0)
+
+	def test_a_copy_keeps_the_pack_its_picture_shows(self):
+		"""D77: what people said of the picture is as true of its cleaned copy."""
+		sku = make_sku(self.product.name, make_item("PCP-ITEM", item_name="Copy Drill").name).name
+		make_offer("pcp-one", sku, "1 piece")
+		make_offer("pcp-box", sku, "Box of 12", quantity=12, pack_unit="Box")
+		self.as_user(self.editor)
+		unit_pictures.mark(self.original.name, json.dumps(["12 box"]))
+		picture_copies.make_picture_copies(self.product.name)
+		copy = picture_copies.picture_copies(self.product.name)["copies"][0]
+		answer = picture_copies.decide_picture_copy(copy.name, "accept")
+		placed = frappe.get_doc("PIM Product Media", {"media_asset": answer["media_asset"], "enabled": 1})
+		self.assertEqual(
+			[(row.unit_key, row.unit_label) for row in placed.shown_units], [("12 box", "Box of 12")]
+		)
 
 	def test_a_refused_copy_changes_nothing(self):
 		self.as_user(self.editor)

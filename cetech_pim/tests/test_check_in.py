@@ -185,6 +185,17 @@ class TestMakingTheProduct(CheckInCase):
 		made = check_in.make_product(name, "Sealed Bulb", self.family.name)
 		self.assertEqual(len(simple.product(made["name"])["pictures"]), 2)
 
+	def test_a_pallet_is_photographed_with_the_pack_and_kept_as_evidence(self):
+		"""D77: goods sold by the pallet. Like the carton, it is not a picture for customers by itself."""
+		self.switch_on(enabled=0)
+		name, page = self.taken("item_front", "pallet", "carton")
+		self.assertIn({"slot": "pallet", "group": "pack", "label": "The pallet it came on"}, page["slots"])
+		self.assertEqual([row["slot"] for row in page["photos"]], ["carton", "pallet", "item_front"])
+		made = check_in.make_product(name, "Bulbs by the pallet", self.family.name)
+		self.assertEqual(len(simple.product(made["name"])["pictures"]), 1)
+		kept = frappe.get_all("PIM Product Evidence", filters={"product_model": made["name"]}, pluck="source")
+		self.assertIn("The pallet it came on", kept)
+
 	def test_what_is_printed_is_kept_and_suggestions_follow(self):
 		name, _page = self.taken("pack_front", "pack_label")
 		page, sent = self.read(name, reading())

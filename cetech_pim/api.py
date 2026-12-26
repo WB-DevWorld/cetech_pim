@@ -52,6 +52,7 @@ from cetech_pim.services.media import (
 )
 from cetech_pim.services.review import evaluate_publication_eligibility
 from cetech_pim.services.shop_media import media_for_shop
+from cetech_pim.services.unit_pictures import selling_unit_pictures
 from cetech_pim.services.variants import family_variant_dimensions
 from cetech_pim.services.version_pictures import first_version_pictures
 from cetech_pim.services.where_sold import item_owner, may_be_sold_on, sale_bar
@@ -99,6 +100,7 @@ __all__ = [
 	"remove_item_made_by_pim",
 	"safe_error_message",
 	"sale_bar",
+	"selling_unit_pictures",
 	"sent_abroad",
 	"snapshot_is_current",
 	"snapshot_metadata_readable",

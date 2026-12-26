@@ -161,6 +161,56 @@ function askVersions(picture) {
 	dialog.show();
 }
 
+// Which way of selling a picture shows, such as the carton (D77). Nothing ticked: every way.
+function askUnits(picture) {
+	var boxes = [];
+	var fields = [{ fieldtype: "HTML", options: '<p class="text-muted">' + esc(t("Tick what the picture shows, such as the carton or the pallet. A shop can then show it with that pack. Tick nothing if it stands for every way the product is sold.")) + "</p>" }];
+	(view.product.picture_units || []).forEach(function (unit) {
+		var name = "u" + boxes.length;
+		boxes.push({ name: name, key: unit.key });
+		fields.push({
+			fieldtype: "Check",
+			fieldname: name,
+			label: esc(unit.label),
+			default: (picture.units || []).some(function (row) {
+				return row.key === unit.key;
+			})
+				? 1
+				: 0,
+		});
+	});
+	var dialog = new frappe.ui.Dialog({
+		title: t("Which pack does this picture show?"),
+		fields: fields,
+		primary_action_label: t("Save"),
+		primary_action: function (values) {
+			dialog.disable_primary_action();
+			call(UNIT_PICTURES + "mark", {
+				product_media: picture.product_media,
+				units: JSON.stringify(
+					boxes
+						.filter(function (box) {
+							return values[box.name];
+						})
+						.map(function (box) {
+							return box.key;
+						})
+				),
+			}).then(
+				function (product) {
+					dialog.hide();
+					took_product(product);
+					saved(t("Saved"));
+				},
+				function () {
+					dialog.enable_primary_action();
+				}
+			);
+		},
+	});
+	dialog.show();
+}
+
 Object.assign(acts, {
 	white: function (button) {
 		var mine = view;
@@ -219,6 +269,12 @@ Object.assign(acts, {
 			return row.product_media === button.dataset.placement;
 		})[0];
 		askVersions(picture);
+	},
+	"picture-units": function (button) {
+		var picture = view.product.pictures.filter(function (row) {
+			return row.product_media === button.dataset.placement;
+		})[0];
+		askUnits(picture);
 	},
 	describe: function (button) {
 		var picture = view.product.pictures.filter(function (row) {
