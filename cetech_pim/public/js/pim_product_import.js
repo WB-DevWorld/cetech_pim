@@ -258,7 +258,8 @@
 	}
 
 	// The same product twice (D73): what one new product of the sheet looks like. A product the PIM
-	// has opens in a new tab, so that the report stays where it is.
+	// has opens in a new tab, so that the report stays where it is; underlined, because a link in a
+	// dialog otherwise looks like the words around it.
 	function twinHtml(twin) {
 		var why = [twin.why, twin.kind].filter(Boolean).join(", ");
 		var tail = why ? " (" + escapeHtml(why) + ")" : "";
@@ -268,7 +269,7 @@
 		return (
 			"<a href='/desk/pim-product-model/" +
 			encodeURIComponent(twin.product) +
-			"' target='_blank' rel='noopener'>" +
+			"' target='_blank' rel='noopener' style='text-decoration:underline'>" +
 			escapeHtml([twin.code, twin.label].filter(Boolean).join(", ")) +
 			"</a>" +
 			escapeHtml(translate(", which the PIM has")) +

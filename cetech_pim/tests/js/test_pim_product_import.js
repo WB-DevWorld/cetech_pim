@@ -485,7 +485,7 @@ test("a check lists the new products that may be there already, and offers the i
 	const report = dialog.fields_dict.report.$wrapper.content;
 	assert.match(report, /2 new products may be in the PIM already, or twice in this sheet\. Look at them before you import\./);
 	// A product the PIM has opens beside the report, by its code and name, with why and its kind.
-	assert.match(report, /<li>Line 2, Claw-Hammer &lt;16 oz&gt;: looks like <a href='\/desk\/pim-product-model\/PIM-PM-00007' target='_blank' rel='noopener'>PIM-000123, Claw Hammer 16oz<\/a>, which the PIM has \(Same name, Hand tools\)<\/li>/);
+	assert.match(report, /<li>Line 2, Claw-Hammer &lt;16 oz&gt;: looks like <a href='\/desk\/pim-product-model\/PIM-PM-00007' target='_blank' rel='noopener' style='text-decoration:underline'>PIM-000123, Claw Hammer 16oz<\/a>, which the PIM has \(Same name, Hand tools\)<\/li>/);
 	// Another line of the same sheet is named by its line. Names are only ever text.
 	assert.match(report, /<li>Line 9, claw hammer, 16OZ: looks like <a href='\/desk\/pim-product-model\/PIM%20PM%2F8' [^>]*>Claw Hammer \$&amp; 16oz<\/a>, which the PIM has \(Same brand and model number\); line 2 of this sheet, Claw-Hammer &lt;16 oz&gt; \(Same name\)<\/li>/);
 	assert.match(report, /write its name in the sheet exactly as it stands here and check again/);
