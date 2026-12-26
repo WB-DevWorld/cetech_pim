@@ -1,0 +1,130 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-26 09:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "title",
+  "use",
+  "enabled",
+  "note",
+  "instructions_section",
+  "instructions"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "PIM-AIP-.#####",
+   "default": "PIM-AIP-.#####",
+   "reqd": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_global_search": 1,
+   "description": "The plain name staff choose it by, such as: Read everything on the pack."
+  },
+  {
+   "fieldname": "use",
+   "fieldtype": "Select",
+   "label": "Used For",
+   "options": "Reading photos and documents\nWriting words for a shop or place\nRefining pictures",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Staff are offered it only where this kind of work is started."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "description": "Untick it to take it out of the choices. A run that used it keeps its own copy."
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "When to Use It",
+   "description": "One sentence for staff, shown under the choice."
+  },
+  {
+   "fieldname": "instructions_section",
+   "fieldtype": "Section Break",
+   "label": "What the AI Is Asked"
+  },
+  {
+   "fieldname": "instructions",
+   "fieldtype": "Text",
+   "label": "What the AI Is Asked",
+   "reqd": 1,
+   "description": "What to look for, the tone, what to leave out. At most 2,000 characters. It is added after the PIM's own rules and cannot change them: the AI still uses only what it is shown, a person still checks every value, and an amount of money is taken out."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM AI Prompt",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Manager",
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "PIM Editor",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "PIM Reviewer",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "title",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "title",
+ "show_title_field_in_link": 1,
+ "search_fields": "title,use",
+ "track_changes": 1,
+ "naming_rule": "By \"Naming Series\" field",
+ "description": "The prompt library: ready-made wishes for the AI, each with a title and what it is used for. Staff choose one where they start the AI, and may add a sentence of their own. A prompt is added after the PIM's own rules and never replaces them."
+}

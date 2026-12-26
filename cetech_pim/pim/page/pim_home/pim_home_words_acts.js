@@ -188,7 +188,8 @@ Object.assign(acts, {
 	},
 	"local-suggest": function (button) {
 		busy(button, true);
-		stepLocal("suggest", button, null, t("The AI is writing")).then(function (words) {
+		stepLocal("suggest", button, howNow("local"), t("The AI is writing")).then(function (words) {
+			howUsed("local");
 			if (words.suggest_state === "writing") waitForWords(0);
 		}, said);
 	},

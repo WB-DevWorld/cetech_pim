@@ -255,8 +255,9 @@ Object.assign(acts, {
 	},
 	"ask-ai": function (button) {
 		busy(button, true);
-		call(AI + "ask", { product: view.id }).then(
+		call(AI + "ask", Object.assign({ product: view.id }, howNow("write"))).then(
 			function (ai) {
+				howUsed("write");
 				tookSuggestions(ai, 0);
 			},
 			function () {

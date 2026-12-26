@@ -31,7 +31,7 @@ from frappe.utils import cint, cstr, flt, get_fullname, getdate, now_datetime
 from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 from cetech_pim.services import evidence as evidence_service
 from cetech_pim.services import value_source
-from cetech_pim.services.ai import prompts, risk
+from cetech_pim.services.ai import in_source, prompts, risk
 from cetech_pim.services.ai.proposals import (
 	CHOICE_SEPARATOR,
 	CONTENT_FIELDS,
@@ -93,6 +93,8 @@ def proposal_view(proposal):
 	deciding = may_decide()
 	specialist = is_specialist()
 	evidence = _evidence_rows(doc)
+	# Whether a suggested specification's words are in the sources it names (D72, `in_source`).
+	texts = in_source.texts_of(list(evidence))
 	attributes = prompts.proposable_attributes(doc.product_model)
 	by_name = {attribute["attribute"]: attribute for attribute in attributes.values()}
 	rows = []
@@ -134,6 +136,13 @@ def proposal_view(proposal):
 				"takes_unit": value.target == SPEC and _data_type(value.attribute) == "Measurement",
 				"current": current,
 				"evidence": [evidence[name] for name in cstr(value.evidence).split(",") if name in evidence],
+				"not_found": value.target == SPEC
+				and (value.decision or WAITING) == WAITING
+				and in_source.not_found(
+					_shown(value, value.proposed_value, None, takes),
+					cstr(value.evidence).split(","),
+					texts,
+				),
 				"risk": risk.label(marked),
 				"decision": value.decision or WAITING,
 				"final": final,

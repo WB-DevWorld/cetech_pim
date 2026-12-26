@@ -755,8 +755,12 @@ def _copy_note(doc, spot):
 
 
 @frappe.whitelist(methods=["POST"])
-def suggest(product, locale, place=None, shop=None):
-	"""Ask the AI for words for this place, in the background. They are offered, never filled in."""
+def suggest(product, locale, place=None, shop=None, prompt=None, extra_instructions=None):
+	"""Ask the AI for words for this place, in the background. They are offered, never filled in.
+
+	``prompt`` and ``extra_instructions`` are what the person chose and typed under "How should it
+	be done?" (D72).
+	"""
 	from cetech_pim.services.ai.proposals import start_local_words
 
 	_readable(product)
@@ -771,7 +775,7 @@ def suggest(product, locale, place=None, shop=None):
 		_moved_on()
 	if json.loads(doc.suggested or "{}").get("state") != "writing":
 		mark_writing(doc)
-		start_local_words([doc.name])
+		start_local_words([doc.name], prompt, extra_instructions)
 	return text(product, locale, place, shop)
 
 

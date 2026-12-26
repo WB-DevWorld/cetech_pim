@@ -8,6 +8,12 @@ of the product (a file the product already has), the shop's present text, or a n
 staff. Each row can be left out of a run by unticking Use in Write-ups. Evidence is not product
 content: adding or changing it changes nothing on the product and needs no review.
 
+A note can also hold what the AI read from one picture or document, word for word; it then names
+that row in Read From. And a product has at most one row of the kind Source text (D72): what its
+pack and papers say, put together from those notes, corrected and checked by a person
+(`source_text.py`). It is sent to a run only once it is checked, and a change to its words takes
+the check away.
+
 Other code adds evidence with `add_evidence` (the store app's catalogue intake adds the shop's
 present text this way). The same evidence added twice is one row: the second call returns the
 first row's name and changes nothing, so an intake can be run again.
@@ -27,8 +33,9 @@ PICTURE = "Picture"
 DOCUMENT = "Document"
 SHOP_TEXT = "Shop text"
 NOTE = "Note"
-KINDS = (PICTURE, DOCUMENT, SHOP_TEXT, NOTE)
-TEXT_KINDS = (SHOP_TEXT, NOTE)
+SOURCE_TEXT = "Source text"
+KINDS = (PICTURE, DOCUMENT, SHOP_TEXT, NOTE, SOURCE_TEXT)
+TEXT_KINDS = (SHOP_TEXT, NOTE, SOURCE_TEXT)
 FILE_KINDS = (PICTURE, DOCUMENT)
 _KIND_NAMES = {
 	"picture": PICTURE,
@@ -37,12 +44,18 @@ _KIND_NAMES = {
 	"shop_text": SHOP_TEXT,
 	"shop text": SHOP_TEXT,
 	"note": NOTE,
+	"source_text": SOURCE_TEXT,
+	"source text": SOURCE_TEXT,
 }
 PICTURE_TYPES = frozenset({"jpg", "jpeg", "png", "webp", "gif"})
 DOCUMENT_TYPES = frozenset({"pdf"})
 SUMMARY_LENGTH = 120
 # A text longer than this is refused: it would take a large share of one product's tokens.
 LONGEST_TEXT = 60000
+# The same for a source text, in the characters a person reads: its formatting is not counted.
+LONGEST_SOURCE_TEXT = 40000
+# Set by `source_text.check` while it writes who checked the text and when.
+CHECK_FLAG = "pim_source_text_check"
 
 
 def kind_of(value):
@@ -53,7 +66,7 @@ def kind_of(value):
 	if not kind:
 		frappe.throw(
 			_(
-				"Evidence is a picture, a document, the shop's present text or a note; {0} is none of these."
+				"Evidence is a picture, a document, the shop's present text, a note or the source text; {0} is none of these."
 			).format(value),
 			frappe.ValidationError,
 		)
@@ -169,7 +182,9 @@ def _product_assets(product):
 def validate_evidence(doc):
 	"""On save of an evidence row: what it holds fits its kind, and it says what it is."""
 	doc.kind = kind_of(doc.kind)
-	if doc.kind in TEXT_KINDS:
+	if doc.kind == SOURCE_TEXT:
+		_validate_source_text(doc)
+	elif doc.kind in TEXT_KINDS:
 		doc.text = cstr(doc.text).strip()
 		if not plain_text(doc.text):
 			frappe.throw(_("Write the text of this evidence, or remove the row."), frappe.ValidationError)
@@ -180,11 +195,12 @@ def validate_evidence(doc):
 				).format(len(doc.text), LONGEST_TEXT),
 				frappe.ValidationError,
 			)
+	elif not doc.file:
+		frappe.throw(_("Choose the file of the picture or the document."), frappe.ValidationError)
+	if doc.kind in TEXT_KINDS:
 		doc.media_asset = None
 		doc.file = None
 		doc.file_url = None
-	elif not doc.file:
-		frappe.throw(_("Choose the file of the picture or the document."), frappe.ValidationError)
 	previous = doc.get_doc_before_save()
 	if previous and (previous.kind != doc.kind or previous.product_model != doc.product_model):
 		frappe.throw(
@@ -197,7 +213,51 @@ def validate_evidence(doc):
 	if doc.is_new():
 		doc.added_by = frappe.session.user
 		doc.added_on = now_datetime()
+	_keep_or_clear_the_check(doc, previous)
 	doc.summary = _summary(doc)
+
+
+def _validate_source_text(doc):
+	"""The one source text of a product: tidy formatted text, not too long."""
+	from cetech_pim.services.description_html import length
+	from cetech_pim.services.source_text import source_html
+
+	doc.text = source_html(doc.text)
+	if not plain_text(doc.text):
+		frappe.throw(_("Write what the pack and the papers say, or remove the row."), frappe.ValidationError)
+	if length(doc.text) > LONGEST_SOURCE_TEXT:
+		frappe.throw(
+			_(
+				"The source text has {0} characters; at most {1} are kept. Keep what a customer needs to choose, buy and use the product."
+			).format(length(doc.text), LONGEST_SOURCE_TEXT),
+			frappe.ValidationError,
+		)
+	other = frappe.db.get_value(
+		DOCTYPE,
+		{"product_model": doc.product_model, "kind": SOURCE_TEXT, "name": ["!=", doc.name or ""]},
+		"name",
+	)
+	if other:
+		frappe.throw(
+			_("This product already has its source text. Change that one on the product's page."),
+			frappe.ValidationError,
+		)
+
+
+def _keep_or_clear_the_check(doc, previous):
+	"""Who checked a source text and when is written by `source_text.check` and by nothing else.
+
+	A change to the words takes the check away; any other save keeps it as it was.
+	"""
+	if doc.kind != SOURCE_TEXT:
+		doc.checked_by = doc.checked_on = doc.built_from = None
+		return
+	doc.read_from = None
+	if doc.flags.get(CHECK_FLAG):
+		return
+	same_words = bool(previous) and cstr(previous.text) == cstr(doc.text)
+	doc.checked_by = previous.checked_by if same_words else None
+	doc.checked_on = previous.checked_on if same_words else None
 
 
 def _summary(doc):
@@ -246,13 +306,26 @@ def refuse_deleting_used_evidence(doc):
 
 
 def chosen_evidence(product):
-	"""The rows a run sends, oldest first."""
-	return frappe.get_all(
+	"""The rows a run sends, oldest first. A source text is among them only once a person has checked it."""
+	rows = frappe.get_all(
 		DOCTYPE,
 		filters={"product_model": product, "use_in_write_ups": 1},
-		fields=["name", "kind", "text", "file", "file_url", "media_asset", "source", "summary"],
+		fields=[
+			"name",
+			"kind",
+			"text",
+			"file",
+			"file_url",
+			"media_asset",
+			"source",
+			"summary",
+			"read_from",
+			"checked_on",
+			"built_from",
+		],
 		order_by="creation asc, name asc",
 	)
+	return [row for row in rows if row.kind != SOURCE_TEXT or row.checked_on]
 
 
 # ---------------------------------------------------------------- the product page
@@ -295,21 +368,29 @@ def product_evidence(product):
 			"added_by",
 			"added_on",
 			"file_url",
+			"checked_on",
 		],
 		order_by="creation asc, name asc",
 	)
+	chosen = 0
 	for row in rows:
 		row.added_by_name = frappe.utils.get_fullname(row.added_by) if row.added_by else ""
 		row.picture_url = row.file_url if row.kind == PICTURE else ""
 		row.summary = shown_summary(row)
+		if row.kind == SOURCE_TEXT and not row.checked_on:
+			# A source text nobody has checked is not sent, whatever its tick says.
+			row.summary = _("Not checked yet, so it is not sent: {0}").format(row.summary)
+		elif int(row.use_in_write_ups or 0):
+			chosen += 1
 		row.pop("file_url", None)
 		row.pop("text", None)
+		row.pop("checked_on", None)
 	return {
 		"evidence": rows,
 		"can_change": bool(
 			frappe.has_permission(DOCTYPE, "create") and frappe.has_permission(DOCTYPE, "write")
 		),
-		"chosen": sum(1 for row in rows if int(row.use_in_write_ups or 0)),
+		"chosen": chosen,
 	}
 
 

@@ -200,6 +200,10 @@ def ensure_pim_setup():
 		from cetech_pim.services.ai.settings import ensure_ai_settings
 
 		ensure_ai_settings()
+		from cetech_pim.services.ai.library import ensure_starter_prompts
+
+		# The prompt library's first prompts, once (D72); nothing a person wrote is changed.
+		ensure_starter_prompts()
 	finally:
 		frappe.flags.pim_skip_health_schedule = False
 	from cetech_pim.services.site_settings import switch_mcp_off_once
