@@ -45,6 +45,9 @@
 	var CHOOSER = "cetech_pim.services.google_chooser.";
 	var SELLING = "cetech_pim.services.stop_selling.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
+	var DETAILS = "cetech_pim.services.details_done.";
+	var TILL = "cetech_pim.services.till.";
+	var COMPANY_SKUS = "cetech_pim.services.company_skus.";
 
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -59,6 +62,7 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_add.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_product.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_versions.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_codes.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_pictures.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_words.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_review.js" %}
@@ -226,6 +230,7 @@
 						if (wanted) lookAt("words");
 						askPrices();
 						askPacks();
+						askTill();
 						if (product.can_edit) askSuggestions(0);
 					}
 				);
@@ -296,6 +301,7 @@
 		{% include "cetech_pim/pim/page/pim_home/pim_home_add_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_product_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_versions_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_codes_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_pictures_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_words_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_review_acts.js" %}
@@ -518,6 +524,7 @@
 		homeHtml: homeHtml,
 		productsHtml: productsHtml,
 		addHtml: addHtml,
+		twinsHtml: twinsHtml,
 		partBody: partBody,
 		productHtml: productHtml,
 		googleHtml: googleHtml,
@@ -536,6 +543,10 @@
 		wholeBarcode: wholeBarcode,
 		addVersionsHtml: addVersionsHtml,
 		versionsHtml: versionsHtml,
+		versionRows: versionRows,
+		pendingVersions: pendingVersions,
+		generalHtml: generalHtml,
+		tillHtml: tillHtml,
 		batchesHtml: batchesHtml,
 		alike: alike,
 		kindOf: kindOf,

@@ -90,6 +90,8 @@ function sendPrice(item, price, seen) {
 			if (!clash) {
 				arrived(view.product, null);
 				savedAll();
+				// A price may be what the till was waiting for.
+				askTill();
 				return answer;
 			}
 			addClash(
@@ -176,6 +178,7 @@ Object.assign(acts, {
 					saved(t("Saved"));
 					askPrices();
 					askPacks();
+					askTill();
 				}, redraw);
 			});
 		});
@@ -189,6 +192,7 @@ Object.assign(acts, {
 					saved(t("Removed"));
 					askPrices();
 					askPacks();
+					askTill();
 				}, said);
 			}
 		);
@@ -256,12 +260,7 @@ Object.assign(acts, {
 			name: view.id,
 			sold_as: view.sold_as,
 			item_unit: view.item_unit || view.product.item_unit || "",
-			versions: JSON.stringify(
-				rows.map(function (row) {
-					var item = (view.items[row.label] || {}).value || "";
-					return { values: row.values, label: row.label, erp_item: item, barcode: !item && p.item_barcode ? itemBarcode(view, row.label, rows.length) : "" };
-				})
-			),
+			versions: JSON.stringify(versionRows(view)),
 		}).then(function (answer) {
 			if (!answer.failed.length) {
 				view.chosen = {};
@@ -275,6 +274,7 @@ Object.assign(acts, {
 			else redraw();
 			askPrices();
 			askPacks();
+			askTill();
 			if (answer.failed.length) tellFailed(answer.failed);
 			else saved(t("Saved"));
 		}, function () {

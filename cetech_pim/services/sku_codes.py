@@ -31,6 +31,11 @@ other quantity is a pack: it gets the next free code when the offer is first
 saved as a pack, and keeps it. No code says what is inside. What a code stands
 for is read from the offer, never from the letters of the code. The offer stores
 its Store SKU, the publication contract carries it, and a store plan only reads it.
+
+A company that sells an item is given a code of its own for it, its company SKU,
+from the same counter and in the same form (D73, `services/company_skus.py`). The
+item keeps its one PIM code and its one ERPNext Item. So a number stands for one
+thing only, whether that is an item, a pack or a company's SKU of an item.
 """
 
 import re
@@ -77,7 +82,12 @@ PACK_UNITS = (
 )
 
 
-_CODE_COLUMNS = (("PIM SKU", "sku_code"), ("PIM Sellable Offer", "store_sku"))
+# Every column a code from the counter is kept in. A number in any of them is never given again.
+_CODE_COLUMNS = (
+	("PIM SKU", "sku_code"),
+	("PIM Sellable Offer", "store_sku"),
+	("PIM Company SKU", "code"),
+)
 
 
 def format_sku_code(number):
@@ -88,7 +98,7 @@ def ensure_code_counter():
 	"""Create the counter row, never below a code that already exists. Safe to run again."""
 	highest = 0
 	highest_example = EXAMPLE_FIRST_NUMBER - 1
-	# Codes live on SKUs and, for packs, on offers. Both count.
+	# Codes live on SKUs, for packs on offers, and for a company that sells an item on its company SKU.
 	for doctype, column in _CODE_COLUMNS:
 		if not frappe.db.table_exists(doctype) or not frappe.db.has_column(doctype, column):
 			continue
@@ -147,10 +157,11 @@ def code_number(code):
 
 
 def _number_in_use(number):
-	"""True when this number is on a SKU or a pack under any prefix, old or new."""
+	"""True when this number is on a SKU, a pack or a company SKU under any prefix, old or new."""
 	codes = tuple(f"{prefix}{int(number):0{CODE_DIGITS}d}" for prefix in ALL_PREFIXES)
 	for doctype, column in _CODE_COLUMNS:
-		if not frappe.db.has_column(doctype, column):
+		# A record type of a newer release has no table until that release has been migrated.
+		if not frappe.db.table_exists(doctype) or not frappe.db.has_column(doctype, column):
 			continue
 		if frappe.db.sql(
 			f"select 1 from `tab{doctype}` where `{column}` in %s limit 1",
@@ -207,6 +218,11 @@ def store_sku_for(sku_code, offer=None):
 
 def allocate_pack_code(sku_code=None):
 	"""The next free code, for a pack. A pack of an example item takes it from the example range."""
+	return allocate_sku_code(example=is_example_code(sku_code))
+
+
+def allocate_company_code(sku_code=None):
+	"""The next free code, for a company that sells an item. For an example item, from the example range."""
 	return allocate_sku_code(example=is_example_code(sku_code))
 
 

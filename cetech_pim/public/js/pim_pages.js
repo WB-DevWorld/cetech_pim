@@ -73,6 +73,14 @@
 			add: "Add an offer",
 			keep: ["store_sku", "store_sku_locked"],
 		},
+		"PIM Company SKU": {
+			title: "Company SKUs",
+			about: "The code each company sells an item under. The PIM gives it; the item keeps its own code and its one stock item.",
+			empty: "No company SKU yet",
+			none: "No company SKU found",
+			add: "Add a company SKU",
+			keep: ["enabled"],
+		},
 		"PIM Listing": {
 			title: "Listings",
 			about: "One line for each offer in each shop. A listing must be approved before the shop gets it.",

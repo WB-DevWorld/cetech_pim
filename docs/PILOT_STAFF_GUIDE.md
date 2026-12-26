@@ -15,6 +15,7 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 | PIM code | The item's permanent code, given by the PIM | PIM-000012 |
 | Offer | One way an item is sold | 1 piece, Box of 200 |
 | Store SKU | The code the store will use for an offer. One unit has the item's PIM code. A pack has a code of its own. | PIM-000012 for one piece, PIM-000013 for the box of 200 |
+| Company SKU | A second code for an item, one for each company that sells it. The PIM gives it. The item keeps its PIM code and its one stock item. | PIM-000014 for the business that owns the goods |
 | Listing | An offer shown on a sales surface, in one language | Box of 200 on the web store |
 | Sales surface | A place where offers are sold | the web store, the shop counter |
 
@@ -94,6 +95,17 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 - **Whoever receives the goods:** write down the supplier, the batch number and the expiry date from the carton, and make the batch in ERPNext with exactly these. No batch or no date on the carton? Do not book it in and do not guess. Ask whoever bought it. A made-up date is worse than none, because somebody will trust it.
 - **Has Expiry Date** is not asked for where many makers print no date, such as on a gas hose or a bottle of gin. If there is a date on the carton, write it on the batch all the same.
 - **PIM Manager:** **Setup > Items Without Batches** lists every such Item, those without stock first, because these can still be put right. Kinds of product you made yourself, not from the ready-made list, are named above the list: look at their Items yourself. Nothing here stops a product from being checked, sent or sold.
+
+**General details are done, and the till.** The shop counter does not need the pictures and the words of the online shops. When the name, the kind of product, the category, the details marked as needed and the stock item are in, go to **General details**, below the other parts, and press **General details are done**.
+
+- If something is missing, the page lists it and nothing is done. Press a line to go to its part, fill it in, then press again. If the page asks **Which business owns the goods?**, choose it first.
+- One press saves the versions you have put in, gives each version a **company SKU** for the business that owns the goods, and moves a new product on from Draft. The page keeps who pressed and when. Nobody types a company SKU.
+- Pressing again does no harm. After you add a version later, the page says that it has no company SKU yet: press **Give the missing company SKUs**.
+- You can change everything afterwards as before. Checking and approval are not affected.
+- **Can the till sell it?** then shows under it, for each version: **Yes** or **Not yet**, and what is missing with who usually does it. No selling price on the till's price list: whoever looks after prices, in ERPNext, or under **Selling price** on the same page if you may set prices. No stock at the till: whoever receives the goods books them in, in ERPNext. No till for the company, or a stock item that is switched off: whoever looks after ERPNext. No barcode stops nothing: the till then finds the product by its name or its code. The PIM sets no price and books no stock by itself, and this part never shows a price or a count. **Look again** reads ERPNext afresh.
+- **A second company sells it:** a PIM Manager presses **Add a company that sells this** beside the version and chooses the company. It gets a company SKU of its own. The stock item and its code stay one for everybody.
+
+**The PIM may have this product already.** When you add a product by its name and the PIM has one with the same name, capitals, spaces and punctuation aside, whatever its kind, the page shows it: "This looks like PIM-000123, Claw Hammer 16oz". Press **Open it** if it is the same goods, and work on that one. If yours really is another product, press **Mine is a different product** and carry on.
 
 **Selling price** shows only if ERPNext lets you change prices. The price goes on ERPNext's usual selling price list. How many are in stock stays in ERPNext.
 

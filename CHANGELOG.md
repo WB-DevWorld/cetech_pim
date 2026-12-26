@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Upgrading: `bench migrate` (one new record type, PIM Company SKU, with one index, and two read-only boxes on the product, General Details Done By and On; no patch and no switch). No product, approval, sealed copy or ERPNext record is changed, and nothing acts until a person presses.
+- **A SKU for each company that sells a product** (D73, 26 Dec 2026). An item keeps its one stock item, its one Item code and its one PIM code. Each company that sells it now has a second code of its own, its **company SKU**, from the same counter and with the same prefix, so no item, pack or company ever shares a code and a code still says nothing.
+  - Nobody types or changes it. A company has one for an item, for good: it is switched off, not deleted.
+  - It is given to the business that owns the goods by whoever may add versions, and to any other company by a PIM Manager, with **Add a company that sells this** beside the version on the product's page. The page shows each version's company SKUs, read only.
+  - Nothing is sent to a shop by this. What a shop is given as SKU stays as it was until the store app is changed.
+- **General details are done.** A press on the product's page for the shop counter, which does not need the pictures and the words of the online shops. It asks only for the name, the kind, the category, the details marked as needed, the business that owns the goods and at least one version with its stock item. What is missing is listed with the part it is filled in on, and then nothing is done.
+  - One press saves the versions put in on the page exactly as their own button does, gives each version its company SKU for the business that owns the goods, moves a new Draft on to Enrichment, and writes down who pressed and when. All of it or none of it.
+  - Pressing again does no harm: it gives a company SKU to a version added since. The general details can be changed afterwards as before, and an approved product keeps its approval.
+- **Can the till sell it?** From the press on, the page says for each version yes or not yet, and what is missing with who usually does it: a stock item switched off or not for sale, no till for the company, no selling price on the till's price list, no stock at the till, no barcode (which stops nothing). It is read from ERPNext and nothing is written: the PIM still makes no price and books no stock. It never shows a price, a cost or a count, and names tills, price lists and warehouses only to someone who may open a till in ERPNext.
+- **The same product twice.** When a person adds a product by its name and the PIM has one with the same name, capitals, spacing and punctuation aside, in any kind of product, the page shows it ("This looks like PIM-000123, Claw Hammer 16oz") with **Open it** and **Mine is a different product**. The new product is made only after the second. With nothing found, adding a product is what it was. The page Start from photos keeps its own list of goods that look the same.
+- Code: `services/company_skus.py`, `services/details_done.py`, `services/till.py`, `services/twins.py`, `services/sku_codes.py`, `pim/doctype/pim_company_sku`, `pim/page/pim_home/pim_home_codes.js` and `pim_home_codes_acts.js`. Tests: `test_company_skus` (16), `test_details_done` (19), `test_till` (20), `test_twins` (16), `test_pim_home_codes.js` (18).
+- Public surface: two new functions. `cetech_pim.api.company_skus(item_code=None, sku=None)` gives `{company: code}` for one item, named by its ERPNext Item code, the name of its PIM SKU or its PIM code; a code that was switched off is left out. `cetech_pim.api.company_sku_owner(code)` gives `{"sku_code", "item_code", "company", "enabled"}` for a company SKU, and None for anything else, an item's own PIM code and a pack's code among them. Nothing that was there has changed.
+
 ## 0.36.0 — 2026-12-26
 
 Works with cetech_commerce_bridge 0.28.1 and later. Everything new starts off.

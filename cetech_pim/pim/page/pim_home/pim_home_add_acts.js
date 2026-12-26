@@ -410,6 +410,11 @@ Object.assign(acts, {
 			}
 		);
 	},
+	different: function (button) {
+		var form = button.closest("form");
+		view.different = form.elements.product_name.value.trim();
+		forms.add(form);
+	},
 	"by-name": function (button) {
 		var form = el.querySelector("#pim-by-name");
 		view.by_name = form.hidden;
@@ -429,8 +434,16 @@ Object.assign(forms, {
 		if (!view.family) return complain(form, t("Choose what kind of product it is."));
 		var button = form.querySelector('[type="submit"]');
 		busy(button, true);
-		call("add_product", { product_name: name, product_family: view.family }).then(
+		// "It is different" was said for one name: another name is looked up again.
+		call("add_product", { product_name: name, product_family: view.family, different: view.different === name ? 1 : 0 }).then(
 			function (made) {
+				if (!made.name) {
+					// The PIM may have it already (D73). Nothing was made: the person opens it or says it is different.
+					busy(button, false);
+					view.twins = made.twins;
+					form.querySelector("[data-twins]").innerHTML = twinsHtml(made.twins);
+					return;
+				}
 				var files = view.files.map(function (row) {
 					return row.file;
 				});

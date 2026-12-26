@@ -123,7 +123,7 @@ The simple page sends with each box it saves what the box held when it was drawn
 
 ### The files of the simple page
 
-`pim/page/pim_home/pim_home.js` opens a page and passes each press and change on. The rest is beside it, one file for each job: the lists, starting a product, the product, its versions, its pictures, its words, checking it, saving, and what they share. `pim_home_<job>.js` holds what a job shows, `pim_home_<job>_acts.js` what its buttons do. Frappe puts them into the one script when it reads the page (`{% include %}`), so there is no build step, the browser still makes one request, and every file shares the same names: `tests/js/test_pim_home_files.js` fails when a name is used twice or a file is not put in. The JS tests read the page the same way (`tests/js/support/pim_home_page.js`).
+`pim/page/pim_home/pim_home.js` opens a page and passes each press and change on. The rest is beside it, one file for each job: the lists, starting a product, the product, its versions, its codes and the till (D73), its pictures, its words, checking it, saving, and what they share. `pim_home_<job>.js` holds what a job shows, `pim_home_<job>_acts.js` what its buttons do. Frappe puts them into the one script when it reads the page (`{% include %}`), so there is no build step, the browser still makes one request, and every file shares the same names: `tests/js/test_pim_home_files.js` fails when a name is used twice or a file is not put in. The JS tests read the page the same way (`tests/js/support/pim_home_page.js`).
 
 ### Indexes
 
@@ -413,6 +413,15 @@ Each PIM SKU has a permanent code issued by the PIM, `PIM-` plus six digits (`ce
 - Concurrency: the counter row stays locked until the save commits. MariaDB 11.8 runs with `innodb_snapshot_isolation` on, so a save that waited may be refused with error 1020, which Frappe turns into HTTP 508 and the "try again" message. The same already holds for Frappe's naming series on that database. `tests/test_sku_codes.py` saves from several connections at once and checks that every SKU ends with a different code.
 - `store_sku_for(sku_code, offer)` is the one place that decides what a shop is given as SKU. The snapshot stores its answer under `identity.store_sku`; the WooCommerce transform only reads it and falls back to `erp_reference.item_code` for a snapshot that has no `identity`. The single stock unit answers with the SKU's code; a pack adds its unit and quantity. See Packs below.
 - Patch `v0_9.backfill_sku_codes` gives codes to existing SKUs in order of creation and does not change `modified`.
+
+### Company SKUs (D73)
+
+An item (a PIM SKU) keeps one ERPNext Item, one Item code and one PIM code for every company (D21, ADR-0014 in CETECH-ERPNext). Beside it, each company that sells the item has a second code of its own, its company SKU, kept as a `PIM Company SKU` (`services/company_skus.py`).
+
+- **The code** comes from the counter above (`sku_codes.allocate_company_code`), with the same prefix and the next number. `_CODE_COLUMNS` names every column that holds such a code, so no item, pack or company ever shares one, also after the counter was set back. It says nothing, not even whose it is.
+- **The record:** `sku`, `company`, `code` and `enabled`. The code is given in `validate`, last, so a refused save takes no number. A typed code is not looked at, a changed one is put back, and the item and the company cannot be changed. The unique index `pim_company_sku_pair` on (`sku`, `company`) holds that a company has one code for an item. It is not deleted: Enabled is unticked instead (a System Manager and Remove example products are not held back).
+- **Who:** whoever may add items to a product, for the business that owns the goods (the Item's own owner where the site keeps one, else the product's Owning Business, else PIM Settings', D31); a PIM Manager or System Manager for any other company. `company_skus.company_sku(sku, company, make=False)` reads the code and, with `make`, has it given under the signed-in person's rights.
+- **For other apps:** `cetech_pim.api.company_skus(item_code=None, sku=None)` gives `{company: code}` of the codes in use, and `cetech_pim.api.company_sku_owner(code)` the item's PIM code, its Item code, the company and whether the code is still in use. Nothing is in the sealed copy, so nothing has to be sealed again, and what a shop is given as SKU is unchanged (`store_sku_for`).
 
 ## Packs (pilot/0.9, plain codes from 0.13)
 
@@ -789,6 +798,19 @@ ERPNext refuses **Has Batch No** once a stock document of the Item is submitted,
 - **Which goods** (`data/product_kinds/batches.json`): by ready-made kind, following the table in CETECH-ERPNext `docs/plans/BATCHES_AND_EXPIRY.md`. A family counts by the kind it came from, or by its code when that is the code of a kind. Paint, glue and cement need a batch only when **Keeps for, in months** is under 24. `where_printed` means that Has Expiry Date is not asked for, because ERPNext then refuses every batch without a date.
 - **What is said** (`services/batches.py`): on the product's page, to whoever may make Items and to PIM Managers, which Items lack it and what can still be done; and in the report **Items Without Batches**, for PIM Managers and System Managers. Whether stock has moved is read from the same documents as ERPNext's own refusal.
 - **What it does not do:** it changes no Item, ticks no ERPNext setting, and stops no approval, sending or sale. ERPNext takes batches only after a person has ticked **Activate Serial / Batch No for Item** in Stock Settings.
+
+## General details are done, and the till (D73)
+
+The shop counter does not need the pictures and the words of the online shops. So the product's page has a press that stands for "the general details are in" (`services/details_done.py`). It has no switch: nothing happens until a person presses, and no product that exists is changed.
+
+- **What it asks for** (`general_left`): the name, the kind, the category where the catalogue's rule demands one, the details the kind marks as needed that are the same for every version, the business that owns the goods, and at least one version with its stock item and unit. The page first asks `still_needed`, which only reads, and lists what is missing with the part it is filled in on.
+- **What one press does** (`press`), inside one savepoint, so all of it or none of it: the versions put in on the page are saved by `simple.add_versions`, exactly as their own button saves them, so a PIM code, and an ERPNext Item where PIM Settings lets the PIM make one for this person, come into being as before; each version gets the company SKU of its owner; a Draft takes the workflow's own step Begin Enrichment where the person may take it; and the product keeps `details_done_by` and `details_done_on`. One version that cannot be saved stops the whole press.
+- **Who and when** are written by the press only (`keep_details_done` puts back anything typed), are not copied, are not sealed, and are written without a new revision or a new modified date. So an approved product keeps its approval, and pressing again only gives what is missing.
+- **Can the till sell it?** (`services/till.py`) is read apart from the product, only after the press. For each version it reads the ERPNext Item (there, not disabled, allowed for sales, has a barcode), the companies with a company SKU in use, their POS Profiles that are not disabled (price list, warehouse, item groups), whether an Item Price above nought counts today on that price list, and whether the Bin of that warehouse holds any. The answer is yes when one till can sell it. Each thing missing comes with who usually does it. No price, cost or quantity leaves the module, and the names of tills, price lists and warehouses are given only to someone who may read POS Profile. It writes nothing: `test_safety_boundary` and `test_till` hold that.
+
+### The same product twice (D73)
+
+`simple.add_product` looks for likely twins before it makes a product (`services/twins.py`): the same barcode on an ERPNext Item or on the pack of a product started from photos, the same brand with the same model number, and the same name once capitals, spacing and punctuation are forgiven (`twins.plain`), in any kind of product. The form "Only its name" knows the name alone; a caller that knows more passes it. When something is found the answer is `{"name": None, "twins": [...]}` and nothing is made; the page shows the twins and sends `different` once the person has said that theirs is a different product. Only products the person may open are shown. Names are compared in Python, because the database cannot forgive spacing by itself. `check_in.make_product` passes `different`, because its page already shows goods that look the same (`check_in.same_goods`) beside its form.
 
 ## Permissions
 

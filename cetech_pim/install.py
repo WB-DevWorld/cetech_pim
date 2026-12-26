@@ -66,6 +66,8 @@ CATALOGUE_INDEXES = (
 	("PIM Product Attribute Value", ("attribute", "measurement_value"), "pim_pav_attribute_measurement"),
 	("PIM SKU", ("erp_item", "enabled"), "pim_sku_item_enabled"),
 	("PIM SKU", ("product_model", "enabled"), "pim_sku_model_enabled"),
+	# One company SKU for an item and a company (D73).
+	("PIM Company SKU", ("sku", "company"), "pim_company_sku_pair", True),
 	("PIM Attribute Option", ("attribute", "option_code"), "pim_option_attr_code"),
 	# Quality list and idempotent finding identity. See README.
 	("PIM Quality Rule", ("scope", "enabled"), "pim_qr_scope_enabled"),

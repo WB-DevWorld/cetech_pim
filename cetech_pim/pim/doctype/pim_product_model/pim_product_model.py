@@ -34,6 +34,9 @@ class PIMProductModel(Document):
 		from cetech_pim.services.item_cost_centre import validate_choice
 
 		validate_choice(self)
+		from cetech_pim.services.details_done import keep_details_done
+
+		keep_details_done(self)
 		apply_product_health(self)
 		from cetech_pim.services.review import apply_product_review
 
