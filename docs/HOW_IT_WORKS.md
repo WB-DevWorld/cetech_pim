@@ -30,6 +30,8 @@ PIM SKU stores `erp_item` as the authoritative relationship. `item_code`, `item_
 
 From 0.16 (D14, moved by Frank on 18 November 2026) there is one exception, off until PIM Settings switches it on: `services/items.py` makes the ERPNext Item for a new PIM SKU saved without one. Item code = the SKU's PIM code; name, item group, stock unit, stock item and brand only; no price, cost, stock or ledger record. `tests/test_safety_boundary.py` allows exactly that and nothing else. The store app takes a product in as new with `cetech_pim.services.items.create_sku_with_item` (see the changelog).
 
+From D77 (26 December 2026) the same module may also add one row to the table of units of an Item the PIM made, for a pack saved in the PIM, behind a second switch that is off as well; see Selling units below. The boundary test was widened for exactly that row.
+
 Brand is the ERPNext Brand master. This app does not create a second brand list.
 
 ## Apps screen
@@ -315,7 +317,7 @@ ERPNext v16 stores this on Item:
 - `uoms` is the child table UOM Conversion Detail. `conversion_factor` is how many stock units equal one of that UOM. The stock UOM row is factor 1. Example from ERPNext's own help: 1 Box = 12 Nos is factor 12.
 - `barcodes` is the child table Item Barcode (`barcode`, `barcode_type`, `uom`).
 
-PIM reads those rows. Ordinary offer create, edit, enable, and disable do not write Item, UOM Conversion Detail, Item Barcode, stock, price, or the general ledger.
+PIM reads those rows. Ordinary offer create, edit, enable, and disable do not write Item, UOM Conversion Detail, Item Barcode, stock, price, or the general ledger. The one exception is D77's switch, off by default: with it on, saving a named pack of a whole number adds the UOM Conversion Detail row of that pack to an Item the PIM made (Selling units below). The offer itself is not changed by it: `erp_uom` stays empty and `offer_mapping` stays `PIM Package`, so no sealed copy changes.
 
 `quantity` is a decimal count of the stock UOM. `0.5` yard is valid when Yard has `must_be_whole_number` clear. Piece with that flag set cannot be offered as `0.5`, because ERPNext treats the stock unit as indivisible. PIM reads the flag and does not change the UOM master. When `erp_uom` is set, that quantity must equal the Item's conversion factor for that UOM. A mismatch is rejected. When `erp_uom` is empty, `offer_mapping` is `PIM Package`: the package is catalogue metadata and does not pretend ERPNext can sell that unit operationally. `base_uom` and `item_code` are overwritten from the Item.
 
@@ -464,6 +466,12 @@ The owner's description of the retail workflow (December 2026) asks which units 
 - **Sold To.** `PIM Sellable Offer.sold_to`: Everyone (the default, and what an offer from before reads), Shop customers, Trade customers. `offers.sold_to` gives None for everyone. The sealed copy holds `offer.sold_to` only where it is not everyone, and a change is then material (`review.offer_presentation_is_material`). Nothing acts on it: a listing's audiences still say whom a sales surface shows it to, and no store app reads `sold_to` yet.
 - **A photo of the pallet.** `check_in.SLOTS` has `pallet` beside `carton`. Both are evidence; the pictures for customers are the photos of the product, or of the pack where it was never taken out.
 - **A private paper's company.** `PIM Private Paper.company`, a Link to Company. `private_papers._give_company` fills it for a new paper from `items.owner_for` (the product's Owning Business, else PIM Settings', D31), whatever came with the paper: Frappe fills a box called Company with the site's own company by itself. Frappe's User Permissions on Company then decide who finds the paper; `permissions.py` has no part in it. A paper with no company is found as before, unless the site has Apply Strict User Permissions ticked.
+- **The units of the stock item.** PIM Settings has **The PIM Also Writes the Units of Its Items** (`write_item_units`, off, shown while The PIM Makes ERPNext Items is ticked). ERPNext can order, receive and sell by the carton only where the Item's table of units (`uoms`, UOM Conversion Detail) has a row for Carton. With both boxes ticked, `PIMSellableOffer.on_update` calls `items.write_unit`, which adds that row: `uom` = the ERPNext UOM with the name of the pack unit, `conversion_factor` = the offer's quantity. It is the only place that writes it, and `tests/test_safety_boundary.py` holds it to `items.UNIT_ROW_FIELDS`.
+  - **When.** The offer is enabled, has a pack unit, names no ERP UOM of its own and holds a whole number of two or more; its SKU's Item was made by the PIM (`item_made_by_pim` and a PIM code, D39: an Item from ERPNext is never written); the person may have the PIM make Items (`may_make_items`). Otherwise nothing is written and nothing is said at the save.
+  - **Never.** A row that is there is not changed or removed, whatever its number, and disabling or deleting the offer leaves it. A UOM is not made or switched on. The stock unit gets no second row. Nothing else of the Item is set: no `purchase_uom` or `sales_uom`, no price, stock or ledger record.
+  - **How.** The row is inserted by itself (`db_insert`) under a lock on the Item's row, and the Item is not saved again, so no rule of ERPNext or another app runs for it and none of the Item's own follow-ups does (prices, reindexing). What ERPNext asks of such a row is asked first: the unit exists and is enabled, is not the stock unit, has no row yet, and the number is above zero. The Item's `modified` moves, so an Item form open on a screen has to be loaded again, and an Info comment on the Item says which pack the row came from.
+  - **What the page says.** `items.for_page` (in `simple.product` as `item_units`, absent while the switch is off) lists each pack ERPNext does not hold as the PIM does: not told yet, no such unit, the unit is switched off, another number, or the pack word is the Item's own stock unit. `simple.tell_item_units` writes the ones not told yet for somebody who may, for packs saved before the switch or by somebody who may not.
+  - **Two numbers for one word.** `items.refuse_second_number`, from `offers.validate_offer`: while the switch is on, a second enabled pack of the same Item with the same pack unit and another quantity is refused when it is made or changed, with words that say to choose another pack word. Pairs from before can still be saved for another reason; the page then says which number ERPNext holds.
 
 ## Record codes (0.13)
 
@@ -913,3 +921,5 @@ Ordinary PIM create and edit must not change:
 - Serials or batches
 
 The automated safety test records Stock Ledger Entry count, GL Entry count, Bin count, Item Price count, and the Item's operational fields. It then saves catalogue data, removes a required value, and rebuilds catalogue health. Those ERP figures stay unchanged.
+
+With D77's switch on, one thing is added to an Item the PIM made: the row of a pack in its table of units. The same test saves a pack with the switch off (no Item is touched), then on (one row with the unit and its number, the Item otherwise as it was, an Item from ERPNext untouched, no UOM made).

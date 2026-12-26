@@ -317,6 +317,8 @@ class TestSimplePagesSource(PIMTestCase):
 			"make_main_picture",
 			"add_versions",
 			"add_pack",
+			# D77: the packs ERPNext does not know yet, written by `services/items.py` and nowhere else.
+			"tell_item_units",
 			"change_item",
 			"remove_version",
 			"set_place",

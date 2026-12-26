@@ -36,6 +36,7 @@
   "new_item_stock_uom",
   "new_items_are_stock_items",
   "barcode_on_new_items",
+  "write_item_units",
   "batches_for_goods_that_expire",
   "default_owning_business",
   "cost_centre_section",
@@ -262,6 +263,14 @@
   },
   {
    "default": "0",
+   "fieldname": "write_item_units",
+   "fieldtype": "Check",
+   "label": "The PIM Also Writes the Units of Its Items",
+   "depends_on": "eval:doc.make_erp_items",
+   "description": "When ticked, saving a pack such as Carton of 72 also tells ERPNext that one Carton of that stock item is 72 of its stock unit, so that the goods can be ordered, received and sold by the carton. It is one row in the Item's table of units, and only for an Item the PIM made, a pack with a name and a whole number in it, and a unit ERPNext already has. A number ERPNext already holds is never changed. No price, cost or stock is written. When unticked, the PIM writes no unit, as before."
+  },
+  {
+   "default": "0",
    "fieldname": "batches_for_goods_that_expire",
    "fieldtype": "Check",
    "label": "Batches for Goods That Expire",
@@ -291,7 +300,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-26 12:30:00.000000",
+ "modified": "2026-12-26 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Settings",

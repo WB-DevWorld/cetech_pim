@@ -21,7 +21,8 @@ What one press does:
 Stop selling this and its undo are in `services/stop_selling.py` (D64).
 
 Nothing here writes an ERPNext Item, a price or stock. An Item for a version is made, where PIM
-Settings allows it, by `services/items.py`, as on the SKU form. Prices on the page are read and
+Settings allows it, by `services/items.py`, as on the SKU form, and so is the row of units for a
+pack (D77). Prices on the page are read and
 saved by the pricing module, which this module does not import.
 """
 
@@ -63,7 +64,8 @@ from cetech_pim.services.attributes import (
 from cetech_pim.services.check_in_measures import product_barcode
 from cetech_pim.services.description_html import advice, as_paragraphs, limits, words_of
 from cetech_pim.services.in_shops import in_shops
-from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making
+from cetech_pim.services.items import create_sku_with_item, may_make_items, read_item_making, tell_units
+from cetech_pim.services.items import for_page as item_units
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
@@ -700,6 +702,8 @@ def _product_page(name):
 		**picture_copies.for_page(doc.name),
 		# Only while pictures can be refined with AI, and for who may (D78).
 		**(refined_pictures.for_page(doc.name) if can_edit else {}),
+		# Only while PIM Settings has the PIM write the units of its Items (D77).
+		**item_units(doc.name),
 	}
 
 
@@ -1689,6 +1693,18 @@ def _open_version(name, sku):
 			frappe.ValidationError,
 		)
 	return doc, version
+
+
+@frappe.whitelist(methods=["POST"])
+def tell_item_units(name):
+	"""Have the PIM write the packs of this product that ERPNext does not know yet (D77).
+
+	Only while PIM Settings has it switched on, for an Item the PIM made, and for a person who may
+	have the PIM make Items (`services/items.py`).
+	"""
+	doc = _readable(name)
+	tell_units(doc.name)
+	return product(doc.name)
 
 
 @frappe.whitelist(methods=["POST"])

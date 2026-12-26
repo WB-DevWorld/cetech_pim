@@ -21,6 +21,13 @@ records; everything else stays as above.
 
 On 22 Dec 2026 he moved it for one more label (D35): the Item the PIM makes also gets the cost
 centre of its shop or business, as Selling Cost Center in one Item Defaults row.
+
+On 26 Dec 2026 the line was moved for the units of a stock item, from the owner's description of
+selling units (D77): for a pack saved in the PIM, `services/items.py` may add one row to the table
+of units of an Item the PIM made (UOM Conversion Detail: the unit, and how many of the stock unit
+are in it), when PIM Settings has "The PIM Also Writes the Units of Its Items" ticked as well. That
+box starts unticked. A row that is there is never changed or removed, a UOM is never made, an Item
+that came from ERPNext is never touched, and everything else stays as above.
 """
 
 import os
@@ -35,6 +42,7 @@ from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	default_uom,
 	ensure_measured_uom,
+	ensure_uom,
 	leaf_item_group,
 	make_attribute,
 	make_family,
@@ -99,10 +107,14 @@ APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRICING_MODULE = "itemproduct_pricing"
 # The one module that may write an Item.
 ITEM_WRITER = os.path.join("services", "items.py")
+# D77 (26 Dec 2026): the rows of an Item's table of units. The one module above may add one, and
+# no other code in the app may write one at all.
+UNIT_ROWS = "UOM Conversion Detail"
 
 ITEM_WRITE = re.compile(
 	r'"doctype":\s*"Item"|new_doc\(\s*"Item"|set_value\(\s*"Item"|delete_doc\(\s*"Item"'
 	r'|rename_doc\(\s*"Item"'
+	r'|"doctype":\s*"UOM Conversion Detail"'
 	r"|(update|insert\s+into|replace\s+into|delete\s+from)\s+`tabItem`",
 	re.IGNORECASE,
 )
@@ -121,9 +133,10 @@ def _write_pattern(doctypes):
 def writes_outside_the_item_writer(root=APP_ROOT):
 	"""Every place in the app's code that writes an Item or a record in NEVER_WRITTEN.
 
-	A write of an Item in `services/items.py` is the one allowed. Tests are not app code.
+	A write of an Item in `services/items.py` is the one allowed, and since D77 a new row of an
+	Item's units there. Tests are not app code.
 	"""
-	pattern = _write_pattern(("Item", *NEVER_WRITTEN))
+	pattern = _write_pattern(("Item", UNIT_ROWS, *NEVER_WRITTEN))
 	found = []
 	for folder, subfolders, files in os.walk(root):
 		subfolders[:] = [name for name in subfolders if name not in ("tests", "node_modules", "__pycache__")]
@@ -167,9 +180,16 @@ def _item_snapshot(item_name):
 	return frappe.db.get_value("Item", item_name, fields, as_dict=True)
 
 
+def _item_and_its_units(item_name):
+	"""Every field and child row ERPNext holds of the Item, and apart from them its rows of units."""
+	whole = frappe.get_doc("Item", item_name).as_dict()
+	return whole, whole.pop("uoms")
+
+
 class TestPIMSafetyBoundary(PIMTestCase):
 	def tearDown(self):
 		frappe.db.set_single_value("PIM Settings", "make_erp_items", 0)
+		frappe.db.set_single_value("PIM Settings", items.UNITS_FIELD, 0)
 		super().tearDown()
 
 	def test_pim_operations_do_not_mutate_stock_gl_or_item(self):
@@ -396,6 +416,88 @@ class TestPIMSafetyBoundary(PIMTestCase):
 		self.assertEqual(_item_children_not_of(made.values()), children_before)
 		for doctype in ("Bin", "Stock Ledger Entry", "Item Price"):
 			self.assertFalse(frappe.db.exists(doctype, {"item_code": ["in", list(made.values())]}), doctype)
+
+	def test_with_the_units_switch_on_only_one_row_of_units_is_written(self):
+		"""D77: a pack adds one row to the units of an Item the PIM made, and nothing else in ERPNext."""
+		frappe.db.set_single_value("PIM Settings", "make_erp_items", 1)
+		frappe.db.set_single_value("PIM Settings", "new_item_group", leaf_item_group())
+		frappe.db.set_single_value("PIM Settings", "new_item_stock_uom", default_uom())
+		self.assertEqual(frappe.get_meta("PIM Settings").get_field(items.UNITS_FIELD).default, "0")
+		frappe.db.set_single_value("PIM Settings", items.UNITS_FIELD, 0)
+		manager = "safety.manager@example.com"
+		if not frappe.db.exists("User", manager):
+			make_user(manager, "PIM Manager")
+		carton = ensure_uom("Carton")
+		existing = make_item("PIM-SAFE-003", item_name="Safety Plane", is_stock_item=1)
+		group = make_group("safety_units", "Safety Units")
+		colour = make_attribute("safety_units_colour", "Colour", group.name, "Select")
+		red = make_option(colour.name, "safety_units_red", "Red")
+		family = make_family(
+			"safety_units_family",
+			"Safety Units Family",
+			[{"attribute": colour.name, "variant_dimension": 1, "sort_order": 1}],
+		)
+		model = make_model("safety_units_model", "Safety Plane Model", family.name)
+		picked_model = make_model("safety_units_picked", "Safety Picked Plane", family.name)
+		frappe.set_user(manager)
+		made = items.create_sku_with_item(model.name, {colour.name: red.name})
+		picked = frappe.get_doc(
+			{
+				"doctype": "PIM SKU",
+				"product_model": picked_model.name,
+				"erp_item": existing.name,
+				"enabled": 1,
+				"variant_values": [{"attribute": colour.name, "value_option": red.name}],
+			}
+		).insert()
+		frappe.set_user("Administrator")
+		item_name = made["erp_item"]
+		rows_before = frappe.db.count(UNIT_ROWS)
+		never_before = _never_written_counts()
+		children_before = _item_children_not_of([item_name])
+		existing_before = _item_snapshot(existing.name)
+		item_before, units_before = _item_and_its_units(item_name)
+
+		# With the box unticked, which is how every site starts, a pack touches no Item at all.
+		frappe.set_user(manager)
+		pack = make_offer("SAFE-CARTON-72", made["sku"], "Carton of 72", quantity=72, pack_unit=carton)
+		of_erpnext = make_offer("SAFE-THEIRS-72", picked.name, "Carton of 72", quantity=72, pack_unit=carton)
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count(UNIT_ROWS), rows_before)
+		self.assertEqual(_item_and_its_units(item_name), (item_before, units_before))
+
+		# With it ticked, saving the pack writes its row once. The Item that came from ERPNext gets
+		# none, and a unit ERPNext does not have is not made.
+		frappe.db.set_single_value("PIM Settings", items.UNITS_FIELD, 1)
+		frappe.set_user(manager)
+		pack.save()
+		pack.save()
+		of_erpnext.save()
+		words = frappe.get_meta("PIM Sellable Offer").get_field("pack_unit").options.split("\n")
+		unknown = next(word for word in words if word and not frappe.db.exists("UOM", word))
+		make_offer("SAFE-OTHER-144", made["sku"], f"{unknown} of 144", quantity=144, pack_unit=unknown)
+		frappe.set_user("Administrator")
+
+		item_after, units_after = _item_and_its_units(item_name)
+		added = [row for row in units_after if row not in units_before]
+		self.assertEqual(len(added), 1)
+		self.assertEqual([row for row in units_after if row not in added], units_before)
+		row = frappe.get_doc(UNIT_ROWS, added[0].name)
+		self.assertEqual((row.parent, row.uom, row.conversion_factor), (item_name, carton, 72))
+		self.assertEqual(set(items.UNIT_ROW_FIELDS), {"uom", "conversion_factor"})
+		self.assertEqual(
+			{df.fieldname for df in row.meta.fields if row.get(df.fieldname)}, {"uom", "conversion_factor"}
+		)
+		# Of the Item itself only when it was last changed, and by whom: a form of it open on a
+		# screen then asks to be loaded again and cannot be saved over the new row.
+		changed = {key for key in item_before if item_before[key] != item_after[key]}
+		self.assertEqual(changed - {"modified_by"}, {"modified"})
+		self.assertEqual(frappe.db.count(UNIT_ROWS), rows_before + 1)
+		self.assertEqual(_item_snapshot(existing.name), existing_before)
+		self.assertEqual(_item_children_not_of([item_name]), children_before)
+		self.assertEqual(_never_written_counts(), never_before)
+		for doctype in ("Bin", "Stock Ledger Entry", "Item Price"):
+			self.assertFalse(frappe.db.exists(doctype, {"item_code": item_name}), doctype)
 
 	def test_no_other_code_in_the_app_writes_an_item_price_stock_or_ledger(self):
 		"""Only `services/items.py` writes an Item. No code in the app writes the records in NEVER_WRITTEN."""
