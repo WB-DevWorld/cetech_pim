@@ -3,6 +3,8 @@
 // One dialog. Choose the family, download the sheet made for it, fill it, upload it.
 // "Check the sheet" reports what an import would do and saves nothing. Only after a check
 // is "Import" offered, and it saves the products whose lines are all in order.
+// The check also lists the new products that the PIM may have already under another spelling
+// (D73). That list is for a person to read: "Import" is offered all the same.
 // The server does all the work (cetech_pim.services.product_import); this file only shows it.
 //
 // "Download products as a sheet" hands a family's products out with the same headings, for
@@ -255,6 +257,64 @@
 		return html + "</ul>";
 	}
 
+	// The same product twice (D73): what one new product of the sheet looks like. A product the PIM
+	// has opens in a new tab, so that the report stays where it is.
+	function twinHtml(twin) {
+		var why = [twin.why, twin.kind].filter(Boolean).join(", ");
+		var tail = why ? " (" + escapeHtml(why) + ")" : "";
+		if (!twin.product) {
+			return escapeHtml(translate("line {0} of this sheet").replace("{0}", twin.line) + ", " + twin.label) + tail;
+		}
+		return (
+			"<a href='/desk/pim-product-model/" +
+			encodeURIComponent(twin.product) +
+			"' target='_blank' rel='noopener'>" +
+			escapeHtml([twin.code, twin.label].filter(Boolean).join(", ")) +
+			"</a>" +
+			escapeHtml(translate(", which the PIM has")) +
+			tail
+		);
+	}
+
+	// Listed for a person to look at. Nothing is left out because of it.
+	function twinsHtml(twins) {
+		if (!twins || !twins.length) return "";
+		var html =
+			"<div class='pim-import-twins'><p><b>" +
+			escapeHtml(
+				twins.length === 1
+					? translate("1 new product may be in the PIM already, or twice in this sheet. Look at it before you import.")
+					: twins.length +
+							" " +
+							translate("new products may be in the PIM already, or twice in this sheet. Look at them before you import.")
+			) +
+			"</b></p><ul class='small' style='padding-left:18px;margin-bottom:4px'>";
+		twins.forEach(function (row) {
+			html +=
+				"<li>" +
+				escapeHtml(translate("Line")) +
+				" " +
+				escapeHtml(row.line) +
+				", " +
+				escapeHtml(row.product_name) +
+				": " +
+				escapeHtml(translate("looks like")) +
+				" " +
+				(row.looks_like || []).map(twinHtml).join("; ") +
+				"</li>";
+		});
+		return (
+			html +
+			"</ul><p class='small text-muted'>" +
+			escapeHtml(
+				translate(
+					"If it is the same product, write its name in the sheet exactly as it stands here and check again: its lines are then added to that product, and no second one is made. If it is a different product, import as it is. Nothing is left out because of this list."
+				)
+			) +
+			"</p></div>"
+		);
+	}
+
 	function reportHtml(result) {
 		if (!result) return "";
 		var html = "";
@@ -263,6 +323,7 @@
 		});
 		var summary = summaryText(result);
 		if (summary) html += "<p><b>" + escapeHtml(summary) + "</b></p>";
+		html += twinsHtml(result.twins);
 		var products = result.products || [];
 		var brief = products.length > LIST_ALL_UP_TO;
 		var listedProducts = products.filter(function (product) {
@@ -786,6 +847,7 @@
 		stateMethod: STATE_METHOD,
 		progressHtml: progressHtml,
 		changesHtml: changesHtml,
+		twinsHtml: twinsHtml,
 		checkMethod: CHECK_METHOD,
 		importMethod: IMPORT_METHOD,
 		menuLabel: MENU_LABEL,

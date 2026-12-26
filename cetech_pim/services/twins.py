@@ -23,6 +23,11 @@ The softer look of the page Start from photos (`check_in.same_goods`: some of th
 same model number of any brand) stays what it is, a list beside the form that holds nothing up. Its
 look-up of a barcode among ERPNext's Items is the one used here.
 
+A sheet of products is looked at in the same way when it is checked (`among`,
+`services/product_import.py`): each new product of the sheet against the ones that are there and
+against the products above it in the sheet, by brand and model number and by name. The sheet has no
+barcode. There the list is for a person to read; the import is offered all the same.
+
 A product is shown only to someone who may open it. Nothing is written.
 """
 
@@ -89,6 +94,67 @@ def twins(product_name=None, brand=None, manufacturer_model=None, barcode=None):
 			if plain(other) == key:
 				add(name, None, other, _("Same name"))
 	return _for_the_page(_may_open(found)[:MOST])
+
+
+def among(rows):
+	"""Likely twins of the new products of one sheet, all at once: ``{line: [twin, ...]}``.
+
+	``rows`` are ``[{"line", "product_name", "brand", "manufacturer_model"}]``, the products the sheet
+	would make, in its order, each named by its first line. A twin is a product that is there
+	(``product``, with ``code`` and ``kind`` as `twins` gives them) or a product above it in the same
+	sheet (``line``, its first line there). The surest first, at most five for one row, and a row
+	without any is left out.
+
+	Every name the PIM has is read once for the whole sheet, and only the products this person may
+	open. The caller has checked that the person may import.
+	"""
+	by_model, by_name = {}, {}
+
+	def keep(known, key, twin):
+		if key:
+			known.setdefault(key, []).append(twin)
+
+	for product in frappe.get_list(
+		PRODUCT,
+		fields=["name", "product_name", "brand", "manufacturer_model"],
+		order_by="creation asc",
+		limit=0,
+	):
+		twin = {"product": product.name, "item": "", "line": None, "label": product.product_name}
+		keep(by_model, _model_key(product.brand, product.manufacturer_model), twin)
+		keep(by_name, _name_key(product.product_name), twin)
+	found = {}
+	for row in rows:
+		model = _model_key(row.get("brand"), row.get("manufacturer_model"))
+		name = _name_key(row.get("product_name"))
+		likely, seen = [], set()
+		for why, known, key in (
+			(_("Same brand and model number"), by_model, model),
+			(_("Same name"), by_name, name),
+		):
+			for twin in known.get(key, ()):
+				mark = twin["product"] or twin["line"]
+				if mark not in seen:
+					seen.add(mark)
+					likely.append({**twin, "why": why})
+		if likely:
+			found[row["line"]] = _for_the_page(likely[:MOST])
+		# The rows below are compared with this one too.
+		twin = {"product": "", "item": "", "line": row["line"], "label": cstr(row.get("product_name"))}
+		keep(by_model, model, twin)
+		keep(by_name, name, twin)
+	return found
+
+
+def _name_key(name):
+	key = plain(name)
+	return key if len(key) >= SHORTEST_NAME else None
+
+
+def _model_key(brand, manufacturer_model):
+	"""A brand is a record's name, which the database finds whatever its capitals."""
+	brand, model = cstr(brand).strip().casefold(), plain(manufacturer_model)
+	return (brand, model) if brand and len(model) >= SHORTEST_MODEL else None
 
 
 def _with_barcode(barcode):
