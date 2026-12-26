@@ -38,7 +38,7 @@ from frappe import _
 from frappe.utils import cint, cstr, escape_html, format_datetime, get_fullname
 
 from cetech_pim.services import company_skus
-from cetech_pim.services.items import owner_for
+from cetech_pim.services.items import may_make_items, owner_for
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.variants import product_variant_dimensions
 
@@ -48,6 +48,7 @@ ON = "details_done_on"
 PRESS_ROLES = frozenset({"PIM Editor", "PIM Manager", "System Manager"})
 # The page's own name for where the business that owns the goods is chosen.
 OWNER_PART = "general"
+PART_ORDER = ("words", "basics", "details", "versions", OWNER_PART)
 
 
 def keep_details_done(doc):
@@ -103,11 +104,23 @@ def general_left(doc, saved, pending=(), item_unit=None):
 	if not saved and not pending:
 		add("versions", _("Add the versions you sell") if differs else _("Choose its stock item"))
 	making = [row for row in pending if not cstr(row.get("erp_item")).strip()]
-	if making and not (cstr(item_unit).strip() or item_settings().stock_uom or simple._erpnext_unit()):
+	if making and not may_make_items():
+		add(
+			"versions",
+			_(
+				"Pick the stock item for each version. If it is not in ERPNext yet, ask a PIM Manager to add it"
+			)
+			if item_settings().enabled
+			else _(
+				"Pick the stock item for each version. The PIM does not make stock items on this site: whoever looks after stock adds it in ERPNext"
+			),
+		)
+	elif making and not (cstr(item_unit).strip() or item_settings().stock_uom or simple._erpnext_unit()):
 		add("versions", _("Choose what it is counted in"))
 	if not _owner_known(doc.name, saved):
 		add(OWNER_PART, _("Choose the business that owns the goods"))
-	return left
+	# In the order the parts stand on the page.
+	return sorted(left, key=lambda row: PART_ORDER.index(row["part"]))
 
 
 def _owner_known(name, saved):
@@ -154,7 +167,11 @@ def _refuse(name, left):
 		+ "<ul>"
 		+ "".join(
 			"<li>{0}</li>".format(
-				escape_html(_("{0}, under {1}").format(row["text"], where(row["part"], differs)))
+				escape_html(
+					_("{0}, under {1}").format(row["text"], where(row["part"], differs))
+					if row["part"]
+					else row["text"]
+				)
 			)
 			for row in left
 		)
@@ -217,7 +234,8 @@ def _do(doc, rows, sold_as, item_unit):
 			_refuse(
 				doc.name,
 				[
-					{"part": "versions", "text": "{0}: {1}".format(row["label"], row["message"])}
+					# A whole sentence of its own: it says what to do, so no part is named after it.
+					{"part": None, "text": "{0}: {1}".format(row["label"], row["message"])}
 					for row in answer["failed"]
 				],
 			)
@@ -278,11 +296,21 @@ def _give_company_skus(name, versions):
 # ---------------------------------------------------------------- on the product's page
 
 
-def for_page(doc, versions):
-	"""What the product's page shows of the general details and the company SKUs.
+@frappe.whitelist()
+def still_needed(name, versions=None, item_unit=None):
+	"""What the press would still ask for, for the page to show with the part each is filled in on.
 
-	``left`` is filled in only for someone who may press, while the press has not been made.
+	Empty when the press would go through. Reads only.
 	"""
+	from cetech_pim.services import simple
+
+	doc = simple._readable(name)
+	rows = frappe.parse_json(versions) or []
+	return general_left(doc, simple._versions(doc.name), rows, item_unit)
+
+
+def for_page(doc, versions):
+	"""What the product's page shows of the general details and the company SKUs."""
 	from cetech_pim.services import simple
 
 	can_press = may_press()
@@ -304,7 +332,6 @@ def for_page(doc, versions):
 	return {
 		"done": done,
 		"can_press": can_press,
-		"left": general_left(doc, versions) if can_press and not done else [],
 		"owner_needed": owner_needed,
 		"company_skus": company_skus.for_page(versions, owners),
 		"can_add_company": manager,

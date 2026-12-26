@@ -307,5 +307,11 @@ def add_company(product, sku, company):
 		)
 	if not isinstance(company, str) or not frappe.db.exists("Company", company):
 		frappe.throw(_("Choose the company from the list."), frappe.ValidationError)
+	had = frappe.db.get_value(DOCTYPE, {"sku": sku, "company": company}, ["name", "enabled"], as_dict=True)
+	if had and not cint(had.enabled):
+		# A company that sells the item again has its old code back.
+		again = frappe.get_doc(DOCTYPE, had.name)
+		again.enabled = 1
+		again.save()
 	code = company_sku(sku, company, make=True)
 	return {"code": code, "product": simple.product(doc.name)}
