@@ -415,8 +415,8 @@ class TestAdviceForWhoeverPresses(PIMTestCase):
 		self.assertIn(f"the stock item {fresh} before the first goods come in", tick["text"])
 		self.assertEqual(
 			late["text"],
-			f"Stock has already moved for the stock item {moved} without batches. It is too late to tick "
-			"them there: ERPNext does not switch batches on once stock has moved.",
+			f"Stock has already moved for the stock item {moved} without batches. It is too late to switch "
+			"them on there: ERPNext does not allow it once stock has moved.",
 		)
 		self.assertEqual(
 			late["who"],

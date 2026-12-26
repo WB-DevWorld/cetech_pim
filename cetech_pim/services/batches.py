@@ -249,7 +249,7 @@ def advice(doc, versions):
 			_row(
 				"moved",
 				_(
-					"Stock has already moved for {0} without batches. It is too late to tick them there: ERPNext does not switch batches on once stock has moved."
+					"Stock has already moved for {0} without batches. It is too late to switch them on there: ERPNext does not allow it once stock has moved."
 				).format(_named(found.moved)),
 				_(
 					"Ask whoever looks after stock for a new stock item with {0} ticked, and to move the stock to it. Until then, write down the supplier, batch and date of each delivery."
