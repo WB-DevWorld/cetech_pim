@@ -29,15 +29,14 @@ function howHtml(prompts, key, view) {
 	var now = ((view && view.how) || {})[key] || {};
 	var id = "pim-how-" + key;
 	var open = ((view && view.opened) || {})["how-" + key];
-	var html = '<details class="pim-more pim-how" data-keep-open="how-' + esc(key) + '"' + (open ? " open" : "") + "><summary>" + esc(t("How should it be done?")) + "</summary>";
+	var html = '<details class="pim-how" data-keep-open="how-' + esc(key) + '"' + (open ? " open" : "") + "><summary>" + esc(t("How should it be done?")) + "</summary>";
 	if ((prompts || []).length) {
 		var options = '<option value="">' + esc(t("As usual")) + "</option>";
 		prompts.forEach(function (prompt) {
 			options += '<option value="' + esc(prompt.name) + '"' + (prompt.name === now.prompt ? " selected" : "") + ">" + esc(prompt.title) + "</option>";
 		});
 		html +=
-			'<div class="pim-field"><label for="' + id + '">' + esc(t("How should it be done?")) + "</label>" +
-			'<select id="' + id + '" data-how="' + esc(key) + '" data-how-part="prompt">' + options + "</select>" +
+			'<div class="pim-field"><select id="' + id + '" aria-label="' + esc(t("How should it be done?")) + '" data-how="' + esc(key) + '" data-how-part="prompt">' + options + "</select>" +
 			'<p class="pim-help" data-how-note>' + esc(howNote(prompts, now.prompt)) + "</p></div>";
 	}
 	html +=

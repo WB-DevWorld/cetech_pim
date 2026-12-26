@@ -78,7 +78,7 @@ test("what was chosen and typed is sent under the names the server reads", () =>
 
 test("the choice is closed, begins with As usual, and has a box for anything to add", () => {
 	const html = page.howHtml(prompts, "photos", {});
-	assert.match(html, /^<details class="pim-more pim-how" data-keep-open="how-photos"><summary>How should it be done\?<\/summary>/);
+	assert.match(html, /^<details class="pim-how" data-keep-open="how-photos"><summary>How should it be done\?<\/summary>/);
 	assert.doesNotMatch(html, /<details[^>]* open/);
 	const options = [...html.matchAll(/<option value="([^"]*)"( selected)?>([^<]*)</g)].map((match) => [match[1], match[3]]);
 	assert.deepEqual(options, [
@@ -87,6 +87,8 @@ test("the choice is closed, begins with As usual, and has a box for anything to 
 		["PIM-AIP-00002", "Read a &quot;data&quot; sheet"],
 	]);
 	assert.doesNotMatch(html, / selected/);
+	// The line that opens it names the choice, so the list itself is named for a screen reader only.
+	assert.match(html, /<select id="pim-how-photos" aria-label="How should it be done\?" data-how="photos" data-how-part="prompt">/);
 	assert.match(html, /<label for="pim-how-photos-more">Anything to add\?<\/label><textarea id="pim-how-photos-more" rows="2" maxlength="1000" data-how="photos" data-how-part="more"><\/textarea>/);
 });
 
@@ -101,7 +103,7 @@ test("with no prompt in the library there is only the box to type in", () => {
 test("drawing the page again keeps what was chosen, typed and opened", () => {
 	const kept = { how: { local: { prompt: "PIM-AIP-00001", more: "Say <b>Lomé</b>" } }, opened: { "how-local": true } };
 	const html = page.howHtml(prompts, "local", kept);
-	assert.match(html, /<details class="pim-more pim-how" data-keep-open="how-local" open>/);
+	assert.match(html, /<details class="pim-how" data-keep-open="how-local" open>/);
 	assert.match(html, /<option value="PIM-AIP-00001" selected>/);
 	assert.match(html, /data-how-note>For a pack with much small print\.<\/p>/);
 	assert.match(html, />Say &lt;b&gt;Lomé&lt;\/b&gt;<\/textarea>/);
