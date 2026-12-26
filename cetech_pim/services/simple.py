@@ -195,7 +195,9 @@ def home():
 	)
 	shared = local_text.products_sharing_words()
 	if shared:
-		group = _group("local_shared", _("In shops without words of their own"), {"name": ["in", shared]})
+		group = _group(
+			"local_shared", _("Products in shops without words of their own"), {"name": ["in", shared]}
+		)
 		# Each opens at its words, where the shops are named.
 		groups.append(group | {"rows": [row | {"part": "words"} for row in group["rows"]]})
 	groups = [group for group in groups if group["count"]]

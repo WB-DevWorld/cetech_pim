@@ -233,6 +233,30 @@ function wordsSheetTitle(to) {
 	return to.copy ? t("Copy to {0}", [to.shopName]) : t("Words for {0}", [to.shopName]);
 }
 
+// A copy says what is still its source's, until every description differs.
+function copiedHtml(words) {
+	return words.copy_note ? '<div class="pim-note">' + esc(words.copy_note) + "</div>" : "";
+}
+
+// The search phrases: how many the shop would get, and advice that stops nothing.
+function phrasesHtml(words) {
+	var p = words.phrases;
+	if (!p) return "";
+	return (
+		'<p class="pim-length' +
+		(p.count ? (p.count < p.fewest ? " low" : " good") : "") +
+		'">' +
+		esc(t("{0} of at least {1} search phrases", [p.count, p.fewest])) +
+		'</p><div class="pim-advice">' +
+		p.advice
+			.map(function (line) {
+				return "<p>" + esc(line) + "</p>";
+			})
+			.join("") +
+		"</div>"
+	);
+}
+
 // What an empty box shows, so nobody copies the same words into every place.
 function insteadHtml(words, box) {
 	var row = words.instead[box];
@@ -264,30 +288,6 @@ function localHtml(view) {
 	if (words.can_edit) html += localAskHtml(words);
 	html += words.can_edit ? localBoxes(view, words) : localRead(words);
 	return html + '<div class="pim-local-step">' + localStepHtml(words) + "</div>";
-}
-
-// A copy says what is still its source's, until every description differs.
-function copiedHtml(words) {
-	return words.copy_note ? '<div class="pim-note">' + esc(words.copy_note) + "</div>" : "";
-}
-
-// The search phrases: how many the shop would get, and advice that stops nothing.
-function phrasesHtml(words) {
-	var p = words.phrases;
-	if (!p) return "";
-	return (
-		'<p class="pim-length' +
-		(p.count ? (p.count < p.fewest ? " low" : " good") : "") +
-		'">' +
-		esc(t("{0} of at least {1} search phrases", [p.count, p.fewest])) +
-		'</p><div class="pim-advice">' +
-		p.advice
-			.map(function (line) {
-				return "<p>" + esc(line) + "</p>";
-			})
-			.join("") +
-		"</div>"
-	);
 }
 
 function localAskHtml(words) {

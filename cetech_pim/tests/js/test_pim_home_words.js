@@ -191,7 +191,7 @@ test("with the advice off, or nothing to say, the words part is as it was", () =
 test("a product counted on My Work for its shops opens at its words", () => {
 	const row = { name: "p1", product_name: "Hammer", brand: "", kind: "", stage: draft, left: 0, part: "words" };
 	const home = { first_name: "Ama", can_add: false, photos: [], checks: false, counts: { drafts: 0, waiting: 0, approved: 0 } };
-	const html = page.homeHtml(Object.assign({ groups: [{ key: "local_shared", title: "In shops without words of their own", count: 1, rows: [row] }] }, home));
+	const html = page.homeHtml(Object.assign({ groups: [{ key: "local_shared", title: "Products in shops without words of their own", count: 1, rows: [row] }] }, home));
 	assert.match(html, /href="\/desk\/pim-home\/product\/p1\/words" data-go="product" data-name="p1" data-part="words"/);
 	const usual = page.homeHtml(Object.assign({ groups: [{ key: "mine", title: "Finish what you started", count: 1, rows: [Object.assign({}, row, { part: undefined })] }] }, home));
 	assert.match(usual, /href="\/desk\/pim-home\/product\/p1" data-go="product" data-name="p1">/);
