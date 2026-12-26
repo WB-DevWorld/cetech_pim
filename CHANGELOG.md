@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Prices from the landed cost, two repairs seen on staging** (D71, 26 Dec 2026). Upgrading: nothing to do, no patch.
+  - The report Selling Prices From Cost said **No pricing policy** of every Item that had a cost and had not been worked out yet, although its business had a policy. Such an Item now says **Not worked out yet**; No pricing policy is kept for an Item whose business has no policy with this price list.
+  - Ticking or unticking **Estimated Costs Count Too**, or choosing another **Cost the Floors Are Worked Out From**, in ItemProduct Pricing Settings now works the Items out again in the background by itself, those that have a cost now and those that had floors before. Until now a person had to know to press Work Out All Floors Again. Prices change only as the settings and the policies already say.
+  - Code: `itemproduct_pricing/catalogue.py`, `engine.settings_changed`. Tests: `test_prices_from_cost` (3 more).
+
 - **The PIM can tell ERPNext how many pieces are in a pack** (D77, 26 Dec 2026; this widens standing rule 1 by one row and waits for the owner's own merge). Upgrading: `bench migrate`, no patch. One new box in PIM Settings under ERPNext Items, **The PIM Also Writes the Units of Its Items**, unticked. Until a PIM Manager ticks it, the PIM writes no unit and touches no Item, and every page is as it was.
   - **With the box ticked** (and The PIM Makes ERPNext Items), saving a pack such as Carton of 72 adds one row to the units of its stock item in ERPNext: the unit Carton, with 72 of the stock unit in it. ERPNext needs that row before the goods can be ordered, received or sold by the carton. Only for a stock item the PIM made, a pack with a name and a whole number of two or more, a unit ERPNext already has, and a person who may have the PIM make stock items. A line on the Item says which pack the row came from.
   - **Never overwritten.** A unit that is already on the Item with another number is left alone, and the product's page says both numbers and who decides. A unit ERPNext does not have is not made: the page names it and says that whoever looks after ERPNext adds it. A unit that is switched off, and a pack called by the stock item's own unit, are said in the same place. A stock item that came from ERPNext is never touched.

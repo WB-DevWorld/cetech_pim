@@ -3,6 +3,8 @@
 
 """Prices that follow the landed cost (D71): cost + 30% + 20% tax, the whole way from cost to price."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_days, flt, nowdate
 
@@ -314,6 +316,44 @@ class TestTheWholeCatalogue(_GhanaCase):
 				catalogue.NO_COST,
 			],
 		)
+
+	def test_a_cost_nobody_has_worked_out_yet_is_not_called_a_missing_policy(self):
+		self.ghana()
+		make_item("GH-40")
+		self.cost("GH-40", total_typed=100, cost_basis=costs.ESTIMATE)
+		self.assertEqual(self.states("GH-40"), [catalogue.ESTIMATE_ONLY])
+		_setting("use_estimates", 1)
+		self.assertEqual(self.states("GH-40"), [catalogue.NOT_WORKED_OUT])
+		engine.refresh_item_floors("GH-40")
+		self.assertEqual(self.states("GH-40"), [catalogue.NO_PRICE])
+
+	def test_without_a_policy_for_the_list_it_is_a_missing_policy(self):
+		make_item("GH-41", itemproduct_landed_cost=100)
+		self.assertEqual(self.states("GH-41"), [catalogue.NO_POLICY])
+
+	def test_ticking_that_estimates_count_works_the_items_out(self):
+		self.ghana()
+		make_item("GH-42")
+		self.cost("GH-42", total_typed=100, cost_basis=costs.ESTIMATE)
+		make_item("GH-43", itemproduct_landed_cost=100)
+		chosen = frappe.get_doc(SETTINGS)
+		with patch.object(engine, "_in_background") as later:
+			chosen.save()
+			later.assert_not_called()
+			chosen.use_estimates = 1
+			chosen.save()
+		codes = later.call_args.args[0]
+		self.assertIn("GH-42", codes)
+		self.assertIn("GH-43", codes)
+		# Unticked again: the Item that had floors only from its estimate is worked out too, to lose them.
+		engine.refresh_many(["GH-42"])
+		self.assertTrue(self.floors("GH-42"))
+		with patch.object(engine, "_in_background") as later:
+			chosen.use_estimates = 0
+			chosen.save()
+		self.assertIn("GH-42", later.call_args.args[0])
+		engine.refresh_many(["GH-42"])
+		self.assertEqual(self.floors("GH-42"), {})
 
 	def test_the_press_puts_the_prices_on_and_makes_none_up(self):
 		self.catalogue()

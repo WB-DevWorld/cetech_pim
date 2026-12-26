@@ -18,12 +18,13 @@ from cetech_pim.itemproduct_pricing.setup import may_see_cost
 NO_COST = "No cost"
 ESTIMATE_ONLY = "Only an estimate"
 NO_POLICY = "No pricing policy"
+NOT_WORKED_OUT = "Not worked out yet"
 NO_TAX = "No tax rate"
 NO_PRICE = "No price yet"
 TOO_LOW = "Price too low"
 TOO_HIGH = "Price too high"
 RIGHT = "Price is right"
-STATES = (NO_COST, ESTIMATE_ONLY, NO_POLICY, NO_TAX, NO_PRICE, TOO_LOW, TOO_HIGH, RIGHT)
+STATES = (NO_COST, ESTIMATE_ONLY, NO_POLICY, NOT_WORKED_OUT, NO_TAX, NO_PRICE, TOO_LOW, TOO_HIGH, RIGHT)
 # The states in which there is a worked-out price that differs from today's.
 TO_PUT_ON = (NO_PRICE, TOO_LOW, TOO_HIGH)
 
@@ -141,6 +142,7 @@ def look(filters):
 		for row in frappe.get_all(costs.RECORD, fields=["item_code", "landed_cost", "cost_basis"])
 	}
 	with_cost = costs.codes_with_cost()
+	covered = {}
 	rows = []
 	for item in _items(filters):
 		company = item.get(engine.OWNER_FIELD) or company_of_none
@@ -173,7 +175,11 @@ def look(filters):
 		else:
 			record = records.get(item.name)
 			if flt(item.get(engine.LANDED_COST)) > 0 or item.name in with_cost:
-				row.state = NO_POLICY
+				# A cost and a policy, and no floor: nobody has worked this Item out since it got them.
+				key = (company, item.item_group)
+				if key not in covered:
+					covered[key] = _policy_has_list(company, item.item_group, price_list)
+				row.state = NOT_WORKED_OUT if covered[key] else NO_POLICY
 			elif record:
 				row.update(landed_cost=record.landed_cost, cost_basis=record.cost_basis, state=ESTIMATE_ONLY)
 			else:
@@ -182,6 +188,11 @@ def look(filters):
 			continue
 		rows.append(row)
 	return rows
+
+
+def _policy_has_list(company, item_group, price_list):
+	policy = engine.find_policy(company, item_group)
+	return bool(policy) and any(row.price_list == price_list for row in policy.get("price_lists") or [])
 
 
 def _state(floor, price, item):

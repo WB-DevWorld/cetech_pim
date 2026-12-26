@@ -24,6 +24,7 @@
 					"No cost",
 					"Only an estimate",
 					"No pricing policy",
+					"Not worked out yet",
 					"No tax rate",
 					"No price yet",
 					"Price too low",
