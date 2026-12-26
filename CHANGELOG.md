@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.39.1 — 2026-12-26
+
+**Upgrade:** `bench migrate`, no patch, and no record that exists is changed. One new box on a product, **Step It Is About**, which nobody types. Three repairs to the product page in four steps of 0.39.0, found by walking the review and two shops as each role.
+
 - **Found by walking the review and two shops as each role, and repaired** (D81, 26 Dec 2026; the walks are `sites/journeys/walk/` in CETECH-ERPNext). Upgrading: `bench migrate`, no patch; one new box on a product, **Step It Is About**, which nobody types.
   - **Whoever requests changes says which step it is about.** The window "What has to change?" asks **Which step is it about?**: one of the four steps, or "More than one step, or I am not sure". The product is then listed in My Work with that step, opens at it, and its note says "It is about Step 4: Choose and check pictures" with one button that opens it; on that step it says "It is about this step." Before, the note offered all four steps and left the choice to the reader. Where nobody said, it is as before. The box is cleared when the product is sent again, cannot be written from a form, and grants nothing: it only says where the page opens. A PIM Listing has no such box.
   - **Fixed: before "Pass on for approval" the page named the wrong people.** It said "It then goes to" the people who check, the reader among them. It now names the PIM Managers who approve (`approvers` in the page's answer), or "a PIM Manager" without names.
