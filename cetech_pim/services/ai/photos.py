@@ -70,6 +70,8 @@ ANSWER_SCHEMA = {
 
 prompts.PROMPTS[READING] = prompts.Prompt(READING, READING_VERSION, SYSTEM_PROMPT, ANSWER_SCHEMA)
 prompts.TITLES[READING] = "Reading of check-in photos"
+# Staff may add a prompt kept for reading, and a sentence of their own (D72).
+prompts.USE_OF[READING] = prompts.READING_USE
 
 
 def build_request(check_in, settings):

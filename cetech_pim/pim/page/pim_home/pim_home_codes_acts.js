@@ -1,0 +1,160 @@
+// What the press General details are done, the company SKUs and the till panel do (D73).
+// Included in start() of pim_home.js, which holds the names used here and says how the page is put together.
+
+function lookAtGeneral() {
+	var section = el.querySelector(".pim-general");
+	if (!section) return;
+	section.scrollIntoView({ block: "start", behavior: "smooth" });
+	var heading = section.querySelector("h2");
+	heading.tabIndex = -1;
+	heading.focus({ preventScroll: true });
+}
+
+// Read from ERPNext apart from the product, as the prices and the packed sizes are. Only its own
+// box is drawn again, so nobody is taken out of what they are typing.
+function askTill() {
+	var mine = view;
+	if (!(mine.product.general || {}).done) return null;
+	return call(TILL + "read", { product: mine.id }).then(
+		function (answer) {
+			if (view !== mine) return;
+			mine.till = answer;
+			var box = el.querySelector("[data-till]");
+			if (box) box.innerHTML = tillHtml(mine);
+		},
+		function () {}
+	);
+}
+
+// A stock item in ERPNext is hard to take back, and this button is not beside the versions.
+function sureOfNewItems(rows) {
+	var making = rows.filter(function (row) {
+		return !row.erp_item;
+	}).length;
+	return new Promise(function (resolve, reject) {
+		if (!making) return resolve();
+		frappe.confirm(
+			esc(t("The PIM will make {0} in ERPNext for what you have put in. A stock item is hard to take back. Go on?", [count(making, "new stock item", "new stock items")])),
+			resolve,
+			reject
+		);
+	});
+}
+
+Object.assign(acts, {
+	"details-done": function (button) {
+		var mine = view;
+		// After the first press the versions have their own button again: this one only gives what is missing.
+		var rows = mine.product.general.done ? [] : pendingVersions(mine);
+		var sent = { name: mine.id, versions: JSON.stringify(rows), item_unit: mine.item_unit || mine.product.item_unit || "" };
+		busy(button, true);
+		flush()
+			.then(function () {
+				return call(DETAILS + "still_needed", sent);
+			})
+			.then(function (left) {
+				if (view !== mine) return null;
+				if (left.length) {
+					mine.general_left = left;
+					mine.general_said = null;
+					redraw();
+					saved(t("Not done yet"), "bad");
+					lookAtGeneral();
+					return null;
+				}
+				return sureOfNewItems(rows).then(function () {
+					return call(DETAILS + "press", Object.assign({ sold_as: mine.sold_as }, sent), { freeze: true });
+				});
+			})
+			.then(function (answer) {
+				if (!answer || view !== mine) return;
+				if (rows.length) {
+					mine.chosen = {};
+					mine.items = {};
+					mine.barcodes = {};
+					mine.adding = false;
+				}
+				mine.general_left = null;
+				mine.general_said = answer.did;
+				mine.till = null;
+				took_product(answer.product);
+				saved(t("Saved"));
+				askPrices();
+				askPacks();
+				askTill();
+				lookAtGeneral();
+			})
+			.then(null, function () {
+				if (el.contains(button)) busy(button, false);
+			});
+	},
+	owner: function (button) {
+		var mine = view;
+		busy(button, true);
+		change("product.owning_business", button.dataset.value).then(
+			function () {
+				if (view !== mine) return;
+				mine.general_left = null;
+				redraw();
+				lookAtGeneral();
+			},
+			function () {
+				if (view === mine) redraw();
+			}
+		);
+	},
+	"add-company": function (button) {
+		var mine = view;
+		var general = mine.product.general;
+		var sku = button.dataset.sku;
+		var have = ((general.company_skus || {})[sku] || []).map(function (row) {
+			return row.company;
+		});
+		var free = general.companies.filter(function (name) {
+			return have.indexOf(name) === -1;
+		});
+		if (!free.length) {
+			return frappe.msgprint({ title: t("Add a company that sells this"), message: esc(t("Every company has a company SKU for this version already.")) });
+		}
+		var dialog = new frappe.ui.Dialog({
+			title: t("Add a company that sells this"),
+			fields: [
+				{
+					fieldtype: "Select",
+					fieldname: "company",
+					label: t("Company"),
+					options: free,
+					reqd: 1,
+					description: esc(t("It gets a company SKU of its own for {0}. The stock item and its code stay as they are.", [button.dataset.label])),
+				},
+			],
+			primary_action_label: t("Add"),
+			primary_action: function (values) {
+				dialog.disable_primary_action();
+				call(COMPANY_SKUS + "add_company", { product: mine.id, sku: sku, company: values.company }).then(
+					function (answer) {
+						dialog.hide();
+						if (view !== mine) return;
+						took_product(answer.product);
+						saved(t("{0} sells it as {1}", [values.company, answer.code]));
+						askTill();
+					},
+					function () {
+						dialog.enable_primary_action();
+					}
+				);
+			},
+		});
+		dialog.show();
+	},
+	"ask-till": function (button) {
+		var asked = askTill();
+		if (!asked) return;
+		busy(button, true);
+		asked.then(function () {
+			saved(t("Read again"));
+			var again = el.querySelector('[data-act="ask-till"]');
+			if (again) again.focus({ preventScroll: true });
+		});
+	},
+});

@@ -210,6 +210,8 @@
 .pim-tip .pim-btn.small, .pim-ai .pim-btn.small { min-height: 44px; min-width: 72px; }
 .pim-top-help { margin: 0 0 12px !important; }
 .pim-local-step { border-top: 1px solid var(--border-color); padding-top: 12px; }
+.pim-copy-words { margin: 12px 0 var(--pim-gap); }
+.pim-note .pim-btn { margin: 8px 8px 0 0; }
 
 /* What each shop shows (D42). */
 .pim-shop { border-top: 1px solid var(--border-color); padding: 16px 0; }
@@ -284,3 +286,30 @@
 .pim-lines > li:has(> .pim-version-acts) { flex-wrap: wrap; }
 .pim-version-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .pim-chips + .pim-btn.link { margin-top: 6px; }
+/* D73: General details are done, the company SKUs of a version, and whether the till can sell it. */
+.pim-general h3 { font-size: 16px; font-weight: 600; margin: 20px 0 4px; }
+.pim-general .pim-actions { margin-top: 12px; }
+.pim-said { margin: 0 0 12px; padding-left: 20px; }
+.pim-till > li { flex-wrap: wrap; }
+.pim-till-missing { flex-basis: 100%; margin: 0; padding-left: 20px; }
+.pim-till-missing > li { padding: 2px 0; }
+.pim-till-missing .pim-muted { display: inline; }
+.pim-till + .pim-help { margin-bottom: 8px !important; }
+
+/* How should it be done? and what the pack and papers say (D72) */
+.pim-how { margin-top: 8px; }
+.pim-how > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; margin-bottom: 4px; }
+.pim-how textarea, .pim-how select { width: 100%; }
+.pim-not-found { color: var(--text-on-orange, #a33e00); font-weight: 500; }
+.pim-source { margin-bottom: 12px; }
+.pim-source > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.pim-source[open] > summary { margin-bottom: 8px; }
+.pim-source-text { max-height: 50vh; overflow-y: auto; padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--subtle-fg); }
+.pim-source-text h2, .pim-source-text h3 { font-size: 15px; font-weight: 600; margin: 12px 0 4px; }
+.pim-source-text > :first-child { margin-top: 0; }
+.pim-source-state { color: var(--text-muted); font-size: 13px; }
+.pim-source .pim-actions { margin: 8px 0 12px; }
+.pim-source-list { border: 0; padding: 0; margin: 0 0 4px; min-width: 0; }
+.pim-source-list legend { font-size: 14px; font-weight: 600; margin-bottom: 4px; border: 0; }
+.pim-source-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; margin: 0; font-weight: 400; overflow-wrap: anywhere; cursor: pointer; }
+.pim-source-row input { flex: none; width: 20px; height: 20px; margin: 0; }

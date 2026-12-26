@@ -38,6 +38,7 @@ from cetech_pim.services import (
 	bulk_items,
 	check_in,
 	clashes,
+	details_done,
 	goes_with,
 	google_chooser,
 	kind_setup,
@@ -47,6 +48,7 @@ from cetech_pim.services import (
 	ready_for_shops,
 	review_notices,
 	stop_selling,
+	twins,
 	value_source,
 )
 from cetech_pim.services.attributes import (
@@ -186,6 +188,20 @@ def home():
 			)
 		)
 	groups.append(_local_texts_group())
+	groups.append(
+		_local_texts_group(
+			"local_phrases",
+			_("Your words with fewer than {0} search phrases").format(local_text.FEWEST_PHRASES),
+			local_text.few_phrases_for_me,
+		)
+	)
+	shared = local_text.products_sharing_words()
+	if shared:
+		group = _group(
+			"local_shared", _("Products in shops without words of their own"), {"name": ["in", shared]}
+		)
+		# Each opens at its words, where the shops are named.
+		groups.append(group | {"rows": [row | {"part": "words"} for row in group["rows"]]})
 	groups = [group for group in groups if group["count"]]
 	counts = {
 		"drafts": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Draft", "Enrichment"]]}),
@@ -220,9 +236,12 @@ def _group(key, title, filters, or_filters=None):
 	return {"key": key, "title": title, "count": count, "rows": _product_rows(rows[:ROWS_ON_HOME])}
 
 
-def _local_texts_group():
-	"""Texts for a place that wait for this person (D37), each on its product's own page."""
-	rows, count = local_text.waiting_for_me(ROWS_ON_HOME)
+def _local_texts_group(key="local", title=None, found=None):
+	"""Texts for a place or a shop that wait for this person (D37), each on its product's own page.
+
+	``found`` gives other texts in the same way, such as the ones advice is given on (D74).
+	"""
+	rows, count = (found or local_text.waiting_for_me)(ROWS_ON_HOME)
 	products = {
 		row["name"]: row
 		for row in _product_rows(
@@ -234,14 +253,19 @@ def _local_texts_group():
 		)
 	}
 	labels = {row.name: row.label for row in places.enabled_places()}
+	shops = local_text._shops() if any(row.sales_surface for row in rows) else {}
 	return {
-		"key": "local",
-		"title": _("Words for a place, waiting for you"),
+		"key": key,
+		"title": title or _("Words for a place, waiting for you"),
 		"count": count,
 		"rows": [
 			{
 				**products[row.product_model],
-				"brand": labels.get(row.place, _("Everywhere")),
+				"brand": ", ".join(
+					part
+					for part in (labels.get(row.place, _("Everywhere")), shops.get(row.sales_surface))
+					if part
+				),
 				"kind": places.language_name(row.locale),
 				"stage": local_text._stage(row.check_state),
 				"left": 0,
@@ -477,10 +501,19 @@ def _choice(value, label, hint=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def add_product(product_name, product_family):
+def add_product(
+	product_name, product_family, different=None, brand=None, manufacturer_model=None, barcode=None
+):
 	"""Start a product from the two things that cannot be guessed. Everything else can wait.
 
 	The shop title starts as the name. The page then offers a category (`category_idea`).
+
+	Before it is made, the PIM looks for the same product under another spelling or in another kind
+	(`services/twins.py`, D73). ``brand``, ``manufacturer_model`` and ``barcode`` are what a caller
+	already knows of the goods: they widen the look, and the first two go on the new product. When
+	something is found, nothing is made and the answer is ``{"name": None, "twins": [...]}``. The
+	page shows them and sends ``different`` once the person has said that theirs is a different
+	product. With nothing found, the answer is what it always was.
 	"""
 	name = " ".join(cstr(product_name).split())
 	if not name:
@@ -491,7 +524,13 @@ def add_product(product_name, product_family):
 		frappe.throw(
 			_("Your login may not add products. Ask a PIM Manager if it should."), frappe.PermissionError
 		)
-	return {"name": start_product(name, product_family)}
+	if not cint(different):
+		found = twins.twins(name, brand, manufacturer_model, barcode)
+		if found:
+			return {"name": None, "twins": found}
+	boxes = {"brand": brand, "manufacturer_model": manufacturer_model}
+	boxes = {box: cstr(value).strip() for box, value in boxes.items() if cstr(value).strip()}
+	return {"name": start_product(name, product_family, **boxes)}
 
 
 def start_product(name, product_family, **boxes):
@@ -619,6 +658,10 @@ def _product_page(name):
 		# Only while PIM Settings has Batches for Goods That Expire ticked (D70).
 		"batches": batches.for_page(doc, versions),
 		"goes_with": goes_with.for_page(doc),
+		# General details are done, and the company SKUs of each version (D73).
+		"general": details_done.for_page(doc, versions),
+		# The words part: copying words, and advice on shops that share them (D74).
+		"words": local_text.for_page(doc.name),
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
 		"picture_versions": picture_versions(doc.name),
@@ -1152,7 +1195,7 @@ BOX_LABELS = {
 	"features": _lt("Key features"),
 	"seo_title": _lt("Title in Google"),
 	"meta_description": _lt("Description in Google"),
-	"search_words": _lt("Words customers search for"),
+	"search_words": _lt("Search phrases customers type"),
 }
 
 

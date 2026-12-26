@@ -25,6 +25,11 @@
   "cost",
   "reserved",
   "tries",
+  "staff_section",
+  "prompt",
+  "prompt_title",
+  "prompt_text",
+  "extra_instructions",
   "products_section",
   "products"
  ],
@@ -179,6 +184,49 @@
    "no_copy": 1
   },
   {
+   "fieldname": "staff_section",
+   "fieldtype": "Section Break",
+   "label": "What Staff Added",
+   "depends_on": "eval:doc.prompt_text || doc.extra_instructions",
+   "description": "Added after the PIM's own rules, which it cannot change."
+  },
+  {
+   "fieldname": "prompt",
+   "fieldtype": "Link",
+   "label": "Prompt Chosen",
+   "options": "PIM AI Prompt",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "prompt",
+   "description": "The prompt from the prompt library that was chosen when this was started."
+  },
+  {
+   "fieldname": "prompt_title",
+   "fieldtype": "Data",
+   "label": "Its Title Then",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "prompt_title"
+  },
+  {
+   "fieldname": "prompt_text",
+   "fieldtype": "Text",
+   "label": "What It Said Then",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "prompt_text",
+   "description": "A copy made when this was started, as it was sent. Changing the prompt later does not change it."
+  },
+  {
+   "fieldname": "extra_instructions",
+   "fieldtype": "Small Text",
+   "label": "Added by the Person",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "extra_instructions",
+   "description": "What the person who started it typed under Anything to add?, as it was sent."
+  },
+  {
    "fieldname": "products_section",
    "fieldtype": "Section Break",
    "label": "Products"
@@ -193,7 +241,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 01:00:00.000000",
+ "modified": "2026-12-26 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM AI Run",

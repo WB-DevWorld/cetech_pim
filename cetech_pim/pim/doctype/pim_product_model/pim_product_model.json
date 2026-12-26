@@ -69,6 +69,8 @@
   "approval_current",
   "review_record_section",
   "editorial_revision",
+  "details_done_by",
+  "details_done_on",
   "submitted_by",
   "submitted_on",
   "reviewed_revision",
@@ -566,6 +568,22 @@
    "non_negative": 1
   },
   {
+   "fieldname": "details_done_by",
+   "fieldtype": "Link",
+   "label": "General Details Done By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Who first pressed General details are done on the product's page. The press gives each version its company SKU. Nobody types this."
+  },
+  {
+   "fieldname": "details_done_on",
+   "fieldtype": "Datetime",
+   "label": "General Details Done On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "submitted_by",
    "fieldtype": "Link",
    "label": "Submitted By",
@@ -669,7 +687,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-25 13:00:00.000000",
+ "modified": "2026-12-26 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

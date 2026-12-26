@@ -16,6 +16,11 @@
   "media_asset",
   "file",
   "file_url",
+  "read_from",
+  "checked_section",
+  "checked_by",
+  "checked_on",
+  "built_from",
   "record_section",
   "added_by",
   "added_on",
@@ -47,10 +52,11 @@
    "fieldname": "kind",
    "fieldtype": "Select",
    "label": "Kind",
-   "options": "Picture\nDocument\nShop text\nNote",
+   "options": "Picture\nDocument\nShop text\nNote\nSource text",
    "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "A product has one source text: what its pack and papers say, put together and checked by a person. It is read and changed on the product's page."
   },
   {
    "fieldname": "use_in_write_ups",
@@ -108,6 +114,45 @@
    "hidden": 1
   },
   {
+   "fieldname": "read_from",
+   "fieldtype": "Link",
+   "label": "Read From",
+   "options": "PIM Product Evidence",
+   "read_only": 1,
+   "depends_on": "read_from",
+   "description": "The picture or document these words were read from by the AI, so that anybody can go back to it."
+  },
+  {
+   "fieldname": "checked_section",
+   "fieldtype": "Section Break",
+   "label": "Checked",
+   "depends_on": "eval:doc.kind=='Source text'"
+  },
+  {
+   "fieldname": "checked_by",
+   "fieldtype": "Link",
+   "label": "Checked By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "checked_on",
+   "fieldtype": "Datetime",
+   "label": "Checked On",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Set with I have checked this text on the product's page. Changing the text takes the check away. Only a checked text is given to the AI."
+  },
+  {
+   "fieldname": "built_from",
+   "fieldtype": "Long Text",
+   "label": "Put Together From",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "record_section",
    "fieldtype": "Section Break",
    "label": "Record",
@@ -137,7 +182,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-28 00:00:00.000000",
+ "modified": "2026-12-26 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Evidence",
@@ -197,7 +242,7 @@
  "sort_order": "DESC",
  "states": [],
  "track_changes": 1,
- "description": "What a write-up may be based on: a picture or a document of the product, the shop's present text, or a note typed by staff. Ticked rows are sent to the AI provider.",
+ "description": "What a write-up may be based on: a picture or a document of the product, the shop's present text, a note typed by staff or read by the AI, or the product's one source text. Ticked rows are sent to the AI provider; a source text only once a person has checked it.",
  "title_field": "summary",
  "search_fields": "product_model,kind,summary",
  "autoname": "naming_series:",

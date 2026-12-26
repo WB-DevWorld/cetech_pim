@@ -25,6 +25,31 @@ the new ones are approved.
 Google counts pages that differ only in the name of the town, and lists of areas, as spam
 ("doorway abuse" and "keyword stuffing", its spam policies, read 22 Dec 2026). So a text that says
 nothing different is refused when it is sent, with the advice to leave the box empty.
+
+Words for a shop (D74, Frank, 26 Dec 2026). Each storefront does best with words of its own, so the
+page asks for the shop first, then the country, the place in it (none means the whole country) and
+the language. A sales surface can say which country and language its words start in, and empty
+answers change nothing. Words for every shop stay possible as the second choice, and everything
+above still holds: an empty box shows the wider text.
+
+A set of words can be copied to another shop, country or language. The copy is a new draft with the
+same boxes filled and has nothing to do with its source afterwards. It remembers what it was copied
+from only to say what is still the same: a copy into another language is not sent for checking while
+a description still reads as its source does, because it has not been translated.
+
+The search phrases are part of what is checked. Changing them asks for a new check, the approved
+copy keeps them, and the shops get them from there as a tidy list (`phrases`), for tags or search
+words and never inside the description. They belong to their own set of words and are not filled
+from a wider one. Fewer than ten, a phrase that is only the name of a place, or only the product's
+own name, are advised against and stop nothing (D65 point 6).
+
+While PIM Settings has Advise When Shops Share the Same Words ticked, a product that is listed in
+two or more shops names each shop that has no words of its own, because that shop shows the main
+text or the words for every shop. The same products are counted on My Work, and sending words for
+every shop asks once first. It is advice and never a refusal.
+
+A shop of one country is never given another country's words: the store app says which country a
+shop sells in, and the words for places elsewhere are left out for it (`approved_local_texts`).
 """
 
 import hashlib
@@ -44,6 +69,9 @@ from cetech_pim.services.locales import pim_locales, primary_locale
 DOCTYPE = "PIM Local Text"
 CONTENT = "PIM Localized Content"
 PRODUCT = "PIM Product Model"
+LISTING = "PIM Listing"
+# PIM Settings: Advise When Shops Share the Same Words. Off unless a PIM Manager ticks it.
+SHARED_SWITCH = "advise_shared_words"
 DRAFT = "Draft"
 WAITING = "Being checked"
 SENT_BACK = "Sent back"
@@ -51,6 +79,10 @@ SENT_BACK = "Sent back"
 SUGGESTED = "Suggested"
 APPROVED = "Approved"
 FIELDS = ("title", "short_description", "long_description", "seo_title", "meta_description")
+# The search phrases of the words for a place or a shop. No wider text fills them.
+KEYWORDS = "search_words"
+# What the check covers: a change to any of these asks for a new one, and the approved copy keeps them.
+CHECKED = (*FIELDS, KEYWORDS)
 # What the simple page has a box for.
 BOXES = ("title", "short_description", "long_description", "search_words")
 STEP_FLAG = "pim_local_text_step"
@@ -63,11 +95,18 @@ STEP_FIELDS = (
 	"approved_on",
 	"approved_base",
 	"approved_copy",
+	"copied_from",
 )
 APPROVERS = frozenset({"PIM Manager", "System Manager"})
 # Two texts this much alike, once the names of the places are taken out, say the same thing.
 SAME_TEXT = 0.9
 MOST_AREAS = 3
+# Search phrases: how many are advised, how many a shop is given, and how long one may be.
+FEWEST_PHRASES = 10
+MOST_PHRASES = 30
+LONGEST_PHRASE = 80
+# The boxes of a copy into another language that hold sentences. A title can be a name, the same in both.
+TRANSLATED = ("short_description", "long_description", "meta_description")
 
 
 # ---------------------------------------------------------------- the record
@@ -106,7 +145,7 @@ def validate_local_text(doc):
 
 
 def _words_changed(before, after):
-	return any(cstr(before.get(field)).strip() != cstr(after.get(field)).strip() for field in FIELDS)
+	return any(cstr(before.get(field)).strip() != cstr(after.get(field)).strip() for field in CHECKED)
 
 
 def refuse_deleting_live_text(doc):
@@ -192,7 +231,7 @@ def _base_key(product, spot, locale):
 	return hashlib.sha256(raw.encode()).hexdigest()[:40]
 
 
-def approved_local_texts(product, sales_surface=None):
+def approved_local_texts(product, sales_surface=None, country=None):
 	"""The approved texts of a product for places in use, for one shop (`cetech_pim.api`).
 
 	One row for each place and language: where it is, and only the boxes that differ there. Rows for
@@ -200,7 +239,18 @@ def approved_local_texts(product, sales_surface=None):
 	shop's rows are never given. A shop fills each box from the first row that has it: the customer's
 	place (``only_here`` first), then the place in ``inside`` and so on up, then the row without a
 	place, then the product's own text.
+
+	``search_words`` is the row's approved search phrases as a list (`phrases`), for the shop's tags
+	or search words. They are the row's own and are not filled from another row. Words approved
+	before the phrases were part of the check have none.
+
+	``country`` is the country the shop sells in, as a Country's name or its two-letter code. With
+	it, the words for places of every other country are left out, and so are all of them when no
+	such country is known, so that a shop of one country never carries another country's words.
+	Rows without a place are the shop's own words for everywhere and stay. Without ``country``
+	nothing is left out.
 	"""
+	only = _country_named(country) if country else None
 	in_use = {row.name: row for row in places.enabled_places()}
 	result = []
 	for row in frappe.get_all(
@@ -213,7 +263,10 @@ def approved_local_texts(product, sales_surface=None):
 		place = in_use.get(row.place) if row.place else frappe._dict()
 		if place is None or (row.place and row.locale not in place.languages):
 			continue
-		text = {field: value for field, value in json.loads(row.approved_copy).items() if value}
+		if country and row.place and place.country != only:
+			continue
+		copy = json.loads(row.approved_copy)
+		text = {field: value for field, value in copy.items() if value and field != KEYWORDS}
 		result.append(
 			{
 				"place": place.name or None,
@@ -227,9 +280,108 @@ def approved_local_texts(product, sales_surface=None):
 				"locale": row.locale,
 				"text": text,
 				"approved_on": cstr(row.approved_on),
+				"search_words": phrases(copy.get(KEYWORDS)),
 			}
 		)
 	return sorted(result, key=lambda row: (row["place"] or "", row["locale"], not row["only_here"]))
+
+
+def _country_named(country):
+	"""The Country a store app means, by its name or its two-letter code. False when there is none."""
+	country = cstr(country).strip()
+	return (
+		frappe.db.get_value("Country", country, "name")
+		or frappe.db.get_value("Country", {"code": ["in", [country.lower(), country.upper()]]}, "name")
+		or False
+	)
+
+
+# ---------------------------------------------------------------- search phrases
+
+
+def _typed_phrases(value):
+	"""What somebody typed into the box, one for each line or comma, each once."""
+	found, seen = [], set()
+	for part in re.split(r"[,\n\r]+", cstr(value)):
+		phrase = " ".join(part.split())
+		if phrase and phrase.casefold() not in seen:
+			seen.add(phrase.casefold())
+			found.append(phrase)
+	return found
+
+
+def phrases(value):
+	"""The search phrases of a box as a shop gets them: tidy, each once, the first `MOST_PHRASES`.
+
+	One longer than `LONGEST_PHRASE` characters is nothing a customer types, and is left out.
+	"""
+	return [phrase for phrase in _typed_phrases(value) if len(phrase) <= LONGEST_PHRASE][:MOST_PHRASES]
+
+
+def phrase_advice(product, spot, doc):
+	"""What the page says about the search phrases of the words for a place or a shop.
+
+	Advice only: nothing here stops a text from being sent or approved (D65 point 6).
+	"""
+	doc = doc or frappe._dict()
+	typed = _typed_phrases(doc.get(KEYWORDS))
+	sent = phrases(doc.get(KEYWORDS))
+	advice = []
+	if len(sent) < FEWEST_PHRASES:
+		advice.append(
+			(
+				_("Add at least {0} search phrases people in {1} would type.")
+				if spot.name
+				else _("Add at least {0} search phrases customers of {1} would type.")
+			).format(FEWEST_PHRASES, spot.place_name if spot.name else spot.shop_name)
+		)
+	too_long = [phrase for phrase in typed if len(phrase) > LONGEST_PHRASE]
+	if too_long:
+		advice.append(
+			_(
+				"A search phrase has at most {0} characters. The one that starts with “{1}” is longer, so it is not sent. Make it shorter."
+			).format(LONGEST_PHRASE, too_long[0][:30])
+		)
+	if len(typed) - len(too_long) > MOST_PHRASES:
+		advice.append(
+			_("The shop gets the first {0} search phrases. Take out the weakest ones.").format(MOST_PHRASES)
+		)
+	names = _place_words([row.name for row in places.enabled_places()]) if sent else []
+	only_place = [phrase for phrase in sent if not _core(phrase, names)]
+	if only_place:
+		advice.append(
+			_(
+				"“{0}” is only the name of a place. Write what people type with it, such as the goods and the place together."
+			).format(only_place[0])
+		)
+	own = {
+		" ".join(cstr(name).split()).casefold()
+		for name in (
+			frappe.db.get_value(PRODUCT, product, "product_name"),
+			doc.get("title"),
+			frappe.db.get_value(
+				CONTENT, {"product_model": product, "locale": base_locale(doc.get("locale"))}, "title"
+			)
+			if doc.get("locale")
+			else None,
+		)
+		if name
+	}
+	only_name = [phrase for phrase in sent if phrase.casefold() in own]
+	if only_name:
+		advice.append(
+			_(
+				"“{0}” is only the product's own name, which customers find anyway. Write what else they type."
+			).format(only_name[0])
+		)
+	copied = _copied(doc)
+	if copied and sent and sent == phrases(copied.words.get(KEYWORDS)):
+		advice.append(
+			_("These search phrases were copied from {0}. Write the ones people type here.").format(
+				copied.label
+			)
+		)
+	return {"count": len(sent), "fewest": FEWEST_PHRASES, "sent": sent, "advice": advice}
 
 
 # ---------------------------------------------------------------- the product's page
@@ -239,11 +391,15 @@ def approved_local_texts(product, sales_surface=None):
 def choices(product, shop=None):
 	"""The texts a product can have besides its main one, for the one picker on its page.
 
-	``shop``: a sales surface, for the words of that shop only.
+	``shop``: a sales surface, for the words of that shop only. The picker asks for the shop first
+	(D74): ``shops`` says what each starts with, and ``start`` the country and language the chosen
+	shop's words begin in. A shop whose two boxes are empty has no ``start``, and its rows are offered
+	as they always were.
 	"""
 	_readable(product)
 	shop = cstr(shop)
-	shops = _shops()
+	surfaces = _shop_rows()
+	shops = {name: row.surface_name for name, row in surfaces.items()}
 	if shop and shop not in shops:
 		frappe.throw(_("This shop is not in use. Reload the page."), frappe.ValidationError)
 	written, elsewhere = {}, {}
@@ -258,7 +414,7 @@ def choices(product, shop=None):
 		if held:
 			elsewhere[held] = elsewhere.get(held, 0) + 1
 
-	def line(place, locale, label):
+	def line(place, locale, label, country="", whole=False):
 		row = written.get((place, locale))
 		return {
 			"place": place,
@@ -266,6 +422,9 @@ def choices(product, shop=None):
 			"label": f"{label}, {places.language_name(locale)}",
 			"stage": _stage(row.check_state if row else "none"),
 			"yours": bool(row and row.check_state == WAITING and _may_approve(row)),
+			# Which country the place is in, and whether it is the country itself, for the shop's start.
+			"country": country,
+			"hint": _("The whole country") if whole else "",
 		}
 
 	rows = []
@@ -279,27 +438,62 @@ def choices(product, shop=None):
 				line("", locale, _("Everywhere")) | {"stage": _stage("main" if locale in has else "none")}
 			)
 	for place in places.enabled_places():
-		rows += [line(place.name, locale, place.label) for locale in place.languages]
+		whole = place.place_kind == places.COUNTRY
+		rows += [line(place.name, locale, place.label, place.country, whole) for locale in place.languages]
 	return {
 		"rows": rows,
 		"main_label": _("Everywhere, {0} (main text)").format(places.language_name(main)),
 		"shops": [
-			{"value": name, "label": label, "written": elsewhere.get(name, 0)}
+			{
+				"value": name,
+				"label": label,
+				"written": elsewhere.get(name, 0),
+				"hint": _start(surfaces[name]).get("label", ""),
+			}
 			for name, label in shops.items()
 		],
+		"start": _start(surfaces[shop]) if shop else {},
+		# How many texts are for every shop: the second choice, counted so that they are found again.
+		"every_shop": frappe.db.count(
+			DOCTYPE,
+			{"product_model": product, "place": ["is", "set"], "sales_surface": ["is", "not set"]},
+		),
+	}
+
+
+def _shop_rows():
+	return {
+		row.name: row
+		for row in frappe.get_all(
+			"PIM Sales Surface",
+			filters={"enabled": 1},
+			fields=["name", "surface_name", "sells_in_country", "shop_language"],
+			order_by="surface_name asc",
+		)
 	}
 
 
 def _shops():
-	return {
-		row.name: row.surface_name
-		for row in frappe.get_all(
-			"PIM Sales Surface",
-			filters={"enabled": 1},
-			fields=["name", "surface_name"],
-			order_by="surface_name asc",
+	return {name: row.surface_name for name, row in _shop_rows().items()}
+
+
+def _start(surface):
+	"""The country and language a shop's words start in, where a PIM Manager said so. Else nothing."""
+	start = {}
+	if surface.sells_in_country:
+		start["country"] = surface.sells_in_country
+	if surface.shop_language:
+		start["locale"] = surface.shop_language
+	if start:
+		start["label"] = ", ".join(
+			part
+			for part in (
+				_(surface.sells_in_country) if surface.sells_in_country else "",
+				places.language_name(surface.shop_language) if surface.shop_language else "",
+			)
+			if part
 		)
-	}
+	return start
 
 
 def _stage(state):
@@ -358,6 +552,10 @@ def text(product, locale, place=None, shop=None):
 			"long_description": simple.to_plain(html),
 			"search_words": words.get("search_words") or "",
 		},
+		# The search phrases as the shop would get them, and advice on them (D74).
+		"phrases": phrase_advice(product, spot, doc or frappe._dict(locale=locale)) if spot else None,
+		"copy_note": _copy_note(doc, spot) if doc and state != APPROVED else "",
+		"can_copy": bool(_may_write() and (doc or (not spot and words))),
 		"formatted": simple.is_formatted(html),
 		"long_html": sanitize_html(html, always_sanitize=True) if html else "",
 		# Words for a place or a shop have a plain short description; a language's main text may be formatted.
@@ -384,6 +582,8 @@ def text(product, locale, place=None, shop=None):
 		"live": bool(doc and doc.approved_copy and state != APPROVED),
 		"can_edit": can_edit,
 		"can_send": bool(spot and doc and state in (DRAFT, SENT_BACK) and _may_write()),
+		# Advice on words for every shop (D74). Sending is never refused for it.
+		"ask_before_send": _ask_before_send(spot) if spot and doc and state in (DRAFT, SENT_BACK) else "",
 		"can_approve": bool(doc and state == WAITING and _may_approve(doc)),
 		"can_send_back": bool(doc and state == WAITING and (_approves() or _sent_by_me(doc))),
 		"own": bool(doc and state == WAITING and _sent_by_me(doc)),
@@ -451,12 +651,116 @@ def save(product, locale, changes, place=None, shop=None, seen=None):
 	return {**answer, "clashes": clashing} if clashing else answer
 
 
+# ---------------------------------------------------------------- a copy for another market
+
+
+@frappe.whitelist(methods=["POST"])
+def copy(product, locale, to_locale, place=None, shop=None, to_place=None, to_shop=None):
+	"""Start the words for another shop, country or language from the ones on the page (D74).
+
+	The copy is a new draft with the same boxes filled, and nothing ties it to its source afterwards.
+	Where the other shop, place and language have words already, nothing is written and those are
+	given back with ``copied`` False, for the page to open.
+	"""
+	_readable(product)
+	if not _may_write():
+		frappe.throw(_("A PIM Editor writes these texts."), frappe.PermissionError)
+	to = _spot(to_place, to_locale, to_shop)
+	if not (to.name or to.shop):
+		frappe.throw(_("Choose the shop or the place these words are copied to."), frappe.ValidationError)
+	if place or shop:
+		spot = _spot(place, locale, shop)
+		source = _find(product, spot, locale)
+		if (spot.name, spot.shop, locale) == (to.name, to.shop, to_locale):
+			frappe.throw(
+				_("These are the words you are copying. Choose another shop, country or language."),
+				frappe.ValidationError,
+			)
+		label = f"{spot.label}, {places.language_name(locale)}"
+	else:
+		_main_language(locale)
+		source = frappe.db.get_value(
+			CONTENT, {"product_model": product, "locale": locale}, FIELDS, as_dict=True
+		)
+		label = _("the main text, {0}").format(places.language_name(locale))
+	words = {field: cstr((source or {}).get(field)) for field in CHECKED}
+	if not any(text_present(value) for value in words.values()):
+		frappe.throw(_("There is nothing to copy yet. Write these words first."), frappe.ValidationError)
+	if _find(product, to, to_locale):
+		return {**text(product, to_locale, to.name, to.shop), "copied": False}
+	doc = frappe.get_doc(
+		{
+			"doctype": DOCTYPE,
+			"product_model": product,
+			"place": to.name or None,
+			"sales_surface": to.shop or None,
+			"locale": to_locale,
+			**words,
+		}
+	).insert()
+	# Kept only to say what is still the same. A form or an import cannot set it (`STEP_FIELDS`).
+	doc.db_set(
+		"copied_from",
+		json.dumps({"label": label, "locale": locale, "words": words}, ensure_ascii=False),
+		update_modified=False,
+	)
+	return {**text(product, to_locale, to.name, to.shop), "copied": True}
+
+
+def _copied(doc):
+	"""What a text was copied from, as it read at that moment: ``label``, ``locale`` and ``words``."""
+	held = doc.get("copied_from") if doc else None
+	return frappe._dict(json.loads(held)) if held else None
+
+
+def _language(locale):
+	"""English for en-GH and en-NG alike: a copy between the two is not a translation."""
+	return cstr(locale).split("-")[0].lower()
+
+
+def _still_as_copied(doc, copied, names):
+	"""The descriptions of a copy that still say what its source said, apart from the names of places."""
+	return [
+		field
+		for field in TRANSLATED
+		if text_present(doc.get(field))
+		and same_words(plain_text(doc.get(field)), plain_text(copied.words.get(field)), names)
+	]
+
+
+def _copy_note(doc, spot):
+	"""What the page says on a copy while a description is still its source's. Empty once all differ."""
+	copied = _copied(doc)
+	if not copied:
+		return ""
+	same = _still_as_copied(doc, copied, _place_words([row.name for row in places.enabled_places()]))
+	if not same:
+		return ""
+	names = {
+		"short_description": _("the short description"),
+		"long_description": _("the full description"),
+		"meta_description": _("the search description"),
+	}
+	boxes = ", ".join(str(names[field]) for field in same)
+	if _language(copied.locale) != _language(doc.locale):
+		return _(
+			"Copied from {0} and still to be translated into {1}: {2}. It cannot be sent for checking before that."
+		).format(copied.label, places.language_name(doc.locale), boxes)
+	return _("Copied from {0} and still the same: {1}. Change what is different for {2}.").format(
+		copied.label, boxes, spot.short
+	)
+
+
 # ---------------------------------------------------------------- words suggested by the AI
 
 
 @frappe.whitelist(methods=["POST"])
-def suggest(product, locale, place=None, shop=None):
-	"""Ask the AI for words for this place, in the background. They are offered, never filled in."""
+def suggest(product, locale, place=None, shop=None, prompt=None, extra_instructions=None):
+	"""Ask the AI for words for this place, in the background. They are offered, never filled in.
+
+	``prompt`` and ``extra_instructions`` are what the person chose and typed under "How should it
+	be done?" (D72).
+	"""
 	from cetech_pim.services.ai.proposals import start_local_words
 
 	_readable(product)
@@ -471,7 +775,7 @@ def suggest(product, locale, place=None, shop=None):
 		_moved_on()
 	if json.loads(doc.suggested or "{}").get("state") != "writing":
 		mark_writing(doc)
-		start_local_words([doc.name])
+		start_local_words([doc.name], prompt, extra_instructions)
 	return text(product, locale, place, shop)
 
 
@@ -583,7 +887,7 @@ def approve(product, locale, place=None, shop=None):
 		approved_by=frappe.session.user,
 		approved_on=now_datetime(),
 		approved_base=_base_key(product, spot, locale),
-		approved_copy=json.dumps({field: cstr(doc.get(field)) for field in FIELDS}, ensure_ascii=False),
+		approved_copy=json.dumps({field: cstr(doc.get(field)) for field in CHECKED}, ensure_ascii=False),
 	)
 	_tell(doc, spot, _("Approved: the text for {0}").format(spot.label))
 	return text(product, locale, place, shop)
@@ -645,8 +949,21 @@ def problems_with(doc, spot):
 	)
 	named = {row.name: row for row in places.enabled_places()}
 	words = _place_words(list(named))
+	copied = _copied(doc)
+	untranslated = (
+		_still_as_copied(doc, copied, words)
+		if copied and _language(copied.locale) != _language(doc.locale)
+		else []
+	)
 	for field in filled:
 		mine = plain_text(doc.get(field))
+		if field in untranslated:
+			problems.append(
+				_("{0} still reads as it was copied from {1}. Write it in {2}, or empty the box.").format(
+					labels[field], copied.label, places.language_name(doc.locale)
+				)
+			)
+			continue
 		wider = instead[field]
 		if field not in ("short_description", "long_description"):
 			if wider["source"] and mine.lower() == plain_text(wider["value"]).lower():
@@ -687,17 +1004,18 @@ def problems_with(doc, spot):
 
 def same_words(one, other, names):
 	"""True when two texts say the same thing once the names of places are taken out."""
-
-	def core(value):
-		value = value.lower()
-		for name in names:
-			value = re.sub(rf"\b{re.escape(name)}\b", " ", value)
-		return re.findall(r"\w+", value)
-
-	first, second = core(one), core(other)
+	first, second = _core(one, names), _core(other, names)
 	if not first or not second:
 		return first == second
 	return SequenceMatcher(None, first, second, autojunk=False).ratio() >= SAME_TEXT
+
+
+def _core(value, names):
+	"""The words of a text without the names of places."""
+	value = value.lower()
+	for name in names:
+		value = re.sub(rf"\b{re.escape(name)}\b", " ", value)
+	return re.findall(r"\w+", value)
 
 
 def _place_words(names):
@@ -748,6 +1066,122 @@ def waiting_for_me(limit=6):
 	)
 	rows += _suggested_for_me(fields)
 	return rows[:limit], len(rows)
+
+
+def few_phrases_for_me(limit=6):
+	"""This person's own drafts for a place or a shop with too few search phrases: (rows, how many).
+
+	Advice for My Work (D74). A draft with nothing written yet is not counted, and neither is a text
+	that is being checked, came back or is approved: those are somebody's next step already.
+	"""
+	if not _may_write():
+		return [], 0
+	user = frappe.session.user
+	rows = [
+		row
+		for row in frappe.get_all(
+			DOCTYPE,
+			filters={"check_state": DRAFT, "enabled": 1},
+			or_filters={"owner": user, "submitted_by": user},
+			fields=["product_model", "place", "sales_surface", "locale", "check_state", *CHECKED],
+			order_by="modified desc",
+			limit=200,
+		)
+		if any(text_present(row.get(field)) for field in CHECKED)
+		and len(phrases(row.get(KEYWORDS))) < FEWEST_PHRASES
+	]
+	return rows[:limit], len(rows)
+
+
+def for_page(product):
+	"""What the words part of a product's page needs besides the texts themselves (D74)."""
+	writes = _may_write()
+	return {
+		"main_locale": primary_locale(),
+		"can_copy": writes,
+		# The shops to write for, said to whoever can do it. Empty while the advice is switched off.
+		"shared": shops_sharing_words(product) if writes else [],
+	}
+
+
+# ---------------------------------------------------------------- advice on shared words
+
+
+def advises_on_shared_words():
+	return bool(cint(frappe.db.get_single_value("PIM Settings", SHARED_SWITCH)))
+
+
+def _word_shops():
+	"""The shops whose customers read words: not a till, and not a catalogue for staff."""
+	from cetech_pim.services.where_sold import IN_PERSON_KINDS
+
+	return {
+		row.name: row.surface_name
+		for row in frappe.get_all(
+			"PIM Sales Surface",
+			filters={"enabled": 1, "surface_kind": ["not in", IN_PERSON_KINDS]},
+			fields=["name", "surface_name"],
+			order_by="surface_name asc",
+		)
+	}
+
+
+def shops_sharing_words(product):
+	"""The shops a product is listed in that have no words of their own for it (D74).
+
+	Such a shop shows the main text, or the words for every shop. Nothing is said for a product in
+	one shop only, and nothing at all while PIM Settings does not ask for the advice.
+	"""
+	if not advises_on_shared_words():
+		return []
+	listed = set(
+		frappe.get_all(LISTING, filters={"product_model": product, "enabled": 1}, pluck="sales_surface")
+	)
+	shops = {name: label for name, label in _word_shops().items() if name in listed}
+	if len(shops) < 2:
+		return []
+	own = set(
+		frappe.get_all(
+			DOCTYPE,
+			filters={"product_model": product, "enabled": 1, "sales_surface": ["in", list(shops)]},
+			pluck="sales_surface",
+		)
+	)
+	return [{"value": name, "label": label} for name, label in shops.items() if name not in own]
+
+
+def products_sharing_words(most=1000):
+	"""The products with a shop that shows words not written for it, for My Work of whoever writes."""
+	if not (advises_on_shared_words() and _may_write()):
+		return []
+	shops = list(_word_shops())
+	if len(shops) < 2:
+		return []
+	listed, own = {}, {}
+	for row in frappe.get_all(
+		LISTING,
+		filters={"enabled": 1, "sales_surface": ["in", shops], "product_model": ["is", "set"]},
+		fields=["product_model", "sales_surface"],
+		distinct=True,
+	):
+		listed.setdefault(row.product_model, set()).add(row.sales_surface)
+	for row in frappe.get_all(
+		DOCTYPE,
+		filters={"enabled": 1, "sales_surface": ["in", shops]},
+		fields=["product_model", "sales_surface"],
+		distinct=True,
+	):
+		own.setdefault(row.product_model, set()).add(row.sales_surface)
+	return [name for name, at in listed.items() if len(at) > 1 and at - own.get(name, set())][:most]
+
+
+def _ask_before_send(spot):
+	"""What to ask before words for every shop are sent, while the advice is on and shops are several."""
+	if spot.shop or not advises_on_shared_words() or len(_word_shops()) < 2:
+		return ""
+	return _(
+		"These words are for every shop. Each shop does better with its own words. Send them for checking as they are?"
+	)
 
 
 def _suggested_for_me(fields):

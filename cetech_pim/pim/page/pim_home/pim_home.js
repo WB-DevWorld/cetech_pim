@@ -45,6 +45,10 @@
 	var CHOOSER = "cetech_pim.services.google_chooser.";
 	var SELLING = "cetech_pim.services.stop_selling.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
+	var DETAILS = "cetech_pim.services.details_done.";
+	var TILL = "cetech_pim.services.till.";
+	var COMPANY_SKUS = "cetech_pim.services.company_skus.";
+	var SOURCE = "cetech_pim.services.source_text.";
 
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -59,10 +63,12 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_add.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_product.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_versions.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_codes.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_pictures.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_words.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_review.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_saving.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_ai.js" %}
 
 	// ---- The page itself ----------------------------------------------------------------------
 
@@ -226,7 +232,9 @@
 						if (wanted) lookAt("words");
 						askPrices();
 						askPacks();
+						askTill();
 						if (product.can_edit) askSuggestions(0);
+						askSourceText();
 					}
 				);
 			} else if (where === "google") {
@@ -296,10 +304,12 @@
 		{% include "cetech_pim/pim/page/pim_home/pim_home_add_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_product_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_versions_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_codes_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_pictures_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_words_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_review_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_saving_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_ai_acts.js" %}
 
 		el.addEventListener("click", function (event) {
 			var link = event.target.closest("[data-go]");
@@ -309,7 +319,7 @@
 				if (link.dataset.go === "home") return go();
 				if (link.dataset.go === "product") {
 					if (link.dataset.words) frappe.route_options = { pim_words: link.dataset.words };
-					return go("product", link.dataset.name);
+					return link.dataset.part ? go("product", link.dataset.name, link.dataset.part) : go("product", link.dataset.name);
 				}
 				if (link.dataset.go === "photos" && link.dataset.name) return go("photos", link.dataset.name);
 				if (link.dataset.stage) frappe.route_options = { pim_stage: link.dataset.stage };
@@ -518,6 +528,7 @@
 		homeHtml: homeHtml,
 		productsHtml: productsHtml,
 		addHtml: addHtml,
+		twinsHtml: twinsHtml,
 		partBody: partBody,
 		productHtml: productHtml,
 		googleHtml: googleHtml,
@@ -525,6 +536,10 @@
 		nextHtml: nextHtml,
 		detailHtml: detailHtml,
 		localHtml: localHtml,
+		wordsRowsFor: wordsRowsFor,
+		wordsOptionsHtml: wordsOptionsHtml,
+		wordsSheetTitle: wordsSheetTitle,
+		wordsForHtml: wordsForHtml,
 		itemsHtml: itemsHtml,
 		packsHtml: packsHtml,
 		drawingHtml: drawingHtml,
@@ -536,9 +551,19 @@
 		wholeBarcode: wholeBarcode,
 		addVersionsHtml: addVersionsHtml,
 		versionsHtml: versionsHtml,
+		versionRows: versionRows,
+		pendingVersions: pendingVersions,
+		generalHtml: generalHtml,
+		tillHtml: tillHtml,
 		batchesHtml: batchesHtml,
 		alike: alike,
 		kindOf: kindOf,
 		plainLetters: plainLetters,
+		wishes: wishes,
+		howHtml: howHtml,
+		sourceTextHtml: sourceTextHtml,
+		aiBanner: aiBanner,
+		localAskHtml: localAskHtml,
+		tipHtml: tipHtml,
 	};
 });

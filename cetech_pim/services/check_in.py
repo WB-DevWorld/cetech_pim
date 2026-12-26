@@ -26,6 +26,7 @@ from frappe.utils import cstr, get_fullname
 
 from cetech_pim.services import check_in_measures, kind_setup, media, voice_notes
 from cetech_pim.services import evidence as evidence_service
+from cetech_pim.services.ai.prompts import READING_USE, prompts_for
 from cetech_pim.services.ai.settings import load_settings, may_start_runs
 from cetech_pim.services.bulk_items import create_items, offer_name
 from cetech_pim.services.variants import family_variant_dimensions
@@ -160,6 +161,8 @@ def state(check_in=None):
 	reads = bool(load_settings().enabled) and may_start_runs()
 	page = {
 		"reads": reads,
+		# The choice "How should it be done?" beside Read the photos (D72).
+		"prompts": prompts_for(READING_USE) if reads else [],
 		"slots": [{"slot": code, "group": group, "label": str(label)} for code, group, label in SLOTS],
 		"many": list(MANY),
 		"name": "",
@@ -330,18 +333,25 @@ def same_goods(product_name=None, manufacturer_model=None, barcode=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def read(check_in):
-	"""Have the AI read the photos, in the background, within the limits in AI Settings."""
-	from cetech_pim.services.ai.proposals import start_photo_reading
+def read(check_in, prompt=None, extra_instructions=None):
+	"""Have the AI read the photos, in the background, within the limits in AI Settings.
+
+	``prompt`` (a prompt of the library kept for reading) and ``extra_instructions`` (a sentence the
+	person typed) are added after the fixed rules of the reading (D72).
+	"""
+	from cetech_pim.services.ai.photos import READING
+	from cetech_pim.services.ai.proposals import staff_for, start_photo_reading
 
 	doc = _open(check_in)
 	if not doc.photos:
 		frappe.throw(_("Take at least one photo first."), frappe.ValidationError)
 	if doc.read_state != "Reading":
+		# Refused before the photos are marked as being read.
+		staff_for(READING, prompt, extra_instructions)
 		doc.read_state = "Reading"
 		doc.read_message = None
 		_save(doc)
-		start_photo_reading(doc.name)
+		start_photo_reading(doc.name, prompt, extra_instructions)
 	return state(doc.name)
 
 
@@ -416,7 +426,9 @@ def make_product(check_in, product_name, product_family, brand=None, manufacture
 	doc = _open(check_in, lock=True)
 	if not doc.photos:
 		frappe.throw(_("Take at least one photo first."), frappe.ValidationError)
-	name = simple.add_product(product_name, product_family)["name"]
+	# This page shows goods that look the same beside its form (`same_goods`), and the person has
+	# pressed on: the look for twins of the form "Only its name" is not made a second time here.
+	name = simple.add_product(product_name, product_family, different=1)["name"]
 	boxes = {"brand": brand, "manufacturer_model": manufacturer_model}
 	boxes = {box: cstr(value).strip() for box, value in boxes.items() if cstr(value).strip()}
 	if boxes:
