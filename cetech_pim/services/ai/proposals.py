@@ -3,8 +3,9 @@
 
 """Write-up runs: one product from its page, or many from the product list, in the background.
 
-A run is one start. It is logged as a PIM AI Run: the prompt and its version, the provider and
-model, who started it and when, and for each product the tokens, the cost and what came of it.
+A run is one start. It is logged as a PIM AI Run: the prompt and its version, what staff added to
+it (a prompt from the library and a sentence of their own, D72), the provider and model, who
+started it and when, and for each product the tokens, the cost and what came of it.
 Before each product the spending limits are checked and the most the call can cost is held on
 the run (`settings.hold_for_call`); a run stops cleanly, and says so, before a limit would be
 passed. What a provider answers is checked here and kept as a PIM AI Proposal. Nothing is
@@ -182,16 +183,21 @@ def locale_for(target):
 
 
 @frappe.whitelist()
-def start_write_up(product):
-	"""Write a proposal for one product, from its page."""
-	return start_run([product])
+def start_write_up(product, prompt=None, extra_instructions=None):
+	"""Write a proposal for one product, from its page.
+
+	``prompt`` is a prompt from the library kept for writing and ``extra_instructions`` a sentence
+	the person typed; both are added after the fixed rules (`prompts.staff_part`). Without them
+	the request is what it always was.
+	"""
+	return start_run([product], prompt, extra_instructions)
 
 
 @frappe.whitelist()
-def start_write_ups(products):
+def start_write_ups(products, prompt=None, extra_instructions=None):
 	"""Write proposals for the products ticked in the product list."""
 	names = frappe.parse_json(products) if isinstance(products, str) else products
-	return start_run(list(names or []))
+	return start_run(list(names or []), prompt, extra_instructions)
 
 
 @frappe.whitelist()
@@ -216,11 +222,12 @@ def switched_off_message():
 	)
 
 
-def start_run(products):
+def start_run(products, prompt=None, extra_instructions=None):
 	require_may_start_runs()
 	settings = load_settings()
 	if not settings.enabled:
 		frappe.throw(switched_off_message(), frappe.ValidationError)
+	staff = staff_for(prompts.WRITE_UP, prompt, extra_instructions)
 	names = []
 	for name in products:
 		if name and name not in names:
@@ -271,14 +278,16 @@ def start_run(products):
 	for item in left_out:
 		if frappe.db.exists("PIM Product Model", item["product"]):
 			rows.append({"product_model": item["product"], "status": "Left out", "message": item["reason"]})
-	run = _start(prompts.WRITE_UP, rows, settings)
+	run = _start(prompts.WRITE_UP, rows, settings, staff)
 	waiting = sum(1 for row in rows if row["status"] == "Waiting")
 	return {"run": run, "products": waiting, "left_out": left_out}
 
 
-def start_photo_reading(check_in):
+def start_photo_reading(check_in, prompt=None, extra_instructions=None):
 	"""Read the photos of one check-in (`check_in.read`), as a run with its own cost and log."""
-	return _start_other(photos.READING, {"check_in": check_in})
+	return _start_other(
+		photos.READING, {"check_in": check_in}, prompt=prompt, extra_instructions=extra_instructions
+	)
 
 
 def start_voice_note(check_in):
@@ -286,7 +295,7 @@ def start_voice_note(check_in):
 	return _start_other(voice.VOICE_NOTE, {"check_in": check_in})
 
 
-def start_local_words(texts):
+def start_local_words(texts, prompt=None, extra_instructions=None):
 	"""Suggest words for a place, for one product or several, as one run with its own cost and log."""
 	products = dict(
 		frappe.get_all(
@@ -294,16 +303,38 @@ def start_local_words(texts):
 		)
 	)
 	return _start_other(
-		local_words.LOCAL_WORDS, *({"local_text": text, "product_model": products[text]} for text in texts)
+		local_words.LOCAL_WORDS,
+		*({"local_text": text, "product_model": products[text]} for text in texts),
+		prompt=prompt,
+		extra_instructions=extra_instructions,
 	)
 
 
-def _start_other(prompt_name, *rows):
+def _start_other(prompt_name, *rows, prompt=None, extra_instructions=None):
 	require_may_start_runs()
 	settings = load_settings()
 	if not settings.enabled:
 		frappe.throw(switched_off_message(), frappe.ValidationError)
-	return _start(prompt_name, [{**row, "status": "Waiting"} for row in rows], settings)
+	staff = staff_for(prompt_name, prompt, extra_instructions)
+	return _start(prompt_name, [{**row, "status": "Waiting"} for row in rows], settings, staff)
+
+
+def staff_for(prompt_name, prompt=None, extra_instructions=None):
+	"""What staff added to this kind of work, checked before anything is started (D72).
+
+	Work that takes nothing from staff, such as the key check and a voice note, gets an empty part.
+	"""
+	use = prompts.USE_OF.get(prompt_name)
+	if not use:
+		return prompts.StaffPart()
+	staff = prompts.staff_part(use, prompt, extra_instructions)
+	if staff.amounts_removed:
+		frappe.msgprint(
+			_("An amount of money in what was added has been taken out. The AI is never given one."),
+			indicator="orange",
+			alert=True,
+		)
+	return staff
 
 
 def start_key_check():
@@ -311,7 +342,7 @@ def start_key_check():
 	return _start_other(key_check.KEY_CHECK, {})
 
 
-def _start(prompt_name, rows, settings):
+def _start(prompt_name, rows, settings, staff=None):
 	"""Log a run and hand it to the background worker. Returns its name."""
 	prompt = prompts.prompt(prompt_name)
 	run = frappe.get_doc(
@@ -326,6 +357,8 @@ def _start(prompt_name, rows, settings):
 			"model": model_for(prompt_name, settings),
 			"product_count": len(rows),
 			"products": rows,
+			# A copy of what staff added, so that a later change to the prompt does not rewrite this run.
+			**(staff.for_run() if staff else {}),
 		}
 	)
 	run.flags[WRITER_FLAG] = True
@@ -455,6 +488,8 @@ def _write_one(doc, row, settings):
 		row.message = _("What this run was about was deleted before the AI could answer.")
 		return
 	request = _request_for(doc, row, settings)
+	# What staff added goes after the fixed rules, from the run's own copy. Nothing added: nothing changes.
+	prompts.with_staff_words(request, doc.prompt_text, doc.extra_instructions)
 	row.evidence = ",".join(request.sent)
 	notes = [_("{0} was left out: {1}").format(name, _(why)) for name, why in request.left_out]
 	if request.amounts_removed:

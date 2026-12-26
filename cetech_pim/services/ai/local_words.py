@@ -44,6 +44,8 @@ ANSWER_SCHEMA = {
 
 prompts.PROMPTS[LOCAL_WORDS] = prompts.Prompt(LOCAL_WORDS, LOCAL_WORDS_VERSION, SYSTEM_PROMPT, ANSWER_SCHEMA)
 prompts.TITLES[LOCAL_WORDS] = "Words for a place"
+# Staff may add a prompt kept for writing, and a sentence of their own (D72).
+prompts.USE_OF[LOCAL_WORDS] = prompts.WRITING_USE
 
 
 def build_request(name, settings):

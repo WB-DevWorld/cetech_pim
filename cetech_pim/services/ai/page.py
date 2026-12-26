@@ -12,7 +12,7 @@ import frappe
 from frappe.utils import cstr
 
 from cetech_pim.services import evidence as evidence_service
-from cetech_pim.services.ai import decisions, proposals, waiting
+from cetech_pim.services.ai import decisions, prompts, proposals, waiting
 from cetech_pim.services.ai.settings import load_settings, may_decide, may_start_runs
 
 # Where a proposed text has a box on the page: (part, box). The rest is listed under its part.
@@ -39,6 +39,8 @@ def suggestions(product):
 		"proposal": "",
 		"rows": [],
 		"questions": [],
+		# The choice "How should it be done?" beside the page's AI buttons (D72).
+		"prompts": prompts.prompts_for(prompts.WRITING_USE) if may_ask else [],
 	}
 	if result["writing"]:
 		result["waits"] = _why_it_waits(product)
@@ -103,10 +105,14 @@ def google_waiting(product):
 
 
 @frappe.whitelist(methods=["POST"])
-def ask(product):
-	"""Write suggestions from everything the product has: its pictures, documents and notes."""
+def ask(product, prompt=None, extra_instructions=None):
+	"""Write suggestions from everything the product has: its pictures, documents and notes.
+
+	``prompt`` and ``extra_instructions`` are what the person chose and typed under "How should it
+	be done?"; they are added after the fixed rules (D72).
+	"""
 	evidence_service.add_product_files(product)
-	proposals.start_write_up(product)
+	proposals.start_write_up(product, prompt, extra_instructions)
 	return suggestions(product)
 
 
