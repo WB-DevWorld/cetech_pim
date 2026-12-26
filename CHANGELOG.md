@@ -2,12 +2,13 @@
 
 ## Unreleased
 
+## 0.37.0 — 2026-12-26
+
+Works with cetech_commerce_bridge 0.28.1 and later; each shop's words, company SKUs and selling units reach the shops with 0.31.0. Everything new starts off.
+
 Upgrading: `bench migrate`, no patch. Two new record types: PIM Company SKU (with one index) and PIM AI Prompt (five starter prompts are made once). New boxes: General Details Done By and On on the product (read only), boxes on PIM Sales Surface, PIM Local Text, PIM AI Run and PIM Product Evidence, one box in PIM Settings (the advice on shared words, unticked), and one line in the menu. No product, approval, sealed copy, text, shop or ERPNext record is changed, nothing acts until a person presses, and nothing more is sent to the AI provider than before until a person chooses a prompt, types a wish, or checks a source text.
-
 For pictures refined by AI (D78): no new record type. New boxes: five in AI Settings (**Refine Pictures with AI**, unticked, and the model, the quality and two prices beside it), Picture on a line of an AI run, Run That Made It and Asked For By on a picture copy, and **Made with AI** on a picture's record (read only, unticked on every picture there is). Nothing is sent, shown or changed until a PIM Manager ticks the box, and then only when a person starts it on a product. It needs OpenAI as the provider in AI Settings.
-
 For selling units (D77): one new record type, PIM Product Media Unit (the rows of a new table on a product's picture), and three new boxes: **Ways of Selling It Shows** on a product's picture, **Sold To** on a way of selling (every one that exists reads Everyone) and **Company** on a private paper (empty on every paper that exists). No product, approval, sealed copy, shop or ERPNext record is changed by the upgrade.
-
 - **A SKU for each company that sells a product** (D73, 26 Dec 2026). An item keeps its one stock item, its one Item code and its one PIM code. Each company that sells it now has a second code of its own, its **company SKU**, from the same counter and with the same prefix, so no item, pack or company ever shares a code and a code still says nothing.
   - Nobody types or changes it. A company has one for an item, for good: it is switched off, not deleted.
   - It is given to the business that owns the goods by whoever may add versions, and to any other company by a PIM Manager, with **Add a company that sells this** beside the version on the product's page. The page shows each version's company SKUs, read only.
