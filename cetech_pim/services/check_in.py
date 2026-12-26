@@ -416,7 +416,9 @@ def make_product(check_in, product_name, product_family, brand=None, manufacture
 	doc = _open(check_in, lock=True)
 	if not doc.photos:
 		frappe.throw(_("Take at least one photo first."), frappe.ValidationError)
-	name = simple.add_product(product_name, product_family)["name"]
+	# This page shows goods that look the same beside its form (`same_goods`), and the person has
+	# pressed on: the look for twins of the form "Only its name" is not made a second time here.
+	name = simple.add_product(product_name, product_family, different=1)["name"]
 	boxes = {"brand": brand, "manufacturer_model": manufacturer_model}
 	boxes = {box: cstr(value).strip() for box, value in boxes.items() if cstr(value).strip()}
 	if boxes:

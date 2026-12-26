@@ -65,9 +65,43 @@ function addHtml(view) {
 		"</div></div>";
 	return (
 		html +
-		'<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" type="submit">' +
+		"<div data-twins>" +
+		twinsHtml(view.twins) +
+		'</div><div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" type="submit">' +
 		esc(t("Save and continue")) +
 		"</button></form></div>"
+	);
+}
+
+// The same product twice (D73): what the PIM already has that looks like what was typed. The new
+// product is made only after the person has said that theirs is a different one.
+function twinsHtml(rows) {
+	if (!(rows || []).length) return "";
+	var html = '<div class="pim-note" role="alert"><strong>' + esc(t("The PIM may have this product already.")) + '</strong><ul class="pim-lines">';
+	rows.forEach(function (row) {
+		var words = !row.product
+			? t("This looks like the stock item {0}, {1}, which ERPNext has.", [row.item, row.label])
+			: row.code
+				? t("This looks like {0}, {1}.", [row.code, row.label])
+				: t("This looks like {0}.", [row.label]);
+		html +=
+			"<li><span><strong>" +
+			esc(words) +
+			'</strong><span class="pim-muted">' +
+			esc([row.why, row.kind].filter(Boolean).join(" · ")) +
+			"</span></span>" +
+			(row.product
+				? '<button type="button" class="pim-btn small" data-go="product" data-name="' + esc(row.product) + '">' + esc(t("Open it")) + "</button>"
+				: '<button type="button" class="pim-btn small" data-go="items">' + esc(t("Bring it in")) + "</button>") +
+			"</li>";
+	});
+	return (
+		html +
+		"</ul><p>" +
+		esc(t("Open it, or say that yours is a different product.")) +
+		'</p><button type="button" class="pim-btn" data-act="different">' +
+		esc(t("Mine is a different product")) +
+		"</button></div>"
 	);
 }
 

@@ -222,3 +222,34 @@ test("the page has its two files, and they call only what the server offers for 
 	// What is missing is asked for first; the press itself comes after it.
 	assert.ok(acts.indexOf('DETAILS + "still_needed"') < acts.indexOf('DETAILS + "press"'));
 });
+
+// ---- the same product twice
+
+const twin = { product: "PIM-PM-00007", item: "", label: "Claw Hammer 16oz", why: "Same name", code: "PIM-000123", kind: "Hand tools" };
+
+test("a twin is shown with Open it, and the product is made only after the person says it is different", () => {
+	const html = page.twinsHtml([twin]);
+	assert.match(html, /role="alert"><strong>The PIM may have this product already\.</);
+	assert.match(html, /<strong>This looks like PIM-000123, Claw Hammer 16oz\.<\/strong><span class="pim-muted">Same name · Hand tools</);
+	assert.match(html, /data-go="product" data-name="PIM-PM-00007">Open it</);
+	assert.match(html, /Open it, or say that yours is a different product\.<\/p><button type="button" class="pim-btn" data-act="different">Mine is a different product</);
+	// A product without a version yet has no PIM code to name it by.
+	assert.match(page.twinsHtml([Object.assign({}, twin, { code: "" })]), /<strong>This looks like Claw Hammer 16oz\.</);
+	// A stock item the PIM does not have is brought in, not typed again.
+	const item = page.twinsHtml([{ product: "", item: "HAMMER-1", label: "Claw hammer", why: "Same barcode", code: "", kind: "" }]);
+	assert.match(item, /This looks like the stock item HAMMER-1, Claw hammer, which ERPNext has\./);
+	assert.match(item, /data-go="items">Bring it in</);
+	assert.doesNotMatch(page.twinsHtml([Object.assign({}, twin, { label: "<img src=x>" })]), /<img src=x>/);
+});
+
+test("with no twin the Add form is what it was, and it keeps the twins it was told of", () => {
+	const add = { name: "add", files: [], family: "", family_label: "", families: [{ value: "tool", label: "Tool" }] };
+	assert.equal(page.twinsHtml([]), "");
+	assert.equal(page.twinsHtml(undefined), "");
+	assert.match(page.addHtml(add), /<div data-twins><\/div><div class="pim-error"/);
+	assert.match(page.addHtml(Object.assign({ twins: [twin] }, add)), /<div data-twins><div class="pim-note" role="alert">/);
+	const acts = fs.readFileSync(path.join(page.files.folder, "pim_home_add_acts.js"), "utf8");
+	// "It is different" is sent for the name it was said of, and for no other.
+	assert.match(acts, /different: view\.different === name \? 1 : 0/);
+	assert.match(acts, /view\.different = form\.elements\.product_name\.value\.trim\(\);/);
+});

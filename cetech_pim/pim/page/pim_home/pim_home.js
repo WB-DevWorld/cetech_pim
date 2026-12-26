@@ -524,6 +524,7 @@
 		homeHtml: homeHtml,
 		productsHtml: productsHtml,
 		addHtml: addHtml,
+		twinsHtml: twinsHtml,
 		partBody: partBody,
 		productHtml: productHtml,
 		googleHtml: googleHtml,
