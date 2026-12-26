@@ -286,17 +286,45 @@ function shopCopyHtml(view) {
 	return html + localAskHtml(words, view) + localCopyBoxes(view, words) + "</section>";
 }
 
+// What was asked about delivery for the shop and market in view, or null: the answer of another
+// shop, or of another market of the same shop, is never shown as this one's.
+function shopDeliveryAsked(view, at) {
+	var asked = view.delivery;
+	return asked && at && asked.shop === at.shop && (asked.place || "") === (at.place || "") ? asked : null;
+}
+
+// Which destination the delivery card answers for, in one sentence. The store app says with its
+// own key `country` that it answered for the country it was asked about; one that takes no
+// country, or does not know it, answered for the shop as a whole, and the card says so.
+function shopDeliveryFor(answer, at) {
+	var market = answer.market;
+	if (market && market.answered) {
+		// No place is named where the words are for every country the shop sells in: the country is the shop's own.
+		if (!market.where) return t("This is for {0}, the country {1} sells in.", [market.country, at.shopName]);
+		return market.where !== market.country
+			? t("This is for {0}, the country of the market you are preparing ({1}).", [market.country, market.where])
+			: t("This is for {0}, the market you are preparing.", [market.country]);
+	}
+	if (market && market.country) {
+		return t("This is for {0} as a whole, not for {1}: delivery for one country is not known here.", [at.shopName, market.country]);
+	}
+	return t("This is for {0} as a whole: these words are for every country it sells in.", [at.shopName]);
+}
+
 // How the shop delivers this product, as the store app says it. The PIM only shows it.
 function shopDeliveryHtml(view) {
 	var at = shopAt(view);
 	if (!at.shop) return "";
-	var asked = view.delivery && view.delivery.shop === at.shop ? view.delivery : null;
-	var html = '<section class="pim-card pim-shop-card" id="pim-s3-delivery"><h3 tabindex="-1">' + esc(t("How {0} delivers it", [at.shopName])) + "</h3>";
-	if (!asked || !asked.answer) {
+	var asked = shopDeliveryAsked(view, at);
+	var answer = asked && asked.answer;
+	var country = answer && answer.market && answer.market.answered ? answer.market.country : "";
+	var heading = country ? t("How {0} delivers it in {1}", [at.shopName, country]) : t("How {0} delivers it", [at.shopName]);
+	var html = '<section class="pim-card pim-shop-card" id="pim-s3-delivery"><h3 tabindex="-1">' + esc(heading) + "</h3>";
+	if (!answer) {
 		return html + '<p class="pim-muted" role="status">' + esc(asked && asked.failed ? t("Delivery could not be read just now. Reload the page to ask again.") : t("Asking how this shop delivers…")) + "</p></section>";
 	}
-	var answer = asked.answer;
 	var tone = { ready: "green", missing: "orange", held: "orange", not_checked: "orange", off: "gray", unknown: "gray" }[answer.state] || "gray";
+	if (answer.state !== "unknown") html += '<p class="pim-help pim-shop-delivery-for">' + esc(shopDeliveryFor(answer, at)) + "</p>";
 	html += "<p>" + pill({ label: answer.title, tone: tone }) + "</p>";
 	if ((answer.lines || []).length) {
 		html +=
@@ -309,7 +337,8 @@ function shopDeliveryHtml(view) {
 			"</ul>";
 	}
 	if (answer.holds) html += '<div class="pim-note">' + esc(t("A new listing of this product waits at {0} until its delivery is put right. Shops that have it already are not touched.", [at.shopName])) + "</div>";
-	if (answer.who) html += '<p class="pim-help">' + esc(answer.who) + "</p>";
+	// The store app names who, not a sentence ("A PIM Manager"): alone under the lines it read as a stray word.
+	if (answer.who) html += '<p class="pim-help pim-shop-delivery-who">' + esc(t("Who can put it right: {0}.", [answer.who])) + "</p>";
 	[answer.fix, answer.change_wish].forEach(function (link) {
 		if (link && link.route) html += '<p><a class="pim-btn small" href="' + esc(link.route) + '">' + esc(link.label) + "</a></p>";
 	});
@@ -351,7 +380,7 @@ function shopToDo(view, add, others) {
 	add(t("Write the title, the short and the full description"), shopCopyDone(view), "copy");
 	others("words", /^Write (the shop title|a short description|the full description)$/);
 	if (at && at.shop) {
-		var delivery = view.delivery && view.delivery.shop === at.shop && view.delivery.answer;
+		var delivery = (shopDeliveryAsked(view, at) || {}).answer;
 		add(t("Read how this shop delivers it"), delivery && delivery.state === "ready", "delivery", true);
 	}
 	if (p.goes_with) add(t("Choose what goes well with it"), (p.goes_with.rows || []).length, "goes_with", true);

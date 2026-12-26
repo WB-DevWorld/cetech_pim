@@ -334,7 +334,7 @@ test("Step 3 asks for the shop, its market, its words, and advises its search ph
 	assert.deepEqual(chosen.map((row) => row[1]), [true, false, false, false, false]);
 	assert.deepEqual(chosen[4], ["Read how this shop delivers it", false, "delivery", true, false]);
 	// Everything known and written.
-	const ready = view({ shops: shops([shop()]), local: words({ boxes: Object.assign({ search_words: "a" }, written), phrases: phrases(10) }), delivery: { shop: "gh", answer: { state: "ready", title: "Delivery is set up" } } });
+	const ready = view({ shops: shops([shop()]), local: words({ boxes: Object.assign({ search_words: "a" }, written), phrases: phrases(10) }), delivery: { shop: "gh", place: "ghana", answer: { state: "ready", title: "Delivery is set up" } } });
 	assert.deepEqual(asked(ready).map((row) => row[1]), [true, true, true, true, true]);
 	// The number advised is the server's.
 	const more = asked(view({ shops: shops([shop()], { fewest: 12 }) }));
@@ -355,7 +355,7 @@ test("a shop that has words and does not sell the product yet keeps a line open"
 });
 
 test("fewer search phrases than advised never keep the step open, and delivery never does", () => {
-	const seen = view({ shops: shops([shop()]), local: words({ boxes: Object.assign({ search_words: "" }, written), phrases: phrases(2) }), delivery: { shop: "gh", answer: { state: "missing", title: "No delivery set-up" } } });
+	const seen = view({ shops: shops([shop()]), local: words({ boxes: Object.assign({ search_words: "" }, written), phrases: phrases(2) }), delivery: { shop: "gh", place: "ghana", answer: { state: "missing", title: "No delivery set-up" } } });
 	const rows = page.pathToDo(seen, "words");
 	const open = rows.filter((row) => !row.done);
 	assert.deepEqual(open.map((row) => [row.part, row.maybe]), [["phrases", true], ["delivery", true]]);
@@ -452,8 +452,8 @@ test("delivery is the store app's answer, and while it is asked or could not be 
 	const at = { shops: shops([shop()]), local: words() };
 	const asking = page.shopDeliveryHtml(view(at));
 	assert.equal(asking, '<section class="pim-card pim-shop-card" id="pim-s3-delivery"><h3 tabindex="-1">How Ghana shop delivers it</h3><p class="pim-muted" role="status">Asking how this shop delivers…</p></section>');
-	assert.match(page.shopDeliveryHtml(view(Object.assign({ delivery: { shop: "gh" } }, at))), /Asking how this shop delivers…/);
-	const failed = page.shopDeliveryHtml(view(Object.assign({ delivery: { shop: "gh", failed: true } }, at)));
+	assert.match(page.shopDeliveryHtml(view(Object.assign({ delivery: { shop: "gh", place: "ghana" } }, at))), /Asking how this shop delivers…/);
+	const failed = page.shopDeliveryHtml(view(Object.assign({ delivery: { shop: "gh", place: "ghana", failed: true } }, at)));
 	assert.match(failed, /<p class="pim-muted" role="status">Delivery could not be read just now\. Reload the page to ask again\.<\/p>/);
 	assert.doesNotMatch(failed, /pim-pill|Asking/);
 	// An answer for another shop is not this shop's.
@@ -465,10 +465,52 @@ test("delivery is the store app's answer, and while it is asked or could not be 
 test("each state of delivery is said in the answer's own words, green only when it is ready", () => {
 	const tones = { ready: "green", missing: "orange", held: "orange", not_checked: "orange", off: "gray", unknown: "gray", something_new: "gray" };
 	Object.keys(tones).forEach((state) => {
-		const html = page.shopDeliveryHtml(view({ local: words(), delivery: { shop: "gh", answer: { state: state, title: "Title of " + state } } }));
+		const html = page.shopDeliveryHtml(view({ local: words(), delivery: { shop: "gh", place: "ghana", answer: { state: state, title: "Title of " + state } } }));
 		assert.match(html, new RegExp('<p><span class="pim-pill pim-' + tones[state] + '">Title of ' + state + "</span></p>"), state);
 		assert.doesNotMatch(html, /<ul|pim-note|<a /);
 	});
+});
+
+test("the card names the market it answers for, and says so when the answer is for the shop as a whole", () => {
+	const card = (answer, local, place) => page.shopDeliveryHtml(view({ local: words(local), delivery: { shop: "gh", place: place === undefined ? "ghana" : place, answer: answer } }));
+	const ready = { state: "ready", title: "Delivery to Ghana is set up for Ghana shop", country: "Ghana" };
+	// The store app answered for the country that was asked about: the heading and one line name it.
+	const whole = card(Object.assign({ market: { country: "Ghana", where: "Ghana", answered: true } }, ready));
+	assert.match(whole, /<h3 tabindex="-1">How Ghana shop delivers it in Ghana<\/h3>/);
+	assert.match(whole, /<p class="pim-help pim-shop-delivery-for">This is for Ghana, the market you are preparing\.<\/p>/);
+	// A place inside a country: the answer is for its country, and the line says which market that is.
+	const inside = card(Object.assign({ market: { country: "Ghana", where: "Ghana, Accra", answered: true } }, ready), { place: "accra", where: "Ghana, Accra" }, "accra");
+	assert.match(inside, /This is for Ghana, the country of the market you are preparing \(Ghana, Accra\)\./);
+	// No place chosen, and a PIM Manager gave the shop its country: the answer is for that country.
+	const own = card(Object.assign({ market: { country: "Ghana", where: "", answered: true } }, ready), { place: "", where: "" }, "");
+	assert.match(own, /How Ghana shop delivers it in Ghana/);
+	assert.match(own, /This is for Ghana, the country Ghana shop sells in\./);
+	// A store app that takes no country answered for the shop as a whole: never shown as the market's.
+	const older = card({ state: "ready", title: "Delivery is set up for Ghana shop", market: { country: "Togo", where: "Togo", answered: false } }, { place: "togo", where: "Togo" }, "togo");
+	assert.match(older, /<h3 tabindex="-1">How Ghana shop delivers it<\/h3>/);
+	assert.match(older, /This is for Ghana shop as a whole, not for Togo: delivery for one country is not known here\./);
+	assert.doesNotMatch(older, /delivers it in Togo|This is for Togo,/);
+	// Words for every country the shop sells in, and no country known for the shop: said as that.
+	const every = card({ state: "ready", title: "Delivery is set up for Ghana shop" }, { place: "", where: "" }, "");
+	assert.match(every, /This is for Ghana shop as a whole: these words are for every country it sells in\./);
+	// Unknown says nothing about whom it is for.
+	assert.doesNotMatch(card({ state: "unknown", title: "How this shop delivers is not known here" }), /pim-shop-delivery-for/);
+});
+
+test("an answer for another market of the same shop is never shown as this market's", () => {
+	const togo = { shop: "gh", place: "togo", answer: { state: "ready", title: "Delivery to Togo is set up", market: { country: "Togo", where: "Togo", answered: true } } };
+	const seen = view({ shops: shops([shop()]), local: words(), delivery: togo });
+	const html = page.shopDeliveryHtml(seen);
+	assert.match(html, /Asking how this shop delivers…/);
+	assert.doesNotMatch(html, /Togo/);
+	assert.equal(page.pathToDo(seen, "words").filter((row) => row.part === "delivery")[0].done, false);
+	// The same answer, once the page is about that market, is shown.
+	const there = view({ shops: shops([shop()]), local: words({ place: "togo", where: "Togo" }), delivery: togo });
+	assert.match(page.shopDeliveryHtml(there), /How Ghana shop delivers it in Togo/);
+	assert.equal(page.pathToDo(there, "words").filter((row) => row.part === "delivery")[0].done, true);
+	// A shop whose market is not chosen yet is asked about as a whole, and that answer counts for it.
+	const chosen = view({ shops: shops([shop()]), dest: { shop: "gh", shopName: "Ghana shop" }, delivery: { shop: "gh", place: "", answer: { state: "ready", title: "Delivery is set up" } } });
+	assert.equal(page.pathToDo(chosen, "words").filter((row) => row.part === "delivery")[0].done, true);
 });
 
 test("the answer's lines, who can put it right and its links are shown as given, and a hold is said plainly", () => {
@@ -477,18 +519,19 @@ test("the answer's lines, who can put it right and its links are shown as given,
 		title: "No delivery set-up fits it",
 		lines: ["Wish: cold delivery", "<b>No</b> set-up of the shop is cold."],
 		holds: true,
-		who: "Whoever sets up delivery for this shop adds one.",
+		who: "A PIM Manager",
 		fix: { label: "Open the delivery set-ups", route: "/desk/bridge-delivery-setup?shop=gh&x=1" },
 		change_wish: { label: "Change the delivery wish", route: "/desk/pim-home/product/p1/step-2" },
 	};
-	const html = page.shopDeliveryHtml(view({ local: words(), delivery: { shop: "gh", answer: answer } }));
+	const html = page.shopDeliveryHtml(view({ local: words(), delivery: { shop: "gh", place: "ghana", answer: answer } }));
 	assert.match(html, /<span class="pim-pill pim-orange">No delivery set-up fits it<\/span>/);
 	assert.match(html, /<ul class="pim-shop-delivery"><li>Wish: cold delivery<\/li><li>&lt;b&gt;No&lt;\/b&gt; set-up of the shop is cold\.<\/li><\/ul>/);
 	assert.match(html, /<div class="pim-note">A new listing of this product waits at Ghana shop until its delivery is put right\. Shops that have it already are not touched\.<\/div>/);
-	assert.match(html, /<p class="pim-help">Whoever sets up delivery for this shop adds one\.<\/p>/);
+	// Who is a name from the store app ("A PIM Manager"), said as a sentence, never alone on a line.
+	assert.match(html, /<p class="pim-help pim-shop-delivery-who">Who can put it right: A PIM Manager\.<\/p>/);
 	assert.match(html, /<p><a class="pim-btn small" href="\/desk\/bridge-delivery-setup\?shop=gh&amp;x=1">Open the delivery set-ups<\/a><\/p><p><a class="pim-btn small" href="\/desk\/pim-home\/product\/p1\/step-2">Change the delivery wish<\/a><\/p>/);
 	// A link without an address is no link.
-	const bare = page.shopDeliveryHtml(view({ local: words(), delivery: { shop: "gh", answer: { state: "unknown", title: "How this shop delivers is not known here", fix: { label: "Open", route: "" } } } }));
+	const bare = page.shopDeliveryHtml(view({ local: words(), delivery: { shop: "gh", place: "ghana", answer: { state: "unknown", title: "How this shop delivers is not known here", fix: { label: "Open", route: "" } } } }));
 	assert.doesNotMatch(bare, /<a /);
 	assert.doesNotMatch(bare, /waits at/);
 });
@@ -526,7 +569,7 @@ test("the cards of a destination come only once shop and market are both known",
 });
 
 test("the whole of Step 3 for a chosen shop and market has the question answered above its cards", () => {
-	const html = page.stagedHtml(view({ shops: shops([shop({ texts: [text()] })]), local: words({ stage: draft, can_send: true }), delivery: { shop: "gh", answer: { state: "ready", title: "Delivery is set up" } }, till: { rows: [{ answer: true, missing: [] }] } }, { text: mainText }));
+	const html = page.stagedHtml(view({ shops: shops([shop({ texts: [text()] })]), local: words({ stage: draft, can_send: true }), delivery: { shop: "gh", place: "ghana", answer: { state: "ready", title: "Delivery is set up" } }, till: { rows: [{ answer: true, missing: [] }] } }, { text: mainText }));
 	assert.match(html, /<p class="pim-stage-eyebrow">Prepare product · Step 3 of 4<\/p>/);
 	const order = ["General details saved. Company SKU assigned.", 'class="pim-stage-title"', 'id="pim-s3-dest"', "<dt>Market and language</dt>", 'id="pim-s3-phrases"', 'id="pim-s3-copy"', 'id="pim-s3-delivery"', 'id="pim-s3-check"', '<footer class="pim-stage-foot">'].map((part) => html.indexOf(part));
 	assert.ok(order.every((at, index) => at > -1 && (!index || at > order[index - 1])), String(order));

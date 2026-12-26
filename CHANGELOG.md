@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Step 3 says how the shop delivers in the market being prepared** (D81 point 13, 26 Dec 2026; the owner's staff workflow, "Delivery belongs here", and the fault the walk of two shops found). Upgrading: no migration, no patch, no new box or switch; it works with the store app release that has `delivery(product, surface, country=None)`, and with an older one the card says it is for the shop as a whole.
+  - **The fault.** The card "How this shop delivers it" asked about the shop as a whole. Whoever prepared a second country, one with no delivery set-up, read the first country's set-up under it.
+  - **Now.** The page hands the store app the country of the market in view: the country of its place, or with no place the country a PIM Manager gave the shop. The heading reads "How Ghana shop delivers it in Togo", and the first line under it says what the answer is for: "This is for Togo, the market you are preparing.", "This is for Ghana, the country of the market you are preparing (Ghana, Accra).", or "This is for Ghana, the country Ghana shop sells in." where no place is chosen.
+  - **Never another country's.** Where the store app takes no country (an older release) or does not know it, the card says "This is for Ghana shop as a whole, not for Togo: delivery for one country is not known here." Where the shop has no country at all: "This is for Ghana shop as a whole: these words are for every country it sells in." An answer that was asked for another market of the same shop is not shown; the card asks again.
+  - **What happens to a new product is the store app's to say, as it is.** The note "A new listing of this product waits ..." is shown only when the store app says the send list holds it. A shop's box Hold New Products Until Delivery Is Set Up looks at the country of the shop's market, not at each destination, and the store app's lines say what that means for the country asked about. No rule of D76 changes, and a hold for each destination is not built.
+  - A place that is not in use is refused ("This market is not in use. Reload the page.") before any app is asked. Reading only: asking changes nothing, and it needs read permission on the product, as before.
+  - **Who can put it right is a sentence.** The store app names who ("A PIM Manager"); the card drew that name alone under the lines, where it read as a stray word. It now says "Who can put it right: A PIM Manager."
+  - Code: `services/product_path.py` (`delivery(product, surface, place)`, `_market`, `_takes_a_country`), `pim_home_shop.js` (`shopDeliveryAsked`, `shopDeliveryFor`), `pim_home_shop_acts.js` (`askDelivery`). Tests: `test_product_path` (12 new), `tests/js/test_pim_home_shop.js` (2 new). Pages: `docs/DECISIONS.md` (D81 point 13), `docs/HOW_IT_WORKS.md`, `docs/PILOT_STAFF_GUIDE.md`. Tried with tests on a test bench; not seen in a browser.
+
 ## 0.39.1 — 2026-12-26
 
 **Upgrade:** `bench migrate`, no patch, and no record that exists is changed. One new box on a product, **Step It Is About**, which nobody types. Three repairs to the product page in four steps of 0.39.0, found by walking the review and two shops as each role.
