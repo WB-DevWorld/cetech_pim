@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.39.0 — 2026-12-26
+
+**Upgrade:** `bench migrate`, no patch, and no record that exists is changed. One new field on a product, **Step Reached**, which nobody types. One new box in PIM Settings under Products, **Show the Old Product Page**, unticked: staff get the product page in four steps and Review and publish at once; ticking it gives the old page back. A product's address is now `/desk/pim-home/product/NAME/step-1` to `step-4` and `/review`; an old link still opens, at the step the product has reached. After the deploy, check that the site's build mark changed and that a fresh browser shows "Prepare product · Step 1 of 4" on a draft.
+
 - **A product's page shows one step at a time** (D81, 26 Dec 2026; updates D36, on the owner's walk of the staging system that day). Upgrading: `bench migrate`, no patch. Two new boxes: **Step Reached** on a product, which nobody types, and **PIM Settings > Products > Show the Old Product Page**, unticked. The page in steps is what staff see once this is installed; tick the box to have the page as it was. No record that exists is changed: a product from before opens at the step its records say.
   - **The steps and their names:** Step 1 of 4, Check photos and documents; Step 2 of 4, Set up the product for sale; Step 3 of 4, Prepare a shop and market; Step 4 of 4, Choose and check pictures; then Review and publish. Above them the page says where it stands on the whole way of a product: Request and buying, Receiving, Prepare product, Selling, Fulfilment, Support.
   - **On every step:** which step it is, what it is for, what to do in it (each line done, to do, if it applies, or advised), at most one dark button named by what it does, the way back ("Back to Step 1: Check photos and documents") and, as a control of its own, the return to the list you came from (**Return to My Work** or **Return to All products**). Any step can be opened from the row of steps: nothing is locked. The step is in the address, so a refresh, the browser's Back and a kept link open the same step.
