@@ -337,7 +337,8 @@ function shopDeliveryHtml(view) {
 			"</ul>";
 	}
 	if (answer.holds) html += '<div class="pim-note">' + esc(t("A new listing of this product waits at {0} until its delivery is put right. Shops that have it already are not touched.", [at.shopName])) + "</div>";
-	if (answer.who) html += '<p class="pim-help">' + esc(answer.who) + "</p>";
+	// The store app names who, not a sentence ("A PIM Manager"): alone under the lines it read as a stray word.
+	if (answer.who) html += '<p class="pim-help pim-shop-delivery-who">' + esc(t("Who can put it right: {0}.", [answer.who])) + "</p>";
 	[answer.fix, answer.change_wish].forEach(function (link) {
 		if (link && link.route) html += '<p><a class="pim-btn small" href="' + esc(link.route) + '">' + esc(link.label) + "</a></p>";
 	});

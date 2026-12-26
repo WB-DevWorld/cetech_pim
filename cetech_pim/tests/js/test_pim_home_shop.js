@@ -519,7 +519,7 @@ test("the answer's lines, who can put it right and its links are shown as given,
 		title: "No delivery set-up fits it",
 		lines: ["Wish: cold delivery", "<b>No</b> set-up of the shop is cold."],
 		holds: true,
-		who: "Whoever sets up delivery for this shop adds one.",
+		who: "A PIM Manager",
 		fix: { label: "Open the delivery set-ups", route: "/desk/bridge-delivery-setup?shop=gh&x=1" },
 		change_wish: { label: "Change the delivery wish", route: "/desk/pim-home/product/p1/step-2" },
 	};
@@ -527,7 +527,8 @@ test("the answer's lines, who can put it right and its links are shown as given,
 	assert.match(html, /<span class="pim-pill pim-orange">No delivery set-up fits it<\/span>/);
 	assert.match(html, /<ul class="pim-shop-delivery"><li>Wish: cold delivery<\/li><li>&lt;b&gt;No&lt;\/b&gt; set-up of the shop is cold\.<\/li><\/ul>/);
 	assert.match(html, /<div class="pim-note">A new listing of this product waits at Ghana shop until its delivery is put right\. Shops that have it already are not touched\.<\/div>/);
-	assert.match(html, /<p class="pim-help">Whoever sets up delivery for this shop adds one\.<\/p>/);
+	// Who is a name from the store app ("A PIM Manager"), said as a sentence, never alone on a line.
+	assert.match(html, /<p class="pim-help pim-shop-delivery-who">Who can put it right: A PIM Manager\.<\/p>/);
 	assert.match(html, /<p><a class="pim-btn small" href="\/desk\/bridge-delivery-setup\?shop=gh&amp;x=1">Open the delivery set-ups<\/a><\/p><p><a class="pim-btn small" href="\/desk\/pim-home\/product\/p1\/step-2">Change the delivery wish<\/a><\/p>/);
 	// A link without an address is no link.
 	const bare = page.shopDeliveryHtml(view({ local: words(), delivery: { shop: "gh", place: "ghana", answer: { state: "unknown", title: "How this shop delivers is not known here", fix: { label: "Open", route: "" } } } }));
