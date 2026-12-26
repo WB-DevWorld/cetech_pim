@@ -14,6 +14,8 @@ In code the word "stage" was taken long ago by the pill of the review (`simple.s
 Being checked, Approved). That pill stays apart from the steps on every screen.
 """
 
+import inspect
+
 import frappe
 from frappe import _
 from frappe.utils import cint
@@ -169,7 +171,7 @@ def go_on(product, step):
 
 
 @frappe.whitelist()
-def delivery(product, surface):
+def delivery(product, surface, place=None):
 	"""How this product is delivered at one shop, for Step 3 of its page.
 
 	The PIM does not know delivery: the store app does, and says so through the hook
@@ -177,23 +179,74 @@ def delivery(product, surface):
 	and the sales surface and gives ``{"state", "title", "lines", "holds", "who", "fix", ...}`` as
 	the store app's page docs/FOR_THE_PIM.md describes. Where no app answers, or the answer fails,
 	the page says "not known" rather than "ready": reading only, nothing is changed.
+
+	``place``: the place of the market being prepared in Step 3, or nothing for every country the
+	shop sells in. Its country, or else the country a PIM Manager gave the shop, is handed to the
+	store app as ``country`` (the name of an ERPNext Country), so that the answer is for that
+	destination. A store app whose function takes no country is asked as before. Where a country
+	was asked for, the answer carries ``market``: the country, the place in words (empty where the
+	country is the shop's own), and whether the store app answered for that country (it says so
+	with its own key ``country``) or for the shop as a whole.
 	"""
 	doc = frappe.get_doc("PIM Product Model", product)
 	doc.check_permission("read")
 	if not frappe.db.exists("PIM Sales Surface", surface):
 		frappe.throw(_("This shop is not in use. Reload the page."), frappe.ValidationError)
+	country, where = _market(surface, place)
 	for path in frappe.get_hooks("pim_product_delivery"):
 		try:
-			answer = frappe.get_attr(path)(product=doc.name, surface=surface)
+			asked = frappe.get_attr(path)
+			if country and _takes_a_country(asked):
+				answer = asked(product=doc.name, surface=surface, country=country)
+			else:
+				answer = asked(product=doc.name, surface=surface)
 		except Exception:
 			frappe.log_error(title="Delivery for a product's page could not be read")
 			return _delivery_unknown(
 				_("The store app could not be asked just now. Reload the page to ask again.")
 			)
 		if answer:
+			if country and isinstance(answer, dict):
+				answer = {
+					**answer,
+					"market": {
+						"country": country,
+						"where": where,
+						"answered": answer.get("country") == country,
+					},
+				}
 			return answer
 	return _delivery_unknown(
 		_("Nothing here says how this shop delivers. Whoever looks after the shop's delivery knows.")
+	)
+
+
+def _market(surface, place):
+	"""The country of the market being prepared, and the place in staff words: ``(country, where)``.
+
+	A place is in one country. With no place the words are for every country the shop sells in:
+	then the country a PIM Manager gave the shop (D74), where there is one, and no place is named.
+	Else no country, and delivery is asked for the shop as a whole.
+	"""
+	from cetech_pim.services import places
+
+	place = (place or "").strip() if isinstance(place, str) else ""
+	if place:
+		found = next((row for row in places.enabled_places() if row.name == place), None)
+		if not found:
+			frappe.throw(_("This market is not in use. Reload the page."), frappe.ValidationError)
+		return found.country or "", found.label
+	return frappe.db.get_value("PIM Sales Surface", surface, "sells_in_country") or "", ""
+
+
+def _takes_a_country(asked):
+	"""Whether a store app's function can be told the country: an older one takes two arguments."""
+	try:
+		parameters = inspect.signature(asked).parameters
+	except (TypeError, ValueError):
+		return False
+	return "country" in parameters or any(
+		parameter.kind is parameter.VAR_KEYWORD for parameter in parameters.values()
 	)
 
 

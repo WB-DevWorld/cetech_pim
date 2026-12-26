@@ -46,6 +46,8 @@ TITLES = [
 	(0, "Review and publish"),
 ]
 ASKED = []
+# What a store app that takes a country was told: (product, shop, country).
+TOLD = []
 
 
 def answers(product, surface):
@@ -63,6 +65,23 @@ def answers(product, surface):
 		"change_wish": None,
 		"new_key": 1,
 	}
+
+
+def answers_for_a_country(product, surface, country=None):
+	"""A store app that can be told the country, and says which one it answered for."""
+	TOLD.append((product, surface, country))
+	return {**answers(product, surface), "country": country} if country else answers(product, surface)
+
+
+def knows_no_such_country(product, surface, country=None):
+	"""A store app that takes a country and could not place this one: its answer is for the shop."""
+	TOLD.append((product, surface, country))
+	return answers(product, surface)
+
+
+def takes_whatever_comes(**asked):
+	TOLD.append((asked.get("product"), asked.get("surface"), asked.get("country")))
+	return {**answers(asked["product"], asked["surface"]), "country": asked.get("country")}
 
 
 def says_nothing(product, surface):
@@ -547,4 +566,118 @@ class TestDeliveryAtAShop(PathCase):
 		before = self.record(self.product)
 		with only("pim_product_delivery", ["answers"]):
 			product_path.delivery(self.product, self.shop)
+		self.assertEqual(self.record(self.product), before)
+
+
+class TestDeliveryForTheMarketBeingPrepared(PathCase):
+	"""Step 3 prepares one shop and market: the store app is asked about that market's country."""
+
+	def setUp(self):
+		super().setUp()
+		frappe.set_user("Administrator")
+		for country, code in (("Ghana", "gh"), ("Togo", "tg")):
+			if not frappe.db.exists("Country", country):
+				frappe.get_doc({"doctype": "Country", "country_name": country, "code": code}).insert()
+		self.ghana = make_place("PM Ghana", "Country", country="Ghana").name
+		self.accra = make_place("PM Accra", parent=self.ghana).name
+		self.togo = make_place("PM Togo", "Country", country="Togo").name
+		self.unused = make_place("PM Closed", "Country", country="Togo", enabled=0).name
+		instance = make_instance("pm_store", "Market store", make_system("pm_system", "Market system").name)
+		self.shop = make_surface("pm_web", "PM Web shop", instance.name).name
+		self.in_ghana = make_surface("pm_gh", "PM Ghana shop", instance.name, sells_in_country="Ghana").name
+		frappe.set_user(self.editor)
+		self.product = self.added()
+		ASKED.clear()
+		TOLD.clear()
+
+	def ask(self, hook, place=None, shop=None):
+		with only("pim_product_delivery", [hook]):
+			return product_path.delivery(self.product, shop or self.shop, place)
+
+	def test_the_country_of_the_market_is_handed_to_the_store_app(self):
+		answer = self.ask("answers_for_a_country", self.togo)
+		self.assertEqual(TOLD, [(self.product, self.shop, "Togo")])
+		self.assertEqual(answer["country"], "Togo")
+		self.assertEqual(answer["market"], {"country": "Togo", "where": "PM Togo", "answered": True})
+		# What the store app said stays as it said it.
+		self.assertEqual(
+			{key: value for key, value in answer.items() if key not in ("market", "country")},
+			answers(self.product, self.shop),
+		)
+
+	def test_a_place_inside_a_country_asks_about_its_country_and_names_the_place(self):
+		answer = self.ask("answers_for_a_country", self.accra)
+		self.assertEqual(TOLD[0][2], "Ghana")
+		self.assertEqual(answer["market"]["country"], "Ghana")
+		self.assertIn("PM Accra", answer["market"]["where"])
+		self.assertIn("PM Ghana", answer["market"]["where"])
+		self.assertTrue(answer["market"]["answered"])
+
+	def test_with_no_place_the_country_given_to_the_shop_is_asked_about(self):
+		answer = self.ask("answers_for_a_country", shop=self.in_ghana)
+		self.assertEqual(TOLD, [(self.product, self.in_ghana, "Ghana")])
+		# No place is named: the country is the one a PIM Manager gave the shop.
+		self.assertEqual(answer["market"], {"country": "Ghana", "where": "", "answered": True})
+		# An empty place is no place.
+		self.assertEqual(self.ask("answers_for_a_country", "", self.in_ghana)["market"]["country"], "Ghana")
+		self.assertEqual(self.ask("answers_for_a_country", "  ", self.in_ghana)["market"]["country"], "Ghana")
+
+	def test_a_place_counts_before_the_country_given_to_the_shop(self):
+		answer = self.ask("answers_for_a_country", self.togo, self.in_ghana)
+		self.assertEqual(TOLD[0][2], "Togo")
+		self.assertEqual(answer["market"]["country"], "Togo")
+
+	def test_with_no_place_and_no_country_the_shop_is_asked_as_a_whole(self):
+		answer = self.ask("answers_for_a_country")
+		self.assertEqual(TOLD, [(self.product, self.shop, None)])
+		self.assertEqual(answer, answers(self.product, self.shop))
+		self.assertNotIn("market", answer)
+
+	def test_an_older_store_app_is_asked_as_before_and_its_answer_is_not_called_the_markets(self):
+		# `answers` takes the product and the shop only, as the store app did before it knew countries.
+		answer = self.ask("answers", self.togo)
+		self.assertEqual(ASKED, [(self.product, self.shop)])
+		self.assertEqual(answer["state"], "ready")
+		self.assertEqual(answer["market"], {"country": "Togo", "where": "PM Togo", "answered": False})
+		self.assertNotIn("country", answer)
+
+	def test_a_store_app_that_could_not_place_the_country_is_not_taken_as_answering_for_it(self):
+		answer = self.ask("knows_no_such_country", self.togo)
+		self.assertEqual(TOLD[0][2], "Togo")
+		self.assertFalse(answer["market"]["answered"])
+
+	def test_a_function_that_takes_whatever_comes_is_told_the_country(self):
+		answer = self.ask("takes_whatever_comes", self.togo)
+		self.assertEqual(TOLD, [(self.product, self.shop, "Togo")])
+		self.assertTrue(answer["market"]["answered"])
+
+	def test_a_market_that_is_not_in_use_is_refused_before_any_app_is_asked(self):
+		for place in ("pm_no_such_place", self.unused):
+			with self.subTest(place=place), self.assertRaises(frappe.ValidationError):
+				self.ask("answers_for_a_country", place)
+		self.assertEqual(TOLD, [])
+		self.assertEqual(ASKED, [])
+
+	def test_not_known_is_said_for_a_market_as_for_a_shop(self):
+		with only("pim_product_delivery", []):
+			answer = product_path.delivery(self.product, self.shop, self.togo)
+		self.assertEqual(answer["state"], "unknown")
+		self.assertNotIn("market", answer)
+		with only("pim_product_delivery", ["fails"]), patch.object(frappe, "log_error") as logged:
+			answer = product_path.delivery(self.product, self.shop, self.togo)
+		self.assertEqual(answer["state"], "unknown")
+		self.assertFalse(answer["holds"])
+		logged.assert_called_once()
+
+	def test_who_may_not_read_the_product_learns_nothing_about_a_market_either(self):
+		frappe.set_user(self.viewer)
+		self.assertEqual(self.ask("answers_for_a_country", self.togo)["market"]["country"], "Togo")
+		frappe.set_user(self.outsider)
+		with self.assertRaises(frappe.PermissionError):
+			self.ask("answers_for_a_country", self.togo)
+
+	def test_asking_about_a_market_changes_nothing(self):
+		before = self.record(self.product)
+		self.ask("answers_for_a_country", self.togo)
+		self.ask("answers", self.accra)
 		self.assertEqual(self.record(self.product), before)

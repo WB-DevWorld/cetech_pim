@@ -32,7 +32,7 @@ function shopEnter() {
 		if (block && !block.contains(scope.document.activeElement)) block.outerHTML = shopChoiceHtml(mine);
 		else if (!block) drawWhenFree();
 		pathFresh();
-		if (at && at.shop) askDelivery(at.shop);
+		if (at && at.shop) askDelivery(at.shop, at.place);
 		return null;
 	});
 }
@@ -131,31 +131,39 @@ function shopOpenMarket(place, locale) {
 		mine.words_own = null;
 		pathAddress();
 		redraw();
-		askDelivery(words.shop);
+		askDelivery(words.shop, words.place);
 		shopFocus("phrases");
 	}, said);
 }
 
-// What the store app says about delivery at a shop. Only its card and the to-do list are drawn
-// again, so nobody loses the box they are typing in.
-function askDelivery(shop) {
+// What the store app says about delivery at a shop, for the market being prepared: the place of
+// the words in view, or none for every country the shop sells in. Asked again when the market
+// changes. Only its card and the to-do list are drawn again, so nobody loses the box they are
+// typing in.
+function askDelivery(shop, place) {
 	var mine = view;
 	if (!shop) return;
-	if (mine.delivery && mine.delivery.shop === shop && (mine.delivery.answer || mine.delivery.asking)) return;
-	mine.delivery = { shop: shop, asking: true };
+	place = place || "";
+	function same(delivery) {
+		return delivery && delivery.shop === shop && (delivery.place || "") === place;
+	}
+	if (same(mine.delivery) && (mine.delivery.answer || mine.delivery.asking)) return;
+	var asking = { shop: shop, place: place, asking: true };
+	mine.delivery = asking;
 	function took(delivery) {
-		if (view !== mine || !mine.delivery || mine.delivery.shop !== shop) return;
+		// An answer that comes after the person moved on to another shop or market is dropped.
+		if (view !== mine || mine.delivery !== asking) return;
 		mine.delivery = delivery;
 		var card = el.querySelector("#pim-s3-delivery");
 		if (card) card.outerHTML = shopDeliveryHtml(mine);
 		pathFresh();
 	}
-	call(PATH + "delivery", { product: mine.id, surface: shop }).then(
+	call(PATH + "delivery", { product: mine.id, surface: shop, place: place }).then(
 		function (answer) {
-			took({ shop: shop, answer: answer });
+			took({ shop: shop, place: place, answer: answer });
 		},
 		function () {
-			took({ shop: shop, failed: true });
+			took({ shop: shop, place: place, failed: true });
 		}
 	);
 }
@@ -167,7 +175,7 @@ function shopArrived() {
 	view.market_open = false;
 	view.words_own = null;
 	pathAddress();
-	if (view.local) askDelivery(view.local.shop);
+	if (view.local) askDelivery(view.local.shop, view.local.place);
 	askDestinations().then(drawWhenFree);
 }
 
