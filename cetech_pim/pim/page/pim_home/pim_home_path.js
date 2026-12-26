@@ -293,7 +293,9 @@ function pathFootHtml(view) {
 		var approves = Boolean(view.local && view.local.can_approve);
 		html += onward(t("Continue to pictures"), !ready || approves);
 		says = !ready
-			? t("Choose the shop and its market above first. You can also go on and come back.")
+			? dest
+				? t("Choose the market and language above first. You can also go on and come back.")
+				: t("Choose the shop and its market above first. You can also go on and come back.")
 			: approves
 				? t("These words wait for you: approve them or send them back, above. Going on changes nothing.")
 				: open.length

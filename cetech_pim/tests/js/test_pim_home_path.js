@@ -318,6 +318,12 @@ test("Step 3 has no dark button while no shop is chosen: the question is the tas
 	assert.match(foot(html), /Choose the shop and its market above first\. You can also go on and come back\./);
 });
 
+test("with a shop chosen, Step 3 asks for the market and language only", () => {
+	const html = page.stagedHtml(view("words", { general: general({ done: done, can_press: false }), path: { at: "words", steps: STEPS, paper_kinds: [] } }, { dest: { shop: "web", shopName: "Web shop" }, shops: { shops: [{ value: "web", label: "Web shop", on: true, fixed: false, not_here: "", start: "", texts: [] }], fewest: 10, may_write: true } }));
+	assert.match(foot(html), /Choose the market and language above first\./);
+	assert.doesNotMatch(foot(html), /Choose the shop and its market/);
+});
+
 // ---- where the page opens, and somebody who only reads
 
 test("a part of the old page opens the step that holds it", () => {
