@@ -310,9 +310,15 @@ function localTip(words, box) {
 }
 
 function localBoxes(view, words) {
-	function area(id, box, rows) {
-		return '<textarea id="' + id + '" rows="' + rows + '" data-local="' + box + '">' + esc(words.boxes[box]) + "</textarea>";
-	}
+	return localCopyBoxes(view, words) + localPhrasesBox(words);
+}
+
+function localArea(words, id, box, rows) {
+	return '<textarea id="' + id + '" rows="' + rows + '" data-local="' + box + '">' + esc(words.boxes[box]) + "</textarea>";
+}
+
+// The title and the two descriptions of the words for a shop, a place or a language.
+function localCopyBoxes(view, words) {
 	return (
 		field(t("Title customers see"), '<input id="pim-l-title" type="text" maxlength="140" data-local="title" value="' + esc(words.boxes.title) + '">', {
 			id: "pim-l-title",
@@ -323,7 +329,7 @@ function localBoxes(view, words) {
 			t("Short description"),
 			words.short_formatted
 				? editorHtml("pim-l-short", "short", "local", "short_html")
-				: area("pim-l-short", "short_description", 2) + lengthHtml(words.boxes.short_description, words.limits && words.limits.short),
+				: localArea(words, "pim-l-short", "short_description", 2) + lengthHtml(words.boxes.short_description, words.limits && words.limits.short),
 			{ id: "pim-l-short", help: insteadHtml(words, "short_description") }
 		) +
 		localTip(words, "short_description") +
@@ -332,14 +338,17 @@ function localBoxes(view, words) {
 			longHtml(view, words, "pim-l-long", "local", "long_html"),
 			{ id: "pim-l-long", help: insteadHtml(words, "long_description") }
 		) +
-		localTip(words, "long_description") +
-		(words.place || words.shop
-			? field(t("Search phrases customers type"), area("pim-l-search", "search_words", 4) + '<div class="pim-local-phrases">' + phrasesHtml(words) + "</div>", {
-					id: "pim-l-search",
-					help: t("The keywords people there type, one on each line or with commas between them, from Ahrefs or heard in the shop. They are checked with the text and sent to the shop as tags or search words. Never list them inside the description."),
-				})
-			: "")
+		localTip(words, "long_description")
 	);
+}
+
+// The search phrases of a shop or a place. The main text has none: they belong to who reads it.
+function localPhrasesBox(words) {
+	if (!(words.place || words.shop)) return "";
+	return field(t("Search phrases customers type"), localArea(words, "pim-l-search", "search_words", 4) + '<div class="pim-local-phrases">' + phrasesHtml(words) + "</div>", {
+		id: "pim-l-search",
+		help: t("The keywords people there type, one on each line or with commas between them, from Ahrefs or heard in the shop. They are checked with the text and sent to the shop as tags or search words. Never list them inside the description."),
+	});
 }
 
 function localRead(words) {
@@ -368,11 +377,14 @@ function localValues(words) {
 }
 
 // Where this text stands and the one step to take with it.
-function localStepHtml(words) {
+// `plain`: in the steps of a product's page the way on is the one dark button, so this one is not.
+function localStepHtml(words, plain) {
 	if (!words.place && !words.shop) return '<p class="pim-help">' + esc(t("Checked together with the product.")) + "</p>" + (words.can_copy ? copyButtonHtml() : "");
 	var html = pill(words.stage);
+	if (plain && words.stage.key === "none") html += ' <span class="pim-muted">' + esc(t("Nothing is written for it yet, so there is nothing to check.")) + "</span>";
 	if (words.live) html += ' <span class="pim-muted">' + esc(t("The shops keep the approved words until these are approved.")) + "</span>";
-	if (words.can_send) html += '<button class="pim-btn primary wide" data-act="local-send">' + esc(t("Send these words for checking")) + "</button>";
+	if (plain && words.can_send) html += '<p class="pim-help">' + esc(t("These words are checked on their own, by a PIM Manager. Send them when the search phrases and the words above are as you want them.")) + "</p>";
+	if (words.can_send) html += '<button class="pim-btn ' + (plain ? "" : "primary ") + 'wide" data-act="local-send">' + esc(t("Send these words for checking")) + "</button>";
 	if (words.can_approve) {
 		html +=
 			'<p class="pim-help">' +

@@ -1,0 +1,344 @@
+// Step 3 of a product's page (D81): one shop and market at a time.
+//
+// The step asks first which shop is being prepared, then which market and language, and only then
+// shows what belongs to that one destination: the search phrases its customers type, what they
+// read, how the shop delivers the product, and the check of those words. What was answered stays
+// in sight as one line with a way to change it. Nothing here refuses anything: the shop, the
+// market and the words are checked by the server when they are saved (services/local_text.py).
+//
+// `view.shops` is the list of shops with their texts (product_path.destinations), `view.dest` the
+// shop that was chosen while its market is not known yet, `view.market` what that shop's words can
+// be for (local_text.choices), `view.local` the text of the destination, and `view.delivery` what
+// the store app says about delivery there. What the buttons do is in pim_home_shop_acts.js.
+
+// Where the page is preparing for, or null while no shop is chosen.
+function shopAt(view) {
+	var words = view.local;
+	if (words && (words.shop || words.place || words.locale)) {
+		return {
+			shop: words.shop || "",
+			shopName: words.shop_name || "",
+			place: words.place || "",
+			locale: words.locale,
+			where: words.where || "",
+			language: words.language || words.locale,
+			known: true,
+		};
+	}
+	return view.dest ? { shop: view.dest.shop, shopName: view.dest.shopName, place: "", locale: "", where: "", language: "", known: false } : null;
+}
+
+// Whoever may write words for a shop works in this step, also on a product that is approved:
+// a second shop or market is started without opening the product again.
+function shopMayWrite(view) {
+	var p = view.product;
+	return Boolean(p.can_edit || (p.words || {}).can_copy);
+}
+
+function shopRow(view, value) {
+	return ((view.shops || {}).shops || []).filter(function (row) {
+		return row.value === value;
+	})[0];
+}
+
+// A market in a few words: "Ghana · English (Ghana)", and every country where no place is named.
+function shopMarketWords(at) {
+	return (at.where || t("Every country it sells in")) + " · " + at.language;
+}
+
+function shopTextWords(text, fewest) {
+	return t("{0}: {1}, {2} of {3} search phrases", [text.label, text.stage.label, text.phrases, fewest]);
+}
+
+// Whether the boxes shown are the product's main words. They are while nothing is written for
+// this shop alone, the language is the main one and the main words are not complete: the first
+// shop a product is prepared for gives it its first words. A person can say otherwise.
+function shopUsesMain(view) {
+	var p = view.product;
+	var words = view.local;
+	if (!words || !p.can_edit) return false;
+	if (view.words_own !== undefined && view.words_own !== null) return !view.words_own;
+	if (words.boxes.title || words.boxes.short_description || words.boxes.long_description) return false;
+	if (words.locale !== (p.words || {}).main_locale) return false;
+	return !(pathText(p, "title") && pathText(p, "short") && pathText(p, "long"));
+}
+
+// Whether customers of this destination have a title and both descriptions to read.
+function shopCopyDone(view) {
+	var p = view.product;
+	var words = view.local;
+	var main = pathText(p, "title") && pathText(p, "short") && pathText(p, "long");
+	if (!words) return Boolean(main);
+	var own = words.boxes.title && words.boxes.short_description && words.boxes.long_description;
+	return Boolean(own || (main && words.locale === (p.words || {}).main_locale));
+}
+
+// ---- Which shop, which market ---------------------------------------------------------------
+
+function shopRowHtml(view, row) {
+	var fewest = view.shops.fewest;
+	var may = shopMayWrite(view);
+	var lines = [];
+	if (row.not_here) lines.push(row.not_here);
+	else if (row.texts.length) {
+		row.texts.forEach(function (text) {
+			lines.push(shopTextWords(text, fewest));
+		});
+	} else lines.push(row.on ? t("Sold here. It shows the product's main words: nothing is written for this shop yet.") : t("Not prepared yet."));
+	var html = '<li class="pim-shop-row"><div class="pim-shop-what"><strong>' + esc(row.label) + "</strong>";
+	if (row.start) html += '<span class="pim-muted">' + esc(t("Starts in {0}", [row.start])) + "</span>";
+	html += lines
+		.map(function (line) {
+			return '<span class="pim-shop-line">' + esc(line) + "</span>";
+		})
+		.join("");
+	html += "</div>";
+	if (!row.not_here && (may || row.texts.length)) {
+		html +=
+			'<button type="button" class="pim-btn" data-act="shop-pick" data-shop="' +
+			esc(row.value) +
+			'" data-label="' +
+			esc(row.label) +
+			'">' +
+			esc(!may ? t("Look at {0}", [row.label]) : row.texts.length ? t("Carry on with {0}", [row.label]) : t("Prepare {0}", [row.label])) +
+			"</button>";
+	}
+	return html + "</li>";
+}
+
+function shopMarketRowsHtml(view) {
+	var answer = view.market;
+	if (!answer) return '<p class="pim-muted" role="status">' + esc(t("Reading what this shop's words can be for…")) + "</p>";
+	var to = { shop: view.dest.shop, all: view.market_all };
+	var mine = wordsRowsFor(answer, to);
+	var html = '<div class="pim-options pim-market-rows">';
+	mine.rows.forEach(function (item) {
+		var row = item.row;
+		html +=
+			'<button type="button" data-act="market-pick" data-index="' +
+			item.index +
+			'"><strong>' +
+			esc(row.place ? row.label : t("Every country it sells in, {0}", [row.label.split(", ").slice(1).join(", ")])) +
+			"</strong>" +
+			(row.hint ? '<span class="pim-muted">' + esc(row.hint) + " · </span>" : "") +
+			(row.stage.key === "none" ? '<span class="pim-muted">' + esc(row.stage.label) + "</span>" : pill(row.stage)) +
+			"</button>";
+	});
+	if (mine.narrowed) html += '<button type="button" data-act="market-all"><strong>' + esc(t("Another country or language")) + "</strong></button>";
+	return html + "</div>";
+}
+
+// The other texts of this product: each is prepared on its own, and one press opens it.
+function shopOthersHtml(view, at) {
+	var fewest = view.shops.fewest;
+	var rows = [];
+	view.shops.shops.forEach(function (shop) {
+		shop.texts.forEach(function (text) {
+			if (shop.value === at.shop && text.place === at.place && text.locale === at.locale) return;
+			rows.push(
+				'<li><button type="button" class="pim-btn link" data-act="dest-go" data-shop="' +
+					esc(shop.value) +
+					'" data-label="' +
+					esc(shop.label) +
+					'" data-place="' +
+					esc(text.place) +
+					'" data-locale="' +
+					esc(text.locale) +
+					'">' +
+					esc(shop.label) +
+					"</button> " +
+					'<span class="pim-muted">' +
+					esc(shopTextWords(text, fewest)) +
+					"</span></li>"
+			);
+		});
+	});
+	if (!rows.length) return "";
+	return '<div class="pim-shop-others"><span class="pim-label">' + esc(t("Also prepared for this product")) + '</span><ul>' + rows.join("") + "</ul></div>";
+}
+
+function shopChoiceHtml(view) {
+	var data = view.shops;
+	var at = shopAt(view);
+	// It stands inside the card of the step, right under what the step is for: the question is the
+	// first thing on the page, and once answered it stays there as two lines that can be changed.
+	var html = '<div class="pim-shop-choice" id="pim-s3-dest">';
+	if (!data) {
+		html += '<h3 class="pim-shop-ask" tabindex="-1">' + esc(t("Which shop are you preparing?")) + "</h3>";
+		html += view.shops_failed
+			? '<p class="pim-muted">' + esc(t("The shops could not be read.")) + ' <button type="button" class="pim-btn small" data-act="shops-again">' + esc(t("Try again")) + "</button></p>"
+			: '<p class="pim-muted" role="status">' + esc(t("Reading the shops…")) + "</p>";
+		return html + "</div>";
+	}
+	if (!at) {
+		html += '<h3 class="pim-shop-ask" tabindex="-1">' + esc(t("Which shop are you preparing?")) + "</h3>";
+		if (!data.shops.length) return html + '<p class="pim-muted">' + esc(t("No online shop is set up. A PIM Manager adds one under Shops.")) + "</p></div>";
+		html += '<p class="pim-help">' + esc(t("One shop at a time. Each shop has its own words and search phrases. Choosing one changes nothing in the others.")) + "</p>";
+		html += '<ul class="pim-shop-rows">' + data.shops.map(shopRowHtml.bind(null, view)).join("") + "</ul>";
+		return html + "</div>";
+	}
+	var row = shopRow(view, at.shop);
+	html += '<dl class="pim-shop-answers"><div><dt>' + esc(t("Shop")) + "</dt><dd><strong>" + esc(at.shop ? at.shopName : t("Every shop, the same words")) + "</strong>";
+	if (row) {
+		html += ' <span class="pim-muted">' + esc(row.added ? t("On this shop's list since just now. It reaches the shop only after review and approval.") : row.on ? t("Sold here") : t("Not sold here yet")) + "</span>";
+		if (!row.on && !row.not_here && view.product.can_edit) {
+			html += ' <button type="button" class="pim-btn small" data-act="shop-sell" data-shop="' + esc(row.value) + '">' + esc(t("Sell it at {0}", [row.label])) + "</button>";
+		}
+	}
+	html += ' <button type="button" class="pim-btn link" data-act="shop-other">' + esc(t("Choose another shop")) + "</button></dd></div>";
+	if (at.known && !view.market_open) {
+		html += "<div><dt>" + esc(t("Market and language")) + "</dt><dd><strong>" + esc(shopMarketWords(at)) + "</strong>";
+		if (at.shop) html += ' <button type="button" class="pim-btn link" data-act="market-change">' + esc(t("Change the market or language")) + "</button>";
+		html += "</dd></div></dl>";
+		return html + shopOthersHtml(view, at) + "</div>";
+	}
+	html += "</dl>";
+	html += '<h3 class="pim-shop-ask" tabindex="-1">' + esc(t("Which market and language is this for?")) + "</h3>";
+	html += '<p class="pim-help">' + esc(t("Choose the country, or a place inside it only where the words should differ there, and the language its customers read. A country means the whole country.")) + "</p>";
+	return html + shopMarketRowsHtml(view) + "</div>";
+}
+
+// ---- The destination's own work -------------------------------------------------------------
+
+function shopPhrasesHtml(view) {
+	var words = view.local;
+	var at = shopAt(view);
+	if (!words.phrases) return "";
+	var title = t("Search phrases customers type");
+	var html = '<section class="pim-card pim-shop-card" id="pim-s3-phrases"><h3 tabindex="-1">' + esc(title) + "</h3>";
+	html +=
+		'<p class="pim-help">' +
+		esc(
+			t("What people in {0} type when they look for this, in their own words, from Ahrefs or heard in the shop. One on each line, or with commas between them. Aim for at least {1}: that is advice, and you can go on with fewer.", [
+				at.where || at.shopName,
+				words.phrases.fewest,
+			])
+		) +
+		"</p>";
+	if (words.can_edit) {
+		html += '<div class="pim-field"><textarea id="pim-l-search" rows="6" aria-label="' + esc(title) + '" data-local="search_words">' + esc(words.boxes.search_words) + "</textarea>";
+		html += '<div class="pim-local-phrases">' + phrasesHtml(words) + "</div>";
+		html += '<p class="pim-help">' + esc(t("They are checked with the words below and sent to the shop as tags or search words. Never list them inside the description.")) + "</p></div>";
+		return html + "</section>";
+	}
+	html += words.phrases.sent.length ? wordList(words.phrases.sent) : '<p class="pim-help">' + esc(t("Nothing written")) + "</p>";
+	return html + phrasesHtml(words) + "</section>";
+}
+
+function shopCopyNotesHtml(view) {
+	var words = view.local;
+	var html = "";
+	if (words.sent_back_reason) html += '<div class="pim-note"><strong>' + esc(t("Sent back:")) + "</strong><p>" + esc(words.sent_back_reason) + "</p></div>";
+	if (words.look_again) html += '<div class="pim-note">' + esc(t("The main text has changed since this was approved. Read it again and check that it is still right.")) + "</div>";
+	html += '<div class="pim-local-copied">' + copiedHtml(words) + "</div>";
+	if (words.can_edit && words.place && (words.areas.length || words.local_words.length)) {
+		html += '<details class="pim-more"><summary>' + esc(t("What to know about {0}", [words.where || words.place_name])) + "</summary>";
+		if (words.areas.length) html += "<p><strong>" + esc(t("Popular areas")) + "</strong> " + esc(words.areas.join(", ")) + "</p>";
+		if (words.local_words.length) html += "<p><strong>" + esc(t("What customers say")) + "</strong> " + esc(words.local_words.join(", ")) + "</p>";
+		html += "</details>";
+	}
+	return html;
+}
+
+function shopCopyHtml(view) {
+	var p = view.product;
+	var words = view.local;
+	var at = shopAt(view);
+	var name = at.shopName || t("every shop");
+	var html = '<section class="pim-card pim-shop-card" id="pim-s3-copy" data-key="words"><h3 tabindex="-1">' + esc(t("What customers of {0} read", [name])) + "</h3>";
+	html += shopCopyNotesHtml(view);
+	if (shopUsesMain(view)) {
+		html +=
+			'<p class="pim-help">' +
+			esc(t("These are the product's first words. Every shop shows them until it has words of its own.")) +
+			' <button type="button" class="pim-btn link" data-act="words-own" data-own="1">' +
+			esc(t("Write words only for {0} instead", [name])) +
+			"</button></p>";
+		return html + mainWordsBoxes(view) + "</section>";
+	}
+	if (!words.can_edit) return html + localRead(words) + "</section>";
+	var shares = ((p.words || {}).shared || []).some(function (row) {
+		return row.value === at.shop;
+	});
+	var empty = !(words.boxes.title || words.boxes.short_description || words.boxes.long_description);
+	if (empty) {
+		html +=
+			'<div class="' +
+			(shares ? "pim-note" : "pim-help") +
+			'">' +
+			(shares ? "<strong>" + esc(t("{0} has no words of its own for this product.", [name])) + "</strong> " : "") +
+			esc(t("It shows the product's main words today. Each shop does better with its own: write what should read differently for its customers. A box you leave empty keeps the main words.")) +
+			(p.can_edit && words.locale === (p.words || {}).main_locale
+				? ' <button type="button" class="pim-btn link" data-act="words-own" data-own="0">' + esc(t("Change the main words")) + "</button>"
+				: "") +
+			"</div>";
+	}
+	return html + localAskHtml(words, view) + localCopyBoxes(view, words) + "</section>";
+}
+
+// How the shop delivers this product, as the store app says it. The PIM only shows it.
+function shopDeliveryHtml(view) {
+	var at = shopAt(view);
+	if (!at.shop) return "";
+	var asked = view.delivery && view.delivery.shop === at.shop ? view.delivery : null;
+	var html = '<section class="pim-card pim-shop-card" id="pim-s3-delivery"><h3 tabindex="-1">' + esc(t("How {0} delivers it", [at.shopName])) + "</h3>";
+	if (!asked || !asked.answer) {
+		return html + '<p class="pim-muted" role="status">' + esc(asked && asked.failed ? t("Delivery could not be read just now. Reload the page to ask again.") : t("Asking how this shop delivers…")) + "</p></section>";
+	}
+	var answer = asked.answer;
+	var tone = { ready: "green", missing: "orange", held: "orange", not_checked: "orange", off: "gray", unknown: "gray" }[answer.state] || "gray";
+	html += "<p>" + pill({ label: answer.title, tone: tone }) + "</p>";
+	if ((answer.lines || []).length) {
+		html +=
+			'<ul class="pim-shop-delivery">' +
+			answer.lines
+				.map(function (line) {
+					return "<li>" + esc(line) + "</li>";
+				})
+				.join("") +
+			"</ul>";
+	}
+	if (answer.holds) html += '<div class="pim-note">' + esc(t("A new listing of this product waits at {0} until its delivery is put right. Shops that have it already are not touched.", [at.shopName])) + "</div>";
+	if (answer.who) html += '<p class="pim-help">' + esc(answer.who) + "</p>";
+	[answer.fix, answer.change_wish].forEach(function (link) {
+		if (link && link.route) html += '<p><a class="pim-btn small" href="' + esc(link.route) + '">' + esc(link.label) + "</a></p>";
+	});
+	return html + "</section>";
+}
+
+// Where these words stand in their own check, and copying them to another shop or market.
+function shopCheckHtml(view) {
+	var words = view.local;
+	return (
+		'<section class="pim-card pim-shop-card" id="pim-s3-check"><h3 tabindex="-1">' +
+		esc(t("The check of these words")) +
+		'</h3><div class="pim-local-step">' +
+		localStepHtml(words, true) +
+		"</div></section>"
+	);
+}
+
+// What Step 3 shows under its card, once the shop and its market are known.
+function shopStepHtml(view) {
+	var at = shopAt(view);
+	if (!(at && at.known) || view.market_open) return "";
+	return shopPhrasesHtml(view) + shopCopyHtml(view) + shopDeliveryHtml(view) + shopCheckHtml(view);
+}
+
+// What Step 3 asks, each line done or not. `add` is pathToDo's own.
+function shopToDo(view, add, others) {
+	var p = view.product;
+	var at = shopAt(view);
+	var words = at && at.known ? view.local : null;
+	var fewest = (words && words.phrases && words.phrases.fewest) || (view.shops || {}).fewest || 10;
+	add(t("Choose the shop you are preparing"), at, "dest");
+	add(t("Say which market and language it is for"), words, "dest");
+	add(t("Give at least {0} search phrases its customers type", [fewest]), words && words.phrases && words.phrases.count >= fewest, "phrases", "advice");
+	add(t("Write the title, the short and the full description"), shopCopyDone(view), "copy");
+	others("words", /^Write (the shop title|a short description|the full description)$/);
+	if (at && at.shop) {
+		var delivery = view.delivery && view.delivery.shop === at.shop && view.delivery.answer;
+		add(t("Read how this shop delivers it"), delivery && delivery.state === "ready", "delivery", true);
+	}
+	if (p.goes_with) add(t("Choose what goes well with it"), (p.goes_with.rows || []).length, "goes_with", true);
+}

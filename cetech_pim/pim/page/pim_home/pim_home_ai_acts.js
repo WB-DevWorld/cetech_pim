@@ -52,7 +52,8 @@ function askSourceText() {
 	call(SOURCE + "view", { product: mine.id }).then(function (page) {
 		if (mine !== view || !page) return;
 		tookSourceText(page, 0);
-		if (sourceShown(view)) drawWhenFree();
+		// In steps the text has a place of its own on the page whether or not there is one yet.
+		if (sourceShown(view) || pathOn(view)) drawWhenFree();
 	}, said);
 }
 
@@ -156,7 +157,15 @@ Object.assign(acts, {
 		editSourceText();
 	},
 	"source-check": function (button) {
-		stepSource("check", button, { seen: view.source.seen }, t("Checked")).catch(said);
+		var mine = view;
+		stepSource("check", button, { seen: view.source.seen }, t("Checked"))
+			.then(function (page) {
+				// In steps, checking the text is what finishes Step 1: the page goes on to Step 2.
+				if (view !== mine || !pathOn(mine) || mine.step !== "source" || !page || !page.checked) return;
+				mine.arrived = t("Text checked. It stays beside you from here on.");
+				acts["path-next"]({ dataset: { step: "general" } });
+			})
+			.catch(said);
 	},
 	"source-choose": function (button) {
 		view.source_choosing = true;

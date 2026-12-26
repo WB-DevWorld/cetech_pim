@@ -1,0 +1,584 @@
+// A product's page as four steps and a review (D81): where you are, what to do here, one way back
+// and one way on. Included in pim_home.js, which holds the names used here and says how the page is
+// put together.
+//
+// The steps are the owner's: check photos and documents, set up the product for sale, prepare a shop
+// and market, choose and check pictures, and after them review and publish. Each shows the parts of
+// the page that belong to it, and those parts are the same ones the page had before the steps:
+// nothing here saves, checks or refuses anything. `view.step` is the step on the screen. While it is
+// empty the page is drawn as it was before.
+
+// Which parts of the page each step holds, in the order a person does them.
+var PATH_PARTS = {
+	source: ["photos"],
+	general: ["name", "basics", "details", "versions", "packs", "prices"],
+	// Step 3 is drawn by pim_home_shop.js: one shop and market at a time. These two are folded under it.
+	words: ["places", "goes_with"],
+	pictures: ["pictures", "shops"],
+	publish: [],
+};
+var PATH_ORDER = ["source", "general", "words", "pictures", "publish"];
+
+function pathOn(view) {
+	return Boolean(view && view.step && view.product && view.product.path);
+}
+
+function pathStepOf(key) {
+	if (key === "general") return "general";
+	if (key === "source") return "source";
+	if (key === "more") return "publish";
+	if (["words", "dest", "phrases", "copy", "delivery"].indexOf(key) !== -1) return "words";
+	for (var at = 0; at < PATH_ORDER.length; at++) {
+		if (PATH_PARTS[PATH_ORDER[at]].indexOf(key) !== -1) return PATH_ORDER[at];
+	}
+	return "";
+}
+
+function pathStep(view, key) {
+	return view.product.path.steps.filter(function (step) {
+		return step.key === key;
+	})[0];
+}
+
+function pathAbout(key) {
+	return {
+		source: t("Add every photo you took of the product and its papers. Then put what the pack and the papers say into one text and check it. Everything after this is written from that text."),
+		general: t("Say what the product is and how it is sold: its name, category and details, its versions and stock items, its packs and its price. This is the same in every shop. Finishing it gives each version its company SKU, and the till can sell it."),
+		words: t("Choose the shop you are preparing. Then write what its customers read, in its language, and look at how it is delivered there. Do it again for each other shop, country or language."),
+		pictures: t("Choose the main picture and the order, say what each picture shows, and say which shop shows which."),
+		publish: t("A second person checks it and a PIM Manager approves it. Then each shop it is sold in gets it, and this page says how it went for each one."),
+	}[key];
+}
+
+// How a step is called where its number matters: "Step 2 of 4", and no number for the review.
+function pathNumber(step) {
+	return step.number ? t("Step {0} of {1}", [step.number, step.of]) : t("After the four steps");
+}
+
+function pathName(step) {
+	return step.number ? t("Step {0}: {1}", [step.number, step.title]) : step.title;
+}
+
+// The parts of one stage, as `parts` gives them, with the two that exist only in a stage.
+function pathParts(view, key) {
+	var p = view.product;
+	var all = {};
+	parts(p, view.prices, view.ai, view.packs).forEach(function (part) {
+		all[part.key] = part;
+	});
+	return PATH_PARTS[key]
+		.map(function (name) {
+			if (name === "photos") {
+				return {
+					key: "photos",
+					title: t("Photos and documents"),
+					left: p.pictures.length ? [] : [{ part: "photos" }],
+					later: [],
+					tips: 0,
+					summary: [count(p.pictures.length, "photo", "photos"), p.documents.length ? count(p.documents.length, "document", "documents") : ""].filter(Boolean).join(", "),
+				};
+			}
+			if (name === "name") return { key: "name", title: t("Name"), left: [], later: [], tips: 0, summary: p.product_name };
+			return all[name];
+		})
+		.filter(Boolean);
+}
+
+function pathText(p, box) {
+	var text = p.text || {};
+	var value = box === "short" ? text.short_description || text.short_html : box === "long" ? text.long_description || text.long_html : text[box];
+	return Boolean(String(value || "").replace(/<[^>]*>/g, "").trim());
+}
+
+// What a person does in a stage, each line done or not. A line with `maybe` is never needed.
+function pathToDo(view, key) {
+	var p = view.product;
+	var rows = [];
+	// `maybe` is true for what is done only where it applies, and "advice" for what is advised.
+	function add(text, done, part, maybe) {
+		rows.push({ text: text, done: Boolean(done), part: part || "", maybe: Boolean(maybe), advice: maybe === "advice" });
+	}
+	function needed(part) {
+		return needs(p.left, part).concat(needs(p.later, part));
+	}
+	function others(part, skip) {
+		needed(part).forEach(function (row) {
+			if (!skip || !skip.test(row.text)) add(row.text, false, part);
+		});
+	}
+	if (key === "source") {
+		var s = view.source || {};
+		add(t("Add the photos of the product"), p.pictures.length, "photos");
+		add(t("Add its documents, if it came with any"), p.documents.length, "photos", true);
+		add(t("Put what the pack and the documents say into one text"), s.name, "source");
+		add(t("Read that text and press “I have checked this text”"), s.checked, "source");
+	} else if (key === "general") {
+		var general = p.general || {};
+		add(t("Give it the name staff see"), p.product_name, "name");
+		add(t("Choose its category"), p.primary_category, "basics");
+		others("basics", /^Choose a category$/);
+		if (p.details.length) add(t("Fill in the details marked as needed"), !needs(p.left, "details").length, "details");
+		var versions = needed("versions");
+		if (versions.length) others("versions");
+		else add(p.differs_by.length ? t("Add the versions you sell, each with its stock item") : t("Link it to its stock item"), p.versions.length, "versions");
+		if (view.packs && view.packs.rows.length) add(t("Give the packed size and weight"), filledPacks(view.packs) >= view.packs.rows.length, "packs", true);
+		if (view.prices && view.prices.rows.length) add(t("Give it its selling price"), !unpriced(view.prices), "prices", true);
+		if (general.owner_needed) add(t("Say which business owns the goods"), false, "general");
+		if (general.done || general.can_press) add(t("Finish general details: each version gets its company SKU"), general.done, "general");
+	} else if (key === "words") {
+		shopToDo(view, add, others);
+	} else if (key === "pictures") {
+		add(
+			t("Choose the main picture"),
+			p.pictures.some(function (picture) {
+				return picture.is_main;
+			}),
+			"pictures"
+		);
+		others("pictures", /^Add a main picture$/);
+		if (p.refine && (p.refine.results || []).length) add(t("Look at the pictures the AI refined, and keep them or not"), false, "pictures");
+		if (p.shops && p.shops.rows.length && p.shops.files.length) add(t("Say which shop shows which pictures, where they differ"), false, "shops", true);
+	} else if (key === "publish") {
+		var stage = p.stage.key;
+		var sent = stage !== "draft" && stage !== "sent_back";
+		add(t("Everything the review asks for is filled in"), !p.left.length);
+		add(t("Send it for review"), sent);
+		add(t("A second person checks it"), sent && stage !== "check");
+		add(t("A PIM Manager approves it"), stage === "approved");
+		if (p.shop_copies) add(t("It is made ready for the shops"), stage === "approved" && p.shop_copies.approved > 0 && p.shop_copies.ready >= p.shop_copies.approved);
+	}
+	return rows;
+}
+
+// Whether everything a stage needs is done. What is marked `maybe` never counts.
+function pathDone(view, key) {
+	return pathToDo(view, key).every(function (row) {
+		return row.done || row.maybe;
+	});
+}
+
+// ---- The whole way, and the steps of the product ---------------------------------------------
+
+// Where this page stands on the whole way, and the steps of this product, drawn by the piece both
+// apps share (public/js/pim_journey.js). Without it the card of the step still says where one is.
+function wayHtml() {
+	return root.pimJourney ? root.pimJourney.strip("product") : "";
+}
+
+function pathRows(view) {
+	var at = view.product.path.at;
+	return view.product.path.steps.map(function (step) {
+		var done = pathDone(view, step.key);
+		var before = PATH_ORDER.indexOf(step.key) < PATH_ORDER.indexOf(at);
+		var state = done ? "done" : step.key === at ? "here" : before ? "open" : "todo";
+		var words = { done: t("Done"), here: t("The product is here"), open: t("Something is still open"), todo: t("Not started") }[state];
+		return {
+			key: step.key,
+			label: step.title,
+			number: step.number || "",
+			state: state,
+			shown: step.key === view.step,
+			note: step.number ? t("Step {0} · {1}", [step.number, words]) : words,
+		};
+	});
+}
+
+function pathStepsHtml(view) {
+	if (!root.pimJourney) return "";
+	return root.pimJourney.steps(pathRows(view), { act: "path-go", label: t("The steps of this product") });
+}
+
+function pathToDoHtml(view, key) {
+	var p = view.product;
+	return (
+		'<ul class="pim-todo">' +
+		pathToDo(view, key)
+			.map(function (row) {
+				var text =
+					!row.done && row.part && (p.can_edit || (key === "words" && shopMayWrite(view)))
+						? '<button type="button" class="pim-btn link" data-act="path-do" data-part="' + esc(row.part) + '">' + esc(row.text) + "</button>"
+						: "<span>" + esc(row.text) + "</span>";
+				var mark = row.done
+					? '<span class="pim-todo-mark done" aria-hidden="true">' + icon("tick") + "</span>"
+					: '<span class="pim-todo-mark" aria-hidden="true"></span>';
+				var note = row.done ? t("done") : row.advice ? t("advised") : row.maybe ? t("if it applies") : t("to do");
+				return '<li class="' + (row.done ? "done" : row.maybe ? "maybe" : "todo") + '">' + mark + text + '<span class="pim-todo-state">' + esc(note) + "</span></li>";
+			})
+			.join("") +
+		"</ul>"
+	);
+}
+
+// The card at the head of a step: which one it is, what it is for, and what is done in it.
+function pathStageHtml(view) {
+	var step = pathStep(view, view.step);
+	var at = view.product.path.at;
+	var html = '<section class="pim-card pim-stage" data-stage="' + esc(step.key) + '">';
+	html += '<p class="pim-stage-eyebrow">' + esc(t("Prepare product")) + " · " + esc(pathNumber(step)) + "</p>";
+	html += '<h2 class="pim-stage-title" tabindex="-1">' + esc(step.title) + "</h2>";
+	html += "<p>" + esc(pathAbout(step.key)) + "</p>";
+	if (step.key !== at && view.product.can_edit) {
+		var where = pathStep(view, at);
+		html +=
+			'<p class="pim-stage-where">' +
+			esc(
+				PATH_ORDER.indexOf(step.key) < PATH_ORDER.indexOf(at)
+					? t("You are looking back. This product has reached {0}.", [pathName(where)])
+					: t("You are looking ahead. This product is still at {0}.", [pathName(where)])
+			) +
+			' <button type="button" class="pim-btn link" data-act="path-go" data-step="' +
+			esc(at) +
+			'">' +
+			esc(t("Return to {0}", [where.title])) +
+			"</button></p>";
+	}
+	// Step 3 asks its first question here, and keeps the answer here.
+	if (step.key === "words") html += shopChoiceHtml(view);
+	html += '<h3 class="pim-stage-list">' + esc(view.product.can_edit || (step.key === "words" && shopMayWrite(view)) ? t("What to do in this step") : t("What this step holds")) + "</h3>";
+	return html + pathToDoHtml(view, step.key) + "</section>";
+}
+
+// One way back and one way on, with a sentence on what the way on does. Only one button on the page
+// is the dark one: where the step's own task still has it (checking the text), the way on is plain.
+function pathFootHtml(view) {
+	var p = view.product;
+	var at = PATH_ORDER.indexOf(view.step);
+	var before = at > 0 ? pathStep(view, PATH_ORDER[at - 1]) : null;
+	var after = at < PATH_ORDER.length - 1 ? pathStep(view, PATH_ORDER[at + 1]) : null;
+	var html = '<footer class="pim-stage-foot"><div class="pim-stage-ways">';
+	html += before
+		? '<button type="button" class="pim-btn pim-stage-back" data-act="path-go" data-step="' + esc(before.key) + '">' + esc(t("Back to {0}", [pathName(before)])) + "</button>"
+		: '<button type="button" class="pim-btn pim-stage-back" data-act="leave">' + esc(t("Return to My Work")) + "</button>";
+	var says = "";
+	var open = pathToDo(view, view.step).filter(function (row) {
+		return !row.done && !row.maybe;
+	});
+	function onward(label, plain) {
+		return (
+			'<button type="button" class="pim-btn big pim-stage-on' +
+			(plain ? "" : " primary") +
+			'" data-act="path-next" data-step="' +
+			esc(after.key) +
+			'">' +
+			esc(label) +
+			icon("right") +
+			"</button>"
+		);
+	}
+	if (!p.can_edit && !(view.step === "words" && shopMayWrite(view))) {
+		if (after) {
+			html += onward(t("Look at {0}", [pathName(after)]), view.step === "pictures" ? false : true);
+			says = t("Nothing changes when you press it. It shows you the next step.");
+		}
+	} else if (view.step === "source") {
+		var checked = Boolean(view.source && view.source.checked);
+		html += onward(checked ? t("Continue to general details") : t("Continue without a checked text"), !checked);
+		says = checked
+			? t("Step 2 is where you say what the product is and how it is sold. The checked text stays beside you there.")
+			: t("Better: check the text above first. The next steps, and the AI, are written from it. You can also go on and come back.");
+	} else if (view.step === "general" && p.general && p.general.can_press && !p.general.done) {
+		html += '<button type="button" class="pim-btn primary big pim-stage-on" data-act="details-done">' + esc(t("Finish general details")) + icon("right") + "</button>";
+		says = t("One press: each version gets its company SKU, the till can sell it once it has a price and stock, and Step 3 opens. No online shop has it yet. You can come back and change these details.");
+	} else if (view.step === "general") {
+		html += onward(t("Continue to a shop and market"));
+		says = p.general && p.general.done ? t("General details are finished. Step 3 is where you choose a shop and write what its customers read.") : t("Step 3 is where you choose a shop and write what its customers read.");
+	} else if (view.step === "words") {
+		var dest = shopAt(view);
+		var ready = dest && dest.known;
+		// While the step still asks which shop or market, that question is the task, not the way on.
+		html += onward(t("Continue to pictures"), !ready);
+		says = !ready
+			? t("Choose the shop and its market above first. You can also go on and come back.")
+			: open.length
+				? t("Still to do here: {0}. You can go on and come back.", [
+						open
+							.map(function (row) {
+								return row.text;
+							})
+							.join("; "),
+					])
+				: t("Step 4 is where you choose the pictures {0} shows.", [dest.shopName || t("each shop")]);
+	} else if (view.step === "pictures") {
+		html += onward(t("Continue to review and publish"));
+		says = t("Nothing is sent to anyone yet. The next page shows what is still open, and the button that sends it for review.");
+	}
+	html += "</div>";
+	if (says) html += '<p class="pim-help pim-stage-says">' + esc(says) + "</p>";
+	return html + "</footer>";
+}
+
+// ---- What each stage shows ---------------------------------------------------------------
+
+function pathPartsHtml(view) {
+	var list = pathParts(view, view.step);
+	return list
+		.map(function (part, at) {
+			var open = view.open === part.key;
+			var next = list[at + 1];
+			return (
+				'<section class="pim-part" data-key="' +
+				part.key +
+				'">' +
+				partHead(part, open) +
+				'<div class="pim-part-body"' +
+				(open ? "" : " hidden") +
+				">" +
+				(open
+					? partBody(view, part.key) +
+						(next
+							? '<div class="pim-part-foot"><button class="pim-btn" data-act="path-part" data-part="' + esc(next.key) + '">' + esc(t("Next: {0}", [next.title])) + icon("right") + "</button></div>"
+							: "")
+					: "") +
+				"</div></section>"
+			);
+		})
+		.join("");
+}
+
+// The papers of a product, in Stage 1: what is there, and one more.
+function papersHtml(p) {
+	var kinds = (p.path && p.path.paper_kinds) || [];
+	var html = '<div class="pim-papers"><span class="pim-label">' + esc(t("Documents")) + "</span>";
+	html += p.documents.length
+		? '<ul class="pim-lines">' +
+			p.documents
+				.map(function (row) {
+					return "<li>" + esc(row.label || row.asset_name || row.name) + (row.kind ? ' <span class="pim-muted">' + esc(row.kind) + "</span>" : "") + "</li>";
+				})
+				.join("") +
+			"</ul>"
+		: '<p class="pim-muted">' + esc(t("No documents yet. A manual, a datasheet or a certificate is added here as a PDF.")) + "</p>";
+	if (p.can_edit && kinds.length) {
+		html +=
+			'<div class="pim-paper-add"><label for="pim-paper-kind" class="pim-muted">' +
+			esc(t("What kind of document is it?")) +
+			'</label><select id="pim-paper-kind">' +
+			kinds
+				.map(function (kind) {
+					return '<option value="' + esc(kind.name) + '">' + esc(kind.role_name) + "</option>";
+				})
+				.join("") +
+			'</select><label class="pim-btn">' +
+			icon("plus") +
+			esc(t("Add a document (PDF)")) +
+			'<input class="pim-file" type="file" accept="application/pdf" data-act="paper"></label></div>';
+	}
+	return html + "</div>";
+}
+
+function photosBody(view) {
+	var p = view.product;
+	return (
+		pictureStrip(p, true) +
+		(p.can_edit
+			? '<p class="pim-help">' + esc(t("Add every photo: the product from each side, each way it is packed, its label and its plate. Step 4 is where you choose which of them the shops show.")) + "</p>"
+			: "") +
+		papersHtml(p)
+	);
+}
+
+// "What the pack and papers say" in Stage 1, where it is made. Shown even before anything was read.
+function pathSourceHtml(view) {
+	if (!view.source) return '<section class="pim-card pim-source"><h2>' + esc(t("What the pack and papers say")) + '</h2><p class="pim-muted">' + esc(t("Loading…")) + "</p></section>";
+	var open = Object.assign({}, view, { opened: Object.assign({}, view.opened, { source: true }) });
+	if (sourceShown(view)) return sourceTextHtml(open);
+	var s = view.source;
+	return (
+		'<section class="pim-card pim-source" data-key="source"><h2>' +
+		esc(t("What the pack and papers say")) +
+		'</h2><p class="pim-help pim-top-help">' +
+		esc(t("One text of everything on the pack, the photos and the papers. Once a person has checked it, the later stages and the AI work from it.")) +
+		"</p>" +
+		(s.can_change
+			? '<p class="pim-muted">' +
+				esc(s.reads ? t("Add the photos and papers first. Then they can be read here.") : t("The AI is not switched on here, so the photos cannot be read for you. Type what the pack says yourself.")) +
+				"</p>" +
+				sourceButtons(s)
+			: '<p class="pim-muted">' + esc(t("There is no text yet. A PIM Editor makes it.")) + "</p>") +
+		"</section>"
+	);
+}
+
+// The checked text of Stage 1, beside the boxes of the stages that are written from it.
+function pathBesideHtml(view) {
+	var s = view.source;
+	var html = '<section class="pim-beside"><h2>' + esc(t("From Step 1: what the pack and papers say")) + "</h2>";
+	if (!s) html += '<p class="pim-muted">' + esc(t("Loading…")) + "</p>";
+	else if (!s.name) {
+		html +=
+			'<p class="pim-muted">' +
+			esc(t("There is no checked text yet. It is made in Step 1.")) +
+			'</p><button type="button" class="pim-btn small" data-act="path-go" data-step="source">' +
+			esc(t("Back to photos and documents")) +
+			"</button>";
+	} else {
+		html +=
+			'<p class="pim-source-state">' +
+			esc(s.checked ? t("Checked by {0} on {1}.", [s.checked_by, s.checked_day]) : t("Nobody has checked this text yet. It is checked in Step 1.")) +
+			'</p><div class="pim-formatted pim-source-text pim-beside-text" tabindex="0">' +
+			s.html +
+			"</div>";
+	}
+	return html + "</section>";
+}
+
+function pathWhoHtml(view) {
+	return (
+		'<section class="pim-beside pim-who"><h2>' +
+		esc(t("Who does what")) +
+		"</h2><ul><li>" +
+		esc(t("Steps 1 to 4: a PIM Editor.")) +
+		"</li><li>" +
+		esc(t("Review and publish: a second person checks it, then a PIM Manager approves it.")) +
+		"</li></ul></section>"
+	);
+}
+
+// A stage for somebody who only reads: the same things, without boxes.
+function pathReadHtml(view) {
+	var p = view.product;
+	var key = view.step;
+	if (key === "source") {
+		return '<section class="pim-part pim-read">' + (p.pictures.length ? pictureStrip(p) : '<p class="pim-muted">' + esc(t("No pictures.")) + "</p>") + papersHtml(p) + "</section>" + pathSourceHtml(view);
+	}
+	if (key === "general") return readFactsHtml(view) + readStockHtml(view) + generalHtml(view);
+	if (key === "words") return readPageHtml(view, true) + shopStepHtml(view) + readPlacesHtml(view) + readGoesHtml(view);
+	if (key === "pictures") {
+		return '<section class="pim-part pim-read">' + (p.pictures.length ? pictureStrip(p) : '<p class="pim-muted">' + esc(t("No pictures.")) + "</p>") + "</section>" + readShopsHtml(view);
+	}
+	return sourceTextHtml(view) + readHtml(view) + generalHtml(view);
+}
+
+function pathStageBody(view) {
+	var p = view.product;
+	var key = view.step;
+	var html = "";
+	// Words for a shop are also written on a product that is approved: a second shop or market.
+	if (key === "words" && (shopMayWrite(view) || view.local)) {
+		return html + (p.can_edit ? aiBanner(view) : readPageHtml(view, true)) + shopStepHtml(view) + (p.can_edit ? pathPartsHtml(view) : readPlacesHtml(view) + readGoesHtml(view));
+	}
+	if (!p.can_edit) {
+		if (key === "publish") html += inShopsHtml(p) + '<section class="pim-card pim-stage-act">' + stepHtml(view) + afterHtml(view) + "</section>";
+		return html + pathReadHtml(view);
+	}
+	if (key === "source") return html + pathPartsHtml(view) + pathSourceHtml(view);
+	if (key === "general") return html + aiBanner(view) + pathPartsHtml(view) + batchesHtml(p) + generalHtml(view);
+	if (key === "pictures") return html + pathPartsHtml(view);
+	return html + inShopsHtml(p) + '<section class="pim-card pim-stage-act">' + stepHtml(view) + afterHtml(view) + "</section>";
+}
+
+// What Step 2 gave, at the head of Step 3: said once in full right after the press, and kept as one
+// line with the codes and the till for as long as the product is open, so a refresh loses nothing.
+function pathReceiptHtml(view) {
+	var p = view.product;
+	var general = p.general;
+	if (!general || !general.done) {
+		return (
+			'<div class="pim-note pim-receipt" role="status"><strong>' +
+			esc(t("General details are not finished yet.")) +
+			"</strong><p>" +
+			esc(t("You can prepare a shop already. The company SKU, and selling at the till, come when Step 2 is finished.")) +
+			' <button type="button" class="pim-btn link" data-act="path-go" data-step="general">' +
+			esc(t("Back to general details")) +
+			"</button></p></div>"
+		);
+	}
+	// {version: [{company, code}]}: every code the versions have, each once.
+	var codes = [];
+	Object.keys(general.company_skus || {}).forEach(function (sku) {
+		general.company_skus[sku].forEach(function (row) {
+			if (row.code && codes.indexOf(row.code) === -1) codes.push(row.code);
+		});
+	});
+	var html = '<div class="pim-arrived pim-receipt" role="status"><strong>' + esc(t("General details saved. Company SKU assigned.")) + "</strong>";
+	html += '<p class="pim-receipt-line">' + esc([general.done.by, general.done.on].filter(Boolean).join(", ")) + (codes.length ? " · " + esc(codes.join(", ")) : "") + "</p>";
+	html += '<div data-till-line>' + pathTillLine(view) + "</div>";
+	if ((view.general_said || []).length) {
+		html +=
+			'<details class="pim-receipt-more"><summary>' +
+			esc(t("What the press did")) +
+			'</summary><ul class="pim-said">' +
+			view.general_said
+				.map(function (line) {
+					return "<li>" + esc(line) + "</li>";
+				})
+				.join("") +
+			"</ul></details>";
+	}
+	return html + "</div>";
+}
+
+// The till, in one or two sentences: it can sell it, or what it still needs and who can add that.
+// Unknown is said as unknown: the till is read apart from the product, and that reading can fail.
+function pathTillLine(view) {
+	var till = view.till;
+	if (view.till_failed) return "<p>" + esc(t("The till could not be asked just now, so this page does not know whether it can sell it. Reload the page to ask again. You can keep preparing the online listing.")) + "</p>";
+	if (!till) return '<p class="pim-muted">' + esc(t("Asking the till…")) + "</p>";
+	if (till.none) return "<p>" + esc(till.none.text) + " " + esc(till.none.who || "") + "</p>";
+	var cannot = till.rows.filter(function (row) {
+		return !row.answer;
+	});
+	if (!cannot.length) return "<p>" + esc(till.rows.length === 1 ? t("The till can sell it now.") : t("The till can sell every version now.")) + "</p>";
+	var seen = {};
+	var needs = [];
+	cannot.forEach(function (row) {
+		row.missing.forEach(function (line) {
+			if (!seen[line.text]) needs.push(line);
+			seen[line.text] = true;
+		});
+	});
+	return (
+		"<p><strong>" +
+		esc(cannot.length === till.rows.length ? t("The till cannot sell it yet.") : t("The till cannot sell {0} of {1} versions yet.", [cannot.length, till.rows.length])) +
+		"</strong> " +
+		esc(t("You can keep preparing the online listing.")) +
+		'</p><ul class="pim-receipt-needs">' +
+		needs
+			.map(function (line) {
+				return "<li>" + esc(line.text) + (line.who ? ' <span class="pim-receipt-who">' + esc(line.who) + "</span>" : "") + "</li>";
+			})
+			.join("") +
+		"</ul>"
+	);
+}
+
+// The whole page of a product, one step of it.
+function stagedHtml(view) {
+	var p = view.product;
+	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-act="leave">' + esc(t("Return to My Work")) + "</button>";
+	html += '<span class="pim-saved" role="status" aria-live="polite"></span>';
+	html += '<div class="pim-menu"><button class="pim-btn" data-act="menu" aria-haspopup="true" aria-expanded="false">' + esc(t("More")) + icon("down") + '</button><div class="pim-menu-list" hidden>';
+	if (p.can_give) html += '<button data-act="give">' + esc(t("Give it to someone")) + "</button>";
+	html += '<a href="/desk/pim-product-model/' + encodeURIComponent(p.name) + '">' + esc(t("Open the full form")) + "</a></div></div></div>";
+	html += '<div class="pim-product pim-staged" data-step="' + esc(view.step) + '"><header class="pim-head">' + headHtml(p) + "</header>";
+	html += '<div class="pim-path-top">' + wayHtml() + pathStepsHtml(view) + "</div>";
+	html += '<div class="pim-parts">';
+	if (p.sent_back) {
+		html += '<div class="pim-note"><strong>' + esc(t("{0} sent it back:", [p.sent_back.by])) + "</strong><p>" + esc(p.sent_back.reason).replace(/\n/g, "<br>") + "</p></div>";
+	}
+	html += "<div data-clashes>" + clashesHtml(view.clashes) + "</div>";
+	html += stoppedHtml(p);
+	// What Step 2 gave is said first in Step 3, before anything is asked.
+	if (view.step === "words") html += pathReceiptHtml(view);
+	html += pathStageHtml(view) + pathStageBody(view) + pathFootHtml(view);
+	html += '</div><aside class="pim-next pim-stage-side">';
+	if (["general", "words", "pictures"].indexOf(view.step) !== -1) html += pathBesideHtml(view);
+	return html + pathWhoHtml(view) + stopHtml(p) + "</aside></div>";
+}
+
+// Where the page opens: the stage the address or a list asks for, else the one the product reached.
+function pathOpenAt(product, part) {
+	if (!product.path) return "";
+	return (part && pathStepOf(part)) || product.path.at;
+}
+
+// The part of a stage that is open when a person arrives: the first one with something to do.
+function pathFirstPart(view) {
+	// Step 3 leads through its own cards; what is folded under them stays folded.
+	if (!view.product.can_edit || view.step === "words") return null;
+	var list = pathParts(view, view.step);
+	var needed = list.filter(function (part) {
+		return part.left.length || part.later.length;
+	})[0];
+	return (needed || list[0] || {}).key || null;
+}

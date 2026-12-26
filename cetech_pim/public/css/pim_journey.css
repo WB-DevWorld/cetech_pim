@@ -1,0 +1,31 @@
+/* The whole way of a product and the steps of one job (D81; public/js/pim_journey.js). Used by the
+   PIM's pages and the store app's, so that every guided page shows where it stands the same way. */
+.pim-way { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0 0 12px; padding: 0; font-size: 13px; color: var(--text-muted); }
+.pim-way li { display: inline-flex; align-items: center; gap: 6px; }
+.pim-way li + li::before { content: "›"; margin: 0 8px; color: var(--text-muted); }
+.pim-way li.here { color: var(--text-color); }
+.pim-way-here { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--bg-blue, #e6f4ff); color: var(--text-on-blue, #0b5cad); }
+.pim-path ol { list-style: none; display: grid; grid-template-columns: repeat(var(--pim-path-steps, 4), minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; border: 1px solid var(--border-color); border-radius: 14px; background: var(--card-bg, var(--bg-color)); overflow: hidden; }
+.pim-path li { min-width: 0; }
+.pim-path li + li { border-left: 1px solid var(--border-color); }
+.pim-path button, .pim-path-plain { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 10px 12px; border: 0; background: none; color: var(--text-muted); text-align: left; font: inherit; }
+.pim-path button { cursor: pointer; }
+.pim-path button:hover { background: var(--subtle-fg, var(--fg-hover-color, #f7f7f7)); }
+.pim-path button:focus-visible { outline: 2px solid var(--blue-500, #0289f7); outline-offset: -2px; }
+.pim-path-dot { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--border-color); font-weight: 600; font-size: 14px; background: var(--bg-color); }
+.pim-path-name { min-width: 0; font-weight: 500; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.pim-path-name small { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.pim-path li.done .pim-path-dot { border-color: var(--text-on-green, #16794c); background: var(--bg-green, #e4f5e9); color: var(--text-on-green, #16794c); }
+.pim-path li.open .pim-path-dot, .pim-path li.blocked .pim-path-dot { border-color: var(--text-on-orange, #a33e00); color: var(--text-on-orange, #a33e00); }
+.pim-path li.open .pim-path-name small, .pim-path li.blocked .pim-path-name small { color: var(--text-on-orange, #a33e00); }
+.pim-path li.waiting .pim-path-dot { border-style: dashed; }
+.pim-path li.shown > * { color: var(--text-color); background: var(--bg-blue, #e6f4ff); box-shadow: inset 0 -3px 0 var(--btn-primary, var(--primary)); }
+.pim-path li.shown .pim-path-dot { border-color: var(--btn-primary, var(--primary)); background: var(--btn-primary, var(--primary)); color: var(--neutral, #fff); }
+.pim-path li.shown.done .pim-path-dot { background: var(--text-on-green, #16794c); border-color: var(--text-on-green, #16794c); }
+@media (max-width: 640px) {
+	.pim-way li:not(.here) { display: none; }
+	.pim-way li.here::before { display: none; }
+	.pim-path button, .pim-path-plain { flex-direction: column; gap: 4px; min-height: 0; padding: 8px 2px; text-align: center; }
+	.pim-path li:not(.shown) .pim-path-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.pim-path-name { font-size: 12px; }
+}

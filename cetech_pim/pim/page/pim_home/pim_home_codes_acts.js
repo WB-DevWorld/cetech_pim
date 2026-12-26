@@ -19,10 +19,19 @@ function askTill() {
 		function (answer) {
 			if (view !== mine) return;
 			mine.till = answer;
+			mine.till_failed = false;
 			var box = el.querySelector("[data-till]");
 			if (box) box.innerHTML = tillHtml(mine);
+			var line = el.querySelector("[data-till-line]");
+			if (line) line.innerHTML = pathTillLine(mine);
 		},
-		function () {}
+		function () {
+			// Not known is said as not known (pim_home_path.js), never as "cannot".
+			if (view !== mine) return;
+			mine.till_failed = true;
+			var line = el.querySelector("[data-till-line]");
+			if (line) line.innerHTML = pathTillLine(mine);
+		}
 	);
 }
 
@@ -82,7 +91,9 @@ Object.assign(acts, {
 				askPrices();
 				askPacks();
 				askTill();
-				lookAtGeneral();
+				// In stages, the press is the way from Stage 2 into Stage 3.
+				if (pathOn(mine) && mine.step === "general" && mine.product.general.done) pathShow("words");
+				else lookAtGeneral();
 			})
 			.then(null, function () {
 				if (el.contains(button)) busy(button, false);

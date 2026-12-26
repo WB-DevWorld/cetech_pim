@@ -218,7 +218,9 @@ function whiteHtml(p) {
 	return html || '<div class="pim-sub"><button class="pim-btn" data-act="white">' + esc(t("Make the backgrounds white")) + '</button><div class="pim-error" role="alert" hidden></div></div>';
 }
 
-function pictureStrip(p) {
+// `plain` is the first stage of the page: photos are added, taken away and marked with the pack they
+// show. Which is the main one, the order, the words and the versions are chosen in the fourth stage.
+function pictureStrip(p, plain) {
 	var white = p.white_backgrounds;
 	var whiteOne = Boolean(white && white.may && !white.copies.length && p.pictures.length > 1);
 	var html = '<div class="pim-pictures">';
@@ -235,11 +237,11 @@ function pictureStrip(p) {
 		if (picture.made_with_ai) html += '<span class="pim-picture-shows pim-made-with-ai">' + esc(t("Refined with AI")) + "</span>";
 		if (p.can_edit) {
 			html += '<span class="pim-picture-tools">';
-			if (!picture.is_main) {
+			if (!picture.is_main && !plain) {
 				html += '<button class="pim-btn small" data-act="main" data-placement="' + esc(picture.product_media) + '">' + esc(t("Make main")) + "</button>";
 			}
 			// The main picture is always the first, so the one after it cannot go earlier.
-			if (at > 1) {
+			if (at > 1 && !plain) {
 				html +=
 					'<button class="pim-btn small" data-act="earlier" data-placement="' +
 					esc(picture.product_media) +
@@ -249,7 +251,7 @@ function pictureStrip(p) {
 					esc(t("Earlier")) +
 					"</button>";
 			}
-			if ((p.picture_versions || []).length) {
+			if ((p.picture_versions || []).length && !plain) {
 				html +=
 					'<button class="pim-btn small" data-act="picture-versions" data-placement="' +
 					esc(picture.product_media) +
@@ -271,7 +273,7 @@ function pictureStrip(p) {
 					"</button>";
 			}
 			// D46: one picture's background on its own, while nothing waits to be chosen.
-			if (whiteOne) {
+			if (whiteOne && !plain) {
 				html +=
 					'<button class="pim-btn small" data-act="white-one" data-placement="' +
 					esc(picture.product_media) +
@@ -281,15 +283,18 @@ function pictureStrip(p) {
 					esc(t("White")) +
 					"</button>";
 			}
+			if (!plain) {
+				html +=
+					'<button class="pim-btn small" data-act="describe" data-placement="' +
+					esc(picture.product_media) +
+					'" aria-label="' +
+					esc(picture.alt_text ? t("Described: {0}. Change it", [picture.alt_text]) : t("Say what this picture shows")) +
+					'">' +
+					(picture.alt_text ? icon("tick") : "") +
+					esc(t("Words")) +
+					"</button>";
+			}
 			html +=
-				'<button class="pim-btn small" data-act="describe" data-placement="' +
-				esc(picture.product_media) +
-				'" aria-label="' +
-				esc(picture.alt_text ? t("Described: {0}. Change it", [picture.alt_text]) : t("Say what this picture shows")) +
-				'">' +
-				(picture.alt_text ? icon("tick") : "") +
-				esc(t("Words")) +
-				"</button>" +
 				'<button class="pim-btn small" data-act="remove-picture" data-placement="' +
 				esc(picture.product_media) +
 				'" aria-label="' +

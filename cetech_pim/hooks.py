@@ -33,6 +33,8 @@ add_to_apps_screen = [
 app_include_css = [
 	"/assets/cetech_pim/css/pim_form_guidance.css",
 	"/assets/cetech_pim/css/pim_every_page.css",
+	# The whole way of a product and the steps of one job, on every guided page (D81).
+	"/assets/cetech_pim/css/pim_journey.css",
 	"/assets/cetech_pim/css/pim_google_chooser.css",
 	"/assets/cetech_pim/css/pim_text_editor.css",
 ]
@@ -44,6 +46,8 @@ app_include_js = [
 	# One sentence over each list, short help with More, and buttons in sight on phones, for the
 	# record types an app describes. First of its kind here: the entries come after it.
 	"/assets/cetech_pim/js/pim_every_page.js",
+	# The whole way of a product and the steps of one job, the same in both apps (D81).
+	"/assets/cetech_pim/js/pim_journey.js",
 	# What the PIM reports share (public/js/pim_reports.js).
 	"/assets/cetech_pim/js/pim_reports.js",
 	# What each page says about itself, for pim_every_page.js.

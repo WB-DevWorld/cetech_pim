@@ -51,6 +51,7 @@
 	var COMPANY_SKUS = "cetech_pim.services.company_skus.";
 	var SOURCE = "cetech_pim.services.source_text.";
 	var REFINE = "cetech_pim.services.refined_pictures.";
+	var PATH = "cetech_pim.services.product_path.";
 
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -74,6 +75,8 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_saving.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_ai.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_refine.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_path.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_shop.js" %}
 
 	// ---- The page itself ----------------------------------------------------------------------
 
@@ -127,7 +130,8 @@
 				if (view.local) view.local.had = localValues(view.local);
 			}
 			putEditors();
-			var heading = lost && el.querySelector("h1, h2");
+			// In the steps of a product the heading of the step is where a person carries on.
+			var heading = lost && (el.querySelector(".pim-stage-title") || el.querySelector("h1, h2"));
 			if (!heading) return;
 			lost = false;
 			heading.tabIndex = -1;
@@ -175,6 +179,8 @@
 		}
 
 		function show(route) {
+			// Another step of the product that is open: nothing is read again (pim_home_path_acts.js).
+			if (pathStays(route)) return;
 			var where = route[1] || "home";
 			var ticket = ++asked;
 			function fresh(work) {
@@ -233,15 +239,34 @@
 						view.product = product;
 						view.local = answers[1];
 						view.open = product.can_edit ? (wanted || route[3] === "words" ? "words" : route[3] === "pictures" ? "pictures" : firstNeeded(product) || "pictures") : null;
-						draw(productHtml(view));
-						if (wanted) lookAt("words");
-						else if (route[3] === "pictures") lookAt("pictures");
-						askPrices();
-						askPacks();
-						askTill();
-						if (product.can_edit) askSuggestions(0);
-						askSourceText();
-						askRefine();
+						var asks = function () {
+							askPrices();
+							askPacks();
+							askTill();
+							if (product.can_edit) askSuggestions(0);
+							askSourceText();
+							askRefine();
+						};
+						if (!product.path) {
+							draw(productHtml(view));
+							if (wanted) lookAt("words");
+							else if (route[3] === "pictures") lookAt("pictures");
+							return asks();
+						}
+						// In steps (D81): the step and the shop the address names, else the step the product
+						// has reached. A list that asked for the words of a shop opens Step 3 with them.
+						var want = pathRead(route);
+						if (wanted) want = { step: "", part: "words" };
+						var mine = view;
+						pathSettle(want).then(
+							fresh(function () {
+								if (view !== mine) return;
+								draw(productHtml(view));
+								pathAddress(true);
+								if (view.step === "words") shopEnter();
+								asks();
+							})
+						);
 					}
 				);
 			} else if (where === "google") {
@@ -318,6 +343,8 @@
 		{% include "cetech_pim/pim/page/pim_home/pim_home_saving_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_ai_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_refine_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_path_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_shop_acts.js" %}
 
 		el.addEventListener("click", function (event) {
 			var link = event.target.closest("[data-go]");
@@ -576,5 +603,15 @@
 		aiBanner: aiBanner,
 		localAskHtml: localAskHtml,
 		tipHtml: tipHtml,
+		readHtml: readHtml,
+		stagedHtml: stagedHtml,
+		pathToDo: pathToDo,
+		pathDone: pathDone,
+		pathParts: pathParts,
+		pathStepOf: pathStepOf,
+		pathOpenAt: pathOpenAt,
+		pathFirstPart: pathFirstPart,
+		pathFootHtml: pathFootHtml,
+		pathStepsHtml: pathStepsHtml,
 	};
 });

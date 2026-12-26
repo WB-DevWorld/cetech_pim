@@ -175,9 +175,15 @@ function needList(rows) {
 }
 
 // For whoever checks, approves or only looks: the product as a customer reads it, all at once.
+// Each piece is also shown on its own, in the stage of the page it belongs to (pim_home_path.js).
 function readHtml(view) {
+	return readPageHtml(view) + readWordsHtml(view) + readFactsHtml(view) + readVersionsHtml(view) + readPlacesHtml(view) + readShopsHtml(view) + readGoesHtml(view) + readPacksHtml(view) + readPricesHtml(view);
+}
+
+// The pictures and the words as a customer reads them; `wordsOnly` leaves the pictures out.
+function readPageHtml(view, wordsOnly) {
 	var p = view.product;
-	var html = '<section class="pim-part pim-read">' + (p.pictures.length ? pictureStrip(p) : '<p class="pim-muted">' + esc(t("No pictures.")) + "</p>");
+	var html = '<section class="pim-part pim-read">' + (wordsOnly ? "" : p.pictures.length ? pictureStrip(p) : '<p class="pim-muted">' + esc(t("No pictures.")) + "</p>");
 	html += "<h2>" + esc(p.text.title || p.product_name) + '</h2><div class="pim-lead">' + (p.text.short_html || "<p>" + esc(p.text.short_description) + "</p>") + "</div>";
 	if ((p.text.features || []).length) {
 		html += '<ul class="pim-features">';
@@ -186,8 +192,15 @@ function readHtml(view) {
 		});
 		html += "</ul>";
 	}
-	html += '<div class="pim-formatted">' + p.text.long_html + "</div></section>";
-	html += '<section class="pim-part pim-read" data-key="words"><h2>' + esc(t("Words for other languages and places")) + "</h2>" + wordsForHtml(view) + (view.local ? localHtml(view) : "") + "</section>";
+	return html + '<div class="pim-formatted">' + p.text.long_html + "</div></section>";
+}
+
+function readWordsHtml(view) {
+	return '<section class="pim-part pim-read" data-key="words"><h2>' + esc(t("Words for other languages and places")) + "</h2>" + wordsForHtml(view) + (view.local ? localHtml(view) : "") + "</section>";
+}
+
+function readFactsHtml(view) {
+	var p = view.product;
 	var facts = [
 		[t("Category"), p.category_name],
 		[t("Brand"), p.brand],
@@ -198,16 +211,28 @@ function readHtml(view) {
 			return [detail.label, detail.shown, detail.said_by];
 		})
 	);
-	html += '<section class="pim-part pim-read"><h2>' + esc(t("Details")) + '</h2><dl class="pim-facts">';
+	var html = '<section class="pim-part pim-read"><h2>' + esc(t("Details")) + '</h2><dl class="pim-facts">';
 	facts.forEach(function (fact) {
 		if (fact[1]) html += "<div><dt>" + esc(fact[0]) + "</dt><dd>" + esc(fact[1]) + saidBy(fact[2]) + "</dd></div>";
 	});
 	if (p.google && (p.google.path || p.google.note)) html += "<div><dt>" + esc(t("Google's category")) + "</dt><dd>" + googleHtml(p) + "</dd></div>";
-	html += '</dl></section><section class="pim-part pim-read"><h2>' + esc(p.differs_by.length ? t("Sizes, colours and stock") : t("Stock item")) + "</h2>" + versionsHtml(view) + "</section>";
-	var on = p.places.filter(function (place) {
+	return html + "</dl></section>";
+}
+
+function readVersionsHtml(view) {
+	return '<section class="pim-part pim-read"><h2>' + esc(view.product.differs_by.length ? t("Sizes, colours and stock") : t("Stock item")) + "</h2>" + versionsHtml(view) + "</section>";
+}
+
+// How it is stocked, packed and priced, for the stage of the general details.
+function readStockHtml(view) {
+	return readVersionsHtml(view) + readPacksHtml(view) + readPricesHtml(view);
+}
+
+function readPlacesHtml(view) {
+	var on = view.product.places.filter(function (place) {
 		return place.on;
 	});
-	html += '<section class="pim-part pim-read"><h2>' + esc(t("Where it is sold")) + "</h2><p>";
+	var html = '<section class="pim-part pim-read"><h2>' + esc(t("Where it is sold")) + "</h2><p>";
 	html += on.length
 		? on
 				.map(function (place) {
@@ -215,18 +240,27 @@ function readHtml(view) {
 				})
 				.join("")
 		: '<span class="pim-muted">' + esc(t("Nowhere yet")) + "</span>";
-	html += "</p></section>";
-	if (p.shops && p.shops.rows.length && p.shops.files.length) {
-		html += '<section class="pim-part pim-read" data-key="shops"><h2>' + esc(t("Pictures in each shop")) + "</h2>" + shopsHtml(p) + "</section>";
-	}
-	if (p.goes_with && (p.goes_with.rows.length || p.goes_with.can_choose)) {
-		html += '<section class="pim-part pim-read" data-key="goes_with"><h2>' + esc(t("Goes well with")) + "</h2>" + goesWithHtml(p) + "</section>";
-	}
-	if (view.packs && view.packs.rows.length) {
-		html += '<section class="pim-part pim-read"><h2>' + esc(t("Packed size and weight")) + "</h2>" + packsHtml(view) + "</section>";
-	}
-	if (view.prices && view.prices.rows.length) {
-		html += '<section class="pim-part pim-read"><h2>' + esc(t("Selling price")) + "</h2>" + pricesHtml(view) + "</section>";
-	}
-	return html;
+	return html + "</p></section>";
+}
+
+function readShopsHtml(view) {
+	var p = view.product;
+	if (!(p.shops && p.shops.rows.length && p.shops.files.length)) return "";
+	return '<section class="pim-part pim-read" data-key="shops"><h2>' + esc(t("Pictures in each shop")) + "</h2>" + shopsHtml(p) + "</section>";
+}
+
+function readGoesHtml(view) {
+	var p = view.product;
+	if (!(p.goes_with && (p.goes_with.rows.length || p.goes_with.can_choose))) return "";
+	return '<section class="pim-part pim-read" data-key="goes_with"><h2>' + esc(t("Goes well with")) + "</h2>" + goesWithHtml(p) + "</section>";
+}
+
+function readPacksHtml(view) {
+	if (!(view.packs && view.packs.rows.length)) return "";
+	return '<section class="pim-part pim-read"><h2>' + esc(t("Packed size and weight")) + "</h2>" + packsHtml(view) + "</section>";
+}
+
+function readPricesHtml(view) {
+	if (!(view.prices && view.prices.rows.length)) return "";
+	return '<section class="pim-part pim-read"><h2>' + esc(t("Selling price")) + "</h2>" + pricesHtml(view) + "</section>";
 }

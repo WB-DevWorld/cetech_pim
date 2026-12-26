@@ -162,7 +162,9 @@ function arrived(product, sent) {
 	var head = el.querySelector(".pim-head");
 	if (head) head.innerHTML = headHtml(product);
 	var next = el.querySelector(".pim-next");
-	if (next) next.innerHTML = nextHtml(view);
+	// In steps the panel beside the page is the step's own, and the to-do list says what is left.
+	if (pathOn(view)) pathFresh();
+	else if (next) next.innerHTML = nextHtml(view);
 	// "1,5" was understood as 1.5: the box says so, unless the person is typing in it again.
 	product.details.forEach(function (detail) {
 		if (!sent || !sent.details || !(detail.attribute in sent.details)) return;
@@ -173,8 +175,8 @@ function arrived(product, sent) {
 	// A new category may bring the category map's suggestion with it.
 	var google = el.querySelector("[data-google-box]");
 	if (google) google.innerHTML = googleHtml(product);
-	[].forEach.call(el.querySelectorAll(".pim-advice"), function (box) {
-		if (!view.local) box.outerHTML = adviceHtml(product.text, box.dataset.advice);
+	[].forEach.call(el.querySelectorAll(".pim-advice[data-advice]"), function (box) {
+		if (!view.local || pathOn(view)) box.outerHTML = adviceHtml(product.text, box.dataset.advice);
 	});
 	var preview = el.querySelector(".pim-google");
 	if (preview) preview.innerHTML = googlePreviewHtml(product.text, product.product_name);

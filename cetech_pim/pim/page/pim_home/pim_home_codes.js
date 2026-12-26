@@ -48,11 +48,15 @@ function companyButton(p, version) {
 function generalHtml(view) {
 	var general = view.product.general;
 	if (!general || (!general.done && !general.can_press)) return "";
+	var body = general.done ? generalDoneHtml(view) : generalToDoHtml(view);
+	// In stages the press is the way on at the foot of Stage 2, so this holds only what it asks or gave.
+	var staged = pathOn(view);
+	if (staged && !body) return "";
 	return (
 		'<section class="pim-part pim-read pim-general" data-key="general"><h2>' +
-		esc(t("General details")) +
+		esc(!staged ? t("General details") : general.done ? t("Its codes, and the shop counter") : t("Before you go on")) +
 		"</h2>" +
-		(general.done ? generalDoneHtml(view) : generalToDoHtml(view)) +
+		body +
 		"</section>"
 	);
 }
@@ -60,10 +64,12 @@ function generalHtml(view) {
 function generalToDoHtml(view) {
 	var p = view.product;
 	var general = p.general;
-	var html =
-		"<p>" +
-		esc(t("Press the button when the name, the kind of product, the category, the details marked as needed and the stock item are in. Each version then has its codes, and the shop counter does not have to wait for the pictures and the words.")) +
-		"</p>";
+	var staged = pathOn(view);
+	var html = staged
+		? ""
+		: "<p>" +
+			esc(t("Press the button when the name, the kind of product, the category, the details marked as needed and the stock item are in. Each version then has its codes, and the shop counter does not have to wait for the pictures and the words.")) +
+			"</p>";
 	if (general.owner_needed) {
 		html +=
 			'<div class="pim-field"><span class="pim-label">' +
@@ -98,6 +104,8 @@ function generalToDoHtml(view) {
 			(making ? " " + esc(t("The PIM makes {0} in ERPNext for them.", [count(making, "new stock item", "new stock items")])) : "") +
 			"</p>";
 	}
+	// In stages the button stands at the foot of the stage (pim_home_path.js).
+	if (staged) return html;
 	return html + '<div class="pim-actions"><button class="pim-btn primary" data-act="details-done">' + esc(t("General details are done")) + "</button></div>";
 }
 

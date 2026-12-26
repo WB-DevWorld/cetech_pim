@@ -24,6 +24,8 @@
   "refuse_longer_descriptions",
   "shop_words_section",
   "advise_shared_words",
+  "product_page_section",
+  "old_product_page",
   "review_tab",
   "different_person_approval",
   "keep_ready_step",
@@ -171,6 +173,18 @@
    "label": "Advise When Shops Share the Same Words",
    "default": "0",
    "description": "When ticked, a product that is in two or more shops says on its page which of them show words that were not written for them, My Work counts those products for whoever writes words, and sending words for every shop asks once before it sends. It is advice: nothing is refused, and nothing in a shop changes."
+  },
+  {
+   "fieldname": "product_page_section",
+   "fieldtype": "Section Break",
+   "label": "A Product's Page"
+  },
+  {
+   "fieldname": "old_product_page",
+   "fieldtype": "Check",
+   "label": "Show the Old Product Page",
+   "default": "0",
+   "description": "Not ticked: a product's page shows one step at a time, in order: check photos and documents, set up the product for sale, prepare a shop and market, choose and check pictures, then review and publish. Ticked: the page shows every part in one list, as it did before the steps. Nothing on a product changes either way."
   },
   {
    "fieldname": "review_tab",

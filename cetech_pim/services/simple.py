@@ -46,6 +46,7 @@ from cetech_pim.services import (
 	local_text,
 	picture_copies,
 	places,
+	product_path,
 	ready_for_shops,
 	refined_pictures,
 	review_notices,
@@ -302,6 +303,10 @@ ROW_FIELDS = (
 	"changes_requested_by",
 	"blocking_quality_issue_count",
 	"modified",
+	# The stage of the page a product has reached (D81).
+	"path_step",
+	"details_done_on",
+	"submitted_by",
 )
 
 
@@ -310,6 +315,7 @@ def _product_rows(rows):
 	names = [row.name for row in rows]
 	pictures = _main_pictures(names)
 	families = _titles("PIM Product Family", "family_name", {row.product_family for row in rows})
+	staged = product_path.switched_on()
 	return [
 		{
 			"name": row.name,
@@ -319,6 +325,8 @@ def _product_rows(rows):
 			"picture": pictures.get(row.name, ""),
 			"stage": stage_of(row),
 			"left": cint(row.blocking_quality_issue_count) if _is_open(row.editorial_state) else 0,
+			# Which stage of its page it has reached; None while the old page is switched on.
+			"step": product_path.for_row(row) if staged else None,
 		}
 		for row in rows
 	]
@@ -658,6 +666,8 @@ def _product_page(name):
 		"manufacturer_model": doc.manufacturer_model or "",
 		"no_manufacturer_model": cint(doc.no_manufacturer_model),
 		"stage": stage_of(doc),
+		# The page in five stages, and how far this product has been taken (D81).
+		"path": product_path.for_page(doc),
 		"sent_back": _sent_back(doc),
 		"text": text,
 		"details": _details(doc),
@@ -1807,6 +1817,8 @@ def send_for_check(name):
 		)
 	problems = _listings_on(doc.name, ("Begin Enrichment", "Submit for Review"))
 	_close_todos(doc.name)
+	# Sent back or opened again, its page opens at the last stage, where what is left stands.
+	product_path.at_least(doc.name, "publish")
 	return {"problems": problems, "product": product(doc.name)}
 
 
