@@ -253,6 +253,57 @@ class TestCopies(WordsCase):
 		# Only the first shop has approved words, and only for itself.
 		self.assertEqual(local_text.approved_local_texts(self.product, self.other), [])
 
+	def test_the_same_words_as_another_shop_are_warned_about_and_never_refused(self):
+		"""Found by walking two shops of one product: a copy was sent word for word for the second
+		shop and the page said nothing. The owner's brief: strongly warn before sharing identical copy."""
+		self.approved(
+			self.accra, shop=self.one, title="Hammer, Accra", short_description=OSU, search_words=TEN
+		)
+		page = self.copy(self.accra, to_shop=self.other, place=self.accra, shop=self.one)
+		same = page["same_as"]
+		self.assertEqual(same["boxes"], "the short description")
+		self.assertIn("WS Shop a", same["shop"])
+		self.assertIn("WS Accra", same["shop"])
+		self.assertEqual(same["for"], "WS Shop b")
+		# It needs no switch: PIM Settings' advice on shops without words of their own is off here.
+		self.assertFalse(local_text.advises_on_shared_words())
+		# The first shop's words are approved: nothing is said there, and nothing there is sent.
+		self.assertIsNone(local_text.text(self.product, EN, self.accra, self.one)["same_as"])
+		# A warning: the words can be sent as they are.
+		sent = local_text.send(self.product, EN, self.accra, self.other)
+		self.assertEqual(sent["stage"]["key"], "check")
+		self.assertIsNone(sent["same_as"])
+
+	def test_words_of_its_own_end_the_warning(self):
+		self.write(self.accra, shop=self.one, short_description=OSU)
+		page = self.write(self.accra, shop=self.other, short_description=OSU)
+		self.assertTrue(page["same_as"])
+		# The other shop's draft is warned about too: either of the two can be the one to change.
+		self.assertTrue(local_text.text(self.product, EN, self.accra, self.one)["same_as"])
+		page = self.write(
+			self.accra, shop=self.other, short_description="Brought to your door from our warehouse."
+		)
+		self.assertIsNone(page["same_as"])
+		self.assertIsNone(local_text.text(self.product, EN, self.accra, self.one)["same_as"])
+		# Words for every shop are no other shop's words.
+		self.assertIsNone(self.write(self.accra, short_description=OSU)["same_as"])
+
+	def test_a_title_alone_is_a_name_but_a_title_with_the_same_phrases_is_a_copy(self):
+		"""The walk's copy had no description at all: a title and ten search phrases, word for word."""
+		self.write(self.accra, shop=self.one, title="Claw hammer 16 oz")
+		page = self.write(self.accra, shop=self.other, title="Claw hammer 16 oz")
+		self.assertIsNone(page["same_as"])
+		self.write(self.accra, shop=self.one, search_words=TEN)
+		same = self.write(self.accra, shop=self.other, search_words=TEN)["same_as"]
+		self.assertEqual(same["boxes"], "the title, the search phrases")
+		# One phrase of its own, or a title of its own, and it is no copy any more.
+		own = TEN + "\nhammer for roofing sheets in tema"
+		self.assertIsNone(self.write(self.accra, shop=self.other, search_words=own)["same_as"])
+		self.write(self.accra, shop=self.other, search_words=TEN)
+		self.assertIsNone(
+			self.write(self.accra, shop=self.other, title="Claw hammer for site work")["same_as"]
+		)
+
 	def test_nothing_is_copied_onto_words_that_are_there(self):
 		self.write(self.accra, shop=self.one, short_description=OSU)
 		self.write(self.accra, shop=self.other, short_description="Brought to your door.")

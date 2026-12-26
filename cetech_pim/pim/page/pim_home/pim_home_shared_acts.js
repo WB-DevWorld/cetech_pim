@@ -134,27 +134,40 @@ function pick(button) {
 }
 
 // Why something is sent back. The window stays open, with the words, when sending fails.
-function askReason(send) {
-	askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send);
+// `steps`: for a product in steps, the steps the reason can be about (reasonSteps); the one chosen
+// is given to `send` after the words, empty where the person did not say.
+function askReason(send, steps) {
+	askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send, undefined, "", steps);
 }
 
-function askWords(title, label, press, send, now, help) {
+function askWords(title, label, press, send, now, help, steps) {
+	var fields = [
+		{
+			fieldtype: "Small Text",
+			fieldname: "reason",
+			label: label,
+			description: help || "",
+			default: now || "",
+			reqd: now === undefined ? 1 : 0,
+		},
+	];
+	if (steps && steps.length) {
+		fields.push({
+			fieldtype: "Select",
+			fieldname: "step",
+			label: t("Which step is it about?"),
+			description: t("The product then opens at that step for whoever puts it right."),
+			options: steps,
+			default: "",
+		});
+	}
 	var dialog = new frappe.ui.Dialog({
 		title: title,
-		fields: [
-			{
-				fieldtype: "Small Text",
-				fieldname: "reason",
-				label: label,
-				description: help || "",
-				default: now || "",
-				reqd: now === undefined ? 1 : 0,
-			},
-		],
+		fields: fields,
 		primary_action_label: press,
 		primary_action: function (values) {
 			dialog.disable_primary_action();
-			send(values.reason).then(
+			send(values.reason, values.step || "").then(
 				function () {
 					dialog.hide();
 				},
@@ -162,6 +175,25 @@ function askWords(title, label, press, send, now, help) {
 					dialog.enable_primary_action();
 				}
 			);
+		},
+	});
+	dialog.show();
+}
+
+// Before words that say the same as another shop's are sent: a strong warning that refuses
+// nothing. The dark button changes them first; the other one sends them as they are.
+function askSameWords(same, send) {
+	var dialog = new frappe.ui.Dialog({
+		title: t("The same words as {0}", [same.shop]),
+		fields: [{ fieldtype: "HTML", options: '<p class="pim-same-ask">' + esc(sameAsWords(same)) + "</p>" }],
+		primary_action_label: t("Change them first"),
+		primary_action: function () {
+			dialog.hide();
+		},
+		secondary_action_label: t("Send them as they are"),
+		secondary_action: function () {
+			dialog.hide();
+			send();
 		},
 	});
 	dialog.show();

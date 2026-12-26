@@ -317,6 +317,8 @@ ROW_FIELDS = (
 	"path_step",
 	"details_done_on",
 	"submitted_by",
+	# The step a product was sent back about, where that was said.
+	"changes_requested_step",
 )
 
 
@@ -705,6 +707,7 @@ def _product_page(name):
 		"later": later,
 		"worth": _worth_doing(doc, text),
 		"checkers": _checkers(doc),
+		"approvers": _approvers(doc),
 		"can_edit": can_edit,
 		"can_add_choices": can_edit and kind_setup.may_set_up(),
 		"can_add_items": can_edit and bool(frappe.has_permission("PIM SKU", "create")),
@@ -773,6 +776,8 @@ def _sent_back(doc):
 	return {
 		"by": frappe.utils.get_fullname(doc.changes_requested_by),
 		"reason": doc.get("changes_requested_reason") or "",
+		# The step the reason is about, where whoever sent it back said which; None otherwise.
+		"step": product_path.about(doc),
 	}
 
 
@@ -1143,7 +1148,20 @@ def _checkers(doc):
 	"""Who can take the product's next step after its sender: at most three names, for the page to say."""
 	if doc.editorial_state == "Approved":
 		return []
-	role = "PIM Manager" if doc.editorial_state == "Reviewed" else "PIM Reviewer"
+	return _named("PIM Manager" if doc.editorial_state == "Reviewed" else "PIM Reviewer", doc)
+
+
+def _approvers(doc):
+	"""Who approves once a reviewer has passed the product on. Said to that reviewer before the
+	press, where `_checkers` still names the people who check. Empty where approval is not the step
+	after this one."""
+	if doc.editorial_state != "Ready for Review":
+		return []
+	return _named("PIM Manager", doc)
+
+
+def _named(role, doc):
+	"""At most three people with this role, by name, without whoever sent the product."""
 	sender = frappe.session.user if _is_open(doc.editorial_state) else doc.submitted_by
 	users = frappe.get_all(
 		"Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent", distinct=True
@@ -1862,8 +1880,13 @@ def pass_product(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def send_back(name, reason):
-	"""Send the product and its listings back, saying once what has to change."""
+def send_back(name, reason, step=None):
+	"""Send the product and its listings back, saying once what has to change.
+
+	``step``: the step of the product's page the reason is about (``source``, ``general``, ``words``
+	or ``pictures``), where the person said which. The product then opens at that step for whoever
+	puts it right. Anything else means "not said", and every step is offered as before.
+	"""
 	from cetech_pim.services.review import note_change_reason
 
 	doc = _readable(name)
@@ -1872,7 +1895,8 @@ def send_back(name, reason):
 			_("You cannot send this product back now. Reload the page to see where it is."),
 			frappe.ValidationError,
 		)
-	note_change_reason(PRODUCT, doc.name, reason)
+	about = product_path.stored(step) if step in product_path.STEPS[: product_path.NUMBERED] else None
+	note_change_reason(PRODUCT, doc.name, reason, about)
 	doc = apply_workflow(doc, "Request Changes")
 	for listing in _listings(doc.name):
 		if "Request Changes" in _actions(listing):

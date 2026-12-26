@@ -583,10 +583,11 @@ function stagedHtml(view) {
 	return html + pathWhoHtml(view) + stopHtml(p) + "</aside></div>";
 }
 
-// Where the page opens: the stage the address or a list asks for, else the one the product reached.
+// Where the page opens: the stage the address or a list asks for; else, for a product that was
+// sent back about a step, that step; else the one the product reached.
 function pathOpenAt(product, part) {
 	if (!product.path) return "";
-	return (part && pathStepOf(part)) || product.path.at;
+	return (part && pathStepOf(part)) || (product.sent_back && product.sent_back.step) || product.path.at;
 }
 
 // The part of a stage that is open when a person arrives: the first one with something to do.

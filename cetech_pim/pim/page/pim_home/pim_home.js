@@ -783,5 +783,9 @@
 		publishShopsHtml: publishShopsHtml,
 		publishBodyHtml: publishBodyHtml,
 		sentBackHtml: sentBackHtml,
+		sameAsHtml: sameAsHtml,
+		sameAsWords: sameAsWords,
+		sentBackStep: sentBackStep,
+		reasonSteps: reasonSteps,
 	};
 });
