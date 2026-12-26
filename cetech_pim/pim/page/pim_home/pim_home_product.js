@@ -221,7 +221,9 @@ function aiBanner(view) {
 		(ai.message ? "<p>" + esc(ai.message) + "</p>" : "") +
 		'<button class="pim-btn small" data-act="ask-ai">' +
 		esc(t("Suggest words and details from the pictures")) +
-		"</button></div>"
+		"</button>" +
+		howHtml(ai.prompts, "write", view) +
+		"</div>"
 	);
 }
 
@@ -541,12 +543,12 @@ function productHtml(view) {
 	html += stoppedHtml(p);
 	html += batchesHtml(p);
 	html += inShopsHtml(p);
-	html += p.can_edit ? editHtml(view) : readHtml(view);
+	html += p.can_edit ? editHtml(view) : sourceTextHtml(view) + readHtml(view);
 	return html + '</div><aside class="pim-next">' + nextHtml(view) + "</aside></div>";
 }
 
 function editHtml(view) {
-	return aiBanner(view) + parts(view.product, view.prices, view.ai, view.packs)
+	return aiBanner(view) + sourceTextHtml(view) + parts(view.product, view.prices, view.ai, view.packs)
 		.map(function (part) {
 			var open = view.open === part.key;
 			return (

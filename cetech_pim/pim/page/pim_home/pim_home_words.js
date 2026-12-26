@@ -131,12 +131,12 @@ function localHtml(view) {
 			html += "</details>";
 		}
 	}
-	if (words.can_edit) html += localAskHtml(words);
+	if (words.can_edit) html += localAskHtml(words, view);
 	html += words.can_edit ? localBoxes(view, words) : localRead(words);
 	return html + '<div class="pim-local-step">' + localStepHtml(words) + "</div>";
 }
 
-function localAskHtml(words) {
+function localAskHtml(words, view) {
 	if (!words.suggest_state) return "";
 	if (words.suggest_state === "writing") return '<div class="pim-ai" role="status">' + esc(words.suggest_note || t("The AI is writing suggestions. You can go on meanwhile.")) + "</div>";
 	return (
@@ -144,7 +144,9 @@ function localAskHtml(words) {
 		(words.suggest_note ? "<p>" + esc(words.suggest_note) + "</p>" : "") +
 		'<button class="pim-btn small" data-act="local-suggest">' +
 		esc(words.suggest_state === "ask" ? t("Suggest words for {0}", [words.place_name]) : t("Suggest again")) +
-		"</button></div>"
+		"</button>" +
+		howHtml(((view && view.ai) || {}).prompts, "local", view) +
+		"</div>"
 	);
 }
 

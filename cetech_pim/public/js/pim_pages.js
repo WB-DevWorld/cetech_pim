@@ -148,6 +148,13 @@
 		"PIM AI Run": {
 			about: "Each time the AI was asked for something, with who asked and what it cost.",
 		},
+		"PIM AI Prompt": {
+			title: "Prompt Library",
+			about: "Ready-made wishes for the AI's work. Staff pick one under How should it be done? when they start it.",
+			empty: "No prompt yet",
+			none: "No prompt found",
+			add: "Add a prompt",
+		},
 		"PIM AI Settings": {
 			keep: ["enabled", "api_key", "model"],
 		},

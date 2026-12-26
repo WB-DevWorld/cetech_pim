@@ -38,7 +38,7 @@ from html import escape, unescape
 import frappe
 import nh3
 from frappe import _
-from frappe.utils import cint, cstr, get_fullname, now_datetime
+from frappe.utils import cint, cstr, format_date, get_fullname, now_datetime
 
 from cetech_pim.services import evidence as evidence_service
 from cetech_pim.services.ai.settings import load_settings, may_start_runs, require_may_start_runs
@@ -231,12 +231,14 @@ def view(product):
 		"checked": bool(row and row.checked_on),
 		"checked_by": get_fullname(row.checked_by) if row and row.checked_by else "",
 		"checked_on": cstr(row.checked_on) if row and row.checked_on else "",
+		"checked_day": format_date(row.checked_on) if row and row.checked_on else "",
 		"sent": bool(row and cint(row.use_in_write_ups)),
 		"can_change": can_change,
 		"notes": len(notes),
 		"new_notes": len(_new_since(notes, row)) if row else len(notes),
 		"theirs": bool(row and _theirs(row)),
 		"most": evidence_service.LONGEST_SOURCE_TEXT,
+		"most_sources": MOST_SOURCES,
 		"reads": reads,
 		"reading": _reading(product) if reads else {"state": "", "message": ""},
 		"sources": [],

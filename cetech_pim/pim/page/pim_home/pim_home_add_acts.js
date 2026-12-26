@@ -358,8 +358,9 @@ Object.assign(acts, {
 	},
 	"read-photos": function (button) {
 		busy(button, true);
-		call(CHECK_IN + "read", { check_in: view.page.name }).then(
+		call(CHECK_IN + "read", Object.assign({ check_in: view.page.name }, howNow("photos"))).then(
 			function (page) {
+				howUsed("photos");
 				tookPhotos(page);
 				if (page.read_state === "Reading") waitForReading(0);
 			},

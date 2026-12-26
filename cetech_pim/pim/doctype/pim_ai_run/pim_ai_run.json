@@ -283,7 +283,7 @@
  "sort_order": "DESC",
  "states": [],
  "track_changes": 0,
- "description": "Each run shows which instructions were used and what staff added to them, the provider and model, who started it and when, the tokens and the cost, and what came of each product. The PIM writes it; nobody changes it.",
+ "description": "Each run shows which instructions were used, the provider and model, who started it and when, the tokens and the cost, and what came of each product. The PIM writes it; nobody changes it.",
  "in_create": 1,
  "search_fields": "status,started_by",
  "autoname": "naming_series:",

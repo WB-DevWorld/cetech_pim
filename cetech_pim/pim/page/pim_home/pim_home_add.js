@@ -388,7 +388,7 @@ function photoStepHtml(view) {
 		return '<div class="pim-card" role="status"><h2>' + esc(t("Reading the photos…")) + "</h2><p>" + esc(page.read_message || t("This takes about a minute. You need not wait for it.")) + "</p>" + next + '<button class="pim-btn link" data-act="type-it">' + esc(t("Type it yourself instead")) + "</button></div>";
 	}
 	if (!asksWhat(view)) {
-		return '<div class="pim-card"><button class="pim-btn primary big wide" data-act="read-photos">' + esc(t("Read the photos")) + '</button><p class="pim-help">' + esc(t("The AI reads the name, brand and details from them. You check what it read.")) + "</p>" + next + '<button class="pim-btn link" data-act="type-it">' + esc(t("Type it yourself instead")) + "</button></div>";
+		return '<div class="pim-card"><button class="pim-btn primary big wide" data-act="read-photos">' + esc(t("Read the photos")) + '</button><p class="pim-help">' + esc(t("The AI reads the name, brand and details from them. You check what it read.")) + "</p>" + howHtml(page.prompts, "photos", view) + next + '<button class="pim-btn link" data-act="type-it">' + esc(t("Type it yourself instead")) + "</button></div>";
 	}
 	return makeHtml(view) + '<div class="pim-check-in-end">' + next + '<button class="pim-btn link" data-act="throw-away">' + esc(t("Remove these photos")) + "</button></div>";
 }

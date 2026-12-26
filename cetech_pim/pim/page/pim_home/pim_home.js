@@ -45,6 +45,7 @@
 	var CHOOSER = "cetech_pim.services.google_chooser.";
 	var SELLING = "cetech_pim.services.stop_selling.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
+	var SOURCE = "cetech_pim.services.source_text.";
 
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -63,6 +64,7 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_words.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_review.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_saving.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_ai.js" %}
 
 	// ---- The page itself ----------------------------------------------------------------------
 
@@ -227,6 +229,7 @@
 						askPrices();
 						askPacks();
 						if (product.can_edit) askSuggestions(0);
+						askSourceText();
 					}
 				);
 			} else if (where === "google") {
@@ -300,6 +303,7 @@
 		{% include "cetech_pim/pim/page/pim_home/pim_home_words_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_review_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_saving_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_ai_acts.js" %}
 
 		el.addEventListener("click", function (event) {
 			var link = event.target.closest("[data-go]");
@@ -540,5 +544,10 @@
 		alike: alike,
 		kindOf: kindOf,
 		plainLetters: plainLetters,
+		wishes: wishes,
+		howHtml: howHtml,
+		sourceTextHtml: sourceTextHtml,
+		aiBanner: aiBanner,
+		localAskHtml: localAskHtml,
 	};
 });
