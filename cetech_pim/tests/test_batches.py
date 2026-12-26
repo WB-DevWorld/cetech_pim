@@ -311,3 +311,184 @@ class TestBatches(PIMTestCase):
 		product, _item = self.product("bat_free")
 		page = simple.product(product)
 		self.assertNotIn("batch", json.dumps([page["left"], page["later"], page["worth"]]).lower())
+
+
+class TestAdviceForWhoeverPresses(PIMTestCase):
+	"""D70 for whoever adds a product or presses General details are done (D73).
+
+	That person is mostly not the one who can tick an Item, so the advice is short and says who can.
+	It reads only, and it is never among the things the press asks for (`test_details_done`).
+	"""
+
+	def setUp(self):
+		super().setUp()
+		ensure_language("en-GH")
+		for code, name in (("drinks", "Drinks"), ("gas_parts", "Gas fittings")):
+			if not frappe.db.exists("PIM Product Family", code):
+				make_family(code, name, [])
+		self.editor = make_user("batch.advice.editor@example.test", "PIM Editor").name
+		self.manager = make_user("batch.advice.manager@example.test", "PIM Manager").name
+		self.reviewer = make_user("batch.advice.reviewer@example.test", "PIM Reviewer").name
+		self.viewer = make_user("batch.advice.viewer@example.test", "PIM Viewer").name
+		# An Editor who also looks after stock items in ERPNext.
+		keeper = make_user("batch.advice.stock@example.test", "PIM Editor")
+		keeper.add_roles("Item Manager")
+		self.keeper = keeper.name
+		switch()
+		activate()
+
+	def product(self, code, family="drinks", items=1, **item):
+		model = make_model(code, code, family).name
+		codes = [make_item(f"{code}-ITEM-{number}", **item).name for number in range(1, items + 1)]
+		for item_code in codes:
+			make_sku(model, item_code)
+		return model, codes
+
+	def page(self, product, user=None):
+		frappe.set_user(user or self.editor)
+		try:
+			return simple.product(product)
+		finally:
+			frappe.set_user("Administrator")
+
+	def advice(self, product, user=None):
+		return self.page(product, user)["general"]["batches"]
+
+	def test_with_the_switch_off_nothing_is_said_to_anybody(self):
+		product, _items = self.product("adv_off")
+		switch(0)
+		for user in (self.editor, self.manager, self.keeper):
+			self.assertEqual(self.advice(product, user), [])
+
+	def test_an_editor_is_told_what_to_tick_before_the_first_goods_and_who_can(self):
+		product, (item,) = self.product("adv_new")
+		before = frappe.db.get_value("Item", item, ["has_batch_no", "has_expiry_date", "modified"])
+		page = self.page(product)
+		why, tick = page["general"]["batches"]
+		self.assertEqual((why["key"], tick["key"]), ("why", "tick"))
+		self.assertIn("so that old goods are not sold and a bad batch can be called back", why["text"])
+		self.assertEqual(
+			tick["text"],
+			f"Tick Has Batch No and Has Expiry Date on the stock item {item} before the first goods come in, "
+			"because ERPNext cannot switch batches on afterwards.",
+		)
+		self.assertEqual(
+			tick["who"],
+			"Your login cannot change a stock item. Ask whoever looks after stock to do it, on the Item in "
+			"ERPNext under Inventory.",
+		)
+		# The longer note of the page stays with those who can act on it.
+		self.assertEqual(page["batches"], [])
+		self.assertTrue(self.page(product, self.manager)["batches"])
+		# It stands with nothing that holds a product up.
+		self.assertNotIn("batch", json.dumps([page["left"], page["later"], page["worth"]]).lower())
+		# The PIM read the Item and ticked nothing.
+		self.assertEqual(
+			frappe.db.get_value("Item", item, ["has_batch_no", "has_expiry_date", "modified"]), before
+		)
+		# Once a person has ticked it, nothing more is said.
+		frappe.db.set_value("Item", item, {"has_batch_no": 1, "has_expiry_date": 1})
+		self.assertEqual(self.advice(product), [])
+
+	def test_someone_who_may_change_items_in_erpnext_is_told_that_it_is_theirs_to_do(self):
+		product, _items = self.product("adv_own")
+		self.assertEqual(
+			self.advice(product, self.keeper)[1]["who"],
+			"You can do it: open the Item in ERPNext and look under Inventory.",
+		)
+		# A PIM Manager without that right in ERPNext asks, like an Editor.
+		self.assertIn("Ask whoever looks after stock", self.advice(product, self.manager)[1]["who"])
+
+	def test_several_stock_items_are_named_with_the_right_form_of_the_word(self):
+		product, items = self.product("adv_two", items=2)
+		tick = self.advice(product)[1]
+		self.assertIn(
+			f"on the stock items {items[0]}, {items[1]} before the first goods come in", tick["text"]
+		)
+
+	def test_once_stock_has_moved_it_says_that_it_is_too_late_and_what_to_do(self):
+		product, (moved, fresh) = self.product("adv_moved", items=2)
+		receive(moved)
+		why, tick, late = self.advice(product)
+		self.assertEqual((why["key"], tick["key"], late["key"]), ("why", "tick", "moved"))
+		# The one without stock can still be ticked, and only that one is asked for.
+		self.assertIn(f"the stock item {fresh} before the first goods come in", tick["text"])
+		self.assertEqual(
+			late["text"],
+			f"Stock has already moved for the stock item {moved} without batches. It is too late to tick "
+			"them there: ERPNext does not switch batches on once stock has moved.",
+		)
+		self.assertEqual(
+			late["who"],
+			"Ask whoever looks after stock for a new stock item with Has Batch No and Has Expiry Date "
+			"ticked, and to move the stock to it. Until then, write down the supplier, batch and date of "
+			"each delivery.",
+		)
+		# ERPNext says the same, to whoever tries.
+		doc = frappe.get_doc("Item", moved)
+		doc.has_batch_no = 1
+		with self.assertRaisesRegex(frappe.ValidationError, "existing submitted transactions"):
+			doc.save()
+		frappe.db.set_value("Item", fresh, {"has_batch_no": 1, "has_expiry_date": 1})
+		self.assertEqual([row["key"] for row in self.advice(product)], ["why", "moved"])
+
+	def test_a_product_that_was_just_added_is_told_what_to_tick_when_its_stock_item_is_made(self):
+		frappe.set_user(self.editor)
+		try:
+			made = simple.add_product("Advice orange juice", "drinks")
+			# Adding answers as it always did: the page that opens says it.
+			self.assertEqual(list(made), ["name"])
+		finally:
+			frappe.set_user("Administrator")
+		why, later = self.advice(made["name"])
+		self.assertEqual((why["key"], later["key"]), ("why", "no_item"))
+		self.assertEqual(
+			later["text"],
+			"When its stock item is made, tick Has Batch No and Has Expiry Date on it before the first "
+			"goods come in, because ERPNext cannot switch batches on afterwards.",
+		)
+		self.assertIn("Ask whoever looks after stock", later["who"])
+
+	def test_where_a_date_is_not_always_printed_only_the_batch_is_asked_for(self):
+		product, (item,) = self.product("adv_gas", "gas_parts")
+		text = json.dumps(self.advice(product))
+		self.assertIn(f"Tick Has Batch No on the stock item {item} before", text)
+		self.assertNotIn("Expiry", text)
+
+	def test_it_says_when_erpnext_does_not_allow_batches_yet(self):
+		product, _items = self.product("adv_inactive")
+		activate(0)
+		rows = self.advice(product)
+		self.assertEqual([row["key"] for row in rows], ["why", "tick", "activate"])
+		self.assertIn("Activate Serial / Batch No for Item", rows[2]["text"])
+		self.assertFalse(batches.activated())
+
+	def test_paint_asks_first_how_long_it_keeps(self):
+		if not frappe.db.exists("PIM Attribute", batches.KEEPS_FOR):
+			make_attribute(
+				batches.KEEPS_FOR, "Keeps for, in months", make_group("adv", "Adv").name, "Integer"
+			)
+		if not frappe.db.exists("PIM Product Family", "paint"):
+			make_family("paint", "Paint", [{"attribute": batches.KEEPS_FOR}])
+		product, _items = self.product("adv_paint", "paint")
+		(row,) = self.advice(product)
+		self.assertEqual(row["key"], "keeps_for")
+		self.assertIn("Fill in Keeps for, in months, under Details", row["text"])
+		doc = frappe.get_doc("PIM Product Model", product)
+		doc.append("attribute_values", {"attribute": batches.KEEPS_FOR, "value_integer": 36})
+		doc.save()
+		self.assertEqual(self.advice(product), [])
+
+	def test_a_missing_expiry_date_can_wait_and_is_left_to_the_page_s_own_note(self):
+		product, _items = self.product("adv_date", has_batch_no=1, create_new_batch=1)
+		self.assertEqual(self.advice(product), [])
+		self.assertIn("has batches but no expiry date", " ".join(self.page(product, self.manager)["batches"]))
+
+	def test_other_goods_and_people_who_cannot_press_are_told_nothing(self):
+		make_family("adv_tools", "Adv tools", [])
+		tool, _items = self.product("adv_tool", "adv_tools")
+		service, _items = self.product("adv_service", is_stock_item=0)
+		self.assertEqual(self.advice(tool) + self.advice(service), [])
+		drink, _items = self.product("adv_who")
+		for user in (self.reviewer, self.viewer):
+			self.assertEqual(self.advice(drink, user), [])

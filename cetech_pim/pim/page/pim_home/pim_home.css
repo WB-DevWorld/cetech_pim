@@ -295,6 +295,8 @@
 .pim-till-missing > li { padding: 2px 0; }
 .pim-till-missing .pim-muted { display: inline; }
 .pim-till + .pim-help { margin-bottom: 8px !important; }
+/* D70 at the press: what is still to tick on the stock item, and who can. */
+.pim-batch-advice { margin: 4px 0 0; padding-left: 20px; }
 
 /* How should it be done? and what the pack and papers say (D72) */
 .pim-how { margin-top: 8px; }

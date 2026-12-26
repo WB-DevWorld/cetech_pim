@@ -31,13 +31,18 @@ added since, and says what it did. The general details can be changed afterwards
 
 The press makes no price and no stock. Whether the till can sell the product now is read from
 ERPNext by `services/till.py`.
+
+Goods that expire need batches on their stock item before the first goods come in, and the press is
+the last quiet moment before that. So where PIM Settings has Batches for Goods That Expire ticked
+(D70), the page tells whoever may press what is still to tick, and who can (`batches.advice`). That
+is advice beside the list of what is missing: it is never in it, and the press goes through.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import cint, cstr, escape_html, format_datetime, get_fullname
 
-from cetech_pim.services import company_skus
+from cetech_pim.services import batches, company_skus
 from cetech_pim.services.items import may_make_items, owner_for
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.variants import product_variant_dimensions
@@ -339,4 +344,7 @@ def for_page(doc, versions):
 		"can_add_company": manager,
 		"companies": company_skus.companies() if manager or owner_needed else [],
 		"without_code": without,
+		# Goods that expire: advice for whoever presses, never one of the things the press asks
+		# for. Only while PIM Settings has Batches for Goods That Expire ticked (D70).
+		"batches": batches.advice(doc, versions) if can_press else [],
 	}
