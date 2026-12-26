@@ -29,7 +29,9 @@ class TestManyAtOnce(CheckInCase):
 	def test_switched_off_the_photo_page_is_as_before_and_nothing_can_be_made(self):
 		self.switch(0)
 		name, _page = self.taken("item_front")
-		self.assertEqual(set(check_in.state()), {"reads", "slots", "many", "name", "photos", "read_state"})
+		self.assertEqual(
+			set(check_in.state()), {"reads", "slots", "many", "name", "photos", "read_state", "prompts"}
+		)
 		self.assertEqual(set(check_in_many.overview()), {"on", "most_files", "most_photos"})
 		for work in (check_in_many.rows, lambda: check_in_many.make([self.row(name)])):
 			with self.assertRaises(frappe.ValidationError):

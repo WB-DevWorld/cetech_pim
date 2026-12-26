@@ -12,7 +12,9 @@ What leaves the site for one product, and nothing else:
 - the phrases people search for that fit the product, where staff recorded any (PIM Search
   Phrase);
 - where the PIM holds Google's product categories (lane 5), a short list of candidates;
-- the evidence rows ticked Use in Write-ups: their text, or the picture or document itself.
+- the evidence rows ticked Use in Write-ups: their text, or the picture or document itself. Where
+  the product has a source text a person has checked (D72), it goes first and is said to be
+  checked, and the notes it was put together from stay behind: it stands in their place.
 
 Never cost, price, stock, valuation, customers or orders: none is read here. The test
 `test_ai_writeups.TestRequestBody` holds this to it.
@@ -451,9 +453,36 @@ def google_candidates(product, limit=GOOGLE_CANDIDATES):
 # ---------------------------------------------------------------- the request
 
 
+# Said of the one piece of evidence a person has read and corrected.
+CHECKED_HEAD = (
+	"Source text, checked by a person: what the pack and the papers of the product say, read and "
+	"corrected by staff. Where another piece of evidence disagrees with it about what is printed, "
+	"follow this text."
+)
+IN_ITS_PLACE = "The checked source text stands in its place."
+
+
+def with_checked_source_first(chosen):
+	"""The chosen evidence with a checked source text first, and what it stands in place of.
+
+	Returns ``(rows, left_out)``. Without a checked source text the rows come back as they are.
+	"""
+	from cetech_pim.services.source_text import taken_place_of
+
+	checked = [row for row in chosen if row.kind == evidence_service.SOURCE_TEXT]
+	if not checked:
+		return chosen, []
+	stood_for = taken_place_of(checked[0])
+	rest = [row for row in chosen if row.kind != evidence_service.SOURCE_TEXT]
+	return (
+		checked[:1] + [row for row in rest if row.name not in stood_for],
+		[(row.name, IN_ITS_PLACE) for row in rest if row.name in stood_for],
+	)
+
+
 def build_request(product, settings):
 	"""The request for one product: the context, what may be proposed, and the chosen evidence."""
-	chosen = evidence_service.chosen_evidence(product)
+	chosen, stood_for = with_checked_source_first(evidence_service.chosen_evidence(product))
 	attributes = proposable_attributes(product)
 	google = google_candidates(product)
 	french = french_wanted()
@@ -463,12 +492,19 @@ def build_request(product, settings):
 	tokens = (
 		_text_tokens(SYSTEM_PROMPT) + _text_tokens(json.dumps(ANSWER_SCHEMA)) + _text_tokens(parts[0]["text"])
 	)
-	sent, left_out = [], []
+	sent, left_out = [], list(stood_for)
 	parts.append({"type": "text", "text": "EVIDENCE (cite by label):"})
 	for index, row in enumerate(chosen, start=1):
 		label = f"E{index}"
 		head = f"[{label}] {row.kind}" + (f", from: {row.source}" if row.source else "")
-		if row.kind in evidence_service.TEXT_KINDS:
+		if row.kind == evidence_service.SOURCE_TEXT:
+			from cetech_pim.services.source_text import as_plain
+
+			# Its headings and lines stay, so that a value can be found again where it was read.
+			text = f"[{label}] {CHECKED_HEAD}\n<<<\n{as_plain(row.text)}\n>>>"
+			parts.append({"type": "text", "text": text})
+			tokens += _text_tokens(text)
+		elif row.kind in evidence_service.TEXT_KINDS:
 			body = plain_text(row.text) if "<" in cstr(row.text) else cstr(row.text)
 			text = f"{head}\n<<<\n{body}\n>>>"
 			parts.append({"type": "text", "text": text})

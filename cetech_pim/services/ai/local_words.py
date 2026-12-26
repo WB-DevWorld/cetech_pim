@@ -7,6 +7,10 @@ It is given the product's main text and what the PIM holds about the place, and 
 else: no branch, delivery promise or climate claim that is not written on the PIM Place. Its answer
 is kept beside the text as a suggestion. A person uses or leaves out each one, and the text then
 goes through its ordinary check.
+
+Where the product has a source text a person has checked (D72), the facts of the product also hold
+that text, the product's versions and what it is sold as, so that the words for a place rest on
+what the pack and the papers say. A product without one is sent as it always was.
 """
 
 import json
@@ -62,6 +66,7 @@ def build_request(name, settings):
 	for row in product.attribute_values or []:
 		if row.display_value:
 			lines.append(f"- {names.get(row.attribute, row.attribute)}: {row.display_value}")
+	lines += _from_the_source(doc.product_model)
 	main = _main(doc.product_model, base)
 	lines += ["", f"MAIN TEXT IN {places.language_name(doc.locale).upper()}:"]
 	if main:
@@ -101,6 +106,67 @@ def build_request(name, settings):
 		sent=[doc.name],
 		amounts_removed=removed,
 	)
+
+
+def _from_the_source(product):
+	"""More facts of the product, only where a person has checked its source text (D72).
+
+	The text itself, said to be checked; the versions the product comes in; what it is sold as.
+	"""
+	from cetech_pim.services.source_text import checked_source_text
+
+	checked = checked_source_text(product, for_a_run=True)
+	if not checked:
+		return []
+	lines = []
+	versions, sold_as = versions_and_packs(product)
+	if versions:
+		lines.append("- Versions it comes in: " + "; ".join(versions))
+	if sold_as:
+		lines.append("- Sold as: " + "; ".join(sold_as))
+	return [
+		*lines,
+		"- What its pack and papers say, read and checked by a person:",
+		"<<<",
+		checked,
+		">>>",
+	]
+
+
+def versions_and_packs(product):
+	"""``(versions, sold as)`` in words: the product's items by what they differ in, and its offers.
+
+	Read from the item and offer records as they are, and from nothing else: no code, price or stock.
+	A field a site does not have is passed over.
+	"""
+	items = frappe.get_all(
+		"PIM SKU",
+		filters={"product_model": product, "enabled": 1},
+		fields=["name", "variant_label"],
+		order_by="creation asc, name asc",
+	)
+	versions = list(dict.fromkeys(cstr(row.variant_label).strip() for row in items))
+	meta = frappe.get_meta("PIM Sellable Offer")
+	fields = [name for name in ("display_label", "quantity", "base_uom", "pack_unit") if meta.has_field(name)]
+	sold_as = []
+	if fields and meta.has_field("sku") and meta.has_field("enabled"):
+		for offer in frappe.get_all(
+			"PIM Sellable Offer",
+			filters={"sku": ["in", [row.name for row in items] or [""]], "enabled": 1},
+			fields=fields,
+			order_by="creation asc, name asc",
+		):
+			sold_as.append(_offer_words(offer))
+	return [words for words in versions if words], [words for words in dict.fromkeys(sold_as) if words]
+
+
+def _offer_words(offer):
+	label = cstr(offer.get("display_label")).strip() or cstr(offer.get("pack_unit")).strip()
+	quantity, unit = offer.get("quantity"), cstr(offer.get("base_uom")).strip()
+	if not unit or not quantity:
+		return label
+	amount = f"{quantity:g} {unit}"
+	return f"{label} ({amount})" if label and quantity != 1 else label or amount
 
 
 def _titles(attributes):

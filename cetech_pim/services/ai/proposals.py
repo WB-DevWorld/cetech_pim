@@ -33,7 +33,17 @@ from frappe.utils import cint, cstr, flt, getdate, now_datetime
 from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 from cetech_pim.services import evidence as evidence_service
 from cetech_pim.services import voice_notes
-from cetech_pim.services.ai import caller, key_check, local_words, photos, prompts, risk, voice, waiting
+from cetech_pim.services.ai import (
+	caller,
+	key_check,
+	local_words,
+	photos,
+	prompts,
+	reading,
+	risk,
+	voice,
+	waiting,
+)
 from cetech_pim.services.ai.settings import (
 	MAX_INPUT_TOKENS,
 	LimitReached,
@@ -295,6 +305,19 @@ def start_voice_note(check_in):
 	return _start_other(voice.VOICE_NOTE, {"check_in": check_in})
 
 
+def start_source_reading(product, evidence, prompt=None, extra_instructions=None):
+	"""Read pictures and documents of one product word for word (`source_text.read`).
+
+	One run with a line, and so a call, for each: one that fails does not cost the others.
+	"""
+	return _start_other(
+		reading.SOURCE_READING,
+		*({"product_model": product, "evidence": name} for name in evidence),
+		prompt=prompt,
+		extra_instructions=extra_instructions,
+	)
+
+
 def start_local_words(texts, prompt=None, extra_instructions=None):
 	"""Suggest words for a place, for one product or several, as one run with its own cost and log."""
 	products = dict(
@@ -456,7 +479,7 @@ def run_write_ups(run):
 
 def _tell_what_waits(row):
 	"""The page of the photos or of the place's words hears of a reading that came to nothing."""
-	if row.status in ("Photos read", "Words suggested", "Voice note written down"):
+	if row.status in ("Photos read", "Words suggested", "Voice note written down", reading.READ):
 		return
 	if voice.is_voice_note(row):
 		voice_notes.failed(row.check_in, row.message)
@@ -475,6 +498,9 @@ def _request_for(doc, row, settings):
 		return key_check.build_request(settings)
 	if doc.prompt_name == voice.VOICE_NOTE:
 		return voice.build_request(row.check_in)
+	if doc.prompt_name == reading.SOURCE_READING:
+		# The line holds the one picture or document it reads.
+		return reading.build_request(row.product_model, row.evidence, settings)
 	if row.check_in:
 		return photos.build_request(row.check_in, settings)
 	if row.local_text:
@@ -551,6 +577,16 @@ def _write_one(doc, row, settings):
 		voice_notes.take_words(row.check_in, request.sent[0], answer.data["text"])
 		row.status = "Voice note written down"
 		return
+	if doc.prompt_name == reading.SOURCE_READING:
+		from cetech_pim.services.source_text import keep_reading as keep_source_reading
+
+		if not keep_source_reading(row.product_model, request.sent[0], answer.data):
+			row.status = "Failed"
+			row.message = _("No words could be read on it.")
+			return
+		row.status = reading.READ
+		row.message = " ".join([cstr(answer.data.get("could_not_read")).strip()[:300], *notes]).strip()
+		return
 	if row.check_in:
 		from cetech_pim.services.check_in import keep_reading
 
@@ -593,6 +629,8 @@ def _summary(doc, stop_reason):
 	if doc.prompt_name == key_check.KEY_CHECK:
 		row = doc.products[0]
 		return _("The key and the model work.") if row.status == "Key works" else row.message
+	if doc.prompt_name == reading.SOURCE_READING:
+		return _reading_summary(doc, stop_reason)
 	if len(doc.products) == 1 and (doc.products[0].check_in or doc.products[0].local_text):
 		done = {
 			"Photos read": _("The photos were read."),
@@ -621,6 +659,27 @@ def _summary(doc, stop_reason):
 	if stop_reason:
 		lines.append(stop_reason)
 	return " ".join(lines)
+
+
+def _reading_summary(doc, stop_reason):
+	read = sum(1 for row in doc.products if row.status == reading.READ)
+	lines = [
+		_("1 picture or paper was read.")
+		if read == 1
+		else _("{0} pictures and papers were read.").format(read)
+	]
+	if read:
+		lines.append(_("Its words are kept as a note.") if read == 1 else _("Their words are kept as notes."))
+	if read < len(doc.products):
+		lines.append(
+			_("1 could not be read:")
+			if len(doc.products) - read == 1
+			else _("{0} could not be read:").format(len(doc.products) - read)
+		)
+		lines += list(dict.fromkeys(cstr(row.message) for row in doc.products if row.status != reading.READ))
+	if stop_reason and stop_reason not in lines:
+		lines.append(stop_reason)
+	return " ".join(line for line in lines if line)
 
 
 def _save(doc):

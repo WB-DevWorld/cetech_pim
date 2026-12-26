@@ -118,9 +118,14 @@ def keep_on_product(doc, product):
 	"""The product is made: its evidence gets the words. The caller saves the check-in."""
 	if not doc.voice_words:
 		return
-	evidence.add_evidence(product, "note", text=doc.voice_words, source=_("Said at check-in"))
+	evidence.add_evidence(product, "note", text=doc.voice_words, source=words_source())
 	_remove_recording(doc)
 	doc.voice_url = ""
+
+
+def words_source():
+	"""The source of that note, by which the source text knows what was said (`source_text.py`)."""
+	return _("Said at check-in")
 
 
 # ---------------------------------------------------------------- called by the run

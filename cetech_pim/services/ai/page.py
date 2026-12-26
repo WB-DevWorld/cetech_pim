@@ -134,10 +134,11 @@ def _being_written(product):
 			select 1 from `tabPIM AI Run Product` row
 			join `tabPIM AI Run` run on run.name = row.parent
 			where row.product_model = %s and row.status = 'Waiting' and row.local_text is null
+				and run.prompt_name = %s
 				and run.status in ('Waiting', 'Running', 'Waiting for the provider')
 			limit 1
 			""",
-			(product,),
+			(product, prompts.WRITE_UP),
 		)
 	)
 
@@ -149,21 +150,25 @@ def _why_it_waits(product):
 		select 1 from `tabPIM AI Run Product` row
 		join `tabPIM AI Run` run on run.name = row.parent
 		where row.product_model = %s and row.status = 'Waiting' and row.local_text is null
+			and run.prompt_name = %s
 			and run.status = 'Waiting for the provider'
 		limit 1
 		""",
-		(product,),
+		(product, prompts.WRITE_UP),
 	)
 	return waiting.for_staff() if waits else ""
 
 
 def _last_message(product):
 	"""Why the last write-up gave nothing, for the person who waits for it."""
-	rows = frappe.get_all(
-		"PIM AI Run Product",
-		filters={"product_model": product, "local_text": ["is", "not set"]},
-		fields=["status", "message"],
-		order_by="creation desc",
-		limit=1,
+	rows = frappe.db.sql(
+		"""
+		select row.status, row.message from `tabPIM AI Run Product` row
+		join `tabPIM AI Run` run on run.name = row.parent
+		where row.product_model = %s and ifnull(row.local_text, '') = '' and run.prompt_name = %s
+		order by row.creation desc limit 1
+		""",
+		(product, prompts.WRITE_UP),
+		as_dict=True,
 	)
 	return rows[0].message or "" if rows and rows[0].status != "Proposal made" else ""
