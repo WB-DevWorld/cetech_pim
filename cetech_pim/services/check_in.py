@@ -48,6 +48,9 @@ SLOTS = (
 	("pack_back", PACK, _lt("Back of the pack")),
 	("pack_label", PACK, _lt("Label or barcode, close up")),
 	("carton", PACK, _lt("The carton it came in")),
+	# Kept as evidence, as the carton is. A picture for customers of a pallet is added on the product's
+	# page, where it can say that it shows the pallet (D77).
+	("pallet", PACK, _lt("The pallet it came on")),
 	("pack_more", PACK, _lt("Another side of the pack")),
 	("item_front", ITEM, _lt("Front of the product")),
 	("item_side", ITEM, _lt("Side or back")),

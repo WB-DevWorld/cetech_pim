@@ -386,9 +386,11 @@ def validate_product_media(doc):
 		doc.only_where_chosen = 0
 	doc.alt_text = " ".join(strip_html(cstr(doc.get("alt_text"))).split()) or None
 	_reject_duplicate_placement(doc)
+	from cetech_pim.services.unit_pictures import validate_units
 	from cetech_pim.services.version_pictures import validate_marks
 
 	validate_marks(doc)
+	validate_units(doc)
 	asset = frappe.get_doc("PIM Media Asset", doc.media_asset)
 	if int(doc.enabled or 0):
 		refuse_private_paper(asset.content_hash)

@@ -12,6 +12,10 @@ ERPNext v16 stores the operational conversion on Item.uoms (UOM Conversion
 Detail). conversion_factor is how many stock-UOM units equal one of that UOM:
 1 Box = 50 Pieces is stored as uom Box, conversion_factor 50. The stock UOM
 row itself is conversion_factor 1. Barcodes live on Item Barcode.
+
+An offer also says who it is meant for (Sold To, D77): everyone, shop customers
+or trade customers. It is words for staff. No rule here or in a shop acts on it
+yet, and an offer saved before D77 is for everyone.
 """
 
 import re
@@ -25,6 +29,9 @@ OFFER_CODE_PREFIX = "PIM-OFFER-"
 QUANTITY_SCALE = Decimal("0.000000001")
 MAPPING_ERP = "ERP UOM"
 MAPPING_PIM = "PIM Package"
+# Who a way of selling is for (D77). It is words for staff: nothing in the PIM acts on it.
+EVERYONE = "Everyone"
+SOLD_TO = (EVERYONE, "Shop customers", "Trade customers")
 
 
 def validate_offer(doc):
@@ -43,9 +50,26 @@ def validate_offer(doc):
 			_("Offer Name is required. Give the offer a name, for example 1 piece or Box of 200."),
 			frappe.ValidationError,
 		)
+	_validate_sold_to(doc)
 	_apply_uom_mapping(doc, item)
 	_reject_duplicate_active_mapping(doc)
 	_apply_store_sku(doc, sku)
+
+
+def sold_to(offer):
+	"""Who this way of selling is for, or None for everyone, which an offer from before D77 is too."""
+	chosen = (offer.get("sold_to") or "").strip()
+	return None if chosen in ("", EVERYONE) else chosen
+
+
+def _validate_sold_to(doc):
+	"""Everyone unless somebody chose otherwise, and only one of the three answers."""
+	doc.sold_to = (doc.get("sold_to") or "").strip() or EVERYONE
+	if doc.sold_to not in SOLD_TO:
+		frappe.throw(
+			_("Sold To is one of: {0}. Choose one of them.").format(", ".join(_(word) for word in SOLD_TO)),
+			frappe.ValidationError,
+		)
 
 
 def assign_offer_code(doc):

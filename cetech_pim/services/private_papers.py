@@ -11,11 +11,20 @@ in the PIM or in another app reads: it is not in the sealed copy and not in `cet
 The same file cannot be both. It is known by its content, so a second upload does not get round it.
 An editor adds papers and sees their own; an invoice says what the goods cost, which most staff may
 not see.
+
+A paper belongs to a company (D77): a new one gets the business that owns the product's goods (D31).
+A PIM Manager can change it afterwards, for a paper of another company that sells the same product.
+Nothing here decides who may see it. Frappe's own User Permissions do: somebody whose login is kept
+to one company finds that company's papers and not another's. A paper from before D77 names no
+company and is seen as before.
 """
 
 import frappe
 from frappe import _
+from frappe.permissions import has_user_permission
 from frappe.utils import cstr, now_datetime
+
+from cetech_pim.services.items import owner_for
 
 DOCTYPE = "PIM Private Paper"
 FILE_TYPES = frozenset({"pdf", "jpg", "jpeg", "png", "webp"})
@@ -38,6 +47,28 @@ def validate_paper(doc):
 	if doc.is_new():
 		doc.added_by = frappe.session.user
 		doc.added_on = now_datetime()
+		_give_company(doc)
+
+
+def _give_company(doc):
+	"""A new paper belongs to the business that owns the product's goods (D31, D77).
+
+	Whatever came with it is replaced: Frappe fills a box called Company with the site's own company
+	by itself, which says nothing about these goods. Where nobody owns the goods yet, that stays.
+	Frappe asked whether the person may add the paper before the company was known, so it is asked
+	again here.
+	"""
+	owner = owner_for(doc.product_model)
+	if not owner or owner == doc.get("company"):
+		return
+	doc.company = owner
+	if not has_user_permission(doc, frappe.session.user):
+		frappe.throw(
+			_(
+				"The goods of this product belong to a company your login is not for. If that is wrong, choose the right Business on the product. Otherwise ask a PIM Manager to add this paper."
+			),
+			frappe.PermissionError,
+		)
 
 
 def _on_a_product(content_hash):

@@ -9,6 +9,7 @@
  "field_order": [
   "naming_series",
   "product_model",
+  "company",
   "kind",
   "paper_file",
   "column_break_paper",
@@ -41,6 +42,15 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "The company whose paper this is. For a new paper the PIM fills in the business that owns the product's goods when you save. If the paper is another company's, change it after saving. Somebody whose login is kept to one company sees that company's papers, and those with no company."
   },
   {
    "fieldname": "kind",
@@ -112,7 +122,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 19:30:00.000000",
+ "modified": "2026-12-26 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Private Paper",

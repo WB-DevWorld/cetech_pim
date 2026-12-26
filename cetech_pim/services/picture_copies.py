@@ -40,6 +40,7 @@ from cetech_pim.pim.doctype.pim_ai_run.pim_ai_run import WRITER_FLAG
 from cetech_pim.services import cut_out
 from cetech_pim.services.ai.settings import load_settings, may_decide
 from cetech_pim.services.review import EDITABLE_STATES
+from cetech_pim.services.unit_pictures import still_sold
 
 COPY = "PIM Picture Copy"
 MARGIN = 0.06  # of the square, on each side
@@ -481,6 +482,7 @@ def _use_copy(doc):
 				{field: row.get(field) for field in ("attribute", "value_label", "value_option", "value_key")}
 				for row in placement.shown_versions
 			],
+			"shown_units": still_sold(placement),
 		}
 	).insert()
 	frappe.db.set_value(

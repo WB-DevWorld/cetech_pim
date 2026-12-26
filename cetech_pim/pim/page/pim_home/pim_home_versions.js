@@ -94,7 +94,8 @@ function versionsHtml(view) {
 				"</span><span>" +
 				version.sold_as
 					.map(function (offer) {
-						return '<span class="pim-tag">' + esc(offer.label) + "</span>";
+						// Who it is for is said only where it is not for everyone (D77).
+						return '<span class="pim-tag">' + esc(offer.label) + (offer.sold_to ? " · " + esc(offer.sold_to) : "") + "</span>";
 					})
 					.join("") +
 				"</span>" +
@@ -130,7 +131,17 @@ function versionsHtml(view) {
 						"</select>",
 					{ id: "pim-pack-u" }
 				) +
-				'</div><div class="pim-error" role="alert" hidden></div><button class="pim-btn primary">' +
+				"</div>" +
+				field(
+					t("Who is the pack sold to?"),
+					'<select id="pim-pack-for" name="sold_to">' +
+						SOLD_TO.map(function (who) {
+							return '<option value="' + esc(who) + '">' + esc(t(who)) + "</option>";
+						}).join("") +
+						"</select>",
+					{ id: "pim-pack-for", help: t("Trade customers are businesses that buy to sell again or to use at work. It is a note for staff for now: no shop reads it yet.") }
+				) +
+				'<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary">' +
 				esc(t("Add this pack to every version")) +
 				"</button></form>";
 		}

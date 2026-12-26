@@ -50,6 +50,7 @@ from cetech_pim.services import (
 	review_notices,
 	stop_selling,
 	twins,
+	unit_pictures,
 	value_source,
 )
 from cetech_pim.services.attributes import (
@@ -67,6 +68,8 @@ from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.media import PRIMARY_IMAGE_ROLE, product_documents, product_pictures
 from cetech_pim.services.number_reader import read_detail, read_number
+from cetech_pim.services.offers import SOLD_TO
+from cetech_pim.services.offers import sold_to as offer_sold_to
 from cetech_pim.services.product_kinds import FURTHER_DETAILS, OTHER
 from cetech_pim.services.read_once import one_reading
 from cetech_pim.services.shop_media import shops
@@ -637,7 +640,7 @@ def _product_page(name):
 	places = _places(doc)
 	left, later = _still_needed(doc, versions, places)
 	text = _text(doc.name)
-	pictures = marks_on(product_pictures(doc.name)["pictures"])
+	pictures = unit_pictures.marks_on(marks_on(product_pictures(doc.name)["pictures"]))
 	documents = product_documents(doc.name)["documents"]
 	at_shops = in_shops(doc.name)
 	return {
@@ -671,6 +674,8 @@ def _product_page(name):
 		"versions": versions,
 		"differs_by": _dimensions(doc.name),
 		"picture_versions": picture_versions(doc.name),
+		# The ways it is sold that a picture can show, such as the carton (D77).
+		"picture_units": unit_pictures.choices(doc.name),
 		"places": places,
 		"left": left,
 		"later": later,
@@ -935,10 +940,13 @@ def _versions(name):
 	for offer in frappe.get_all(
 		"PIM Sellable Offer",
 		filters={"sku": ["in", [sku.name for sku in skus] or [""]], "enabled": 1},
-		fields=["name", "sku", "display_label", "quantity", "pack_unit"],
+		fields=["name", "sku", "display_label", "quantity", "pack_unit", "sold_to"],
 		order_by="quantity asc, creation asc",
 	):
-		sold.setdefault(offer.sku, []).append({"offer": offer.name, "label": offer.display_label})
+		sold.setdefault(offer.sku, []).append(
+			# Who it is for (D77): empty while it is for everyone.
+			{"offer": offer.name, "label": offer.display_label, "sold_to": _(offer_sold_to(offer) or "")}
+		)
 	return [
 		{
 			"sku": sku.name,
@@ -1073,6 +1081,9 @@ def _worth_doing(doc, text):
 	):
 		rows.append({"part": "basics", "text": _("Choose Google's category")})
 	rows += _other_not_said(doc)
+	# A pack sold online with no picture of its own (D77).
+	if packs := unit_pictures.advice(doc.name):
+		rows.append({"part": "pictures", "text": packs})
 	return rows
 
 
@@ -1681,8 +1692,11 @@ def _open_version(name, sku):
 
 
 @frappe.whitelist(methods=["POST"])
-def add_pack(name, label, quantity, pack_unit=None):
-	"""Also sell every version of the product in a pack, such as a Box of 12."""
+def add_pack(name, label, quantity, pack_unit=None, sold_to=None):
+	"""Also sell every version of the product in a pack, such as a Box of 12.
+
+	``sold_to`` says who the pack is for (D77); left out, it is for everyone.
+	"""
 	doc = _readable(name)
 	label = cstr(label).strip()
 	many = read_number(quantity, _("How many in a pack"))
@@ -1691,6 +1705,8 @@ def add_pack(name, label, quantity, pack_unit=None):
 			_("Say how many are in the pack, and what the pack is called, such as Box of 12."),
 			frappe.ValidationError,
 		)
+	if cstr(sold_to).strip() not in ("", *SOLD_TO):
+		frappe.throw(_("Choose who the pack is sold to from the list."), frappe.ValidationError)
 	failed, added = [], 0
 	for index, version in enumerate(_versions(doc.name), start=1):
 		point = f"pim_simple_pack_{index}"
@@ -1703,6 +1719,7 @@ def add_pack(name, label, quantity, pack_unit=None):
 					"sku": version["sku"],
 					"quantity": int(many),
 					"pack_unit": pack_unit or None,
+					"sold_to": cstr(sold_to).strip() or None,
 					"enabled": 1,
 				}
 			).insert()

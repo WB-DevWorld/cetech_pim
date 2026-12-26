@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import frappe
 from frappe import _
 
+from cetech_pim.services.offers import sold_to
 from cetech_pim.services.read_once import one_reading
 
 EDITABLE_STATES = frozenset({"Draft", "Enrichment"})
@@ -393,10 +394,15 @@ def placement_is_material(doc):
 	previous = doc.get_doc_before_save()
 	if not previous:
 		return True
-	return values_changed(doc, previous, PLACEMENT_FIELDS) or _rows_changed(
-		doc.get("shown_versions"),
-		previous.get("shown_versions"),
-		("attribute", "value_option", "value_key"),
+	return (
+		values_changed(doc, previous, PLACEMENT_FIELDS)
+		or _rows_changed(
+			doc.get("shown_versions"),
+			previous.get("shown_versions"),
+			("attribute", "value_option", "value_key"),
+		)
+		# Which way of selling it shows (D77) is in the sealed copy too.
+		or _rows_changed(doc.get("shown_units"), previous.get("shown_units"), ("unit_key",))
 	)
 
 
@@ -426,7 +432,7 @@ def offer_presentation_is_material(doc):
 	previous = doc.get_doc_before_save()
 	if not previous:
 		return False
-	return values_changed(doc, previous, OFFER_FIELDS)
+	return values_changed(doc, previous, OFFER_FIELDS) or sold_to(doc) != sold_to(previous)
 
 
 def values_changed(current, previous, fields):

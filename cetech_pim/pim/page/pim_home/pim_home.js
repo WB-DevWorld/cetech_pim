@@ -45,6 +45,7 @@
 	var CHOOSER = "cetech_pim.services.google_chooser.";
 	var SELLING = "cetech_pim.services.stop_selling.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
+	var UNIT_PICTURES = "cetech_pim.services.unit_pictures.";
 	var DETAILS = "cetech_pim.services.details_done.";
 	var TILL = "cetech_pim.services.till.";
 	var COMPANY_SKUS = "cetech_pim.services.company_skus.";
@@ -57,7 +58,9 @@
 
 	// A photo from a phone is made smaller before it is sent: staff often work on mobile data.
 	var LONGEST_SIDE = 2000;
-	var PACK_UNITS = ["Box", "Carton", "Pack", "Bag", "Roll", "Bundle", "Set", "Pair", "Dozen"];
+	var PACK_UNITS = ["Box", "Carton", "Pack", "Bag", "Roll", "Bundle", "Set", "Pair", "Dozen", "Pallet"];
+	// Who a pack is for (D77). The first is what every way of selling is until somebody says otherwise.
+	var SOLD_TO = ["Everyone", "Shop customers", "Trade customers"];
 
 	{% include "cetech_pim/pim/page/pim_home/pim_home_shared.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_list.js" %}
