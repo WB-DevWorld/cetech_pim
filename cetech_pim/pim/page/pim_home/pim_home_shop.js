@@ -341,6 +341,10 @@ function shopToDo(view, add, others) {
 	var words = at && at.known ? view.local : null;
 	var fewest = (words && words.phrases && words.phrases.fewest) || (view.shops || {}).fewest || 10;
 	add(t("Choose the shop you are preparing"), at, "dest");
+	// Words can be written for a shop that does not sell the product yet. The list then says so:
+	// without this line the step read as done while the product was sold nowhere.
+	var row = at && at.shop ? shopRow(view, at.shop) : null;
+	if (row && !row.on && !row.not_here) add(t("Put it on this shop's list, so that it is sold there"), false, "dest");
 	add(t("Say which market and language it is for"), words, "dest");
 	add(t("Give at least {0} search phrases its customers type", [fewest]), words && words.phrases && words.phrases.count >= fewest, "phrases", "advice");
 	add(t("Write the title, the short and the full description"), shopCopyDone(view), "copy");

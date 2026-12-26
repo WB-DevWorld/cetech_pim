@@ -341,6 +341,19 @@ test("Step 3 asks for the shop, its market, its words, and advises its search ph
 	assert.equal(more[2][0], "Give at least 12 search phrases its customers type");
 });
 
+test("a shop that has words and does not sell the product yet keeps a line open", () => {
+	const texts = (seen) => page.pathToDo(seen, "words").map((row) => row.text);
+	const line = "Put it on this shop's list, so that it is sold there";
+	const off = view({ shops: shops([shop({ on: false, texts: [text()] })]), dest: { shop: "gh", shopName: "Ghana shop" } });
+	const rows = page.pathToDo(off, "words");
+	assert.deepEqual([rows[1].text, rows[1].done, rows[1].part, rows[1].maybe], [line, false, "dest", false]);
+	// Sold there: the line is not asked. A shop that cannot sell it at all is not asked either.
+	assert.equal(texts(view({ shops: shops([shop()]), dest: { shop: "gh", shopName: "Ghana shop" } })).includes(line), false);
+	assert.equal(texts(view({ shops: shops([shop({ on: false, not_here: "Not sold in this shop." })]), dest: { shop: "gh", shopName: "Ghana shop" } })).includes(line), false);
+	// No shop chosen yet: nothing to put anywhere.
+	assert.equal(texts(view({ shops: shops([shop({ on: false })]) })).includes(line), false);
+});
+
 test("fewer search phrases than advised never keep the step open, and delivery never does", () => {
 	const seen = view({ shops: shops([shop()]), local: words({ boxes: Object.assign({ search_words: "" }, written), phrases: phrases(2) }), delivery: { shop: "gh", answer: { state: "missing", title: "No delivery set-up" } } });
 	const rows = page.pathToDo(seen, "words");
