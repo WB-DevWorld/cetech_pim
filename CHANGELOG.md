@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-Upgrading: `bench migrate` (two new record types, Item Landed Cost and Price History, a report and new boxes; no patch). Prices stay as they are: nothing is put on by itself until a pricing policy or the settings say so. Price History starts empty and counts from the upgrade.
+## 0.36.0 — 2026-12-26
 
+Works with cetech_commerce_bridge 0.28.1 and later. Everything new starts off.
+
+Upgrading: `bench migrate` (two new record types, Item Landed Cost and Price History, a report and new boxes; no patch). Prices stay as they are: nothing is put on by itself until a pricing policy or the settings say so. Price History starts empty and counts from the upgrade.
 - **Prices that follow the landed cost** (D71, 25 Dec 2026): landed cost, plus the markup, plus the tax, is the price. For a cost of 1,000 with 30% and 20%: 300 markup, 1,300 before tax, 260 tax, 1,560 to the customer. Markup and tax rate are settings.
   - **Landed Costs**: what one unit of an item costs, part by part (supplier's price in any currency, freight, insurance, duty, clearing, transport, other), or only the total. VAT that is claimed back is written down apart and is not in the cost. Each says how it is known: a real cost, an estimate, or worked back from today's price. Only a real cost sets prices, unless **Estimated Costs Count Too** is ticked. A sheet of costs goes in with ERPNext's Data Import.
   - **Keep the price at the worked-out price, up and down**: a new choice, in the settings or for one pricing policy. The price changes by itself when the cost, the markup, the item group, the owner or the tax template changes. An item ticked **Keep This Item's Price As It Is** is left alone. So is a price when no tax rate is found, because a missing tax template would lower every price.
