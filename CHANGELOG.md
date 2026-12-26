@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+Upgrading: `bench migrate` (new boxes on PIM Sales Surface, PIM Local Text and PIM Settings; no patch). No text, approval or shop is changed. The advice on shared words starts unticked.
+
+- **Words for a shop** (D74, 26 Dec 2026; it amends D37).
+  - **The shop first.** On a product's page, **Words for** now asks for the shop, then the country or a place in it, and the language. A country by itself is the whole country. A PIM Manager can say on a sales surface which country and language its words start in (**Country This Shop Sells In**, **Its Language**); a shop that says nothing is offered every place, as before. Words for every shop are still there, as the second choice. Texts that exist are untouched, and an empty box still shows the wider text.
+  - **Copy these words to another shop, country or language.** A new draft with the same boxes filled, separate from then on. Where the other one has words already, nothing is copied and those open. A copy into another language says what is still to be translated and cannot be sent for checking before that. The main text can be copied in the same way.
+  - **Search phrases are checked and reach the shop.** The box under the words for a shop or a place is now part of the check: changing it asks for a new one, and the approved phrases are given to the store app as a list, for tags or search words. Its help line no longer says that customers do not see them. Fewer than 10, a phrase that is only the name of a place, and one that is only the product's own name are advised against, on the page and for the writer's own drafts on My Work. It stops nothing. Whoever checks reads the phrases too.
+  - **Words approved earlier keep their approval.** Phrases typed before this version were never checked, so they reach no shop until somebody changes them and they are checked.
+  - **Advise When Shops Share the Same Words**, a new box in PIM Settings, unticked. When ticked, a product in two or more shops names each shop without words of its own on its page, My Work counts those products for whoever writes words, and sending words for every shop asks once. Nothing is refused.
+  - Code: `services/local_text.py`, `services/places.py`, `pim/page/pim_home/pim_home_words.js`, `pim_home_words_acts.js`. Tests: `test_words_for_shops` (29), `test_pim_home_words.js` (14).
+- Public surface: `cetech_pim.api.approved_local_texts(product, sales_surface=None, country=None)`. Each row has a new key `search_words`: the approved search phrases as a list (one for each line or comma, each once, at most 30, none longer than 80 characters; empty for words approved before this version). The keys a store app reads today are unchanged, and `text` never holds the phrases. The new optional argument `country` (a Country's name or its two-letter code) leaves out the words for places of every other country, and all of them when the country is not known; rows without a place stay. Without it the answer is as before. Additive.
+
 ## 0.36.0 — 2026-12-26
 
 Works with cetech_commerce_bridge 0.28.1 and later. Everything new starts off.

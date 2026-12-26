@@ -33,7 +33,7 @@ function saveLocal(box, value) {
 	view.local_saving.then(
 		function (words) {
 			if (view.local !== mine) return;
-			["stage", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy"].forEach(function (key) {
+			["stage", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy", "ask_before_send"].forEach(function (key) {
 				mine[key] = words[key];
 			});
 			var step = el.querySelector(".pim-local-step");

@@ -152,8 +152,8 @@
   {
    "fieldname": "search_words",
    "fieldtype": "Small Text",
-   "label": "Words Customers Search For",
-   "description": "What people there type when they look for this: one on each line, or with commas between them. At least 10 is best. They are checked with the text. Once approved they are sent to the shop as tags or search words, and they are never listed inside the description."
+   "label": "Search Phrases Customers Type",
+   "description": "The keywords people there type when they look for this: one on each line, or with commas between them. At least 10 is best. They are checked with the text. Once approved they are sent to the shop as tags or search words, and they are never listed inside the description."
   },
   {
    "fieldname": "suggested",
@@ -246,7 +246,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-26 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Local Text",

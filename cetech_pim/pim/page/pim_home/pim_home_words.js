@@ -130,7 +130,7 @@ function sharedWordsHtml(p) {
 
 // Words for another shop, country or language start from the ones on the page (D74).
 function copyButtonHtml() {
-	return '<button type="button" class="pim-btn" data-act="local-copy">' + esc(t("Copy these words to another shop, country or language")) + "</button>";
+	return '<p class="pim-copy-words"><button type="button" class="pim-btn" data-act="local-copy">' + esc(t("Copy these words to another shop, country or language")) + "</button></p>";
 }
 
 // ---- The picker: the shop first, then the country, the place and the language (D74) ---------
@@ -167,7 +167,7 @@ function wordsRowHtml(item) {
 		'"><strong>' +
 		esc(row.label) +
 		"</strong>" +
-		(row.hint ? '<span class="pim-muted">' + esc(row.hint) + "</span> " : "") +
+		(row.hint ? '<span class="pim-muted">' + esc(row.hint) + " · </span>" : "") +
 		(row.stage.key === "none" ? '<span class="pim-muted">' + esc(row.stage.label) + "</span>" : pill(row.stage)) +
 		"</button>"
 	);
@@ -202,9 +202,9 @@ function wordsOptionsHtml(answer, to, find) {
 				'"><strong>' +
 				esc(row.label) +
 				"</strong>" +
-				(row.hint ? '<span class="pim-muted">' + esc(row.hint) + "</span> " : "") +
-				(row.written ? '<span class="pim-muted">' + esc(count(row.written, "text", "texts")) + "</span>" : "") +
-				"</button>";
+				'<span class="pim-muted">' +
+				esc([row.hint, row.written ? count(row.written, "text", "texts") : ""].filter(Boolean).join(" · ")) +
+				"</span></button>";
 		});
 		if (matches(t("Every shop"))) {
 			html +=
@@ -213,10 +213,8 @@ function wordsOptionsHtml(answer, to, find) {
 				'</p><button data-shop="" data-label=""><strong>' +
 				esc(t("Every shop")) +
 				'</strong><span class="pim-muted">' +
-				esc(t("Each shop does better with its own words.")) +
-				"</span>" +
-				(answer.every_shop ? ' <span class="pim-muted">' + esc(count(answer.every_shop, "text", "texts")) + "</span>" : "") +
-				"</button>";
+				esc([t("Each shop does better with its own words."), answer.every_shop ? count(answer.every_shop, "text", "texts") : ""].filter(Boolean).join(" · ")) +
+				"</span></button>";
 		}
 		return html;
 	}
@@ -334,9 +332,9 @@ function localBoxes(view, words) {
 		) +
 		localTip(words, "long_description") +
 		(words.place || words.shop
-			? field(t("Words customers search for"), area("pim-l-search", "search_words", 4) + '<div class="pim-local-phrases">' + phrasesHtml(words) + "</div>", {
+			? field(t("Search phrases customers type"), area("pim-l-search", "search_words", 4) + '<div class="pim-local-phrases">' + phrasesHtml(words) + "</div>", {
 					id: "pim-l-search",
-					help: t("One on each line, or with commas between them, from Ahrefs or heard in the shop. They are checked with the text and sent to the shop as tags or search words. Never list them inside the description."),
+					help: t("The keywords people there type, one on each line or with commas between them, from Ahrefs or heard in the shop. They are checked with the text and sent to the shop as tags or search words. Never list them inside the description."),
 				})
 			: "")
 	);
@@ -356,7 +354,7 @@ function localRead(words) {
 	});
 	if (words.phrases) {
 		// They are checked and approved with the text, so whoever checks reads them as the shop gets them.
-		html += '<div class="pim-field"><span class="pim-label">' + esc(t("Words customers search for")) + "</span>";
+		html += '<div class="pim-field"><span class="pim-label">' + esc(t("Search phrases customers type")) + "</span>";
 		html += words.phrases.sent.length ? wordList(words.phrases.sent) : '<p class="pim-help">' + esc(t("Nothing written")) + "</p>";
 		html += phrasesHtml(words) + "</div>";
 	}

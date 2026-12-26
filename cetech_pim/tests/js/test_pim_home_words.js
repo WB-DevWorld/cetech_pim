@@ -65,6 +65,7 @@ test("the picker asks for the shop first, and every shop is the second choice", 
 	assert.ok(order.every((at, index) => at > -1 && (!index || at > order[index - 1])), html);
 	assert.match(html, /Togo shop<\/strong><span class="pim-muted">Togo, French<\/span>/);
 	assert.match(html, /Ghana shop<\/strong><span class="pim-muted">2 texts<\/span>/);
+	assert.match(html, /Each shop does better with its own words\. · 1 text</);
 	assert.match(html, /Each shop does better with its own words\./);
 	// No place is offered before the shop is chosen.
 	assert.doesNotMatch(html, /Ghana, Accra, English/);
@@ -79,7 +80,7 @@ test("a shop that says nothing shows every row, as the picker always did", () =>
 	const html = page.wordsOptionsHtml(answer, { shop: "gh", shopName: "Ghana shop" }, "");
 	assert.doesNotMatch(html, /data-all/);
 	assert.match(html, /data-back/);
-	assert.match(html, /Ghana, English<\/strong><span class="pim-muted">The whole country<\/span>/);
+	assert.match(html, /Ghana, English<\/strong><span class="pim-muted">The whole country · <\/span><span class="pim-muted">Not written/);
 	assert.match(html, /pim-pill pim-gray">Draft/);
 	assert.equal(page.wordsSheetTitle({ shop: "gh", shopName: "Ghana shop" }), "Words for Ghana shop");
 });
@@ -160,7 +161,7 @@ test("copying is offered to whoever may write, on words for a shop and on the ma
 	assert.match(page.localHtml({ local: words() }), /data-act="local-copy">Copy these words to another shop, country or language/);
 	assert.doesNotMatch(page.localHtml({ local: words({ can_copy: false }) }), /local-copy/);
 	const french = words({ place: "", shop: "", can_send: false, phrases: null });
-	assert.match(page.localHtml({ local: french }), /Checked together with the product\.<\/p><button[^>]*data-act="local-copy"/);
+	assert.match(page.localHtml({ local: french }), /Checked together with the product\.<\/p><p class="pim-copy-words"><button[^>]*data-act="local-copy"/);
 });
 
 function productView(shared, local) {

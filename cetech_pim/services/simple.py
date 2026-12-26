@@ -1174,7 +1174,7 @@ BOX_LABELS = {
 	"features": _lt("Key features"),
 	"seo_title": _lt("Title in Google"),
 	"meta_description": _lt("Description in Google"),
-	"search_words": _lt("Words customers search for"),
+	"search_words": _lt("Search phrases customers type"),
 }
 
 

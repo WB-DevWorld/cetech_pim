@@ -332,10 +332,17 @@ class TestCopies(WordsCase):
 
 class TestTheShopFirst(WordsCase):
 	def rows(self, shop=None):
+		"""The picker's rows for the places of this test; a site may have others switched on."""
+		mine = {"", self.ghana, self.accra, self.kumasi, self.togo, self.lome}
 		return [
 			(row["place"], row["locale"], row["label"])
 			for row in local_text.choices(self.product, shop)["rows"]
+			if row["place"] in mine
 		]
+
+	def shops(self, key):
+		answer = local_text.choices(self.product)["shops"]
+		return {row["value"]: row[key] for row in answer if row["value"] in (self.one, self.other)}
 
 	def test_a_shop_that_says_nothing_is_offered_as_before(self):
 		answer = local_text.choices(self.product, self.one)
@@ -354,7 +361,7 @@ class TestTheShopFirst(WordsCase):
 				(self.lome, FR, "WS Togo, WS Lomé, French"),
 			],
 		)
-		self.assertEqual([row["hint"] for row in local_text.choices(self.product)["shops"]], ["", ""])
+		self.assertEqual(self.shops("hint"), {self.one: "", self.other: ""})
 
 	def test_a_manager_says_where_a_shops_words_start(self):
 		frappe.set_user(self.manager)
@@ -366,11 +373,13 @@ class TestTheShopFirst(WordsCase):
 		self.assertEqual(answer["start"], {"country": "Togo", "locale": FR, "label": "Togo, French"})
 		# The rows are the same ones; the start only says which to offer first.
 		self.assertEqual(self.rows(self.other), before)
-		togo = [row for row in answer["rows"] if row["country"] == "Togo" and row["locale"] == FR]
+		togo = [
+			row for row in answer["rows"] if row["place"] in (self.togo, self.lome) and row["locale"] == FR
+		]
+		self.assertEqual({row["country"] for row in togo}, {"Togo"})
 		self.assertEqual([row["place"] for row in togo], [self.togo, self.lome])
 		self.assertEqual([row["hint"] for row in togo], ["The whole country", ""])
-		hints = {row["value"]: row["hint"] for row in local_text.choices(self.product)["shops"]}
-		self.assertEqual(hints, {self.one: "", self.other: "Togo, French"})
+		self.assertEqual(self.shops("hint"), {self.one: "", self.other: "Togo, French"})
 		self.assertEqual(local_text.choices(self.product, self.one)["start"], {})
 
 	def test_an_editor_does_not_say_where_a_shops_words_start(self):
@@ -390,8 +399,7 @@ class TestTheShopFirst(WordsCase):
 		self.write(self.accra, shop=self.one, short_description="Brought to your door.")
 		answer = local_text.choices(self.product)
 		self.assertEqual(answer["every_shop"], 1)
-		written = {row["value"]: row["written"] for row in answer["shops"]}
-		self.assertEqual(written, {self.one: 1, self.other: 0})
+		self.assertEqual(self.shops("written"), {self.one: 1, self.other: 0})
 
 
 class TestSharedWords(WordsCase):
