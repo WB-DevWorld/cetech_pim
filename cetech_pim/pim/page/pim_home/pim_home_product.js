@@ -382,7 +382,7 @@ function partBody(view, key) {
 			? '<p class="pim-help">' + esc(count(p.documents.length, "document or video", "documents and videos")) + "</p>"
 			: "";
 		return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see. Under Words, say in one sentence what a picture shows: people who cannot see it hear it, and Google reads it.")) + "</p>" : "") +
-			(p.can_edit && (p.picture_versions || []).length ? '<p class="pim-help">' + esc(t("Under Version, say which one a picture shows, so that a shop shows it when a customer chooses that one.")) + "</p>" : "") + whiteHtml(p) + extra;
+			(p.can_edit && (p.picture_versions || []).length ? '<p class="pim-help">' + esc(t("Under Version, say which one a picture shows, so that a shop shows it when a customer chooses that one.")) + "</p>" : "") + whiteHtml(p) + refineHtml(view) + extra;
 	}
 	if (key === "words" && view.local) return wordsForHtml(view) + localHtml(view);
 	if (key === "words") {

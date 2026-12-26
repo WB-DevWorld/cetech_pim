@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 23:20:00.000000",
+ "modified": "2026-12-26 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Media",
@@ -87,6 +87,7 @@
   "sort_order",
   "alt_text",
   "shown_versions",
+  "shown_units",
   "single_slot_key"
  ],
  "fields": [
@@ -166,6 +167,14 @@
    "options": "PIM Product Media Version",
    "read_only": 1,
    "description": "The colour, size or other version this picture shows, so that a shop can show it when a customer chooses that version. Empty: it stands for every version. Set it on the product page, under Pictures."
+  },
+  {
+   "fieldname": "shown_units",
+   "fieldtype": "Table",
+   "label": "Ways of Selling It Shows",
+   "options": "PIM Product Media Unit",
+   "read_only": 1,
+   "description": "The pack this picture shows, such as the carton or the pallet, so that a shop can show it with that pack. Empty: it stands for every way the product is sold. Set it on the product page, under Pictures."
   },
   {
    "fieldname": "single_slot_key",

@@ -45,10 +45,12 @@
 	var CHOOSER = "cetech_pim.services.google_chooser.";
 	var SELLING = "cetech_pim.services.stop_selling.";
 	var VERSION_PICTURES = "cetech_pim.services.version_pictures.";
+	var UNIT_PICTURES = "cetech_pim.services.unit_pictures.";
 	var DETAILS = "cetech_pim.services.details_done.";
 	var TILL = "cetech_pim.services.till.";
 	var COMPANY_SKUS = "cetech_pim.services.company_skus.";
 	var SOURCE = "cetech_pim.services.source_text.";
+	var REFINE = "cetech_pim.services.refined_pictures.";
 
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -56,7 +58,9 @@
 
 	// A photo from a phone is made smaller before it is sent: staff often work on mobile data.
 	var LONGEST_SIDE = 2000;
-	var PACK_UNITS = ["Box", "Carton", "Pack", "Bag", "Roll", "Bundle", "Set", "Pair", "Dozen"];
+	var PACK_UNITS = ["Box", "Carton", "Pack", "Bag", "Roll", "Bundle", "Set", "Pair", "Dozen", "Pallet"];
+	// Who a pack is for (D77). The first is what every way of selling is until somebody says otherwise.
+	var SOLD_TO = ["Everyone", "Shop customers", "Trade customers"];
 
 	{% include "cetech_pim/pim/page/pim_home/pim_home_shared.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_list.js" %}
@@ -69,6 +73,7 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_review.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_saving.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_ai.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_refine.js" %}
 
 	// ---- The page itself ----------------------------------------------------------------------
 
@@ -227,14 +232,16 @@
 						var product = answers[0];
 						view.product = product;
 						view.local = answers[1];
-						view.open = product.can_edit ? (wanted || route[3] === "words" ? "words" : firstNeeded(product) || "pictures") : null;
+						view.open = product.can_edit ? (wanted || route[3] === "words" ? "words" : route[3] === "pictures" ? "pictures" : firstNeeded(product) || "pictures") : null;
 						draw(productHtml(view));
 						if (wanted) lookAt("words");
+						else if (route[3] === "pictures") lookAt("pictures");
 						askPrices();
 						askPacks();
 						askTill();
 						if (product.can_edit) askSuggestions(0);
 						askSourceText();
+						askRefine();
 					}
 				);
 			} else if (where === "google") {
@@ -310,6 +317,7 @@
 		{% include "cetech_pim/pim/page/pim_home/pim_home_review_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_saving_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_ai_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_refine_acts.js" %}
 
 		el.addEventListener("click", function (event) {
 			var link = event.target.closest("[data-go]");
@@ -562,6 +570,8 @@
 		wishes: wishes,
 		howHtml: howHtml,
 		sourceTextHtml: sourceTextHtml,
+		refineHtml: refineHtml,
+		refineTicked: refineTicked,
 		aiBanner: aiBanner,
 		localAskHtml: localAskHtml,
 		tipHtml: tipHtml,

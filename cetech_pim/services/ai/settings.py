@@ -14,13 +14,21 @@ Default models, read on the providers' pages on 28 Nov 2026 (see the lane 4 repo
   100,000 tokens (US$0.50 and US$2.50 above). A run never sends more than about 90,000 tokens
   for one product (`MAX_INPUT_TOKENS`), so the lower price is the one that applies.
 - OpenAI `gpt-6-luna`: US$0.10 in, US$0.50 out per million tokens (up to 272,000 tokens).
+
+Refining pictures (D78) has a switch of its own on the same record, Refine Pictures with AI, which
+starts off, and a model and prices of its own, because a picture is priced by picture tokens. Read
+on OpenAI's pages on 26 Dec 2026: `gpt-image-2.6-sunburst` (fine detail) and `gpt-image-2.6-flare`
+(quicker) both cost US$8 per million picture tokens sent, US$5 per million text tokens sent and
+US$30 per million picture tokens received. The words sent with a picture are counted at the
+picture's price, the higher of the two, so the count is never too low. The two spending limits
+above are the same for every kind of run.
 """
 
 from dataclasses import dataclass
 
 import frappe
 from frappe import _
-from frappe.utils import add_months, flt, get_first_day, getdate, now_datetime
+from frappe.utils import add_months, cstr, flt, get_first_day, getdate, now_datetime
 
 SETTINGS = "PIM AI Settings"
 ANTHROPIC = "Anthropic"
@@ -36,6 +44,13 @@ DEFAULT_MAX_OUTPUT_TOKENS = 8000
 DEFAULT_PICTURE_SIZE = 1200
 SMALLEST_PICTURE_SIZE = 800
 LARGEST_PICTURE_SIZE = 4000
+# Refining pictures (D78): the switch, and the model, quality and prices a picture is counted with.
+REFINE_SWITCH = "refine_pictures"
+DEFAULT_PICTURE_MODEL = "gpt-image-2.6-sunburst"
+PICTURE_QUALITIES = ("Low", "Medium", "High")
+DEFAULT_PICTURE_QUALITY = "High"
+DEFAULT_PICTURE_PRICE_IN = 8.0
+DEFAULT_PICTURE_PRICE_OUT = 30.0
 # Most tokens one product may send. It keeps every call under the 100,000-token line where
 # claude-haiku-5-5 costs five times as much, and bounds what one product can cost.
 MAX_INPUT_TOKENS = 90000
@@ -87,6 +102,11 @@ class AISettings:
 	run_limit: float
 	max_output_tokens: int
 	picture_size: int
+	refine_pictures: bool = False
+	picture_model: str = DEFAULT_PICTURE_MODEL
+	picture_quality: str = DEFAULT_PICTURE_QUALITY
+	picture_price_in: float = DEFAULT_PICTURE_PRICE_IN
+	picture_price_out: float = DEFAULT_PICTURE_PRICE_OUT
 
 
 def load_settings():
@@ -106,7 +126,16 @@ def load_settings():
 		run_limit=_number(values.get("run_limit"), DEFAULT_RUN_LIMIT),
 		max_output_tokens=int(values.get("max_output_tokens") or DEFAULT_MAX_OUTPUT_TOKENS),
 		picture_size=int(values.get("picture_size") or DEFAULT_PICTURE_SIZE),
+		refine_pictures=bool(int(values.get(REFINE_SWITCH) or 0)),
+		picture_model=cstr(values.get("picture_model")).strip() or DEFAULT_PICTURE_MODEL,
+		picture_quality=_quality(values.get("picture_quality")),
+		picture_price_in=_number(values.get("picture_price_in"), DEFAULT_PICTURE_PRICE_IN),
+		picture_price_out=_number(values.get("picture_price_out"), DEFAULT_PICTURE_PRICE_OUT),
 	)
+
+
+def _quality(value):
+	return value if value in PICTURE_QUALITIES else DEFAULT_PICTURE_QUALITY
 
 
 def _number(value, default):
@@ -172,6 +201,7 @@ def validate_settings(doc):
 			),
 			frappe.ValidationError,
 		)
+	_validate_refining(doc)
 	if int(doc.enabled or 0):
 		if not _key_is_set(doc):
 			frappe.throw(_("Enter the provider's key before switching write-ups on."), frappe.ValidationError)
@@ -187,6 +217,41 @@ def validate_settings(doc):
 				_("Enter a spending limit per month and a limit per run before switching write-ups on."),
 				frappe.ValidationError,
 			)
+
+
+def _validate_refining(doc):
+	"""The boxes for refining pictures (D78). Saving them never switches anything on.
+
+	A site that saved its settings before these boxes came has them empty: an empty one is filled
+	with what the PIM would use anyway. A picture is never free, so a price of zero is taken as not
+	filled in: the limits could not be kept with it.
+	"""
+	doc.picture_model = cstr(doc.get("picture_model")).strip() or DEFAULT_PICTURE_MODEL
+	doc.picture_quality = _quality(doc.get("picture_quality"))
+	for field, default, label in (
+		("picture_price_in", DEFAULT_PICTURE_PRICE_IN, _("Price per Million Picture Tokens Sent")),
+		("picture_price_out", DEFAULT_PICTURE_PRICE_OUT, _("Price per Million Picture Tokens Received")),
+	):
+		if flt(doc.get(field)) < 0:
+			frappe.throw(
+				_("{0} cannot be below zero. Enter the price from the provider's price page.").format(label),
+				frappe.ValidationError,
+			)
+		if not flt(doc.get(field)):
+			doc.set(field, default)
+	if not int(doc.get(REFINE_SWITCH) or 0):
+		return
+	from cetech_pim.services.ai import caller
+
+	if doc.provider not in caller.PICTURE_EDITORS:
+		# Said, not refused: the box may be ticked before the provider is changed.
+		frappe.msgprint(
+			_(
+				"{0} edits no pictures, so Refine Pictures with AI changes nothing yet. Pictures are refined while the provider is {1}."
+			).format(doc.provider, ", ".join(caller.PICTURE_EDITORS)),
+			indicator="orange",
+			alert=True,
+		)
 
 
 def _key_is_set(doc):
@@ -208,6 +273,7 @@ def spending_by_use():
 		local_words,
 		photos,
 		prompts,
+		refining,
 		voice,
 	)
 

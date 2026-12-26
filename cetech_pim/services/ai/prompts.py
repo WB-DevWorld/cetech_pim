@@ -20,9 +20,10 @@ Never cost, price, stock, valuation, customers or orders: none is read here. The
 `test_ai_writeups.TestRequestBody` holds this to it.
 
 The recommendations of the reviews of 7 and 8 November are written into the prompt as defaults
-Frank may overrule: no fixed word counts, no blog post, no logo on a picture (pictures are
-never edited by the provider here), Ghana English spelling, units in full where they matter for
-buying. The title rules are those of the refinement SOP (simple and variable products).
+Frank may overrule: no fixed word counts, no blog post, no logo on a picture (a write-up never
+changes a picture; refining one is work of its own with rules of its own, `refining.py`, D78),
+Ghana English spelling, units in full where they matter for buying. The title rules are those of
+the refinement SOP (simple and variable products).
 
 The prompt library (D72). The rules and the shape of the answer stay here, in code. What staff may
 add is a prompt from the library (PIM AI Prompt, kept by its use) and a sentence of their own for
@@ -348,6 +349,7 @@ class Request:
 	left_out: list = field(default_factory=list)  # (evidence name, why) not sent
 	amounts_removed: int = 0  # money amounts taken out of the text before it was sent
 	recording: object = None  # `voice.Recording`: a voice note to be written down, in place of the parts
+	picture: object = None  # `refining.Picture`: one picture to be refined, in place of the parts
 
 
 def french_wanted():

@@ -19,6 +19,8 @@
   "original_height",
   "background_removed",
   "made_by_ai",
+  "run",
+  "asked_by",
   "notes",
   "decision_section",
   "decided_by",
@@ -128,7 +130,25 @@
    "fieldtype": "Check",
    "label": "Made by AI",
    "default": "0",
-   "read_only": 1
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "run",
+   "fieldtype": "Link",
+   "label": "Run That Made It",
+   "options": "PIM AI Run",
+   "read_only": 1,
+   "depends_on": "made_by_ai",
+   "description": "The run keeps the prompt as it was sent, who asked and what it cost."
+  },
+  {
+   "fieldname": "asked_by",
+   "fieldtype": "Link",
+   "label": "Asked For By",
+   "options": "User",
+   "read_only": 1,
+   "depends_on": "made_by_ai"
   },
   {
    "fieldname": "notes",
@@ -164,7 +184,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-28 00:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Picture Copy",
@@ -218,7 +238,7 @@
  "sort_order": "DESC",
  "states": [],
  "track_changes": 1,
- "description": "A cleaned copy of a product picture (trimmed, set on a white square, resized), offered beside the original. It replaces the original on the product only when a person accepts it; the original is kept.",
+ "description": "A copy of a product picture, offered beside the original: a cleaned copy made on the site (trimmed, set on a white square, resized), or a picture refined by AI. A person accepts or refuses each one, and the original is always kept. An accepted cleaned copy takes the original's place on the product; an accepted picture refined by AI is placed beside it.",
  "in_create": 1,
  "search_fields": "product_model,status",
  "autoname": "naming_series:",

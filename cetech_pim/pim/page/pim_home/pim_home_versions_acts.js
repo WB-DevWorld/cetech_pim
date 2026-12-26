@@ -320,7 +320,7 @@ Object.assign(forms, {
 		var many = read.number;
 		if (many < 2 || many % 1) return complain(form, t("Write how many are in the pack, 2 or more."));
 		var unit = form.elements.pack_unit.value;
-		call("add_pack", { name: view.id, label: t("{0} of {1}", [unit, many]), quantity: many, pack_unit: unit }).then(function (answer) {
+		call("add_pack", { name: view.id, label: t("{0} of {1}", [unit, many]), quantity: many, pack_unit: unit, sold_to: form.elements.sold_to.value }).then(function (answer) {
 			view.packing = false;
 			took_product(answer.product);
 			askPacks();

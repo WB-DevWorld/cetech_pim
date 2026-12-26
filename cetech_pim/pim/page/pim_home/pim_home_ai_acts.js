@@ -41,6 +41,7 @@ el.addEventListener(
 function howPrompts(key) {
 	if (key === "photos") return (view.page || {}).prompts;
 	if (key === "source") return (view.source || {}).prompts;
+	if (key.indexOf("refine") === 0) return ((view.product || {}).refine || {}).prompts;
 	return (view.ai || {}).prompts;
 }
 

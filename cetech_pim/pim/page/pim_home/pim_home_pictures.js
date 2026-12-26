@@ -183,8 +183,10 @@ function shopOrder(shops, surface, id, how) {
 	return order;
 }
 
+// What a picture is marked with: the versions it shows (D43), then the ways of selling (D77).
 function shownVersions(picture) {
-	return picture.versions
+	return (picture.versions || [])
+		.concat(picture.units || [])
 		.map(function (row) {
 			return row.label;
 		})
@@ -217,6 +219,8 @@ function whiteHtml(p) {
 }
 
 function pictureStrip(p) {
+	var white = p.white_backgrounds;
+	var whiteOne = Boolean(white && white.may && !white.copies.length && p.pictures.length > 1);
 	var html = '<div class="pim-pictures">';
 	p.pictures.forEach(function (picture, at) {
 		html +=
@@ -226,7 +230,9 @@ function pictureStrip(p) {
 			esc(picture.url) +
 			'">' +
 			(picture.is_main ? '<span class="pim-main">' + esc(t("Main")) + "</span>" : "");
-		if ((picture.versions || []).length) html += '<span class="pim-picture-shows">' + esc(t("Shows {0}", [shownVersions(picture)])) + "</span>";
+		if ((picture.versions || []).length || (picture.units || []).length) html += '<span class="pim-picture-shows">' + esc(t("Shows {0}", [shownVersions(picture)])) + "</span>";
+		// D78: a picture the AI refined says so wherever it is shown.
+		if (picture.made_with_ai) html += '<span class="pim-picture-shows pim-made-with-ai">' + esc(t("Refined with AI")) + "</span>";
 		if (p.can_edit) {
 			html += '<span class="pim-picture-tools">';
 			if (!picture.is_main) {
@@ -251,6 +257,28 @@ function pictureStrip(p) {
 					esc(t("Say which version {0} shows", [picture.alt_text || picture.label])) +
 					'">' +
 					esc(t("Version")) +
+					"</button>";
+			}
+			// Offered where the product is sold two ways or more, and where a mark is left to take off.
+			if ((p.picture_units || []).length || (picture.units || []).length) {
+				html +=
+					'<button class="pim-btn small" data-act="picture-units" data-placement="' +
+					esc(picture.product_media) +
+					'" aria-label="' +
+					esc(t("Say which pack {0} shows", [picture.alt_text || picture.label])) +
+					'">' +
+					esc(t("Pack")) +
+					"</button>";
+			}
+			// D46: one picture's background on its own, while nothing waits to be chosen.
+			if (whiteOne) {
+				html +=
+					'<button class="pim-btn small" data-act="white-one" data-placement="' +
+					esc(picture.product_media) +
+					'" aria-label="' +
+					esc(t("Make the background of {0} white", [picture.alt_text || picture.label])) +
+					'">' +
+					esc(t("White")) +
 					"</button>";
 			}
 			html +=

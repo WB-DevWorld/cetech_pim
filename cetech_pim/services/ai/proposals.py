@@ -11,6 +11,10 @@ the run (`settings.hold_for_call`); a run stops cleanly, and says so, before a l
 passed. What a provider answers is checked here and kept as a PIM AI Proposal. Nothing is
 written to the product: that happens only when a person accepts a value (`decisions.py`).
 
+Other kinds of run go the same way and keep their answer elsewhere: the reading of check-in photos,
+a voice note, the reading of a product's pictures and papers, the words for a place, and a picture
+refined by AI (D78), whose result waits as a copy beside its photo (`refined_pictures.py`).
+
 Checks on the answer:
 - a value names the evidence it came from, by the labels the request gave; a value that names
   none, or only labels that were not sent, is not proposed and becomes a question;
@@ -40,6 +44,7 @@ from cetech_pim.services.ai import (
 	photos,
 	prompts,
 	reading,
+	refining,
 	risk,
 	voice,
 	waiting,
@@ -333,6 +338,19 @@ def start_local_words(texts, prompt=None, extra_instructions=None):
 	)
 
 
+def start_picture_refining(product, pictures, prompt=None, extra_instructions=None):
+	"""Refine pictures of one product (`refined_pictures.start`), each as its own line and call.
+
+	``pictures`` are the placements of the pictures on the product (PIM Product Media).
+	"""
+	return _start_other(
+		refining.PICTURE_REFINING,
+		*({"product_model": product, "product_media": name} for name in pictures),
+		prompt=prompt,
+		extra_instructions=extra_instructions,
+	)
+
+
 def _start_other(prompt_name, *rows, prompt=None, extra_instructions=None):
 	require_may_start_runs()
 	settings = load_settings()
@@ -393,6 +411,8 @@ def _start(prompt_name, rows, settings, staff=None):
 
 
 def model_for(prompt_name, settings):
+	if prompt_name == refining.PICTURE_REFINING:
+		return refining.model(settings)
 	return voice.model() if prompt_name == voice.VOICE_NOTE else settings.model
 
 
@@ -479,8 +499,16 @@ def run_write_ups(run):
 
 def _tell_what_waits(row):
 	"""The page of the photos or of the place's words hears of a reading that came to nothing."""
-	if row.status in ("Photos read", "Words suggested", "Voice note written down", reading.READ):
+	if row.status in (
+		"Photos read",
+		"Words suggested",
+		"Voice note written down",
+		reading.READ,
+		refining.REFINED,
+	):
 		return
+	if row.product_media:
+		return  # the product's page reads the run itself (`refined_pictures.state`)
 	if voice.is_voice_note(row):
 		voice_notes.failed(row.check_in, row.message)
 	elif row.check_in:
@@ -501,6 +529,8 @@ def _request_for(doc, row, settings):
 	if doc.prompt_name == reading.SOURCE_READING:
 		# The line holds the one picture or document it reads.
 		return reading.build_request(row.product_model, row.evidence, settings)
+	if doc.prompt_name == refining.PICTURE_REFINING:
+		return refining.build_request(row.product_model, row.product_media, settings)
 	if row.check_in:
 		return photos.build_request(row.check_in, settings)
 	if row.local_text:
@@ -539,16 +569,18 @@ def _write_one(doc, row, settings):
 		).format(request.estimated_input_tokens, MAX_INPUT_TOKENS)
 		return
 	recording = request.recording
+	# A voice note and a picture are not priced by the settings' tokens: each says what it can cost.
+	priced = recording or request.picture
 	permit = hold_for_call(
 		doc.name,
 		request.estimated_input_tokens,
 		settings,
-		most_cost=recording.most_cost if recording else None,
+		most_cost=priced.most_cost if priced else None,
 	)
 	doc.reserved = permit.amount
 	_commit()  # what is held is counted by any run that starts meanwhile
 	answer = caller.send(permit, request)
-	cost = recording.cost(answer) if recording else cost_of(settings, answer.tokens_in, answer.tokens_out)
+	cost = priced.cost(answer) if priced else cost_of(settings, answer.tokens_in, answer.tokens_out)
 	row.tokens_in = answer.tokens_in
 	row.tokens_out = answer.tokens_out
 	row.cost = cost
@@ -576,6 +608,15 @@ def _write_one(doc, row, settings):
 	if recording:
 		voice_notes.take_words(row.check_in, request.sent[0], answer.data["text"])
 		row.status = "Voice note written down"
+		return
+	if request.picture:
+		from cetech_pim.services.refined_pictures import keep_result
+
+		if not keep_result(doc, row, answer.data):
+			row.status = "Failed"
+			row.message = _("The provider's answer was not a picture, so nothing was kept. Start again.")
+			return
+		row.status = refining.REFINED
 		return
 	if doc.prompt_name == reading.SOURCE_READING:
 		from cetech_pim.services.source_text import keep_reading as keep_source_reading
@@ -631,6 +672,8 @@ def _summary(doc, stop_reason):
 		return _("The key and the model work.") if row.status == "Key works" else row.message
 	if doc.prompt_name == reading.SOURCE_READING:
 		return _reading_summary(doc, stop_reason)
+	if doc.prompt_name == refining.PICTURE_REFINING:
+		return _refining_summary(doc, stop_reason)
 	if len(doc.products) == 1 and (doc.products[0].check_in or doc.products[0].local_text):
 		done = {
 			"Photos read": _("The photos were read."),
@@ -677,6 +720,31 @@ def _reading_summary(doc, stop_reason):
 			else _("{0} could not be read:").format(len(doc.products) - read)
 		)
 		lines += list(dict.fromkeys(cstr(row.message) for row in doc.products if row.status != reading.READ))
+	if stop_reason and stop_reason not in lines:
+		lines.append(stop_reason)
+	return " ".join(line for line in lines if line)
+
+
+def _refining_summary(doc, stop_reason):
+	refined = sum(1 for row in doc.products if row.status == refining.REFINED)
+	lines = [_("1 picture was refined.") if refined == 1 else _("{0} pictures were refined.").format(refined)]
+	if refined:
+		lines.append(
+			_("It waits beside its photo, under Pictures on the product, for a person to keep it or not.")
+			if refined == 1
+			else _(
+				"They wait beside their photos, under Pictures on the product, for a person to keep them or not."
+			)
+		)
+	if refined < len(doc.products):
+		lines.append(
+			_("1 was not refined:")
+			if len(doc.products) - refined == 1
+			else _("{0} were not refined:").format(len(doc.products) - refined)
+		)
+		lines += list(
+			dict.fromkeys(cstr(row.message) for row in doc.products if row.status != refining.REFINED)
+		)
 	if stop_reason and stop_reason not in lines:
 		lines.append(stop_reason)
 	return " ".join(line for line in lines if line)
