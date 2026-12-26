@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **The PIM can tell ERPNext how many pieces are in a pack** (D77, 26 Dec 2026; this widens standing rule 1 by one row and waits for the owner's own merge). Upgrading: `bench migrate`, no patch. One new box in PIM Settings under ERPNext Items, **The PIM Also Writes the Units of Its Items**, unticked. Until a PIM Manager ticks it, the PIM writes no unit and touches no Item, and every page is as it was.
+  - **With the box ticked** (and The PIM Makes ERPNext Items), saving a pack such as Carton of 72 adds one row to the units of its stock item in ERPNext: the unit Carton, with 72 of the stock unit in it. ERPNext needs that row before the goods can be ordered, received or sold by the carton. Only for a stock item the PIM made, a pack with a name and a whole number of two or more, a unit ERPNext already has, and a person who may have the PIM make stock items. A line on the Item says which pack the row came from.
+  - **Never overwritten.** A unit that is already on the Item with another number is left alone, and the product's page says both numbers and who decides. A unit ERPNext does not have is not made: the page names it and says that whoever looks after ERPNext adds it. A unit that is switched off, and a pack called by the stock item's own unit, are said in the same place. A stock item that came from ERPNext is never touched.
+  - **Tell ERPNext about these packs** on the product's page writes the packs ERPNext does not know yet, for packs saved before the box was ticked or by somebody who may not.
+  - **A second pack with the same word and another number** for one stock item, such as a Pack of 6 beside a Pack of 12, is refused while the box is ticked: ERPNext keeps one number for each unit of a stock item. The message says to call it something else, such as Box, Carton or Case. Pairs from before can still be opened and saved.
+  - Still not written: a price, stock, a ledger record, a UOM, the Item's default buying or selling unit, or anything else on the Item. Disabling or deleting a pack removes nothing in ERPNext. The pack itself is unchanged, so no sealed copy and no approval changes.
+  - The Item is not saved again for the row: it is put in by itself, after the checks ERPNext makes of such a row, so no other rule of the Item can refuse a pack. Somebody who has the Item open in ERPNext is asked to load it again.
+  - `tests/test_safety_boundary.py` was changed on purpose for this row and for nothing else: a dated paragraph, the row allowed in `services/items.py` and forbidden everywhere else in the app, and a test that holds the PIM to it.
+  - Not done: "bought in" as the Item's default purchase unit. It would change the unit of every later purchase line of that Item and needs its own question to staff.
+  - Code: `services/items.py` (`write_unit`, `unit_state`, `refuse_second_number`, `for_page`, `tell_units`), `services/offers.py`, `pim_sellable_offer.py`, `services/simple.py` (`tell_item_units`), `pim_home_versions.js`. Tests: `test_item_units` (15), `test_safety_boundary` (1 more), `test_pim_home_units.js` (3 more).
+
 ## 0.37.0 — 2026-12-26
 
 Works with cetech_commerce_bridge 0.28.1 and later; each shop's words, company SKUs and selling units reach the shops with 0.31.0. Everything new starts off.

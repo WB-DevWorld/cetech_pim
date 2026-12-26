@@ -23,6 +23,10 @@ class PIMSellableOffer(Document):
 
 		if offer_presentation_is_material(self):
 			bump_listings_for_offer(self.name)
+		# Does nothing unless PIM Settings has the PIM write the units of its Items (D77).
+		from cetech_pim.services.items import write_unit
+
+		write_unit(self)
 
 	def on_trash(self):
 		from cetech_pim.services.name_translations import delete_translations_of

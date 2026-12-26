@@ -209,6 +209,22 @@ Object.assign(acts, {
 		redraw();
 		focus("#pim-pack-n");
 	},
+	// D77: the PIM writes the packs ERPNext does not know yet, and the page says what is left.
+	"tell-units": function (button) {
+		var mine = view;
+		busy(button, true);
+		call("tell_item_units", { name: view.id }).then(
+			function (product) {
+				if (view !== mine) return;
+				took_product(product);
+				saved(t("Saved"));
+				focus('.pim-part[data-key="versions"] .pim-part-head');
+			},
+			function () {
+				busy(button, false);
+			}
+		);
+	},
 	"version-value": function (button) {
 		var attribute = button.dataset.attribute;
 		var chosen = view.chosen[attribute] || [];

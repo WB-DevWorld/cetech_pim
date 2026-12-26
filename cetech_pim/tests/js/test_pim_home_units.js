@@ -67,3 +67,33 @@ test("adding a pack asks who it is sold to, and a pallet is a pack", () => {
 	);
 	assert.match(html, /<option>Pallet<\/option>/);
 });
+
+// With the box in PIM Settings ticked, the PIM also writes the units of the stock items it made.
+
+function soldInCartons(itemUnits) {
+	const version = {
+		sku: "S1", code: "PIM-1", label: "Red", item: "PIM-1", item_name: "Red", made_here: 1,
+		sold_as: [{ offer: "O2", label: "Carton of 72", sold_to: "" }],
+	};
+	return page.versionsHtml({ product: product(Object.assign({ versions: [version] }, itemUnits ? { item_units: itemUnits } : {})) });
+}
+
+test("the page says which packs ERPNext does not have, in the server's words", () => {
+	const line = "Red · Carton of 72: ERPNext says one Carton is 48 Nos, and this pack has 72. <b>";
+	const html = soldInCartons({ lines: [line], can_tell: false });
+	assert.match(html, /data-key="item-units"><strong>Packs that ERPNext does not have as they are here<\/strong>/);
+	assert.match(html, /<p>Red · Carton of 72: ERPNext says one Carton is 48 Nos, and this pack has 72\. &lt;b&gt;<\/p>/);
+	assert.doesNotMatch(html, /tell-units/, "nothing to press where the PIM cannot write the row, or the person may not");
+});
+
+test("a pack ERPNext does not know yet can be told from the page by who may", () => {
+	const html = soldInCartons({ lines: ["Red · Carton of 72: ERPNext does not know yet that one Carton is 72 Nos."], can_tell: true });
+	assert.equal(html.match(/<button class="pim-btn" data-act="tell-units">Tell ERPNext about these packs<\/button>/g).length, 1);
+	assert.match(html, /No price and no stock is changed, and a number ERPNext already has stays\./);
+});
+
+test("with the box unticked, or nothing to say, the page is as it was", () => {
+	const plain = soldInCartons();
+	assert.doesNotMatch(plain, /item-units|tell-units/);
+	assert.equal(soldInCartons({ lines: [], can_tell: false }), plain);
+});

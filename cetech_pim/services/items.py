@@ -18,12 +18,18 @@ What this module writes, and nothing more:
 - its barcode, when a person gave one with the item and PIM Settings has "Barcode on New Items"
   ticked (D57): one Item Barcode row, checked digit by digit, and refused when another Item has it;
 - for the undo of an import, the removal of an Item it made, once no SKU links it and nothing in
-  ERPNext uses it: no price, no Bin, no variant, no other record (`remove_item_made_by_pim`).
+  ERPNext uses it: no price, no Bin, no variant, no other record (`remove_item_made_by_pim`);
+- of an Item it made, one row in its table of units for a pack saved in the PIM, such as Carton =
+  72 of the stock unit, when PIM Settings has "The PIM Also Writes the Units of Its Items" ticked
+  (D77, off by default; `write_unit`). ERPNext needs that row before the goods can be ordered,
+  received or sold by the carton. A row that is there is never changed and never removed, a unit
+  ERPNext does not have is never made, and an Item that came from ERPNext is never touched.
 
 What it never writes: an Item Price, a valuation or standard rate, opening stock, a Bin, a Stock
 Ledger Entry, or any accounting record. Every cost field of the Item is left at ERPNext's empty
-value. It never changes an Item that already exists. `tests/test_safety_boundary.py` holds the
-PIM to this and fails if an Item is made anywhere else in the app.
+value. Of an Item that already exists it changes nothing but that one row of units.
+`tests/test_safety_boundary.py` holds the PIM to this and fails if an Item is made anywhere else
+in the app.
 
 It only happens when PIM Settings has "The PIM Makes ERPNext Items" ticked (off by default),
 and only for a person who may (`ITEM_MAKER_ROLES`, and PIM Editors where their switch is on). With the box unticked everything is as
@@ -38,7 +44,7 @@ For the store app: `create_sku_with_item` takes a product in as new.
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt, now
 
 from cetech_pim.services.item_cost_centre import cost_centre_for, required, shop_cost_centres
 
@@ -82,6 +88,11 @@ COST_FIELDS = (
 )
 
 BARCODE_FIELD = "barcode_on_new_items"
+UNITS_FIELD = "write_item_units"
+# Of an Item that exists the PIM writes one thing, where PIM Settings says so (D77): a row in its
+# table of units. These are the fields of that row; the safety test holds the PIM to them.
+UNIT_ROWS = "UOM Conversion Detail"
+UNIT_ROW_FIELDS = ("uom", "conversion_factor")
 # ERPNext's names for barcodes of each length.
 BARCODE_TYPES = {8: "EAN-8", 12: "UPC-A", 13: "EAN-13", 14: "GTIN-14"}
 
@@ -114,6 +125,7 @@ def settings():
 		is_stock_item=1 if stock is None else cint(stock),
 		owning_business=value("default_owning_business") or None,
 		barcodes=bool(cint(value(BARCODE_FIELD))),
+		units=bool(cint(value(UNITS_FIELD))),
 	)
 
 
@@ -511,6 +523,277 @@ def check_item_can_go(item_code):
 			).format(item_code, _(" and ").join(in_use)),
 			frappe.LinkExistsError,
 		)
+
+
+# ---------------------------------------------------------------- the units of an Item (D77)
+
+# What ERPNext holds for a pack saved in the PIM.
+FINE = "fine"
+NOT_YET = "not yet"
+NO_UNIT = "no unit"
+UNIT_OFF = "unit off"
+OTHER_NUMBER = "other number"
+STOCK_UNIT = "stock unit"
+
+
+def writes_units():
+	"""True while PIM Settings has both boxes ticked: the PIM makes Items, and writes their units."""
+	current = settings()
+	return current.enabled and current.units
+
+
+def _pack(offer):
+	"""``(unit, pieces)`` for an enabled offer that is a named pack of a whole number, else None.
+
+	One piece is the stock unit itself and needs no row. An offer that names its ERP UOM already
+	has ERPNext's own row behind it: `services.offers` refuses it otherwise.
+	"""
+	unit = (offer.get("pack_unit") or "").strip()
+	if not unit or not cint(offer.get("enabled")) or (offer.get("erp_uom") or "").strip():
+		return None
+	pieces = flt(offer.get("quantity"))
+	if pieces < 2 or pieces != int(pieces):
+		return None
+	return unit, int(pieces)
+
+
+def _own_item(sku):
+	"""The Item of this PIM SKU where the PIM made it, else None.
+
+	An Item that came from ERPNext is ERPNext's (D39): the PIM reads it and never writes it. As for
+	removing an Item, it is the PIM's own only if the SKU says so and its code is a PIM code.
+	"""
+	from cetech_pim.services.sku_codes import is_plain_code
+
+	row = sku and frappe.db.get_value("PIM SKU", sku, ["erp_item", "item_made_by_pim"], as_dict=True)
+	if not row or not cint(row.item_made_by_pim) or not is_plain_code(row.erp_item):
+		return None
+	return frappe.db.get_value("Item", row.erp_item, ["name", "stock_uom"], as_dict=True)
+
+
+def unit_state(offer):
+	"""What ERPNext holds for the pack of this offer, or None where the PIM has nothing to say.
+
+	``{"state", "item", "stock_uom", "unit", "pieces", "held"}``. Nothing to say: the boxes in PIM
+	Settings are not both ticked, the offer is no named pack of a whole number, or its Item came
+	from ERPNext. Reads only.
+	"""
+	if not writes_units():
+		return None
+	pack = _pack(offer)
+	item = pack and _own_item(offer.get("sku"))
+	if not item:
+		return None
+	unit, pieces = pack
+	found = frappe._dict(
+		item=item.name, stock_uom=item.stock_uom, unit=unit, pieces=pieces, held=None, state=NO_UNIT
+	)
+	uom = frappe.db.get_value("UOM", unit, ["name", "enabled"], as_dict=True)
+	if not uom:
+		return found
+	found.unit = uom.name
+	if uom.name == item.stock_uom:
+		found.state = STOCK_UNIT
+		return found
+	held = frappe.db.get_value(
+		UNIT_ROWS,
+		{"parent": item.name, "parenttype": "Item", "parentfield": "uoms", "uom": uom.name},
+		"conversion_factor",
+	)
+	if held is not None:
+		found.held = flt(held)
+		found.state = FINE if flt(held) == pieces else OTHER_NUMBER
+	else:
+		found.state = NOT_YET if cint(uom.enabled) else UNIT_OFF
+	return found
+
+
+def write_unit(offer):
+	"""Tell ERPNext how many pieces are in the pack of this offer. True when a row was written.
+
+	Called when a PIM Sellable Offer has been saved, and from the product's page. It writes one row
+	in the Item's table of units and nothing else: the unit, which ERPNext already has, and how many
+	of the stock unit are in it. Only for a person who may have the PIM make Items. In every other
+	case it does nothing and says nothing: the product's page says what ERPNext does not hold
+	(`for_page`). A row that is there is left as it is, whatever its number.
+
+	The row is put in by itself and the Item is not saved again: saving it would run every rule of
+	the Item, ERPNext's and other apps', for a change that is none of theirs, and one of them could
+	then refuse a pack for a reason that has nothing to do with packs. What ERPNext asks of such a
+	row is asked here instead (`Item.validate_uom`, `validate_conversion_factor`,
+	`validate_uom_conversion_factor`, read in ERPNext 16.60): the unit exists and is switched on, it
+	is not the stock unit, the Item has no row for it yet, and the number is above zero. The Item's
+	own "last changed" moves, so that an Item open on somebody's screen asks to be loaded again
+	and is not saved over the new row, and a line on the Item says where the row came from.
+	"""
+	found = unit_state(offer)
+	if not found or found.state != NOT_YET or not may_make_items():
+		return False
+	# One at a time for one Item: two packs saved at the same moment each count the rows first.
+	frappe.db.get_value("Item", found.item, "name", for_update=True)
+	rows = frappe.get_all(
+		UNIT_ROWS,
+		filters={"parent": found.item, "parenttype": "Item", "parentfield": "uoms"},
+		fields=["uom", "idx"],
+	)
+	if any(row.uom == found.unit for row in rows):
+		return False
+	values = {"uom": found.unit, "conversion_factor": found.pieces}
+	# A guard against a later edit here: nothing but the agreed fields reaches the row.
+	if set(values) - set(UNIT_ROW_FIELDS):
+		raise AssertionError("services/items.py may only write UNIT_ROW_FIELDS on a row of units.")
+	frappe.get_doc(
+		{
+			"doctype": "UOM Conversion Detail",
+			"parent": found.item,
+			"parenttype": "Item",
+			"parentfield": "uoms",
+			"idx": max((cint(row.idx) for row in rows), default=0) + 1,
+			**values,
+		}
+	).db_insert()
+	frappe.db.set_value(
+		"Item", found.item, {"modified": now(), "modified_by": frappe.session.user}, update_modified=False
+	)
+	frappe.clear_document_cache("Item", found.item)
+	frappe.get_doc("Item", found.item).add_comment(
+		"Info",
+		_(
+			"The PIM added the unit {0} to this stock item: one {0} is {1} {2}. It comes from the pack {3} in the PIM."
+		).format(found.unit, found.pieces, found.stock_uom, offer.get("display_label") or found.unit),
+	)
+	return True
+
+
+def refuse_second_number(offer, previous=None):
+	"""PIM Sellable Offer: one number for one unit of one Item, as ERPNext keeps it.
+
+	While the PIM writes units, a second enabled pack of the same Item with the same word and
+	another number, such as a Pack of 6 and a Pack of 12, could never both be told to ERPNext. It is
+	refused when the pack is made or changed in what makes it a pack. A pair from before can still
+	be opened and saved for another reason; the product's page then says which number ERPNext holds.
+	"""
+	if not writes_units():
+		return
+	pack = _pack(offer)
+	item = pack and _own_item(offer.get("sku"))
+	if not item:
+		return
+	unit, pieces = pack
+	if previous and _pack(previous) == pack and previous.get("sku") == offer.get("sku"):
+		return
+	versions = frappe.get_all("PIM SKU", filters={"erp_item": item.name}, pluck="name")
+	for other in frappe.get_all(
+		"PIM Sellable Offer",
+		filters={"sku": ["in", versions or [""]], "enabled": 1, "name": ["!=", offer.get("name") or ""]},
+		fields=["name", "display_label", "quantity", "pack_unit", "erp_uom", "enabled"],
+		order_by="creation asc",
+	):
+		had = _pack(other)
+		if had and had[0].lower() == unit.lower() and had[1] != pieces:
+			frappe.throw(
+				_(
+					"This item is already sold as {0}, and ERPNext keeps one number for each unit of a stock item: one {1} cannot be {2} and also {3}. Call this pack something else, such as Box, Carton or Case."
+				).format(other.display_label or other.name, unit, had[1], pieces),
+				frappe.ValidationError,
+				title=_("Choose another word for this pack"),
+			)
+
+
+def _unit_line(found, label):
+	"""What the product's page says of one pack that ERPNext does not hold as the PIM does."""
+	words = {
+		NOT_YET: _("{0}: ERPNext does not know yet that one {1} is {2} {3}."),
+		NO_UNIT: _(
+			"{0}: ERPNext has no unit called {1}, so it was not told that one {1} is {2} {3}. Whoever looks after ERPNext adds the unit {1} there. Then it can be told from here."
+		),
+		UNIT_OFF: _(
+			"{0}: the unit {1} is switched off in ERPNext, so it was not told that one {1} is {2} {3}. Whoever looks after ERPNext switches it on. Then it can be told from here."
+		),
+		OTHER_NUMBER: _(
+			"{0}: ERPNext says one {1} is {4} {3}, and this pack has {2}. The PIM changed nothing in ERPNext. Whoever looks after stock items decides which is right, and changes the pack here or the unit on the stock item there."
+		),
+		STOCK_UNIT: _(
+			"{0}: this stock item is counted in {1}, so ERPNext cannot also count {2} in one {1}. Call the pack something else, such as Carton or Case."
+		),
+	}
+	return words[found.state].format(
+		label, found.unit, found.pieces, found.stock_uom, _whole(found.held or 0)
+	)
+
+
+def _whole(number):
+	"""12 for 12.0, and 0.5 as it is."""
+	return int(number) if flt(number) == int(number) else flt(number)
+
+
+def _packs_of(product_model):
+	"""The enabled offers of the product's enabled versions, the smallest first, with the version's name."""
+	versions = {
+		row.name: row.variant_label or row.sku_code
+		for row in frappe.get_all(
+			"PIM SKU",
+			filters={"product_model": product_model, "enabled": 1},
+			fields=["name", "variant_label", "sku_code"],
+		)
+	}
+	offers = frappe.get_all(
+		"PIM Sellable Offer",
+		filters={"sku": ["in", list(versions) or [""]], "enabled": 1},
+		fields=["name", "sku", "display_label", "quantity", "pack_unit", "erp_uom", "enabled"],
+		order_by="quantity asc, creation asc",
+	)
+	return [(offer, versions[offer.sku]) for offer in offers]
+
+
+def for_page(product_model):
+	"""The product's page while the PIM writes units: what ERPNext does not hold of its packs.
+
+	``{"item_units": {"lines": [words], "can_tell": bool}}``, and nothing at all while PIM Settings
+	has the box unticked, so the page is then what it was. ``can_tell`` is for the button that has
+	the PIM write the packs ERPNext does not know yet.
+	"""
+	if not writes_units():
+		return {}
+	lines, waiting = [], False
+	for offer, version in _packs_of(product_model):
+		found = unit_state(offer)
+		if not found or found.state == FINE:
+			continue
+		waiting = waiting or found.state == NOT_YET
+		lines.append(_unit_line(found, f"{version} · {offer.display_label}"))
+	may = may_make_items()
+	if waiting and not may:
+		lines.append(_("A PIM Manager can tell ERPNext from this page."))
+	return {"item_units": {"lines": lines, "can_tell": waiting and may}}
+
+
+def tell_units(product_model):
+	"""Write the packs of this product that ERPNext does not know yet. How many rows were written.
+
+	For the button on the product's page. The person needs the right to change each pack, and to
+	have the PIM make Items; every rule of `write_unit` holds.
+	"""
+	if not writes_units():
+		frappe.throw(
+			_(
+				"The PIM does not write units to ERPNext on this site. A PIM Manager can switch it on in PIM Settings, under ERPNext Items."
+			),
+			frappe.ValidationError,
+		)
+	if not may_make_items():
+		frappe.throw(
+			_("Only a PIM Manager can have the PIM tell ERPNext about a pack. Ask a PIM Manager."),
+			frappe.PermissionError,
+		)
+	written = 0
+	for offer, _version in _packs_of(product_model):
+		found = unit_state(offer)
+		if found and found.state == NOT_YET:
+			doc = frappe.get_doc("PIM Sellable Offer", offer.name)
+			doc.check_permission("write")
+			written += 1 if write_unit(doc) else 0
+	return written
 
 
 def refuse_rename_of_linked_item(doc, method=None, old=None, new=None, merge=False):

@@ -5,8 +5,10 @@
 
 An offer says how an existing stock identity can be presented as a package.
 It reads the ERPNext Item's stock UOM and UOM Conversion Detail. It does not
-save the Item, add a conversion row, write a barcode, or post stock, price,
-or accounting documents.
+save the Item, write a barcode, or post stock, price, or accounting documents.
+Nothing here adds a conversion row either. Where PIM Settings has "The PIM Also
+Writes the Units of Its Items" ticked (D77, off by default), `services/items.py`
+adds one for a named pack of an Item the PIM made, after the offer is saved.
 
 ERPNext v16 stores the operational conversion on Item.uoms (UOM Conversion
 Detail). conversion_factor is how many stock-UOM units equal one of that UOM:
@@ -53,6 +55,10 @@ def validate_offer(doc):
 	_validate_sold_to(doc)
 	_apply_uom_mapping(doc, item)
 	_reject_duplicate_active_mapping(doc)
+	# Only while PIM Settings has the PIM write the units of its Items (D77).
+	from cetech_pim.services.items import refuse_second_number
+
+	refuse_second_number(doc, doc.get_doc_before_save())
 	_apply_store_sku(doc, sku)
 
 

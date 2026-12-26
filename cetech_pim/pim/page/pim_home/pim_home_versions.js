@@ -73,6 +73,21 @@ function batchesHtml(p) {
 	return '<div class="pim-note" data-key="batches"><strong>' + esc(lines[0]) + "</strong>" + lines.slice(1).map((line) => "<p>" + esc(line) + "</p>").join("") + "</div>";
 }
 
+// D77, while a PIM Manager has switched it on: the packs ERPNext does not hold as the PIM does, in the
+// server's words, and the button that has the PIM write the ones it may.
+function itemUnitsHtml(p) {
+	var units = p.item_units;
+	if (!units || !units.lines.length) return "";
+	return (
+		'<div class="pim-note" data-key="item-units"><strong>' +
+		esc(t("Packs that ERPNext does not have as they are here")) +
+		"</strong>" +
+		units.lines.map((line) => "<p>" + esc(line) + "</p>").join("") +
+		(units.can_tell ? '<button class="pim-btn" data-act="tell-units">' + esc(t("Tell ERPNext about these packs")) + '</button><p class="pim-help">' + esc(t("It adds each pack to the units of its stock item. No price and no stock is changed, and a number ERPNext already has stays.")) + "</p>" : "") +
+		"</div>"
+	);
+}
+
 // The versions put in and not saved yet, as the server takes them: for their own button and for the
 // press General details are done (D73), so that both save the same.
 function versionRows(view) {
@@ -117,6 +132,7 @@ function versionsHtml(view) {
 		});
 		html += "</ul>";
 		if (p.can_add_items) html += '<p class="pim-help">' + esc(t("Price and stock come from the stock item, so it must be the same goods.")) + "</p>";
+		html += itemUnitsHtml(p);
 	}
 	if (!p.can_add_items) return html || '<p class="pim-muted">' + esc(t("No stock item yet.")) + "</p>";
 	if (p.versions.length && !view.adding) {
