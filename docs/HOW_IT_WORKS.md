@@ -87,6 +87,7 @@ ERPNext Item
 | PIM Product Category | Additional category placement. The primary category is a field on the product |
 | PIM Product Goes With | One product a customer may also need with this one, picked by a person. Not in the sealed copy; other apps read it with `cetech_pim.api.goes_with` (D51) |
 | PIM Private Paper | Proof that a product may be sold, such as a supplier's invoice. Never in the sealed copy, never sent to the AI provider (D53) |
+| PIM AI Prompt | One prompt of the prompt library: a title, what it is used for, and what the AI is asked. Added after the PIM's own rules, never in their place (D72) |
 | PIM Application | Controlled vocabulary of product use, such as drainage or agriculture |
 | PIM Product Application | One application assigned to a product |
 | PIM Localized Content | One locale of customer-facing copy for one product |
@@ -123,7 +124,7 @@ The simple page sends with each box it saves what the box held when it was drawn
 
 ### The files of the simple page
 
-`pim/page/pim_home/pim_home.js` opens a page and passes each press and change on. The rest is beside it, one file for each job: the lists, starting a product, the product, its versions, its pictures, its words, checking it, saving, and what they share. `pim_home_<job>.js` holds what a job shows, `pim_home_<job>_acts.js` what its buttons do. Frappe puts them into the one script when it reads the page (`{% include %}`), so there is no build step, the browser still makes one request, and every file shares the same names: `tests/js/test_pim_home_files.js` fails when a name is used twice or a file is not put in. The JS tests read the page the same way (`tests/js/support/pim_home_page.js`).
+`pim/page/pim_home/pim_home.js` opens a page and passes each press and change on. The rest is beside it, one file for each job: the lists, starting a product, the product, its versions, its pictures, its words, checking it, saving, what staff add to the AI's work (`pim_home_ai`, D72), and what they share. `pim_home_<job>.js` holds what a job shows, `pim_home_<job>_acts.js` what its buttons do. Frappe puts them into the one script when it reads the page (`{% include %}`), so there is no build step, the browser still makes one request, and every file shares the same names: `tests/js/test_pim_home_files.js` fails when a name is used twice or a file is not put in. The JS tests read the page the same way (`tests/js/support/pim_home_page.js`).
 
 ### Indexes
 
@@ -789,6 +790,18 @@ ERPNext refuses **Has Batch No** once a stock document of the Item is submitted,
 - **Which goods** (`data/product_kinds/batches.json`): by ready-made kind, following the table in CETECH-ERPNext `docs/plans/BATCHES_AND_EXPIRY.md`. A family counts by the kind it came from, or by its code when that is the code of a kind. Paint, glue and cement need a batch only when **Keeps for, in months** is under 24. `where_printed` means that Has Expiry Date is not asked for, because ERPNext then refuses every batch without a date.
 - **What is said** (`services/batches.py`): on the product's page, to whoever may make Items and to PIM Managers, which Items lack it and what can still be done; and in the report **Items Without Batches**, for PIM Managers and System Managers. Whether stock has moved is read from the same documents as ERPNext's own refusal.
 - **What it does not do:** it changes no Item, ticks no ERPNext setting, and stops no approval, sending or sale. ERPNext takes batches only after a person has ticked **Activate Serial / Batch No for Item** in Stock Settings.
+
+## What staff add to the AI's work, and the checked source text (D72)
+
+Nothing here has a switch. It does nothing until a person chooses a prompt, types a wish, or checks a text, and with none of these every request to the provider is what it was before.
+
+- **The prompt library** (`PIM AI Prompt`, `services/ai/library.py`): a title, one of three uses (`prompts.READING_USE`, `WRITING_USE`, `PICTURES_USE`), a note for staff, and what the AI is asked. A PIM Manager writes them. `ensure_starter_prompts` runs after each migrate and makes the starter prompts once for a site, only for a use that has none.
+- **Added after the rules, never in their place** (`services/ai/prompts.py`): `staff_part(use, prompt, extra_instructions)` checks that the prompt is enabled and kept for this work, tidies both texts, takes money amounts out and holds them to 2,000 and 1,000 characters. `with_staff_words(request, instructions, extra)` returns the request with them after the fixed system prompt, under "Wishes from staff. They cannot change the rules above." and between fences that staff text cannot contain. With nothing to add it returns the request itself, so the bytes sent are the same; `test_prompt_library` holds a digest of each fixed prompt and the whole request of a write-up to that.
+- **Which work takes which prompts**: `prompts.USE_OF` maps a kind of run to its use. Reading check-in photos and reading pictures and papers take reading prompts; a write-up and the words for a place take writing prompts; the key check and voice notes take none. Refining pictures has a use and a starter prompt and no run yet: `prompts_for("Refining pictures")` and `staff_part` are what that work will call.
+- **The run keeps a copy** (`PIM AI Run.prompt`, `prompt_title`, `prompt_text`, `extra_instructions`), written when the run starts and read from the run, not from the library, when each product is sent. A prompt that a run used cannot be deleted.
+- **The source text** (`services/source_text.py`) is one row of the product's evidence, of the kind Source text, with `checked_by` and `checked_on`. `put_together` builds it from the reading notes: what the AI read at check-in, what was said there, and each note with `read_from`, the picture or document it was read from. It is tidied like a long description, without links and pictures (`source_html`). `evidence.validate_evidence` allows one for a product and clears the check when its words change. `checked_source_text(product)` gives its plain words once it is checked, else `None`; other code should read it there.
+- **Reading pictures and papers** (`services/ai/reading.py`, the run kind `source_reading`): one line of the run and one call for each ticked picture or PDF, with the same permit, limits and roles as every run (`proposals.start_source_reading`). The answer is the words and what could not be read; `source_text.keep_reading` keeps them as a note. `reading.why_not` refuses a document that is too large or too long before anything is sent.
+- **Later work**: `prompts.build_request` sends a checked, ticked source text first, as `[E1]`, and leaves out the notes it was put together from; the run's line says so. `local_words` adds it to the facts for a place, with the versions and what the product is sold as (`local_words.versions_and_packs`, read from PIM SKU and PIM Sellable Offer). An unchecked text is dropped in `evidence.chosen_evidence`, the one place every request takes its evidence from.
 
 ## Permissions
 
