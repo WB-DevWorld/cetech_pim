@@ -85,6 +85,20 @@ def validate_place(doc):
 				frappe.db.set_value(DOCTYPE, inner, "country", doc.country)
 
 
+def validate_shop_start(doc):
+	"""The country and the language a shop's words start in (D74), both optional.
+
+	They fill in the picker on the words page and decide nothing else: which company sells where,
+	the currency and the tax stay with ERPNext and the Commerce Bridge, as said above.
+	"""
+	previous = doc.get_doc_before_save()
+	if doc.get("shop_language"):
+		assert_assignable_locale(
+			doc.shop_language,
+			newly_assigned=not previous or previous.get("shop_language") != doc.shop_language,
+		)
+
+
 def _inside(name):
 	return frappe.get_all(DOCTYPE, filters={"parent_place": name}, pluck="name")
 

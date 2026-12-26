@@ -15,7 +15,7 @@ It is one of three repositories. **Everything the project knows is found from th
 | Start from stock Items | Draft products from Items ERPNext already has (D39), or from a sheet |
 | Families and attributes | Which questions a kind of product must answer, with units and choices |
 | Pictures and media | Roles, a set for each shop, pictures for each colour, drawings from measured sizes, white backgrounds (D41 to D46) |
-| Words for each place | Languages, and other words for one country, city or shop (D37) |
+| Words for each shop and place | Languages, and other words and search phrases for one shop, country or city (D37, D74) |
 | Review | Someone else must approve. Then the content is sealed as a copy that never changes |
 | Places of sale | Where a product may be sold: we say yes, a shop can only say no (D33) |
 | The ERPNext Item | Can be made by the PIM: identity only, never stock or cost (D14, D35) |

@@ -315,7 +315,7 @@
 				if (link.dataset.go === "home") return go();
 				if (link.dataset.go === "product") {
 					if (link.dataset.words) frappe.route_options = { pim_words: link.dataset.words };
-					return go("product", link.dataset.name);
+					return link.dataset.part ? go("product", link.dataset.name, link.dataset.part) : go("product", link.dataset.name);
 				}
 				if (link.dataset.go === "photos" && link.dataset.name) return go("photos", link.dataset.name);
 				if (link.dataset.stage) frappe.route_options = { pim_stage: link.dataset.stage };
@@ -532,6 +532,10 @@
 		nextHtml: nextHtml,
 		detailHtml: detailHtml,
 		localHtml: localHtml,
+		wordsRowsFor: wordsRowsFor,
+		wordsOptionsHtml: wordsOptionsHtml,
+		wordsSheetTitle: wordsSheetTitle,
+		wordsForHtml: wordsForHtml,
 		itemsHtml: itemsHtml,
 		packsHtml: packsHtml,
 		drawingHtml: drawingHtml,

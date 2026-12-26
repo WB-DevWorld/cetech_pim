@@ -210,6 +210,8 @@
 .pim-tip .pim-btn.small, .pim-ai .pim-btn.small { min-height: 44px; min-width: 72px; }
 .pim-top-help { margin: 0 0 12px !important; }
 .pim-local-step { border-top: 1px solid var(--border-color); padding-top: 12px; }
+.pim-copy-words { margin: 12px 0 var(--pim-gap); }
+.pim-note .pim-btn { margin: 8px 8px 0 0; }
 
 /* What each shop shows (D42). */
 .pim-shop { border-top: 1px solid var(--border-color); padding: 16px 0; }
