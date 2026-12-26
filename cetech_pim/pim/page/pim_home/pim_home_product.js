@@ -375,6 +375,41 @@ function goesWithOrder(goes, name, how) {
 	return list;
 }
 
+// The boxes of the main text: what every shop shows that has no words of its own.
+function mainWordsBoxes(view) {
+	var p = view.product;
+	return (
+		field(t("Title customers see"), input("pim-title", "text.title", p.text.title, "text", 'maxlength="140"'), {
+			id: "pim-title",
+			needed: true,
+		}) +
+		tipFor(view, "text.title") +
+		field(
+			t("Short description"),
+			editorHtml("pim-short", "short", "box", "text.short_html"),
+			{ id: "pim-short", needed: true, help: t("One or two sentences: what it is and what it is for.") }
+		) +
+		adviceHtml(p.text, "short_description") +
+		tipFor(view, "text.short_description") +
+		field(t("Key features"), '<textarea id="pim-features" rows="4" data-box="text.features">' + esc((p.text.features || []).join("\n")) + "</textarea>", {
+			id: "pim-features",
+			help: t("One on each line, three to six of them: what makes a customer choose it. Shops show them as a short list."),
+		}) +
+		adviceHtml(p.text, "features") +
+		field(
+			t("Full description"),
+			longHtml(view, p.text, "pim-long", "box", "text.long_html"),
+			{ id: "pim-long", needed: true, help: t("What a customer asks in the shop: how to use it, what it fits, what is in the box.") }
+		) +
+		adviceHtml(p.text, "long_description") +
+		tipFor(view, "text.long_description") +
+		inGoogleHtml(view) +
+		adviceHtml(p.text, "seo_title") +
+		adviceHtml(p.text, "meta_description") +
+		otherTips(view, "words")
+	);
+}
+
 function partBody(view, key) {
 	var p = view.product;
 	if (key === "pictures") {
@@ -384,39 +419,21 @@ function partBody(view, key) {
 		return pictureStrip(p) + (p.can_edit ? '<p class="pim-help">' + esc(t("The main picture is the first one customers see. Under Words, say in one sentence what a picture shows: people who cannot see it hear it, and Google reads it.")) + "</p>" : "") +
 			(p.can_edit && (p.picture_versions || []).length ? '<p class="pim-help">' + esc(t("Under Version, say which one a picture shows, so that a shop shows it when a customer chooses that one.")) + "</p>" : "") + whiteHtml(p) + refineHtml(view) + extra;
 	}
+	// The two parts that exist only where the page is shown in steps (pim_home_path.js).
+	if (key === "photos") return photosBody(view);
+	if (key === "name") {
+		return field(t("Name staff see"), input("pim-name", "product.product_name", p.product_name, "text", 'maxlength="140"'), {
+			id: "pim-name",
+			help: t("The name your colleagues find it by. The title customers see is written in Step 3."),
+		});
+	}
 	if (key === "words" && view.local) return wordsForHtml(view) + localHtml(view);
 	if (key === "words") {
 		return (
 			wordsForHtml(view) +
-			field(t("Name staff see"), input("pim-name", "product.product_name", p.product_name, "text", 'maxlength="140"'), { id: "pim-name" }) +
-			field(t("Title customers see"), input("pim-title", "text.title", p.text.title, "text", 'maxlength="140"'), {
-				id: "pim-title",
-				needed: true,
-			}) +
-			tipFor(view, "text.title") +
-			field(
-				t("Short description"),
-				editorHtml("pim-short", "short", "box", "text.short_html"),
-				{ id: "pim-short", needed: true, help: t("One or two sentences: what it is and what it is for.") }
-			) +
-			adviceHtml(p.text, "short_description") +
-			tipFor(view, "text.short_description") +
-			field(t("Key features"), '<textarea id="pim-features" rows="4" data-box="text.features">' + esc((p.text.features || []).join("\n")) + "</textarea>", {
-				id: "pim-features",
-				help: t("One on each line, three to six of them: what makes a customer choose it. Shops show them as a short list."),
-			}) +
-			adviceHtml(p.text, "features") +
-			field(
-				t("Full description"),
-				longHtml(view, p.text, "pim-long", "box", "text.long_html"),
-				{ id: "pim-long", needed: true, help: t("What a customer asks in the shop: how to use it, what it fits, what is in the box.") }
-			) +
-			adviceHtml(p.text, "long_description") +
-			tipFor(view, "text.long_description") +
-			inGoogleHtml(view) +
-			adviceHtml(p.text, "seo_title") +
-			adviceHtml(p.text, "meta_description") +
-			otherTips(view, "words")
+			// In steps, the name staff see is given in Step 2.
+			(pathOn(view) ? "" : field(t("Name staff see"), input("pim-name", "product.product_name", p.product_name, "text", 'maxlength="140"'), { id: "pim-name" })) +
+			mainWordsBoxes(view)
 		);
 	}
 	if (key === "basics") {
@@ -478,7 +495,11 @@ function partBody(view, key) {
 	}
 	if (key === "versions") return versionsHtml(view);
 	if (key === "places") return placesHtml(p);
-	if (key === "shops") return shopsHtml(p);
+	if (key === "shops") {
+		// In Step 4 the shop that was chosen in Step 3 comes first.
+		var mine = pathOn(view) && view.step === "pictures" ? picturesShop(view) : null;
+		return shopsHtml(p, mine ? mine.shop : "", (view.kept || {})["other-shops"]);
+	}
 	if (key === "goes_with") return goesWithHtml(p);
 	if (key === "packs") return packsHtml(view);
 	if (key === "prices") return pricesHtml(view);
@@ -524,6 +545,8 @@ function partHead(part, open) {
 }
 
 function productHtml(view) {
+	// One step at a time, unless PIM Settings has the old page switched on (D81).
+	if (pathOn(view)) return stagedHtml(view);
 	var p = view.product;
 	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-act="leave">' + esc(t("Back")) + "</button>";
 	html += '<span class="pim-saved" role="status" aria-live="polite"></span>';

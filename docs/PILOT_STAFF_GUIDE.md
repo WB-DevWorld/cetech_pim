@@ -50,15 +50,74 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 
 **Three words that look alike.** The **kind of product** decides which details are asked for. The **category** is where customers find it in our shops. **Google's category** is where Google shows it. None of them changes the item group in ERPNext.
 
+## A product's page, one step at a time
+
+A product is prepared in four steps, then reviewed and published. Its page shows one step at a time and tells you what to do next. You do not have to remember where anything is.
+
+At the top the page says where you are on the whole way of a product: Request and buying, Receiving, **Prepare product**, Selling, Fulfilment, Support. Under it is the row of the steps. Each step says in words how it stands: Done, The product is here, Something is still open, or Not started.
+
+The same on every step:
+
+- **The card at the top** says which step this is, such as "Prepare product · Step 2 of 4", what the step is for, and **What to do in this step**. Each line says done, to do, if it applies, or advised. Press a line that is not done to go to where it is done.
+- **The dark button** is the one thing to do next. There is never more than one on the page.
+- **The way back** is at the foot, on the left, and names the step it goes to, such as **Back to Step 1: Check photos and documents**.
+- **Return to My Work**, at the top, leaves the product. It is saved as it is and waits for you on My Work. If you came from the list of all products, the button reads **Return to All products**.
+- **On My Work and in the list of all products**, each product says its step, such as "Step 2 of 4 · Set up the product for sale", and in a few words what it waits for. Pressing it opens that step.
+- **Any step can be opened** from the row of steps. Nothing is locked. When you look at another step than the one the product has reached, the page says so and offers the way to return.
+- **It saves by itself**, as before; the top of the page says **Saved**. After a refresh, the browser's Back, or a link you kept, the page opens at the same step.
+- **If you only read** a product, each button at the foot says **Look at** and the next step. Nothing changes when you press it.
+
+**Step 1 of 4 · Check photos and documents**
+
+1. Add every photo you took: the product from each side, each way it is packed, its label and its plate. Which of them the shops show is chosen in Step 4.
+2. If it came with a manual, a datasheet or a certificate, choose **What kind of document is it?** and press **Add a document (PDF)**.
+3. Under **What the pack and papers say**, press **Put together what was read**, or **Write it yourself**. Correct the text, compare it with the pack, and press **I have checked this text**. (More under "What the pack and papers say" below.)
+4. Press **Continue to general details**. Before the text is checked the button reads **Continue without a checked text**. You may go on and come back, but the next steps, and the AI, are written from that text, so check it first if you can.
+
+**Step 2 of 4 · Set up the product for sale**
+
+This step is the same for every shop: the name staff see, **Category and brand**, **Details**, **Sizes, colours and stock** (or **Stock item** for a product with one version), **Packed size and weight** and, if you may set prices, **Selling price**. The checked text from Step 1 stays beside you while you fill them in.
+
+When they are in, press **Finish general details** at the foot. One press saves the versions, gives each version its company SKU, and opens Step 3. No online shop has the product yet, and you can come back and change these details. If something is missing, the page lists it and nothing is done.
+
+**Step 3 of 4 · Prepare a shop and market**
+
+Step 3 opens with what Step 2 gave: **General details saved. Company SKU assigned.**, with who pressed and when, the codes, and one line on the till: it can sell the product now, or what it still needs and who can add that. If the till could not be asked, the page says so and does not guess.
+
+One shop at a time:
+
+1. **Which shop are you preparing?** Each shop is listed with where its words stand. Press **Prepare** and the shop's name, or **Carry on with** it where words are there already. A shop the product may not be sold at says why and has no button.
+2. **Which market and language is this for?** Choose the country, or a place inside it only where the words should differ there, and the language. A country means the whole country. Where the shop has one text already, or a Manager has said where its words start, the page takes that and does not ask.
+3. Both answers stay at the top of the step. **Choose another shop** and **Change the market or language** change them.
+4. **Search phrases customers type.** Write what people there type, one on each line. Aim for at least 10. That is advice: the line in the list says "advised", and you can go on with fewer.
+5. **What customers of this shop read.** For the first shop you prepare, these boxes are the product's main words, which every shop shows until it has words of its own; the page says so. For the next shop the boxes are that shop's own: write what should read differently for its customers and leave the rest empty. **Write words only for this shop instead** and **Change the main words** switch between the two.
+6. **How this shop delivers it.** The store app answers this; the PIM only shows it. If it says something is missing, the line under it says who puts it right. Where it cannot be asked, the page says that delivery is not known here. It never says ready by guessing.
+7. **The check of these words.** Words for one shop are checked on their own, by a PIM Manager. Press **Send these words for checking** when the phrases and the words are as you want them.
+8. For another shop, country or language, press **Choose another shop**, or one of the lines under **Also prepared for this product**, and do the same again. Then press **Continue to pictures**.
+
+If the product is not sold at the shop yet, its line says **Not sold here yet**. Choosing a shop for the first time puts the product on that shop's list; it reaches the shop only after review and approval. **Where it is sold** and **Goes well with** are folded under the cards of this step.
+
+You can write words for a second shop or market on a product that is already approved, in this step, without opening the product for changes.
+
+**Step 4 of 4 · Choose and check pictures**
+
+Choose the main picture and the order, say in words what each picture shows, and say which shop shows which pictures where they differ (see "Pictures in each shop" below).
+
+**Review and publish**
+
+This comes after the four steps and has no number. It shows what is still open in the steps, the button that sends the product for review, and afterwards who has it and how far it has come in each shop. A second person checks it, and a PIM Manager approves it, as described under "Reviewer" and "Manager" below.
+
+**Manager:** to have the page as it was before the steps, with every part in one list, tick **PIM Settings > Products > Show the Old Product Page**. Nothing on a product changes either way.
+
 ## The short way: one page for a product
 
-Sign in and you are on **My Work**. It shows what needs you, first things first.
+Sign in and you are on **My Work**. It shows what needs you, first things first. The parts named below are the same ones the steps hold: what is said here about a part holds inside its step.
 
 1. **Add a product.** Write its name, choose what kind of product it is, add pictures if you have them, then **Save and continue**.
    Under each picture, **Words** asks for one sentence on what it shows, such as "Red claw hammer with a wooden handle". People who cannot see the picture hear it, and Google reads it. Where a PIM Manager has switched it on, **Make the backgrounds white** makes a clean copy of each photo: look at its edges, then press **Use the white one** or **Keep the photo**. It works when the product stands on one plain sheet of another colour than itself, such as a large piece of paper.
    To make the background of one picture white and leave the others alone, press the small **White** under that picture.
    Where a PIM Manager has switched it on, **Refine pictures with AI** stands under the pictures of a product you may change. Tick the pictures (at most ten at a time), open **How should it be done?** to choose a prompt or add a sentence, and press **Refine what is ticked**. You can go on working meanwhile. The AI may change the background, the light and the crop, never the goods. Each result then waits beside its photo, on the product and on My Work under **Refined pictures for you to look at**. Compare the two: are the shape, the colour, every label and word, and the number of pieces the same? Then press **Keep it for every shop**, **Keep it for the shops I choose**, **Do not keep it**, or **Do this one again** with another prompt or sentence. Your photo always stays. A kept picture is placed straight after it and says **Refined with AI**; press **Make main** on it if it should be the first one customers see. Kept for the shops you choose, it is shown by a shop once it is picked under **Pictures in each shop**.
-2. The product's page opens at the first part that is not done. Fill it in. It saves by itself; the top of the page says **Saved**. On a phone the black button at the foot takes you to the next thing. A green tick means the part is done. You can stop at any time and find the product again on My Work.
+2. The product's page opens at the step the product has reached, and in it at the first part that is not done (see "A product's page, one step at a time" above). Fill it in. It saves by itself; the top of the page says **Saved**. A green tick means the part is done. You can stop at any time and find the product again on My Work. On the old page, where a PIM Manager has switched it back on, every part is in one list, and on a phone the black button at the foot takes you to the next thing.
 3. **Sizes, colours and stock:** tap every size and colour you sell, then choose the stock item for each. **Also sell in packs** adds a pack, such as a Box of 12, a Carton of 72 or a Pallet of 720, to every version. It asks **Who is the pack sold to?**: everyone, shop customers, or trade customers (businesses that buy to sell again or to use at work). Where it is not everyone, the page says so beside the pack. It is a note for staff for now: no shop reads it yet. A product with only one version asks for its stock item and nothing else.
 4. **Where it is sold:** tick the places.
    **Packed size and weight:** measure one pack as it leaves the shop, with its wrapping, and say how you know: measured, from the label, or estimated. Delivery is priced by it. Tick **The same for every version** when only the colour differs. Where a PIM Manager has switched on drawings, **Make a drawing with these sizes** puts a drawing with the measurements among the pictures; it needs sizes you measured.
@@ -94,9 +153,9 @@ Only a checked text is given to the AI. From then on the AI works from it first 
 
 **Name and description.** The short description is one or two sentences: what it is and what it is for. The full description says how to use it, what it fits and what is in the box. Use the buttons above the box for headings, lists, bold, links and tables. You may paste from Word, Google Docs or a web page: headings, lists, tables, bold and links stay, fonts and colours do not. The line under a box counts what a customer reads. When it turns red the text is too long and a shop may cut it. Pictures go under **Pictures**, never in the words. **Key features** are three to six short lines, one on each line. **How Google shows it** is optional: leave it empty to use the title and the short description. **Manager:** the limits are in **PIM Settings > Descriptions**; tick **Refuse Longer Descriptions** there only if longer texts should not be saved at all.
 
-**Words for a shop.** The main words are shown everywhere. A shop does better with words of its own, written for the country, the place and the language it sells in. In the words part, press **Words for** and choose the shop first, then the country or a place in it, and the language. Choosing the country itself means the whole country. Where a Manager has said which country and language a shop starts in, those are offered first, and **Another country or language** shows the rest. **Every shop** is the second choice, for words that really are the same in all of them. Fill in only what is different and leave the rest empty; under an empty box the page says what customers see instead. Then send it for checking. A PIM Manager other than you approves it. Writing the same text again with another town's name, or a list of areas, is refused, because Google treats both as spam.
+**Words for a shop.** The main words are shown everywhere. A shop does better with words of its own, written for the country, the place and the language it sells in. Step 3 of the product's page asks for the shop and its market by itself. On the old page, in the words part, press **Words for** and choose the shop first, then the country or a place in it, and the language. Choosing the country itself means the whole country. Where a Manager has said which country and language a shop starts in, those are offered first, and **Another country or language** shows the rest. **Every shop** is the second choice, for words that really are the same in all of them. Fill in only what is different and leave the rest empty; under an empty box the page says what customers see instead. Then send it for checking. A PIM Manager other than you approves it. Writing the same text again with another town's name, or a list of areas, is refused, because Google treats both as spam.
 
-**Search phrases.** Under the words for a shop or a place, write the keywords people there type when they look for this: one on each line, or with commas between them, from Ahrefs or heard in the shop. Write at least 10; the line under the box counts them. The page advises against a phrase that is only the name of a place or only the product's own name. This is advice and stops nothing. The phrases are checked with the words. Once approved they are sent to the shop as tags or search words, where the store app sends them. Never list them inside the description. Changing them later asks for a new check, and the shop keeps the approved ones until then. Phrases typed before this version reach no shop until you change them and they are checked.
+**Search phrases.** Under the words for a shop or a place, write the keywords people there type when they look for this: one on each line, or with commas between them, from Ahrefs or heard in the shop. Aim for at least 10; the line under the box counts them, and fewer stops nothing. The page advises against a phrase that is only the name of a place or only the product's own name. All of this is advice. The phrases are checked with the words. Once approved they are sent to the shop as tags or search words, where the store app sends them. Never list them inside the description. Changing them later asks for a new check, and the shop keeps the approved ones until then. Phrases typed before this version reach no shop until you change them and they are checked.
 
 **The same words for another shop, country or language.** Open the words and press **Copy these words to another shop, country or language**, then choose where they go. You get a new draft with the same boxes filled. Change what is different there; the two are separate from then on. Where the other one has words already, nothing is copied and those open. A copy into another language says what is still to be translated and cannot be sent for checking before that. A title that is a name may stay as it is.
 
@@ -131,7 +190,7 @@ A second pack with the same word and another number, such as a Pack of 6 beside 
 - **Whoever adds the product, or presses General details are done:** the page tells you too, at its top as soon as the product is added and again in **General details**: which stock item to tick before the first goods come in, and who can do it. If your login cannot change a stock item in ERPNext, it says so: ask whoever looks after stock, and do it before the goods are booked in. Once stock has moved without batches, it says that it is too late for that stock item and what to ask for instead. This is advice. It is not in the list of what is still missing, and the press goes through.
 - **PIM Manager:** **Setup > Items Without Batches** lists every such Item, those without stock first, because these can still be put right. Kinds of product you made yourself, not from the ready-made list, are named above the list: look at their Items yourself. Nothing here stops a product from being checked, sent or sold.
 
-**General details are done, and the till.** The shop counter does not need the pictures and the words of the online shops. When the name, the kind of product, the category, the details marked as needed and the stock item are in, go to **General details**, below the other parts, and press **General details are done**.
+**General details are done, and the till.** The shop counter does not need the pictures and the words of the online shops. When the name, the kind of product, the category, the details marked as needed and the stock item are in, press **Finish general details** at the foot of Step 2. On the old page, go to **General details**, below the other parts, and press **General details are done**: it is the same press.
 
 - If something is missing, the page lists it and nothing is done. Press a line to go to its part, fill it in, then press again. If the page asks **Which business owns the goods?**, choose it first.
 - One press saves the versions you have put in, gives each version a **company SKU** for the business that owns the goods, and moves a new product on from Draft. The page keeps who pressed and when. Nobody types a company SKU.

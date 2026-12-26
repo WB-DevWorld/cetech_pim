@@ -543,6 +543,9 @@ def text(product, locale, place=None, shop=None):
 		"shop": spot.shop if spot else "",
 		"shop_name": spot.shop_name if spot else "",
 		"place_name": spot.short if spot else "",
+		# The place and the language as words of their own, for a page that names them apart (D81).
+		"where": spot.where if spot else "",
+		"language": places.language_name(locale),
 		"locale": locale,
 		"label": f"{spot.label if spot else _('Everywhere')}, {places.language_name(locale)}",
 		"stage": _stage(state),
@@ -1271,6 +1274,8 @@ def _spot(place, locale, shop=None):
 		)
 	else:
 		_main_language(locale)
+	# The place alone, before the shop is added to the name: a page says the two apart.
+	spot.where = spot.label if place else ""
 	spot.shop, spot.shop_name = shop, ""
 	if shop:
 		spot.shop_name = _shops().get(shop)

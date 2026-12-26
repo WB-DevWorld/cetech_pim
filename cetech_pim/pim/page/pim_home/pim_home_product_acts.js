@@ -51,6 +51,18 @@ function chooseGoesWith(name, how) {
 
 function openPart(key, move) {
 	view.open = key;
+	// In stages, a part is shown in its own stage, so the page goes there first.
+	if (pathOn(view) && pathStepOf(key)) {
+		if (view.step !== pathStepOf(key)) {
+			view.step = pathStepOf(key);
+			pathAddress();
+			if (view.step === "words") shopEnter();
+		}
+		if (key === "words") {
+			redraw();
+			return shopFocus(el.querySelector("#pim-s3-copy") ? "copy" : "dest");
+		}
+	}
 	redraw();
 	var section = el.querySelector('.pim-part[data-key="' + key + '"]');
 	if (section && move) {

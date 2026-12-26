@@ -71,6 +71,7 @@
   "editorial_revision",
   "details_done_by",
   "details_done_on",
+  "path_step",
   "submitted_by",
   "submitted_on",
   "reviewed_revision",
@@ -582,6 +583,15 @@
    "label": "General Details Done On",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "path_step",
+   "fieldtype": "Select",
+   "label": "Step Reached",
+   "options": "\nStep 1\nStep 2\nStep 3\nStep 4\nReview and publish",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "How far a person has taken the product on its page: 1 check photos and documents, 2 set up the product for sale, 3 prepare a shop and market, 4 choose and check pictures, then review and publish. The page opens at this step. Nothing is refused because of it. Nobody types this."
   },
   {
    "fieldname": "submitted_by",

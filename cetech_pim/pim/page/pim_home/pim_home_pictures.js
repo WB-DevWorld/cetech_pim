@@ -136,7 +136,8 @@ function shopChoice(shops, row, group, label) {
 	);
 }
 
-function shopsHtml(p) {
+// `mine`: the shop being prepared (Step 4): its choice comes first and the other shops are folded.
+function shopsHtml(p, mine, othersOpen) {
 	var shops = p.shops;
 	var others = shops.files.some(function (file) {
 		return file.group !== "pictures";
@@ -150,12 +151,22 @@ function shopsHtml(p) {
 		html += shopFile(file, shops.can_share ? { act: "share-file", on: file.shared, locked: file.is_main } : null, file.is_main ? 0 : -1);
 	});
 	html += "</div></div>";
-	shops.rows.forEach(function (row) {
-		html += '<div class="pim-shop" data-shop="' + esc(row.surface) + '"><h3>' + esc(row.label) + (row.sold ? "" : ' <span class="pim-pill pim-gray">' + esc(t("Not sold here yet")) + "</span>") + "</h3>";
-		html += shopChoice(shops, row, "pictures", t("Pictures")) + shopFiles(shops, row, "pictures");
-		if (others) html += shopChoice(shops, row, "videos_and_documents", t("Videos and documents")) + shopFiles(shops, row, "videos_and_documents");
-		html += "</div>";
+	function block(row) {
+		var one = '<div class="pim-shop" data-shop="' + esc(row.surface) + '"><h3>' + esc(row.surface === mine ? t("What {0} shows", [row.label]) : row.label) + (row.sold ? "" : ' <span class="pim-pill pim-gray">' + esc(t("Not sold here yet")) + "</span>") + "</h3>";
+		one += shopChoice(shops, row, "pictures", t("Pictures")) + shopFiles(shops, row, "pictures");
+		if (others) one += shopChoice(shops, row, "videos_and_documents", t("Videos and documents")) + shopFiles(shops, row, "videos_and_documents");
+		return one + "</div>";
+	}
+	var first = shops.rows.filter(function (row) {
+		return mine && row.surface === mine;
 	});
+	var rest = shops.rows.filter(function (row) {
+		return first.indexOf(row) === -1;
+	});
+	html += first.map(block).join("");
+	if (first.length && rest.length) {
+		html += '<details class="pim-more pim-other-shops" data-keep="other-shops"' + (othersOpen ? " open" : "") + "><summary>" + esc(count(rest.length, "other shop", "other shops")) + "</summary>" + rest.map(block).join("") + "</details>";
+	} else html += rest.map(block).join("");
 	return html + '<p class="pim-help">' + esc(t("ERPNext's own screens and the till show one picture for each item: the one of its own version, or else the shared main one, where the store app is set to put it there.")) + "</p>";
 }
 
@@ -218,7 +229,9 @@ function whiteHtml(p) {
 	return html || '<div class="pim-sub"><button class="pim-btn" data-act="white">' + esc(t("Make the backgrounds white")) + '</button><div class="pim-error" role="alert" hidden></div></div>';
 }
 
-function pictureStrip(p) {
+// `plain` is the first stage of the page: photos are added, taken away and marked with the pack they
+// show. Which is the main one, the order, the words and the versions are chosen in the fourth stage.
+function pictureStrip(p, plain) {
 	var white = p.white_backgrounds;
 	var whiteOne = Boolean(white && white.may && !white.copies.length && p.pictures.length > 1);
 	var html = '<div class="pim-pictures">';
@@ -235,11 +248,11 @@ function pictureStrip(p) {
 		if (picture.made_with_ai) html += '<span class="pim-picture-shows pim-made-with-ai">' + esc(t("Refined with AI")) + "</span>";
 		if (p.can_edit) {
 			html += '<span class="pim-picture-tools">';
-			if (!picture.is_main) {
+			if (!picture.is_main && !plain) {
 				html += '<button class="pim-btn small" data-act="main" data-placement="' + esc(picture.product_media) + '">' + esc(t("Make main")) + "</button>";
 			}
 			// The main picture is always the first, so the one after it cannot go earlier.
-			if (at > 1) {
+			if (at > 1 && !plain) {
 				html +=
 					'<button class="pim-btn small" data-act="earlier" data-placement="' +
 					esc(picture.product_media) +
@@ -249,7 +262,7 @@ function pictureStrip(p) {
 					esc(t("Earlier")) +
 					"</button>";
 			}
-			if ((p.picture_versions || []).length) {
+			if ((p.picture_versions || []).length && !plain) {
 				html +=
 					'<button class="pim-btn small" data-act="picture-versions" data-placement="' +
 					esc(picture.product_media) +
@@ -271,7 +284,7 @@ function pictureStrip(p) {
 					"</button>";
 			}
 			// D46: one picture's background on its own, while nothing waits to be chosen.
-			if (whiteOne) {
+			if (whiteOne && !plain) {
 				html +=
 					'<button class="pim-btn small" data-act="white-one" data-placement="' +
 					esc(picture.product_media) +
@@ -281,15 +294,18 @@ function pictureStrip(p) {
 					esc(t("White")) +
 					"</button>";
 			}
+			if (!plain) {
+				html +=
+					'<button class="pim-btn small" data-act="describe" data-placement="' +
+					esc(picture.product_media) +
+					'" aria-label="' +
+					esc(picture.alt_text ? t("Described: {0}. Change it", [picture.alt_text]) : t("Say what this picture shows")) +
+					'">' +
+					(picture.alt_text ? icon("tick") : "") +
+					esc(t("Words")) +
+					"</button>";
+			}
 			html +=
-				'<button class="pim-btn small" data-act="describe" data-placement="' +
-				esc(picture.product_media) +
-				'" aria-label="' +
-				esc(picture.alt_text ? t("Described: {0}. Change it", [picture.alt_text]) : t("Say what this picture shows")) +
-				'">' +
-				(picture.alt_text ? icon("tick") : "") +
-				esc(t("Words")) +
-				"</button>" +
 				'<button class="pim-btn small" data-act="remove-picture" data-placement="' +
 				esc(picture.product_media) +
 				'" aria-label="' +

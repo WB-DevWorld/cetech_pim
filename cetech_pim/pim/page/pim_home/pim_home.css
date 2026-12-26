@@ -275,7 +275,10 @@
 .pim-white img { width: 100%; aspect-ratio: 1; object-fit: contain; border: 1px solid var(--border-color); border-radius: 10px; background: #fff; }
 .pim-white p { margin: 10px 0; }
 .pim-voice audio { width: 100%; margin-bottom: 12px; }
-.pim-voice .pim-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+/* The hidden file box stays inside its label. Without a frame of its own it stood under the whole
+   Desk and made the window itself scroll, which slid the Desk up when a line of the list was pressed. */
+.pim-voice, .pim-paper-add { position: relative; }
+.pim-voice .pim-file, .pim-paper-add .pim-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pim-voice label:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
 [data-google-box] p { margin-bottom: 6px; }
 [data-google-box] .pim-actions, .pim-card[data-google] .pim-actions { margin-top: 12px; }
@@ -325,3 +328,386 @@
 .pim-refine-again { margin-top: 8px; }
 .pim-refine-start .pim-source-row .pim-muted { display: block; font-size: 13px; }
 .pim-made-with-ai { color: var(--text-muted); }
+
+/* A product's page as four steps and a review (D81): one step, its to-do list, its way back and on.
+   The whole way and the row of steps are in public/css/pim_journey.css, shared with the store app. */
+.pim-product.pim-staged { grid-template-areas: "head head" "path path" "parts next"; }
+.pim-path-top { grid-area: path; min-width: 0; margin-bottom: var(--pim-gap); scroll-margin-top: 64px; }
+.pim-stage { border-left: 4px solid var(--btn-primary, var(--primary)); }
+.pim-stage-eyebrow { margin: 0 0 2px !important; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-muted); }
+.pim-simple .pim-stage-title { font-size: 21px; margin-bottom: 6px; }
+.pim-simple .pim-stage-list { font-size: 14px; font-weight: 600; margin: 14px 0 4px; }
+.pim-stage-where { font-size: 14px; padding: 8px 12px; border-radius: 10px; background: var(--bg-orange, #fff1e7); color: var(--text-on-orange, #a33e00); }
+.pim-stage-where .pim-btn.link { min-height: 0; padding: 0; display: inline; color: inherit; text-decoration: underline; }
+.pim-todo { list-style: none; margin: 0; padding: 0; }
+.pim-todo li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--border-color); }
+.pim-todo li:first-child { border-top: 0; }
+.pim-todo li > span:nth-child(2), .pim-todo li > .pim-btn { flex: 1; min-width: 0; }
+.pim-todo .pim-btn.link { min-height: 32px; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.pim-todo-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border-color); }
+.pim-todo-mark.done { border-color: var(--text-on-green, #16794c); background: var(--bg-green, #e4f5e9); color: var(--text-on-green, #16794c); }
+.pim-todo-mark .pim-icon { width: 13px; height: 13px; }
+.pim-todo li.todo .pim-todo-mark { border-color: var(--text-on-orange, #a33e00); }
+.pim-todo li.done > span:nth-child(2) { color: var(--text-muted); }
+.pim-todo-state { flex: none; font-size: 12px; color: var(--text-muted); }
+.pim-todo li.todo .pim-todo-state { color: var(--text-on-orange, #a33e00); font-weight: 500; }
+.pim-stage-foot { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.pim-stage-ways { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pim-stage-on { margin-left: auto; }
+.pim-stage-says { text-align: right; max-width: 560px; margin-left: auto !important; }
+.pim-stage-side { align-self: start; padding: 0; border: 0; background: none; }
+.pim-beside { border: 1px solid var(--border-color); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; background: var(--card-bg, var(--bg-color)); }
+.pim-simple .pim-beside h2 { font-size: 14px; }
+.pim-beside-text { max-height: 46vh; overflow: auto; font-size: 14px; padding-right: 4px; }
+.pim-who ul { margin: 0; padding-left: 18px; font-size: 14px; color: var(--text-muted); }
+.pim-arrived { border-radius: 14px; padding: 14px 16px; margin-bottom: var(--pim-gap); background: var(--bg-green, #e4f5e9); color: var(--text-on-green, #16794c); }
+.pim-arrived .pim-said { margin: 6px 0 0; padding-left: 18px; }
+.pim-receipt p { margin: 4px 0 0; }
+.pim-receipt-line { font-size: 13px; }
+.pim-receipt-needs { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+.pim-receipt-who { opacity: 0.85; }
+.pim-receipt-more { margin-top: 6px; font-size: 14px; }
+.pim-receipt-more summary { cursor: pointer; }
+.pim-receipt .pim-btn.link { min-height: 0; padding: 0; display: inline; color: inherit; text-decoration: underline; }
+.pim-stage-act > h2 { font-size: 18px; }
+.pim-stage-act .pim-btn.wide { margin-top: 8px; }
+.pim-papers { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-color); }
+.pim-paper-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.pim-paper-add select { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--control-bg); color: var(--text-color); font-size: 15px; }
+.pim-row-step { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+@media (max-width: 991px) {
+	.pim-product.pim-staged .pim-path-top { order: 1; width: 100%; position: static; }
+	.pim-product.pim-staged .pim-parts { order: 2; }
+	.pim-product.pim-staged .pim-stage-side { order: 3; position: static; margin: var(--pim-gap) 0 0; padding: 0; border: 0; background: none; }
+	.pim-product.pim-staged .pim-part-foot { display: flex; }
+}
+@media (max-width: 640px) {
+	.pim-stage-ways { flex-direction: column-reverse; align-items: stretch; }
+	.pim-stage-on, .pim-stage-back { width: 100%; margin-left: 0; }
+	.pim-stage-says { text-align: left; }
+}
+
+/* ---- Step 3: one shop and market at a time (pim_home_shop.js) -------------------------------- */
+
+.pim-shop-card {
+	margin-top: 12px;
+}
+
+.pim-shop-card > h3 {
+	font-size: 16px;
+	font-weight: 600;
+	margin: 0 0 6px;
+}
+
+.pim-shop-card > h3:focus {
+	outline: none;
+}
+
+.pim-shop-card > h3:focus-visible {
+	outline: 2px solid var(--pim-focus, #1f6feb);
+	outline-offset: 2px;
+}
+
+.pim-shop-choice {
+	border-top: 1px solid var(--border-color);
+	margin-top: 12px;
+	padding-top: 4px;
+}
+
+.pim-shop-choice > h3 {
+	font-size: 16px;
+	font-weight: 600;
+	margin: 10px 0 6px;
+}
+
+.pim-shop-rows {
+	list-style: none;
+	margin: 8px 0 0;
+	padding: 0;
+}
+
+.pim-shop-row {
+	align-items: center;
+	border-top: 1px solid var(--pim-line, #d8dee4);
+	display: flex;
+	gap: 12px;
+	justify-content: space-between;
+	padding: 12px 0;
+}
+
+.pim-shop-row:first-child {
+	border-top: 0;
+}
+
+.pim-shop-what {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.pim-shop-line {
+	font-size: 13px;
+}
+
+.pim-shop-row .pim-btn {
+	flex: none;
+	min-height: 44px;
+}
+
+.pim-shop-answers {
+	margin: 0;
+}
+
+.pim-shop-answers > div {
+	align-items: baseline;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	padding: 4px 0;
+}
+
+.pim-shop-answers dt {
+	color: var(--pim-muted, #57606a);
+	flex: 0 0 150px;
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.pim-shop-answers dd {
+	flex: 1 1 260px;
+	margin: 0;
+}
+
+.pim-shop-answers .pim-btn.link {
+	margin-left: 8px;
+}
+
+.pim-shop-ask {
+	margin-top: 10px;
+}
+
+.pim-market-rows {
+	margin-top: 8px;
+	max-height: none;
+}
+
+.pim-shop-others {
+	border-top: 1px solid var(--pim-line, #d8dee4);
+	margin-top: 10px;
+	padding-top: 8px;
+}
+
+.pim-shop-others ul,
+.pim-shop-delivery {
+	margin: 4px 0 0;
+	padding-left: 18px;
+}
+
+.pim-shop-others li,
+.pim-shop-delivery li {
+	margin: 2px 0;
+}
+
+@media (max-width: 700px) {
+	.pim-shop-row {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.pim-shop-answers dt {
+		flex-basis: 100%;
+	}
+}
+
+.pim-shop-card .pim-local-phrases .pim-length {
+	font-size: 15px;
+	font-weight: 600;
+	margin-top: 8px;
+}
+
+/* ---- Step 4's shop line, and "Review and publish" (pim_home_publish.js) ---------------------- */
+
+.pim-publish-act {
+	border-top: 1px solid var(--border-color);
+	margin-top: 12px;
+	padding-top: 4px;
+}
+
+.pim-publish-act > h3,
+.pim-publish-card > h3 {
+	font-size: 16px;
+	font-weight: 600;
+	margin: 10px 0 6px;
+}
+
+.pim-publish-act > h3:focus,
+.pim-publish-did:focus {
+	outline: none;
+}
+
+.pim-publish-act > h3:focus-visible,
+.pim-publish-did:focus-visible {
+	outline: 2px solid var(--pim-focus, #1f6feb);
+	outline-offset: 2px;
+}
+
+.pim-publish-did {
+	margin: 12px 0 0;
+}
+
+.pim-publish-act .pim-btn.wide {
+	margin-top: 8px;
+}
+
+.pim-publish-act .pim-pair {
+	margin-top: 10px;
+}
+
+.pim-publish-open {
+	list-style: none;
+	margin: 6px 0 4px;
+	padding: 0;
+}
+
+.pim-publish-open > li {
+	margin: 6px 0;
+}
+
+.pim-publish-open ul {
+	margin: 2px 0 0;
+	padding-left: 20px;
+}
+
+.pim-publish-card {
+	margin-top: 12px;
+}
+
+.pim-publish-rows,
+.pim-publish-shops {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.pim-publish-row,
+.pim-publish-shop {
+	border-top: 1px solid var(--border-color);
+	padding: 10px 0;
+}
+
+.pim-publish-row:first-child,
+.pim-publish-shop:first-child {
+	border-top: 0;
+}
+
+.pim-publish-row {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	justify-content: space-between;
+}
+
+.pim-publish-row p,
+.pim-publish-shop p {
+	margin: 2px 0 0;
+}
+
+.pim-publish-shop .pim-path {
+	margin: 8px 0 4px;
+}
+
+.pim-sent-back .pim-btn.small {
+	margin-top: 4px;
+}
+
+.pim-sent-back-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.pim-other-shops {
+	margin-top: 12px;
+}
+
+@media (max-width: 700px) {
+	.pim-publish-row {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.pim-publish-row-acts .pim-btn {
+		min-height: 44px;
+	}
+}
+
+/* A row of My Work and of the product list says the step its product stands at, and what it needs. */
+.pim-row-step {
+	color: var(--text-color);
+	font-size: 13px;
+	margin-top: 2px;
+	white-space: normal;
+}
+
+.pim-row-next {
+	color: var(--text-muted);
+	font-size: 13px;
+}
+
+.pim-row:focus-visible {
+	border-radius: 8px;
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+/* The row a person has just come back from. */
+.pim-row-from {
+	background: rgba(0, 0, 0, 0.03);
+	border-radius: 8px;
+	box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.03);
+}
+
+.pim-found h2 {
+	font-size: 16px;
+}
+
+.pim-missing h1 {
+	color: var(--text-color);
+	font-size: 22px;
+}
+
+.pim-missing .pim-pair {
+	justify-content: center;
+	margin-top: 16px;
+}
+
+/* On a phone the five steps of one shop stand under each other, each with its name and its state
+   in words: a row of five rings alone would say nothing there. */
+@media (max-width: 640px) {
+	.pim-publish-shop .pim-path ol {
+		grid-template-columns: 1fr;
+	}
+
+	.pim-publish-shop .pim-path li + li {
+		border-left: 0;
+		border-top: 1px solid var(--border-color);
+	}
+
+	.pim-publish-shop .pim-path .pim-path-plain {
+		flex-direction: row;
+		gap: 10px;
+		padding: 8px 12px;
+		text-align: left;
+	}
+
+	.pim-publish-shop .pim-path li:not(.shown) .pim-path-name {
+		clip-path: none;
+		font-size: 14px;
+		height: auto;
+		overflow: visible;
+		position: static;
+		width: auto;
+	}
+}

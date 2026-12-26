@@ -261,7 +261,7 @@ function bringIn(codes, family) {
 				mine.again_items = false;
 				mine.chosen = {};
 				tookItems(answer, true);
-				el.scrollIntoView({ block: "start" });
+				pageTop();
 			});
 	});
 }
@@ -274,7 +274,7 @@ Object.assign(acts, {
 		view.again_items = true;
 		view.result = null;
 		draw(itemsHtml(view));
-		el.scrollIntoView({ block: "start" });
+		pageTop();
 	},
 	"set-up": function (button) {
 		var code = button.dataset.code;
@@ -353,7 +353,7 @@ Object.assign(acts, {
 			if (frappe.get_route()[2]) go("photos");
 			else show(["pim-home", "photos"]);
 			scope.history.replaceState(scope.history.state, "", "/desk/pim-home/photos");
-			el.scrollIntoView({ block: "start" });
+			pageTop();
 		}, said);
 	},
 	"read-photos": function (button) {

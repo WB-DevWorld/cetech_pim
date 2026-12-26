@@ -19,10 +19,19 @@ function askTill() {
 		function (answer) {
 			if (view !== mine) return;
 			mine.till = answer;
+			mine.till_failed = false;
 			var box = el.querySelector("[data-till]");
 			if (box) box.innerHTML = tillHtml(mine);
+			var line = el.querySelector("[data-till-line]");
+			if (line) line.innerHTML = pathTillLine(mine);
 		},
-		function () {}
+		function () {
+			// Not known is said as not known (pim_home_path.js), never as "cannot".
+			if (view !== mine) return;
+			mine.till_failed = true;
+			var line = el.querySelector("[data-till-line]");
+			if (line) line.innerHTML = pathTillLine(mine);
+		}
 	);
 }
 
@@ -44,6 +53,15 @@ function sureOfNewItems(rows) {
 Object.assign(acts, {
 	"details-done": function (button) {
 		var mine = view;
+		// One press at a time. The page may be drawn again while the first is on its way, which gives
+		// a fresh button: a second press on it starts nothing more.
+		if (mine.finishing) return;
+		mine.finishing = true;
+		// The product was read again while the press was on its way: it is said, never dropped in silence.
+		var readAgain = function () {
+			if (view !== mine && view.name === "product" && view.id === mine.id) saved(t("Not finished: the page was read again meanwhile. Press it once more."), "bad");
+			return null;
+		};
 		// After the first press the versions have their own button again: this one only gives what is missing.
 		var rows = mine.product.general.done ? [] : pendingVersions(mine);
 		var sent = { name: mine.id, versions: JSON.stringify(rows), item_unit: mine.item_unit || mine.product.item_unit || "" };
@@ -53,8 +71,9 @@ Object.assign(acts, {
 				return call(DETAILS + "still_needed", sent);
 			})
 			.then(function (left) {
-				if (view !== mine) return null;
+				if (view !== mine) return readAgain();
 				if (left.length) {
+					mine.finishing = false;
 					mine.general_left = left;
 					mine.general_said = null;
 					redraw();
@@ -67,6 +86,8 @@ Object.assign(acts, {
 				});
 			})
 			.then(function (answer) {
+				mine.finishing = false;
+				if (answer && view !== mine) return readAgain();
 				if (!answer || view !== mine) return;
 				if (rows.length) {
 					mine.chosen = {};
@@ -82,10 +103,19 @@ Object.assign(acts, {
 				askPrices();
 				askPacks();
 				askTill();
-				lookAtGeneral();
+				// In stages, the press is the way from Stage 2 into Stage 3.
+				if (pathOn(mine) && mine.step === "general" && mine.product.general.done) pathShow("words");
+				else lookAtGeneral();
 			})
 			.then(null, function () {
+				// Refused by the server, or the question about new stock items was answered with No.
+				// The server's own words are in a box already; the page says that nothing was finished.
+				mine.finishing = false;
+				if (view !== mine) return;
+				var now = el.querySelector('.pim-stage-on[data-act="details-done"]');
+				if (now) busy(now, false);
 				if (el.contains(button)) busy(button, false);
+				saved(t("Not finished"), "bad");
 			});
 	},
 	owner: function (button) {

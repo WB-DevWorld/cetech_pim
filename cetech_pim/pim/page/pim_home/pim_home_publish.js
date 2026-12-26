@@ -1,0 +1,438 @@
+// Step 4 for one shop, and "Review and publish" (D81).
+//
+// Step 4 keeps the shop that was chosen in Step 3: its card says for which shop the pictures are
+// being chosen, and that shop's own choice comes first. "Review and publish" answers four things in
+// this order: what is still open in the four steps, the one thing this person does now, who has the
+// product otherwise, and how far it has come in each shop. The rules are the server's and the
+// buttons do what they always did (pim_home_review_acts.js): only how they are shown is decided here.
+
+// ---- Step 4: for which shop -------------------------------------------------------------------
+
+function picturesShop(view) {
+	var at = shopAt(view);
+	return at && at.shop ? at : null;
+}
+
+// The line in the card of Step 4 that says whose pictures these are.
+function picturesForHtml(view) {
+	var at = picturesShop(view);
+	var html = '<div class="pim-shop-choice" id="pim-s4-dest"><dl class="pim-shop-answers"><div><dt>' + esc(t("Shop")) + "</dt><dd>";
+	if (at) {
+		html += "<strong>" + esc(at.shopName) + "</strong>";
+		html += ' <button type="button" class="pim-btn link" data-act="pictures-shop-other">' + esc(t("Choose another shop in Step 3")) + "</button>";
+	} else {
+		html += "<strong>" + esc(t("No shop chosen")) + '</strong> <span class="pim-muted">' + esc(t("These are the shared pictures, and what each shop shows.")) + "</span>";
+		html += ' <button type="button" class="pim-btn link" data-act="pictures-shop-other">' + esc(t("Choose a shop in Step 3")) + "</button>";
+	}
+	return html + "</dd></div></dl></div>";
+}
+
+// How many pictures a shop shows today, from the choice made for it (D42). null where not known.
+function picturesShown(p, shop) {
+	var row = ((p.shops || {}).rows || []).filter(function (one) {
+		return one.surface === shop;
+	})[0];
+	return row ? row.shown.pictures.length : null;
+}
+
+// What Step 4 asks, each line done or not. `add` and `others` are pathToDo's own.
+function picturesToDo(view, add, others) {
+	var p = view.product;
+	var at = picturesShop(view);
+	add(
+		t("Choose the main picture"),
+		p.pictures.some(function (picture) {
+			return picture.is_main;
+		}),
+		"pictures"
+	);
+	others("pictures", /^Add a main picture$/);
+	if (p.pictures.length) {
+		add(
+			t("Say in words what each picture shows"),
+			p.pictures.every(function (picture) {
+				return picture.alt_text;
+			}),
+			"pictures",
+			true
+		);
+	}
+	if (p.refine && (p.refine.results || []).length) add(t("Look at the pictures the AI refined, and keep them or not"), false, "pictures");
+	if (!(p.shops && p.shops.rows.length && p.shops.files.length)) return;
+	var shown = at ? picturesShown(p, at.shop) : null;
+	if (at && shown !== null) add(t("Check the pictures {0} shows", [at.shopName]), shown > 0, "shops", true);
+	else add(t("Say which shop shows which pictures, where they differ"), false, "shops", true);
+}
+
+// ---- Step 3 as the product's record has it ----------------------------------------------------
+
+// Whether Step 3 is done does not depend on which shop happens to be on the page: the product is
+// sold somewhere and has a title and both descriptions. Search phrases are advice, shop by shop.
+function wordsFactsToDo(view, add, others) {
+	var p = view.product;
+	if (p.places.length) {
+		add(
+			t("Choose a shop that sells it"),
+			p.places.some(function (place) {
+				return place.on;
+			}),
+			"dest"
+		);
+	}
+	add(t("Write the title, the short and the full description"), pathText(p, "title") && pathText(p, "short") && pathText(p, "long"), "copy");
+	others("words", /^Write (the shop title|a short description|the full description)$/);
+	var data = view.shops;
+	((data || {}).shops || []).forEach(function (shop) {
+		shop.texts.forEach(function (text) {
+			if (text.phrases < data.fewest) add(t("{0}: {1} of {2} search phrases", [shop.label, text.phrases, data.fewest]), false, "phrases", "advice");
+		});
+	});
+}
+
+// ---- Review and publish: what is open ---------------------------------------------------------
+
+// The four steps, each with what is still to do in it. What is only advised or applies to some
+// products is kept apart: it stops nothing.
+function publishOpen(view) {
+	return PATH_ORDER.slice(0, 4).map(function (key) {
+		var rows = pathToDo(view, key, true);
+		return {
+			step: pathStep(view, key),
+			open: rows.filter(function (row) {
+				return !row.done && !row.maybe;
+			}),
+		};
+	});
+}
+
+function publishOpenCount(view) {
+	return publishOpen(view).reduce(function (sum, one) {
+		return sum + one.open.length;
+	}, 0);
+}
+
+// The lines of the list in the card: the four steps, then who does what until the shops have it.
+function publishToDo(view, add) {
+	var p = view.product;
+	var stage = p.stage.key;
+	var sent = stage !== "draft" && stage !== "sent_back";
+	publishOpen(view).forEach(function (one) {
+		add(
+			one.open.length ? t("{0}: {1} still open", [pathName(one.step), one.open.length]) : pathName(one.step),
+			!one.open.length,
+			"step:" + one.step.key,
+			// A product that was sent is judged by whoever checks it, not held by what is open.
+			sent ? t("left open") : false
+		);
+	});
+	add(t("Send it for review"), sent);
+	add(t("A second person checks it"), sent && stage !== "check");
+	add(t("A PIM Manager approves it"), stage === "approved");
+	if (p.shop_copies) add(t("It is made ready for the shops"), stage === "approved" && p.shop_copies.approved > 0 && p.shop_copies.ready >= p.shop_copies.approved);
+	var shops = (p.in_shops || []).filter(function (row) {
+		return row.stage && row.stage !== "not_for_shop";
+	});
+	if (shops.length) {
+		add(
+			t("Each shop it is sold in has taken it"),
+			shops.every(function (row) {
+				return ["accepted", "seen", "visible"].indexOf(row.stage) !== -1;
+			})
+		);
+	}
+}
+
+// What is open, step by step: each line opens its step at the place where it is done.
+function publishOpenHtml(view, look) {
+	var steps = publishOpen(view).filter(function (one) {
+		return one.open.length;
+	});
+	if (!steps.length) return "";
+	return (
+		'<ul class="pim-publish-open">' +
+		steps
+			.map(function (one) {
+				return (
+					'<li><button type="button" class="pim-btn link" data-act="path-go" data-step="' +
+					esc(one.step.key) +
+					'">' +
+					esc(pathName(one.step)) +
+					"</button><ul>" +
+					one.open
+						.map(function (row) {
+							return (
+								"<li>" +
+								(look
+									? esc(row.text)
+									: '<button type="button" class="pim-btn link" data-act="publish-open" data-step="' + esc(one.step.key) + '" data-part="' + esc(row.part) + '">' + esc(row.text) + "</button>") +
+								"</li>"
+							);
+						})
+						.join("") +
+					"</ul></li>"
+				);
+			})
+			.join("") +
+		"</ul>"
+	);
+}
+
+// ---- Review and publish: the one thing to do --------------------------------------------------
+
+// Said once, right after a press that the server confirmed. What it says stays true on the page
+// after a refresh too, in the words of the state: this line only marks that it just happened.
+function publishReceiptHtml(view) {
+	var words = {
+		sent: t("Sent for review."),
+		passed: t("Passed on for approval."),
+		approved: t("Approved."),
+		approved_ready: t("Approved, and made ready for the shops."),
+		sent_back: t("Sent back with what has to change."),
+		taken_back: t("Taken back. It is yours to change again."),
+		ready: t("Made ready for the shops."),
+		reopened: t("Opened for changes. It is checked and approved again afterwards."),
+	}[view.did];
+	return words ? '<p class="pim-receipt pim-publish-did" role="status"><strong>' + esc(words) + "</strong></p>" : "";
+}
+
+function publishOutcomeHelp() {
+	return t("How you learn the outcome: My Work lists it under “Sent back to you” when something has to change, with the reason on this page. When it is approved, its state here says Approved.");
+}
+
+// The editor: what is open, and the way on.
+function publishSendHtml(view) {
+	var p = view.product;
+	var open = publishOpen(view);
+	var first = open.filter(function (one) {
+		return one.open.length;
+	})[0];
+	var count = publishOpenCount(view);
+	var html = '<h3 class="pim-publish-ask" tabindex="-1">';
+	html += esc(count ? (count === 1 ? t("1 thing is still open") : t("{0} things are still open", [count])) : t("Nothing is open. It can go for review.")) + "</h3>";
+	html += publishOpenHtml(view);
+	if (!p.can_send) return html + '<p class="pim-muted">' + esc(t("A PIM Editor sends it for review.")) + "</p>";
+	if (first) {
+		html +=
+			'<button type="button" class="pim-btn primary big wide" data-act="publish-open" data-step="' +
+			esc(first.step.key) +
+			'" data-part="' +
+			esc(first.open[0].part) +
+			'">' +
+			esc(t("Next: {0}", [first.open[0].text])) +
+			"</button>";
+	}
+	// What the review itself requires is the server's list. With that empty it may be sent.
+	if (!p.left.length) {
+		html += '<button type="button" class="pim-btn big wide' + (first ? "" : " primary") + '" data-act="send">' + esc(first ? t("Send for review as it is") : t("Send for review")) + "</button>";
+		html += '<p class="pim-help">' + esc(t("Somebody else checks it: {0}.", [whoChecks(p, "check")])) + " " + esc(publishOutcomeHelp()) + "</p>";
+	} else {
+		html += '<p class="pim-help">' + esc(t("It can be sent for review once this is done. Somebody else then checks it: {0}.", [whoChecks(p, "check")])) + "</p>";
+	}
+	if ((p.worth || []).length && !count) {
+		html += '<p class="pim-muted">' + esc(t("Worth filling in first. It holds nothing up, and it is easier now than after the review:")) + "</p>" + needList(p.worth);
+	}
+	return html;
+}
+
+// Whoever checks or approves: the question, the way on, and the other answer beside it.
+function publishCheckHtml(view) {
+	var p = view.product;
+	var approves = p.passes_to === "Approved";
+	var html = '<h3 class="pim-publish-ask" tabindex="-1">' + esc(approves ? t("Is it right?") : t("Would you buy from this page?")) + "</h3>";
+	html += '<p class="pim-muted">' + esc(t("The pictures, the words, the details and the versions are below, as a customer reads them.")) + "</p>";
+	if (publishOpenCount(view)) {
+		html += '<p class="pim-muted">' + esc(t("Still open in the steps. It stops nothing: request changes if it should be done first.")) + "</p>" + publishOpenHtml(view, true);
+	}
+	html += worthHtml(p);
+	html += '<div class="pim-pair"><button type="button" class="pim-btn primary big" data-act="pass">' + esc(approves ? t("Approve") : t("Pass on for approval")) + "</button>";
+	if (p.can_send_back) html += '<button type="button" class="pim-btn big" data-act="back">' + esc(t("Request changes")) + "</button>";
+	html += "</div>";
+	html +=
+		'<p class="pim-help">' +
+		esc(
+			approves
+				? p.approving_readies
+					? t("Approving also makes it ready for the shops: each shop it is sold in is sent it.")
+					: t("After approving, “Make it ready for the shops” is one more press here.")
+				: t("It then goes to {0} for approval.", [whoChecks(p, "approve")])
+		) +
+		" " +
+		esc(t("Request changes sends it back to the editor with your reason.")) +
+		"</p>";
+	return html;
+}
+
+// It is with somebody else: who, and the way out.
+function publishWaitHtml(view) {
+	var p = view.product;
+	var stage = p.stage.key === "approve" ? "approve" : "check";
+	var who = whoChecks(p, stage);
+	var html = '<h3 class="pim-publish-ask" tabindex="-1">' + esc(stage === "approve" ? t("It waits for approval: it is with {0}", [who]) : t("It is being checked: it is with {0}", [who])) + "</h3>";
+	html += '<p class="pim-muted">' + esc(p.own_submission ? t("You sent this one yourself, so someone else checks it. There is nothing for you to do until then.") : t("There is nothing for you to do here.")) + "</p>";
+	// How the outcome is learnt is for whoever sent it; a checker has passed it on and is done.
+	if (p.own_submission) html += '<p class="pim-help">' + esc(publishOutcomeHelp()) + "</p>";
+	html += '<div class="pim-pair"><button type="button" class="pim-btn big" data-act="leave">' + esc(leaveWords(view)) + "</button>";
+	if (p.can_send_back) html += '<button type="button" class="pim-btn big" data-act="back">' + esc(p.own_submission ? t("Take it back") : t("Request changes")) + "</button>";
+	return html + "</div>";
+}
+
+// Approved, or closed without anything for this person to do.
+function publishAfterHtml(view) {
+	var p = view.product;
+	var copies = p.shop_copies;
+	var html = '<h3 class="pim-publish-ask" tabindex="-1">' + esc(p.stage.label) + "</h3>";
+	if (copies && copies.approved > copies.ready) {
+		html += '<p class="pim-muted">' + esc(t("The shops have not got this approved version yet.")) + "</p>" + whyHtml(copies.why);
+		html += '<button type="button" class="pim-btn primary big wide" data-act="shops">' + esc(t("Make it ready for the shops")) + "</button>";
+	} else if (copies && copies.approved) {
+		html += '<p class="pim-muted">' + esc(t("It is ready for the shops. The store app sends it to each shop it is sold in on its next round. How it went for each shop is below.")) + "</p>";
+	} else if (copies) {
+		html += '<p class="pim-muted">' + esc(t("It is not sold in any shop yet. A shop is chosen in Step 3.")) + "</p>";
+	}
+	if (p.can_reopen) {
+		html += '<button type="button" class="pim-btn wide" data-act="reopen">' + esc(t("Open it for changes")) + "</button>";
+		html += '<p class="pim-help">' + esc(t("Looking at the steps changes nothing. Opening it for changes means it is checked and approved again.")) + "</p>";
+	} else if (p.stage.key === "sent_back") {
+		html += '<p class="pim-muted">' + esc(t("It is back with its editor, who puts it right and sends it for review again.")) + "</p>";
+	} else if (p.stage.key === "draft") {
+		html += '<p class="pim-muted">' + esc(t("A PIM Editor finishes it and sends it for review.")) + "</p>";
+	} else if (!copies) html += '<p class="pim-muted">' + esc(t("To change it, ask a PIM Manager to open it again.")) + "</p>";
+	return html;
+}
+
+// The question of the step, inside its card: one dark button at most.
+function publishActHtml(view) {
+	var p = view.product;
+	var body;
+	// Whoever has just sent it back is done with it, also where they may change it themselves: the
+	// list of what an editor still has to do would read as theirs to do.
+	if (view.did === "sent_back") body = publishAfterHtml(view);
+	else if (p.can_edit || p.can_send) body = publishSendHtml(view);
+	else if (p.can_pass) body = publishCheckHtml(view);
+	else if (p.own_submission || p.stage.key === "check" || p.stage.key === "approve") body = publishWaitHtml(view);
+	else body = publishAfterHtml(view);
+	// After a check the next product that waits is the way on. It is the dark button only where
+	// this product asks nothing more of this person: one dark button at most.
+	var asks = /class="pim-btn[^"]*\bprimary\b/.test(body);
+	return '<div class="pim-publish-act" id="pim-publish-act">' + publishReceiptHtml(view) + body + afterHtml(view, asks) + "</div>";
+}
+
+// ---- Review and publish: each destination's words, and each shop ------------------------------
+
+// The texts written for a shop are checked on their own (D74). Each says how far it is here.
+function publishWordsHtml(view) {
+	var data = view.shops;
+	if (!data) return "";
+	var rows = [];
+	data.shops.forEach(function (shop) {
+		shop.texts.forEach(function (text) {
+			// Sending is offered where a title is written: the server sends nothing that is empty.
+			var may = data.may_write && text.own_words && (text.stage.key === "draft" || text.stage.key === "sent_back");
+			var where = 'data-shop="' + esc(shop.value) + '" data-label="' + esc(shop.label) + '" data-place="' + esc(text.place) + '" data-locale="' + esc(text.locale) + '"';
+			rows.push(
+				'<li class="pim-publish-row"><div><strong>' +
+					esc(shop.label) +
+					"</strong> " +
+					pill(text.stage) +
+					'<p class="pim-muted">' +
+					esc(t("{0} · {1} of {2} search phrases", [text.label, text.phrases, data.fewest])) +
+					(text.own_words ? "" : " · " + esc(t("no words of its own yet, so it shows the main words"))) +
+					'</p></div><div class="pim-publish-row-acts"><button type="button" class="pim-btn small" data-act="publish-words" ' +
+					where +
+					">" +
+					esc(t("Open in Step 3")) +
+					"</button>" +
+					(may ? ' <button type="button" class="pim-btn small" data-act="publish-words-send" ' + where + ">" + esc(t("Send these words for checking")) + "</button>" : "") +
+					"</div></li>"
+			);
+		});
+	});
+	if (!rows.length) return "";
+	return (
+		'<section class="pim-card pim-publish-card" id="pim-publish-words"><h3>' +
+		esc(t("The words written for each shop")) +
+		'</h3><p class="pim-help">' +
+		esc(t("Words for one shop are checked on their own, by a PIM Manager. A shop without approved words of its own shows the product's main words.")) +
+		'</p><ul class="pim-publish-rows">' +
+		rows.join("") +
+		"</ul></section>"
+	);
+}
+
+// One shop: its name, where the product stands there, and, where the store app says so, the five
+// steps from prepared to visible. Nothing is said here that the row does not say.
+function publishShopHtml(row, places) {
+	var html = '<li class="pim-publish-shop"><p class="pim-publish-shop-head"><strong>' + esc(row.title) + "</strong> " + pill(row) + "</p>";
+	// The shops of Step 3 that this line stands for, where the store app names them.
+	var mine = (places || [])
+		.filter(function (place) {
+			return place.on && (row.surfaces || []).indexOf(place.surface) !== -1;
+		})
+		.map(function (place) {
+			return place.label;
+		});
+	if (mine.length) html += '<p class="pim-muted">' + esc(t("It sells there as: {0}", [mine.join(", ")])) + "</p>";
+	// Five steps that are all still to do say nothing about a shop the product is not for.
+	if (row.stage !== "not_for_shop" && (row.stages || []).length && root.pimJourney) html += root.pimJourney.steps(row.stages, { label: t("How far it is at {0}", [row.title]) });
+	if (row.note) html += '<p class="pim-muted">' + esc(row.note) + "</p>";
+	if (row.last && row.last.result) html += '<p class="pim-muted">' + esc(t("Last known: {0}", [[row.last.result, row.last.when].filter(Boolean).join(", ")])) + "</p>";
+	if (row.who && ["failed", "held", "unsure"].indexOf(row.stage) !== -1) html += '<p class="pim-muted">' + esc(t("Who puts it right: {0}.", [row.who])) + "</p>";
+	if (row.retry && row.retry.method) {
+		html += '<p><button type="button" class="pim-btn small" data-act="publish-retry" data-shop="' + esc(row.shop) + '">' + esc(row.retry.label || t("Try again")) + "</button></p>";
+	}
+	return html + "</li>";
+}
+
+function publishShopsHtml(view) {
+	var rows = view.product.in_shops || [];
+	if (!rows.length) return "";
+	return (
+		'<section class="pim-card pim-publish-card" id="pim-publish-shops" data-key="in-shops"><h3>' +
+		esc(t("How far it is in each shop")) +
+		'</h3><ul class="pim-publish-shops">' +
+		rows
+			.map(function (row) {
+				return publishShopHtml(row, view.product.places);
+			})
+			.join("") +
+		"</ul></section>"
+	);
+}
+
+// What "Review and publish" shows under its card.
+function publishBodyHtml(view) {
+	var p = view.product;
+	var html = publishShopsHtml(view) + publishWordsHtml(view);
+	// Whoever does not write it reads it whole, as a customer does.
+	// The words for each shop have their own card above, so the old picker is left out here.
+	if (!p.can_edit) {
+		html += sourceTextHtml(view) + readPageHtml(view) + readFactsHtml(view) + readVersionsHtml(view) + readPlacesHtml(view) + readShopsHtml(view) + readGoesHtml(view) + readPacksHtml(view) + readPricesHtml(view) + generalHtml(view);
+	}
+	return html;
+}
+
+// ---- A product that was sent back -------------------------------------------------------------
+
+// The reason stays in sight on every step until the product is sent again, with the way to where
+// it is repaired: the first step with something open, else Step 2, and from "Review and publish"
+// always a step where things are changed.
+function sentBackHtml(view) {
+	var p = view.product;
+	if (!p.sent_back) return "";
+	var html = '<div class="pim-note pim-sent-back"><strong>' + esc(t("{0} sent it back:", [p.sent_back.by])) + "</strong><p>" + esc(p.sent_back.reason).replace(/\n/g, "<br>") + "</p>";
+	if (p.can_edit) {
+		if (view.step === "publish") {
+			// Nobody but the reader knows which step the reason is about: each one is a press away.
+			// Sending is said only to whoever may send: a PIM Manager may change it and not send it.
+			html += '<p class="pim-help">' + esc(p.can_send ? t("Open the step it is about, put it right there, and send it for review again from here.") : t("Open the step it is about to put it right. A PIM Editor sends it for review again.")) + '</p><div class="pim-sent-back-steps">';
+			(p.path ? p.path.steps : []).forEach(function (step) {
+				if (step.key === "publish") return;
+				html += '<button type="button" class="pim-btn small" data-act="path-go" data-step="' + esc(step.key) + '">' + esc(pathName(step)) + "</button>";
+			});
+			html += "</div>";
+		} else {
+			html += '<p class="pim-help">' + esc(p.can_send ? t("When it is repaired, send it again:") : t("When it is repaired, a PIM Editor sends it again:")) + ' <button type="button" class="pim-btn link" data-act="path-go" data-step="publish">' + esc(t("Go to Review and publish")) + "</button></p>";
+		}
+	}
+	return html + "</div>";
+}

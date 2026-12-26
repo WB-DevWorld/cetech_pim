@@ -37,11 +37,12 @@ function saveLocal(box, value) {
 				mine[key] = words[key];
 			});
 			var step = el.querySelector(".pim-local-step");
-			if (step) step.innerHTML = localStepHtml(mine);
+			if (step) step.innerHTML = localStepHtml(mine, pathOn(view));
 			var phrases = el.querySelector(".pim-local-phrases");
 			if (phrases) phrases.innerHTML = phrasesHtml(mine);
 			var copied = el.querySelector(".pim-local-copied");
 			if (copied) copied.innerHTML = copiedHtml(mine);
+			if (pathOn(view)) pathFresh();
 			savedAll();
 		},
 		function () {
@@ -88,6 +89,8 @@ function stepLocal(method, button, args, done) {
 			function (words) {
 				view.local = words;
 				redraw();
+				// The list of this product's destinations says how far each is: read it again.
+				if (pathOn(view) && view.step === "words") askDestinations().then(drawWhenFree);
 				frappe.show_alert({ message: esc(done), indicator: "green" });
 				return words;
 			},
@@ -156,6 +159,7 @@ function pickWords(to) {
 			var at = { product: view.id, locale: row.locale, place: row.place, shop: to.shop || "" };
 			(to.copy ? copyWords(at) : call(LOCAL + "text", at)).then(function (words) {
 				view.local = words;
+				shopArrived();
 				redraw();
 				var button = el.querySelector('[data-act="words-for"]');
 				if (button) button.focus();

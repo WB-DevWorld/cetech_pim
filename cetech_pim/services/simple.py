@@ -44,8 +44,10 @@ from cetech_pim.services import (
 	google_chooser,
 	kind_setup,
 	local_text,
+	page_script,
 	picture_copies,
 	places,
+	product_path,
 	ready_for_shops,
 	refined_pictures,
 	review_notices,
@@ -197,7 +199,7 @@ def home():
 	if refined:
 		# Pictures the AI refined for this person (D78): each opens at the product's pictures.
 		group = _group("refined", _("Refined pictures for you to look at"), {"name": ["in", refined]})
-		groups.append(group | {"rows": [row | {"part": "pictures"} for row in group["rows"]]})
+		groups.append(group | {"rows": [row | _opens_at("pictures", row) for row in group["rows"]]})
 	groups.append(_local_texts_group())
 	groups.append(
 		_local_texts_group(
@@ -212,7 +214,7 @@ def home():
 			"local_shared", _("Products in shops without words of their own"), {"name": ["in", shared]}
 		)
 		# Each opens at its words, where the shops are named.
-		groups.append(group | {"rows": [row | {"part": "words"} for row in group["rows"]]})
+		groups.append(group | {"rows": [row | _opens_at("words", row) for row in group["rows"]]})
 	groups = [group for group in groups if group["count"]]
 	counts = {
 		"drafts": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Draft", "Enrichment"]]}),
@@ -220,6 +222,8 @@ def home():
 		"approved": frappe.db.count(PRODUCT, {"editorial_state": "Approved"}),
 	}
 	return {
+		# The mark of the page's script now: a browser that runs an older one loads it afresh.
+		"page_mark": page_script.mark(),
 		"first_name": frappe.db.get_value("User", user, "first_name") or "",
 		"can_add": _can_add(),
 		"photos": check_in.waiting(),
@@ -227,6 +231,11 @@ def home():
 		"groups": groups,
 		"counts": counts,
 	}
+
+
+def _opens_at(part, row):
+	"""A row that opens at one part of its product: in steps it names the step of that part."""
+	return {"part": part, "step": row["step"] and product_path.for_key(part)}
 
 
 def _group(key, title, filters, or_filters=None):
@@ -280,6 +289,8 @@ def _local_texts_group(key="local", title=None, found=None):
 				"kind": places.language_name(row.locale),
 				"stage": local_text._stage(row.check_state),
 				"left": 0,
+				# These words are written and checked in Step 3, wherever the product itself stands.
+				"step": products[row.product_model]["step"] and product_path.for_key("words"),
 				"words_for": {
 					"place": row.place or "",
 					"shop": row.sales_surface or "",
@@ -302,6 +313,10 @@ ROW_FIELDS = (
 	"changes_requested_by",
 	"blocking_quality_issue_count",
 	"modified",
+	# The stage of the page a product has reached (D81).
+	"path_step",
+	"details_done_on",
+	"submitted_by",
 )
 
 
@@ -310,6 +325,7 @@ def _product_rows(rows):
 	names = [row.name for row in rows]
 	pictures = _main_pictures(names)
 	families = _titles("PIM Product Family", "family_name", {row.product_family for row in rows})
+	staged = product_path.switched_on()
 	return [
 		{
 			"name": row.name,
@@ -319,6 +335,8 @@ def _product_rows(rows):
 			"picture": pictures.get(row.name, ""),
 			"stage": stage_of(row),
 			"left": cint(row.blocking_quality_issue_count) if _is_open(row.editorial_state) else 0,
+			# Which stage of its page it has reached; None while the old page is switched on.
+			"step": product_path.for_row(row) if staged else None,
 		}
 		for row in rows
 	]
@@ -646,6 +664,8 @@ def _product_page(name):
 	documents = product_documents(doc.name)["documents"]
 	at_shops = in_shops(doc.name)
 	return {
+		# As My Work carries it: a browser that runs an older script of the page loads it afresh.
+		"page_mark": page_script.mark(),
 		"name": doc.name,
 		"product_name": doc.product_name,
 		"product_family": doc.product_family,
@@ -658,6 +678,8 @@ def _product_page(name):
 		"manufacturer_model": doc.manufacturer_model or "",
 		"no_manufacturer_model": cint(doc.no_manufacturer_model),
 		"stage": stage_of(doc),
+		# The page in five stages, and how far this product has been taken (D81).
+		"path": product_path.for_page(doc),
 		"sent_back": _sent_back(doc),
 		"text": text,
 		"details": _details(doc),
@@ -1807,6 +1829,8 @@ def send_for_check(name):
 		)
 	problems = _listings_on(doc.name, ("Begin Enrichment", "Submit for Review"))
 	_close_todos(doc.name)
+	# Sent back or opened again, its page opens at the last stage, where what is left stands.
+	product_path.at_least(doc.name, "publish")
 	return {"problems": problems, "product": product(doc.name)}
 
 
