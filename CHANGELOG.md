@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.42.0 — 2026-12-27
+
+**Upgrade:** `bench migrate`, no patch, no box or switch, and no record that exists is changed. Four new read-only fields on PIM Local Text (**It Is About**, **Sent Back By** and two hidden marks). Goes into one image with store app 0.36.0. Staff see at once: products that customers asked for on My Work, words that came back with their reason, products a shop did not take, and a question before anything typed is lost.
+
 - **Nothing typed is left behind, and a late answer does not pull the page back** (D81 point 19, 27 Dec 2026; the owner's staff workflow, test C: "Test two users editing one field, a rejected save and a delayed AI response after switching markets", walked with two browsers at once). No field, right or switch is new.
   - **The faults.** Words for a shop that were typed while the connection was down said "Not saved" at the head of the page, out of sight, without a way to try again, and were lost without a word when the person pressed Return to My Work or a line of the menu. An answer that came after the person had chosen another market put the page back to the market before. A market where the AI was still writing kept saying so for ever when it was opened again.
   - **Now** what did not reach the server waits on the page, is said where the person is typing, goes by itself when the connection is back, and has **Try again**. Whoever leaves meanwhile, by a button, the menu or the browser's Back, is asked: **Stay and try again**, or **Leave without it**. The same question is asked while two people's versions of one box wait for a choice.
