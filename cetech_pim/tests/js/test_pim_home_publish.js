@@ -534,10 +534,39 @@ test("a change that failed says who puts it right, and offers the retry only whe
 	assert.ok(without.includes("Who puts it right: Sales staff."));
 	assert.ok(!without.includes("publish-retry"));
 	const withRetry = page.publishShopsHtml(view("publish", { in_shops: [Object.assign({}, failed, { retry: { label: "Send it again", method: "some.method", args: { shop: "Shop One" }, confirm: "" } })] }));
-	assert.ok(/data-act="publish-retry" data-shop="Shop One">Send it again</.test(withRetry));
+	assert.ok(/data-act="publish-retry" data-shop="Shop One" data-label="Shop One">Send it again</.test(withRetry));
 	assert.equal(dark(withRetry), 0);
 	// A retry without a method is not a button.
 	assert.ok(!page.publishShopsHtml(view("publish", { in_shops: [Object.assign({}, failed, { retry: { label: "Send it again" } })] })).includes("publish-retry"));
+});
+
+test("sending it to the shop again leads where that helps; otherwise the line says what is put right first", () => {
+	const approved = { stage: { key: "approved", label: "Approved", tone: "green" }, shop_copies: { approved: 1, ready: 1 } };
+	const retry = { label: "Try again", method: "some.method", args: { shop: "Shop One" }, confirm: "" };
+	const failed = (changes) => shopRow(Object.assign({ stage: "failed", label: "The shop did not take it", tone: "orange", stages: FIVE, who: "A PIM Manager", note: "The shop did not answer.", surfaces: ["gh"] }, changes));
+	const shown = (row, more) => page.publishActHtml(view("publish", reader(Object.assign({}, approved, { in_shops: [row] })), more));
+	const helps = shown(failed({ retry: Object.assign({ helps: true }, retry) }));
+	assert.match(helps, /class="pim-btn primary big wide" data-act="publish-retry" data-shop="Shop One" data-label="Shop One">Send it to Shop One again</);
+	assert.equal(dark(helps), 1);
+	// Whoever has the button is not told that somebody else puts it right.
+	assert.doesNotMatch(helps, /Who puts it right/);
+	const refused = shown(failed({ note: "The shop did not accept our key.", retry: Object.assign({ helps: false }, retry) }));
+	assert.equal(dark(refused), 0);
+	assert.match(refused, /The shop did not accept our key\./);
+	// An editor reads why, and who puts it right.
+	const editor = shown(failed({}));
+	assert.equal(dark(editor), 0);
+	assert.match(editor, /Who puts it right: A PIM Manager\./);
+	// Nobody knows whether it arrived: the way to where that is said.
+	const unsure = shown(failed({ stage: "unsure", go: { label: "Look at the update", address: "/desk/update/1" } }));
+	assert.match(unsure, /<a class="pim-btn primary big wide" href="\/desk\/update\/1">Shop One: Look at the update<\/a>/);
+	// Afterwards the store app's words stay on the page, and the way on is the person's own list.
+	const after = shown(failed({ stage: "queued", label: "The shop has it", who: "" }), { did: { again: "1 update goes to Shop One again." } });
+	assert.match(after, /<p class="pim-receipt pim-publish-did" role="status"><strong>1 update goes to Shop One again\.<\/strong><\/p>/);
+	assert.match(after, /class="pim-btn primary big wide" data-go="home">Return to My Work</);
+	assert.equal(dark(after), 1);
+	assert.equal(page.rowNext({ step: step("publish"), stage: { key: "approved" }, not_taken: { shops: ["Shop One"], unsure: [] } }, "not_taken"), "Read why Shop One did not take it, and send it again");
+	assert.equal(page.rowNext({ step: step("publish"), stage: { key: "approved" }, not_taken: { shops: [], unsure: ["Shop One"] } }, "not_taken"), "Look whether Shop One has it, and say so");
 });
 
 // ---- Review and publish: the words written for each shop --------------------------------------

@@ -182,6 +182,13 @@ function publishOpenHtml(view, look) {
 // Said once, right after a press that the server confirmed. What it says stays true on the page
 // after a refresh too, in the words of the state: this line only marks that it just happened.
 function publishReceiptHtml(view) {
+	// The words of one shop were just answered in Step 3: they are named, for the product was not.
+	if (view.did && view.did.again) return '<p class="pim-receipt pim-publish-did" role="status"><strong>' + esc(view.did.again) + "</strong></p>";
+	if (view.did && view.did.words) {
+		var kept = { approved: t("The words for {0} are approved.", [view.did.label]), still_right: t("The words for {0} stay as they are.", [view.did.label]) };
+		var says = kept[view.did.words] || t("The words for {0} went back to {1} with what has to change.", [view.did.label, view.did.with || t("whoever wrote them")]);
+		return '<p class="pim-receipt pim-publish-did" role="status"><strong>' + esc(says) + "</strong></p>";
+	}
 	var words = {
 		sent: t("Sent for review."),
 		passed: t("Passed on for approval."),
@@ -202,14 +209,17 @@ function publishOutcomeHelp() {
 // The words written for one shop have their own check (D74), so sending or approving the product does
 // nothing for them. The first set that waits for this person leads: `yours` to approve, else a draft
 // they may send. null where there is none, and while the list is still being read. Words for a shop
-// the product is not sold in wait for the day it is: nobody reads them there yet.
-function publishWordsNext(view, yours) {
+// the product is not sold in wait for the day it is: nobody reads them there yet. Words that came
+// back are for whoever sent them. `wrote`: drafts too are only named to whoever wrote them, on a page
+// somebody else reads.
+function publishWordsNext(view, yours, wrote) {
 	var data = view.shops;
 	var found = null;
 	((data || {}).shops || []).forEach(function (shop) {
 		if (shop.on === false) return;
 		shop.texts.forEach(function (text) {
-			var open = text.own_words && (text.stage.key === "draft" || text.stage.key === "sent_back");
+			var back = text.stage.key === "sent_back";
+			var open = text.own_words && (back || text.stage.key === "draft") && (text.mine !== false || !(back || wrote));
 			if (!found && (yours ? text.yours : data.may_write && open)) found = { shop: shop, text: text };
 		});
 	});
@@ -224,9 +234,18 @@ function publishWordsWhere(one) {
 // sent are opened instead: pressing the same button again would only be refused again.
 function publishWordsSendHtml(view, one) {
 	var refused = view.words_refused === publishWordsWhere(one);
+	var back = one.text.stage.key === "sent_back" ? one.text.back : null;
+	// Words that came back are put right first: sending them unchanged would only bring them back.
+	if (back && !back.right) refused = true;
 	return (
 		'<p class="pim-muted">' +
-		esc(t("The words written for {0} ({1}) are still a draft. They have their own check, and that shop goes on with what it has until they are approved.", [one.shop.label, one.text.label])) +
+		esc(
+			back
+				? back.right
+					? t("The words written for {0} ({1}) came back and were changed since. They have their own check, and that shop goes on with what it has until they are approved.", [one.shop.label, one.text.label])
+					: t("The words written for {0} ({1}) came back: “{2}” That shop goes on with what it has until they are approved.", [one.shop.label, one.text.label, back.reason])
+				: t("The words written for {0} ({1}) are still a draft. They have their own check, and that shop goes on with what it has until they are approved.", [one.shop.label, one.text.label])
+		) +
 		'</p><button type="button" class="pim-btn primary big wide" data-act="' +
 		(refused ? "publish-words" : "publish-words-send") +
 		'" ' +
@@ -237,9 +256,29 @@ function publishWordsSendHtml(view, one) {
 	);
 }
 
+// An approved product that was opened to change it, and nothing is changed yet: the question is what
+// to change, and each step is an answer. It has several right ones, so none of them is dark.
+function publishReopenedHtml(view) {
+	var p = view.product;
+	var html = '<h3 class="pim-publish-ask" tabindex="-1">' + esc(t("What do you want to change?")) + "</h3>";
+	html += '<p class="pim-muted">' + esc(t("It was approved before and is open for changes now. Nothing is changed yet. The shops go on with the approved version until the new one is approved.")) + "</p>";
+	if (p.can_edit) {
+		html += '<div class="pim-sent-back-steps">';
+		p.path.steps.forEach(function (step) {
+			if (step.number) html += '<button type="button" class="pim-btn" data-act="path-go" data-step="' + esc(step.key) + '">' + esc(pathName(step)) + "</button>";
+		});
+		html += "</div>";
+	}
+	if (p.can_send) return html + '<button type="button" class="pim-btn big wide" data-act="send">' + esc(t("Send for review as it is")) + '</button><p class="pim-help">' + esc(t("Somebody else checks it: {0}.", [whoChecks(p, "check")])) + "</p>";
+	html += '<p class="pim-help">' + esc(t("Afterwards a PIM Editor sends it for review.")) + "</p>";
+	if (p.can_give) html += '<button type="button" class="pim-btn" data-act="give">' + esc(t("Give it to somebody to change it")) + "</button>";
+	return html;
+}
+
 // The editor: what is open, and the way on.
 function publishSendHtml(view) {
 	var p = view.product;
+	if (p.reopened && p.reopened.unchanged && !p.left.length && !publishOpenCount(view)) return publishReopenedHtml(view);
 	var open = publishOpen(view);
 	var first = open.filter(function (one) {
 		return one.open.length;
@@ -352,6 +391,10 @@ function publishOutcomeHtml(view) {
 	var waits = rows.some(function (one) {
 		return !one.row.stage || one.row.stage === "prepared" || one.row.stage === "queued";
 	});
+	// Who puts it right, for whoever cannot: the others have the button.
+	function who(row) {
+		return row.who && !row.retry && !row.go && ["failed", "held", "unsure"].indexOf(row.stage) !== -1 ? t("Who puts it right: {0}.", [row.who]) : "";
+	}
 	return (
 		'<p class="pim-muted">' +
 		esc(
@@ -364,11 +407,28 @@ function publishOutcomeHtml(view) {
 		'</p><ul class="pim-publish-outcome">' +
 		rows
 			.map(function (one) {
-				return "<li><strong>" + esc(one.name) + "</strong> " + pill(one.row) + (one.row.note ? ' <span class="pim-muted">' + esc(one.row.note) + "</span>" : "") + "</li>";
+				return "<li><strong>" + esc(one.name) + "</strong> " + pill(one.row) + [one.row.note, who(one.row)].filter(Boolean).map(function (words) {
+					return ' <span class="pim-muted">' + esc(words) + "</span>";
+				}).join("") + "</li>";
 			})
 			.join("") +
 		"</ul>"
 	);
+}
+
+// One shop did not take it, or nobody knows whether it did: the way on for whoever may put it right.
+// Sending it again leads where that is what helps. Where the shop refused something, the line above
+// says what is put right first, and its button further down stays light.
+function publishAgainHtml(view) {
+	var rows = publishShopRows(view).mine;
+	var again = rows.filter(function (one) {
+		return one.row.retry && one.row.retry.method && one.row.retry.helps;
+	})[0];
+	if (again) return '<button type="button" class="pim-btn primary big wide" data-act="publish-retry" data-shop="' + esc(again.row.shop) + '" data-label="' + esc(again.name) + '">' + esc(t("Send it to {0} again", [again.name])) + "</button>";
+	var look = rows.filter(function (one) {
+		return one.row.go && one.row.go.address;
+	})[0];
+	return look ? '<a class="pim-btn primary big wide" href="' + esc(look.row.go.address) + '">' + esc(t("{0}: {1}", [look.name, look.row.go.label])) + "</a>" : "";
 }
 
 // Once the product is approved: a shop's words that wait for this person, or that nobody has sent.
@@ -377,17 +437,22 @@ function publishWordsAfterHtml(view) {
 	if (selling.stopped || selling.retired) return "";
 	var mine = publishWordsNext(view, true);
 	if (mine) {
+		var stale = mine.text.look_again;
 		return (
 			'<p class="pim-muted">' +
-			esc(t("The words written for {0} ({1}) wait for you. Approving the product did not approve them: that shop goes on with what it has until you do.", [mine.shop.label, mine.text.label])) +
+			esc(
+				stale
+					? t("The words written for {0} ({1}) were approved before the main text was changed. Customers there go on reading them. Read them again: are they still right?", [mine.shop.label, mine.text.label])
+					: t("The words written for {0} ({1}) wait for you. Approving the product did not approve them: that shop goes on with what it has until you do.", [mine.shop.label, mine.text.label])
+			) +
 			'</p><button type="button" class="pim-btn primary big wide" data-act="publish-words" ' +
 			publishWordsWhere(mine) +
 			">" +
-			esc(t("Next: Check the words for {0}", [mine.shop.label])) +
+			esc(stale ? t("Next: Read the words for {0} again", [mine.shop.label]) : t("Next: Check the words for {0}", [mine.shop.label])) +
 			"</button>"
 		);
 	}
-	var draft = publishWordsNext(view);
+	var draft = publishWordsNext(view, false, true);
 	if (draft) return publishWordsSendHtml(view, draft);
 	// Sent, and with somebody else: said, so nobody wonders whether the shop has them.
 	var names = ((view.shops || {}).shops || [])
@@ -414,7 +479,9 @@ function publishAfterHtml(view) {
 		html += '<p class="pim-muted">' + esc(t("The shops have not got this approved version yet.")) + "</p>" + whyHtml(copies.why);
 		html += '<button type="button" class="pim-btn primary big wide" data-act="shops">' + esc(t("Make it ready for the shops")) + "</button>";
 	} else if (copies && copies.approved) {
-		html += publishOutcomeHtml(view) + publishWordsAfterHtml(view);
+		html += publishOutcomeHtml(view) + (publishAgainHtml(view) || publishWordsAfterHtml(view));
+		// Sent to a shop again: the store app goes on with it, so the way on is the person's own list.
+		if (view.did && view.did.again && !/\bprimary\b/.test(html)) html += '<button type="button" class="pim-btn primary big wide" data-go="home">' + esc(t("Return to My Work")) + "</button>";
 	} else if (copies) {
 		html += '<p class="pim-muted">' + esc(t("It is not sold in any shop yet. A shop is chosen in Step 3.")) + "</p>";
 	} else if (p.stage.key === "approved") {
@@ -459,7 +526,8 @@ function publishWordsHtml(view) {
 	data.shops.forEach(function (shop) {
 		shop.texts.forEach(function (text) {
 			// Sending is offered where a title is written: the server sends nothing that is empty.
-			var may = data.may_write && text.own_words && (text.stage.key === "draft" || text.stage.key === "sent_back");
+			var back = text.stage.key === "sent_back" ? text.back : null;
+			var may = data.may_write && text.own_words && (text.stage.key === "draft" || (text.stage.key === "sent_back" && !(back && (back.mine || !back.right))));
 			var where = 'data-shop="' + esc(shop.value) + '" data-label="' + esc(shop.label) + '" data-place="' + esc(text.place) + '" data-locale="' + esc(text.locale) + '"';
 			rows.push(
 				'<li class="pim-publish-row"><div><strong>' +
@@ -469,7 +537,10 @@ function publishWordsHtml(view) {
 					'<p class="pim-muted">' +
 					esc(t("{0} · {1} of {2} search phrases", [text.label, text.phrases, data.fewest])) +
 					(text.own_words ? "" : " · " + esc(t("no words of its own yet, so it shows the main words"))) +
-					'</p></div><div class="pim-publish-row-acts"><button type="button" class="pim-btn small" data-act="publish-words" ' +
+					"</p>" +
+					(text.look_again ? '<p class="pim-muted">' + esc(t("Approved before the main text was changed. A PIM Manager reads it again once the product is approved.")) + "</p>" : "") +
+					(back ? '<p class="pim-muted">' + esc(text.mine ? t("It came back to you: “{0}”", [back.reason]) : t("With {0}, who puts it right: “{1}”", [text.with, back.reason])) + "</p>" : "") +
+					'</div><div class="pim-publish-row-acts"><button type="button" class="pim-btn small" data-act="publish-words" ' +
 					where +
 					">" +
 					esc(text.yours ? t("Check these words") : t("Open in Step 3")) +
@@ -544,7 +615,7 @@ function publishShopHtml(one) {
 	if (row.last && row.last.result) html += '<p class="pim-muted">' + esc(t("Last known: {0}", [[row.last.result, row.last.when].filter(Boolean).join(", ")])) + "</p>";
 	if (row.who && ["failed", "held", "unsure"].indexOf(row.stage) !== -1) html += '<p class="pim-muted">' + esc(t("Who puts it right: {0}.", [row.who])) + "</p>";
 	if (row.retry && row.retry.method) {
-		html += '<p><button type="button" class="pim-btn small" data-act="publish-retry" data-shop="' + esc(row.shop) + '">' + esc(row.retry.label || t("Try again")) + "</button></p>";
+		html += '<p><button type="button" class="pim-btn small" data-act="publish-retry" data-shop="' + esc(row.shop) + '" data-label="' + esc(one.name) + '">' + esc(row.retry.label || t("Try again")) + "</button></p>";
 	}
 	return html + "</li>";
 }

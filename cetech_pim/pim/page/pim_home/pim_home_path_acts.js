@@ -3,9 +3,11 @@
 // `view` and `el`. What each stage shows is in pim_home_path.js.
 
 // Show a stage: its first part with something to do is open, and the page stands at its head.
-function pathShow(step, part) {
-	// What a press just did is said on the step where it was pressed, and not carried along.
-	view.did = null;
+// `did`: what a press just did, where the page that opens is the one that says it.
+function pathShow(step, part, did) {
+	// Otherwise it is said on the step where it was pressed, and not carried along.
+	view.did = did || null;
+	view.words_answered = null;
 	view.step = step;
 	view.open = part || pathFirstPart(view);
 	pathAddress();
@@ -18,7 +20,12 @@ function pathDrawn() {
 	pageTop();
 	var heading = el.querySelector(".pim-stage-title");
 	if (heading) heading.focus({ preventScroll: true });
-	if (view.step === "words") shopEnter();
+	var mine = view;
+	if (view.step === "words") {
+		shopEnter().then(function () {
+			if (view === mine && view.step === "words") shopFocusBack();
+		});
+	}
 	if (view.step === "publish") publishEnter();
 }
 
@@ -218,6 +225,7 @@ function addPaper(input) {
 // Go to where one thing of a step is done.
 function pathTo(key) {
 	if (key.indexOf("step:") === 0) return pathShow(key.slice(5));
+	if (key === "back") return shopFocusBack(true) || shopFocus("copy");
 	if (["dest", "phrases", "copy", "delivery", "check"].indexOf(key) !== -1) return shopFocus(el.querySelector("#pim-s3-" + key) ? key : "dest");
 	if (key === "general" || key === "source") {
 		var box = el.querySelector(key === "general" ? ".pim-general" : ".pim-source");

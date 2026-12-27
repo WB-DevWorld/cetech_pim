@@ -55,8 +55,10 @@ def reaches(product):
 				"method": "store_app.try_again",
 				"args": {"product": product, "shop": "web"},
 				"confirm": "Try again at Online shop?",
+				"helps": True,
 				"secret": "x",
 			},
+			"go": {"label": "Look at the update", "address": "/desk/update/1", "secret": "x"},
 			"secret": product,
 		},
 		{
@@ -65,6 +67,7 @@ def reaches(product):
 			"stage": "prepared",
 			"last": "yesterday",
 			"retry": {"label": "x"},
+			"go": {"label": "Elsewhere", "address": "https://example.com/"},
 		},
 	]
 
@@ -123,7 +126,9 @@ class TestInShops(FrappeTestCase):
 					"method": "store_app.try_again",
 					"args": {"product": "PIM-PM-1", "shop": "web"},
 					"confirm": "Try again at Online shop?",
+					"helps": True,
 				},
+				"go": {"label": "Look at the update", "address": "/desk/update/1"},
 			},
 		)
 		# Nothing is made up where the store app says little: no last result, and no way to try again.
@@ -131,4 +136,6 @@ class TestInShops(FrappeTestCase):
 		self.assertEqual(second["stages"], [])
 		self.assertIsNone(second["last"])
 		self.assertIsNone(second["retry"])
+		# A way that leads off this site is no way.
+		self.assertIsNone(second["go"])
 		self.assertEqual(second["surfaces"], [])

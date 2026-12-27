@@ -136,11 +136,13 @@ function pick(button) {
 // Why something is sent back. The window stays open, with the words, when sending fails.
 // `steps`: for a product in steps, the steps the reason can be about (reasonSteps); the one chosen
 // is given to `send` after the words, empty where the person did not say.
-function askReason(send, steps) {
-	askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send, undefined, "", steps);
+// `about`: what the reason can be about, as { label, help, options }. What is chosen is handed on
+// with the reason, or "" where the person did not say.
+function askReason(send, about) {
+	askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send, undefined, "", about);
 }
 
-function askWords(title, label, press, send, now, help, steps) {
+function askWords(title, label, press, send, now, help, about) {
 	var fields = [
 		{
 			fieldtype: "Small Text",
@@ -151,15 +153,8 @@ function askWords(title, label, press, send, now, help, steps) {
 		},
 	];
 	var needed = now === undefined;
-	if (steps && steps.length) {
-		fields.push({
-			fieldtype: "Select",
-			fieldname: "step",
-			label: t("Which step is it about?"),
-			description: t("The product then opens at that step for whoever puts it right."),
-			options: steps,
-			default: "",
-		});
+	if (about && about.options.length) {
+		fields.push({ fieldtype: "Select", fieldname: "about", label: about.label, description: about.help, options: about.options, default: "" });
 	}
 	var dialog = new frappe.ui.Dialog({
 		title: title,
@@ -173,7 +168,7 @@ function askWords(title, label, press, send, now, help, steps) {
 				return;
 			}
 			dialog.disable_primary_action();
-			send(values.reason, values.step || "").then(
+			send(values.reason, values.about || "").then(
 				function () {
 					dialog.hide();
 				},

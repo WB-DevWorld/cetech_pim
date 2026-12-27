@@ -92,7 +92,11 @@ Object.assign(acts, {
 				pageTop();
 				if (pathOn(view)) publishDrawn();
 			});
-		}, reasonSteps(view));
+		}, {
+			label: t("Which step is it about?"),
+			help: t("The product then opens at that step for whoever puts it right."),
+			options: reasonSteps(view),
+		});
 	},
 	reopen: function () {
 		frappe.confirm(t("Open this product for changes? It is checked and approved again afterwards."), function () {

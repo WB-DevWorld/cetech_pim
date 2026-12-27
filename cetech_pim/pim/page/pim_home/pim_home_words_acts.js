@@ -9,6 +9,10 @@ function wordsAt() {
 	return { product: view.id, locale: words.locale, place: words.place, shop: words.shop };
 }
 
+// A formatted text is written in one box and kept in two: with its layout, and as plain words. The to-do
+// list, the dark button and the hint under the box read the plain ones.
+var PLAIN = { long_html: "long_description", short_html: "short_description" };
+
 // One save after the other, each box as it is left. The boxes themselves are not drawn again.
 function saveLocal(box, value) {
 	var mine = view.local;
@@ -33,11 +37,19 @@ function saveLocal(box, value) {
 	view.local_saving.then(
 		function (words) {
 			if (view.local !== mine) return;
-			["stage", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy", "ask_before_send", "same_as"].forEach(function (key) {
+			["stage", "back", "sent_back_reason", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy", "ask_before_send", "same_as"].forEach(function (key) {
 				mine[key] = words[key];
 			});
+			if (PLAIN[box] && words.boxes) mine.boxes[PLAIN[box]] = words.boxes[PLAIN[box]];
+			[].forEach.call(el.querySelectorAll("[data-instead]"), function (hint) {
+				hint.textContent = insteadHtml(mine, hint.dataset.instead);
+				hint.hidden = !hint.textContent;
+			});
 			var step = el.querySelector(".pim-local-step");
-			if (step) step.innerHTML = localStepHtml(mine, pathOn(view));
+			if (step) step.innerHTML = localStepHtml(mine, pathOn(view), pathOn(view) && shopSends(view));
+			[].forEach.call(el.querySelectorAll("[data-back-for]"), function (note) {
+				note.innerHTML = backNoteHtml(mine, note.dataset.backFor);
+			});
 			var phrases = el.querySelector(".pim-local-phrases");
 			if (phrases) phrases.innerHTML = phrasesHtml(mine);
 			var copied = el.querySelector(".pim-local-copied");
@@ -92,7 +104,14 @@ function stepLocal(method, button, args, done) {
 				view.local = words;
 				redraw();
 				// The list of this product's destinations says how far each is: read it again.
-				if (pathOn(view) && view.step === "words") askDestinations().then(drawWhenFree);
+				if (pathOn(view) && view.step === "words") {
+					askDestinations().then(function () {
+						var on = el.querySelector(".pim-stage-on");
+						var stood = on && on === on.ownerDocument.activeElement;
+						drawWhenFree();
+						if (stood) focus(".pim-stage-on");
+					});
+				}
 				frappe.show_alert({ message: esc(done), indicator: "green" });
 				return words;
 			},
@@ -110,9 +129,27 @@ function checkedWords(plain, named) {
 }
 
 // Whoever checks a shop's words is done with Step 3 once they are answered. The way on is on Review
-// and publish: the next words that wait, or how it went. Somebody still at work on the product stays.
-function wordsChecked() {
-	if (pathOn(view) && view.step === "words" && !view.product.can_edit) pathShow("publish");
+// and publish: what was just done, then the next that waits for them, or how it went. Somebody who
+// may still change the product stays, and the way on there leads to the next that waits.
+function wordsChecked(words, did) {
+	if (!pathOn(view) || view.step !== "words") return;
+	view.after = words.next || null;
+	if (!view.product.can_edit) return pathShow("publish", "", { words: did, name: words.shop_name || words.label, label: words.label, with: (words.back || {}).with || "" });
+	view.words_answered = words.name;
+	pathFresh();
+}
+
+// What the reason can be about, for the window that asks why words go back.
+function reasonBoxes() {
+	return {
+		label: t("What is it about?"),
+		help: t("The page then opens there for whoever puts it right."),
+		options: [{ label: t("All of it, or more than one box"), value: "" }].concat(
+			["search_words", "title", "short_description", "long_description"].map(function (box) {
+				return { label: boxName(box), value: box };
+			})
+		),
+	};
 }
 
 // The one picker (D74): the shop first, then its country, the place and the language. What it lists is
@@ -234,7 +271,10 @@ Object.assign(acts, {
 	"local-send": function (button) {
 		var mine = view.local;
 		function send() {
-			stepLocal("send", button, null, t("Sent for checking")).catch(said);
+			stepLocal("send", button, null, t("Sent for checking")).then(function () {
+				// The button is gone with its task: the focus goes to the way on.
+				if (pathOn(view)) focus(".pim-stage-on");
+			}, said);
 		}
 		// Words for every shop are asked about once, while PIM Settings asks for this advice (D74).
 		function advised() {
@@ -250,12 +290,21 @@ Object.assign(acts, {
 		askSameWords(mine.same_as, advised);
 	},
 	"local-approve": function (button) {
-		stepLocal("approve", button, null, checkedWords(t("Approved"), t("The words for {0} are approved"))).then(wordsChecked, said);
+		stepLocal("approve", button, null, checkedWords(t("Approved"), t("The words for {0} are approved"))).then(function (words) {
+			wordsChecked(words, "approved");
+		}, said);
+	},
+	"local-still-right": function (button) {
+		stepLocal("still_right", button, null, checkedWords(t("Kept as they are"), t("The words for {0} stay as they are"))).then(function (words) {
+			wordsChecked(words, "still_right");
+		}, said);
 	},
 	"local-back": function (button) {
 		if (view.local.own) return stepLocal("send_back", button, null, t("Taken back")).catch(said);
-		askReason(function (reason) {
-			return stepLocal("send_back", button, { reason: reason }, checkedWords(t("Sent back"), t("The words for {0} were sent back"))).then(wordsChecked);
-		});
+		askReason(function (reason, about) {
+			return stepLocal("send_back", button, { reason: reason, about: about }, checkedWords(t("Sent back"), t("The words for {0} were sent back"))).then(function (words) {
+				wordsChecked(words, "sent_back");
+			});
+		}, reasonBoxes());
 	},
 });

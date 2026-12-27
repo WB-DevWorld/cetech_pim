@@ -97,6 +97,7 @@ function mainMarket(view) {
 
 function mainOfWords(view) {
 	if (view.local && view.local.can_approve && !view.market_open) return 'data-act="local-approve"';
+	if (view.local && view.local.can_confirm && !view.market_open) return 'data-act="local-still-right"';
 	var at = shopAt(view);
 	if (!view.shops && !at) return view.shops_failed ? 'data-act="shops-again"' : "";
 	if (!at) {

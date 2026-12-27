@@ -11,12 +11,16 @@ empty). It gives nothing to a person who may not see its records.
 A store app may also say how far the product has come at the shop (D81): `stage`, the steps `stages`
 (each `key`, `label`, `number`, `state`, `note`), `last` (the last thing known for certain: `result`,
 `when`), `who` puts it right, the shop's sales surfaces `surfaces`, and `retry` (`label`, `method`,
-`args`, `confirm`) for a login that may try again. A row without `stage` is passed on as before.
+`args`, `confirm`, and `helps`: sending it again is the thing to do) for a login that may try again.
+`go` (`label`, `address` on this site) is where a person says whether an update arrived. A row without
+`stage` is passed on as before.
 The PIM draws what it is told and adds nothing: it never says a shop shows a product on its own.
 """
 
 import frappe
 from frappe.utils import cint
+
+from cetech_pim.services import asked_for
 
 HOOK = "pim_product_in_shops"
 TONES = frozenset({"green", "blue", "orange", "gray"})
@@ -50,6 +54,13 @@ def _row(row):
 	return shown
 
 
+def _way(go):
+	"""A label and an address on this site, or nothing."""
+	go = go if isinstance(go, dict) else {}
+	label, address = asked_for.words(go, "label"), asked_for.address(go.get("address"))
+	return {"label": label, "address": address} if label and address else None
+
+
 def _reach(row):
 	"""How far it has come at one shop, in the shapes the page draws. Anything else is left out."""
 	last = row.get("last") if isinstance(row.get("last"), dict) else {}
@@ -79,7 +90,9 @@ def _reach(row):
 			"method": retry["method"],
 			"args": {str(key): str(value) for key, value in args.items()},
 			"confirm": str(retry.get("confirm") or ""),
+			"helps": bool(retry.get("helps")),
 		}
 		if isinstance(retry.get("method"), str) and retry["method"]
 		else None,
+		"go": _way(row.get("go")),
 	}

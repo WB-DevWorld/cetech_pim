@@ -455,8 +455,13 @@ test("a shop with words of its own, or a second shop, writes only its own boxes"
 
 test("the card says what was sent back and what a copy still shares, and somebody who only reads gets no box", () => {
 	const noted = page.shopCopyHtml(view({ local: words({ boxes: Object.assign({ search_words: "" }, written), sent_back_reason: "The title names another product.", look_again: true, copy_note: "The full description is still the one of Togo shop.", areas: ["Osu"], local_words: ["claw"] }) }, { text: mainText }));
-	assert.match(noted, /<div class="pim-note"><strong>Sent back:<\/strong><p>The title names another product\.<\/p><\/div>/);
+	assert.match(noted, /<div class="pim-note pim-back" tabindex="-1"><strong>Sent back:<\/strong><p>The title names another product\.<\/p><\/div>/);
 	assert.match(noted, /The main text has changed since this was approved\. Read it again and check that it is still right\./);
+	assert.doesNotMatch(noted, /pim-main-now/);
+	const against = { language: "English", boxes: [{ box: "title", text: "Claw hammer 16 oz" }] };
+	const again = page.shopCopyHtml(view({ local: words({ locale: "fr", language: "French", boxes: Object.assign({ search_words: "" }, written), look_again: true, main_words: against }) }, { text: mainText }));
+	assert.match(again, /<details class="pim-more pim-main-now" open><summary>The product&#39;s main words now, in English<\/summary><p class="pim-main-now-text"><strong>Title customers see<\/strong> Claw hammer 16 oz<\/p><\/details>/);
+	assert.match(page.shopCopyHtml(view({ local: words({ locale: "fr", main_words: against }) }, { text: mainText })), /<details class="pim-more pim-main-now"><summary>/);
 	assert.match(noted, /<div class="pim-local-copied"><div class="pim-note">The full description is still the one of Togo shop\.<\/div><\/div>/);
 	assert.match(noted, /<summary>What to know about Ghana<\/summary><p><strong>Popular areas<\/strong> Osu<\/p><p><strong>What customers say<\/strong> claw<\/p>/);
 	const read = page.shopCopyHtml(view({ local: words({ can_edit: false, boxes: Object.assign({ search_words: "" }, written), long_html: "<p>A hammer for every nail.</p>", phrases: null }) }, { can_edit: false }));

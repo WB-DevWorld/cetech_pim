@@ -305,7 +305,9 @@
 								if (view !== mine) return;
 								draw(productHtml(view));
 								pathAddress(true);
-								if (view.step === "words") shopEnter();
+								if (view.step === "words") shopEnter().then(function () {
+									if (view === mine) shopFocusBack();
+								});
 								if (view.step === "publish") publishEnter();
 								asks();
 							})

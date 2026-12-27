@@ -67,6 +67,27 @@ function shopFocus(part) {
 	if (heading) heading.focus({ preventScroll: true });
 }
 
+// Words that came back open where the reason points: at the box it is about, with the reason right
+// above it, or at the reason itself where no box was named. False where there is nothing like that.
+// `again`: a person asked for it, so it is opened also where the box was changed already.
+function shopFocusBack(again) {
+	var words = view.local;
+	if (!wordsCameBack(words) || !words.back || (words.back.right && !again)) return false;
+	var place = el.querySelector('[data-back-for="' + words.back.box + '"]');
+	var note = place && place.querySelector(".pim-back");
+	if (!note) return false;
+	note.scrollIntoView({ block: "start" });
+	note.id = "pim-back-note";
+	var box = words.back.box && place.nextElementSibling ? place.nextElementSibling.querySelector('textarea, input:not([type=hidden]), .ql-editor[contenteditable="true"]') : null;
+	// On a phone the keyboard would cover the reason before it is read.
+	if (!box || scope.innerWidth <= 700) note.focus({ preventScroll: true });
+	else {
+		box.setAttribute("aria-describedby", note.id);
+		box.focus({ preventScroll: true });
+	}
+	return true;
+}
+
 // One shop is chosen. A shop the product is prepared for the first time gets it on its list (a
 // draft there, sent nowhere until the product is approved); then its market is found or asked.
 // `quiet`: the shop was not chosen by a press just now, so nothing is put on any list.
@@ -132,7 +153,7 @@ function shopOpenMarket(place, locale) {
 		pathAddress();
 		redraw();
 		askDelivery(words.shop, words.place);
-		shopFocus("phrases");
+		if (!shopFocusBack()) shopFocus(shopIsMain(mine) ? "copy" : "phrases");
 	}, said);
 }
 
@@ -254,6 +275,17 @@ Object.assign(acts, {
 		}, said);
 	},
 	// The product's main words, or words for this shop alone: which boxes the page shows.
+	// The product's main words, opened by themselves.
+	"shop-main": function (button) {
+		var mine = view;
+		busy(button, true);
+		Promise.all([flush(), mine.local_saving]).then(function () {
+			if (view !== mine) return null;
+			mine.dest = null;
+			mine.local = null;
+			return shopOpenMarket("", mine.product.words.main_locale);
+		}, said);
+	},
 	"words-own": function (button) {
 		var mine = view;
 		Promise.all([flush(), mine.local_saving]).then(function () {

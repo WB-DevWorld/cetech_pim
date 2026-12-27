@@ -175,8 +175,8 @@ class TestAskedFor(PIMTestCase):
 			)
 		for address in ("//example.com", "/\\example.com", "javascript:alert(1)", "desk/x", None, 7):
 			with self.subTest(address=address):
-				self.assertEqual(asked_for._address(address), "")
-		self.assertEqual(asked_for._address("/desk/request/REQ-1"), "/desk/request/REQ-1")
+				self.assertEqual(asked_for.address(address), "")
+		self.assertEqual(asked_for.address("/desk/request/REQ-1"), "/desk/request/REQ-1")
 
 	def test_a_long_list_is_counted_whole_and_shown_in_part(self):
 		with store_app(waiting=["asks_for_many"]):

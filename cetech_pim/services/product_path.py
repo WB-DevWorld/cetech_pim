@@ -18,7 +18,7 @@ import inspect
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, get_datetime
 
 FIELD = "path_step"
 SWITCH = "old_product_page"
@@ -88,6 +88,17 @@ def about(row):
 		return None
 	key = _key(row.get(ABOUT))
 	return key if key in STEPS[:NUMBERED] else None
+
+
+def reopened(row):
+	"""Whether an approved product was opened again to change it, and not sent for review since.
+
+	Its page then asks what is to be changed, and the lists say why it is a draft once more. A word
+	on the page: no rule reads it.
+	"""
+	if (row.get("editorial_state") or "Draft") != "Enrichment" or not row.get("approved_on"):
+		return False
+	return not row.get("submitted_on") or get_datetime(row.submitted_on) <= get_datetime(row.approved_on)
 
 
 def for_page(doc):
@@ -287,13 +298,24 @@ def destinations(product):
 			"place",
 			"locale",
 			"check_state",
-			"title",
+			"owner",
 			"submitted_by",
-			local_text.KEYWORDS,
+			"sent_back_reason",
+			"sent_back_box",
+			"sent_back_by",
+			"sent_back_marks",
+			"product_model",
+			"approved_base",
+			"approved_main",
+			"approved_copy",
+			"enabled",
+			*local_text.BOXES,
 		],
 		order_by="modified desc",
 	):
 		where = names.get(row.place) or row.place or _("Everywhere it sells")
+		writer = row.submitted_by or row.owner
+		stale = local_text.main_text_changed(row)
 		texts.setdefault(row.sales_surface, []).append(
 			{
 				"place": row.place or "",
@@ -303,7 +325,16 @@ def destinations(product):
 				"phrases": len(local_text.phrases(row.get(local_text.KEYWORDS))),
 				"own_words": bool(row.title),
 				# These words wait for the person who is reading: approving the product did not approve them.
-				"yours": row.check_state == local_text.WAITING and local_text._may_approve(row),
+				"yours": local_text.waits_for_me(row, doc, stale),
+				# Approved, and the main text was changed since (D81 point 18).
+				"look_again": stale,
+				# Customers read these words now, or the last ones of this text that were approved.
+				"live": bool(row.enabled and row.approved_copy),
+				# Whoever wrote or sent them is led on with them; anybody else is told who has them.
+				"mine": writer == frappe.session.user,
+				"with": frappe.utils.get_fullname(writer),
+				# Why they came back, and whether that was changed since (D81 point 18).
+				"back": local_text.came_back(row) if row.check_state == local_text.SENT_BACK else None,
 			}
 		)
 	shops = []

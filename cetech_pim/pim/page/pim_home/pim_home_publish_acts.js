@@ -108,9 +108,12 @@ Object.assign(acts, {
 		function go() {
 			busy(button, true);
 			call(row.retry.method, row.retry.args || {}).then(
-				function (answer) {
-					if (answer && answer.message) frappe.show_alert({ message: esc(answer.message), indicator: "green" });
-					if (view === mine) reload();
+				function () {
+					if (view !== mine) return null;
+					// Kept on the page until the next press.
+					mine.did = { again: t("It goes to {0} again with the next round. Nothing else is sent.", [button.dataset.label || row.title]) };
+					mine.after = undefined;
+					return reload().then(publishEnter);
 				},
 				function () {
 					if (el.contains(button)) busy(button, false);

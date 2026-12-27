@@ -45,6 +45,7 @@ from cetech_pim.services import (
 	google_chooser,
 	kind_setup,
 	local_text,
+	not_taken,
 	page_script,
 	picture_copies,
 	places,
@@ -189,6 +190,15 @@ def home():
 		groups.append(_group("check", _("Waiting for you to check"), {"editorial_state": "Ready for Review"}))
 	if roles & {"PIM Manager", "System Manager"}:
 		groups.append(_group("approve", _("Waiting for you to approve"), {"editorial_state": "Reviewed"}))
+		# Approved, and a shop has not got it: customers there read what it had before.
+		stopped = not_taken.products()
+		if stopped:
+			group = _group(
+				"not_taken", _("These did not reach a shop, or may not have"), {"name": ["in", list(stopped)]}
+			)
+			groups.append(
+				group | {"rows": [row | {"not_taken": stopped[row["name"]]} for row in group["rows"]]}
+			)
 		groups.append(
 			_group(
 				"changed",
@@ -327,6 +337,8 @@ ROW_FIELDS = (
 	"editorial_state",
 	"approval_current",
 	"changes_requested_by",
+	"approved_on",
+	"submitted_on",
 	"blocking_quality_issue_count",
 	"modified",
 	# The stage of the page a product has reached (D81).
@@ -355,6 +367,7 @@ def _product_rows(rows):
 			"left": cint(row.blocking_quality_issue_count) if _is_open(row.editorial_state) else 0,
 			# Which stage of its page it has reached; None while the old page is switched on.
 			"step": product_path.for_row(row) if staged else None,
+			"reopened": product_path.reopened(row),
 		}
 		for row in rows
 	]
@@ -750,6 +763,10 @@ def _product_page(name):
 		# The page in five stages, and how far this product has been taken (D81).
 		"path": product_path.for_page(doc),
 		"sent_back": _sent_back(doc),
+		# Approved once and opened again to change it; `unchanged` until somebody has (D81 point 18).
+		"reopened": {"unchanged": cint(doc.approved_revision) == cint(doc.editorial_revision)}
+		if product_path.reopened(doc)
+		else None,
 		# Customers wait for it, as a store app says (D81 point 17).
 		"asked_for": asked_for.of_product(doc.name),
 		"text": text,
@@ -1964,7 +1981,11 @@ def pass_product(name):
 		problems += ready_for_shops.seal_after_approval(_approved_listings(doc.name))
 	else:
 		review_notices.tell_next(doc)
-	return {"problems": problems, "product": product(doc.name), "next": _next_waiting(doc.name)}
+	return {
+		"problems": problems,
+		"product": product(doc.name),
+		"next": _next_waiting(doc.name) or local_text.next_words(doc.name),
+	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1990,7 +2011,7 @@ def send_back(name, reason, step=None):
 		if "Request Changes" in _actions(listing):
 			note_change_reason(LISTING, listing.name, reason)
 			apply_workflow(listing, "Request Changes")
-	return {"product": product(doc.name), "next": _next_waiting(doc.name)}
+	return {"product": product(doc.name), "next": _next_waiting(doc.name) or local_text.next_words(doc.name)}
 
 
 @frappe.whitelist(methods=["POST"])
