@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A product that customers asked for** (D81 point 17, 27 Dec 2026; the owner's brief: "For an unknown item, guide staff to create or link the minimum valid identity required by ERPNext, then return to the waiting request with the Item selected"). Upgrading: no migration, no patch, no new field, box or switch. Nothing shows until a store app answers the new hooks.
+  - **My Work** has the group "Customers asked for these: add the product" for whoever may add products: the customers' words, who waits, and the day it is needed by. One press opens the page that adds it, with their words in the name box.
+  - **The PIM has it already?** "This is the one they asked for" beside each product that looks alike, or look it up on the same page. No second product is made.
+  - **The product opens at Step 2**, because the goods are not here yet. In Step 1 the dark button is "The goods are not here yet: go to Step 2" while the product has neither a photo nor a stock item; adding photos stays beside it.
+  - **Each step says that customers wait for it**, and why, with a plain button to the request where the store app gives one.
+  - **For apps beside the PIM:** new hooks `pim_products_asked_for`, `pim_product_asked_for` and `pim_product_added_for`, described in `docs/HOW_IT_WORKS.md` ("What customers asked for"). `simple.add_product` takes `asked`, `simple.product` carries `asked_for`. Additive.
+  - Code: `services/asked_for.py`, `pim_home_asked.js`, `pim_home_asked_acts.js`, `pim_home_add.js`, `pim_home_path.js` (`pathWay`), `pim_home_main.js`. Tests: `test_asked_for`, `tests/js/test_pim_home_asked.js`.
+
 ## 0.41.0 — 2026-12-27
 
 **Upgrade:** `bench migrate`, no patch, no new field, box or switch, and no record that exists is changed. Staff see at once: one dark button in each step of a product, always the next thing to do; a step reads Done only once somebody went on from it; Review and publish names who checks and who approves, leads each shop's own words to their check and says how it went for each shop.

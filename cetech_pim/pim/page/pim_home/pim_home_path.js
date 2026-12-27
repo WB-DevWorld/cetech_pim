@@ -270,6 +270,14 @@ function pathWay(view) {
 		return { label: t("Go to Review and publish"), does: 'data-act="path-next" data-step="publish"', by: look, says: t("Nothing changes when you press it. You check or approve the product there.") };
 	}
 	if (view.step === "source") {
+		if (askedNotHere(view)) {
+			return {
+				label: t("The goods are not here yet: go to Step 2"),
+				does: go,
+				by: view.open === "photos" ? null : { label: t("Add the photos of the product"), does: 'data-act="path-need" data-part="photos"' },
+				says: t("Step 1 stays open. Add the photos and the papers when the goods come."),
+			};
+		}
 		if (!p.pictures.length && view.open !== "photos") {
 			return { label: t("Next: {0}", [t("Add the photos of the product")]), does: 'data-act="path-need" data-part="photos"', by: { label: t("Continue without photos"), does: go }, says: t("Everything after this is written from the photos and the papers. You can also go on and come back.") };
 		}
@@ -617,6 +625,7 @@ function stagedHtml(view) {
 	html += sentBackHtml(view);
 	html += "<div data-clashes>" + clashesHtml(view.clashes) + "</div>";
 	html += stoppedHtml(p);
+	if (view.step !== "publish") html += askedCardHtml(p);
 	// What Step 2 gave is said first in Step 3, before anything is asked.
 	if (view.step === "words") html += pathReceiptHtml(view);
 	// And what Step 1 gave is said first in Step 2.

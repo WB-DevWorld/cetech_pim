@@ -565,6 +565,7 @@ function productHtml(view) {
 	}
 	html += "<div data-clashes>" + clashesHtml(view.clashes) + "</div>";
 	html += stoppedHtml(p);
+	html += askedCardHtml(p);
 	html += batchesHtml(p);
 	html += inShopsHtml(p);
 	html += p.can_edit ? editHtml(view) : sourceTextHtml(view) + readHtml(view);

@@ -35,6 +35,7 @@ from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import cint, cstr, escape_html, sanitize_html, strip_html
 
 from cetech_pim.services import (
+	asked_for,
 	batches,
 	bulk_items,
 	check_in,
@@ -168,6 +169,11 @@ def home():
 				or_filters={"owner": user, "submitted_by": user},
 			)
 		)
+	# What customers wait for comes before what was begun and nobody waits for (D81).
+	asked = asked_for.group() if _can_add() else None
+	if asked:
+		groups.append(asked)
+	if edits:
 		groups.append(
 			_group(
 				"mine",
@@ -580,7 +586,13 @@ def _choice(value, label, hint=None):
 
 @frappe.whitelist(methods=["POST"])
 def add_product(
-	product_name, product_family, different=None, brand=None, manufacturer_model=None, barcode=None
+	product_name,
+	product_family,
+	different=None,
+	brand=None,
+	manufacturer_model=None,
+	barcode=None,
+	asked=None,
 ):
 	"""Start a product from the two things that cannot be guessed. Everything else can wait.
 
@@ -592,6 +604,10 @@ def add_product(
 	something is found, nothing is made and the answer is ``{"name": None, "twins": [...]}``. The
 	page shows them and sends ``different`` once the person has said that theirs is a different
 	product. With nothing found, the answer is what it always was.
+
+	``asked`` is the key of what customers asked for (`services/asked_for.py`): the store app is told
+	which product it is. The goods are not here yet, so the product stands at Step 2, and the answer
+	also has ``told`` (whether the store app took it) and ``route`` (where the page goes on).
 	"""
 	name = " ".join(cstr(product_name).split())
 	if not name:
@@ -608,7 +624,11 @@ def add_product(
 			return {"name": None, "twins": found}
 	boxes = {"brand": brand, "manufacturer_model": manufacturer_model}
 	boxes = {box: cstr(value).strip() for box, value in boxes.items() if cstr(value).strip()}
-	return {"name": start_product(name, product_family, **boxes)}
+	made = {"name": start_product(name, product_family, **boxes)}
+	if cstr(asked).strip():
+		product_path.at_least(made["name"], "general")
+		made |= {"told": asked_for.started(made["name"], asked), "route": asked_for.way_to(made["name"])}
+	return made
 
 
 def start_product(name, product_family, **boxes):
@@ -730,6 +750,8 @@ def _product_page(name):
 		# The page in five stages, and how far this product has been taken (D81).
 		"path": product_path.for_page(doc),
 		"sent_back": _sent_back(doc),
+		# Customers wait for it, as a store app says (D81 point 17).
+		"asked_for": asked_for.of_product(doc.name),
 		"text": text,
 		"details": _details(doc),
 		"pictures": pictures,

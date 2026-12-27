@@ -2,8 +2,9 @@
 // page, and checking it. Everything is read and saved through services/simple.py, which works on
 // the ordinary records with the person's own rights. The full forms stay where they are.
 //
-// Addresses: pim-home (my work), pim-home/add, pim-home/photos, pim-home/photos/<check-in>,
-// pim-home/products, pim-home/product/<name>, pim-home/google (a PIM Manager's list, D58).
+// Addresses: pim-home (my work), pim-home/add, pim-home/add/asked/<key> (what customers asked for),
+// pim-home/photos, pim-home/photos/<check-in>, pim-home/products, pim-home/product/<name>,
+// pim-home/google (a PIM Manager's list, D58).
 //
 // This file opens a page and passes each press and change on. The rest is in the files beside it, one
 // for each job, which Frappe puts in at the lines with "include" when it reads the page:
@@ -66,6 +67,7 @@
 	var SOURCE = "cetech_pim.services.source_text.";
 	var REFINE = "cetech_pim.services.refined_pictures.";
 	var PATH = "cetech_pim.services.product_path.";
+	var ASKED = "cetech_pim.services.asked_for.";
 
 	// How often the page asks whether the AI has finished, and when it stops asking.
 	var ASK_EVERY = 3000;
@@ -80,6 +82,7 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_shared.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_list.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_add.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_asked.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_product.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_versions.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_codes.js" %}
@@ -214,10 +217,14 @@
 			wait();
 			if (where === "add") {
 				view = { name: "add", files: [], family: "", family_label: "", families: [] };
-				open(call("choices", { kind: "family" }), function (families) {
-					view.families = families;
-					if (families.length === 1) view.family = families[0].value;
+				var key = route[2] === "asked" ? route[3] : "";
+				open(Promise.all([call("choices", { kind: "family" }), key ? call(ASKED + "one", { key: key }) : undefined]), function (answers) {
+					view.families = answers[0];
+					if (view.families.length === 1) view.family = view.families[0].value;
+					// `asked` is null, and not missing, where it waits no more: the page says so.
+					if (key) view.asked = answers[1] || null;
 					draw(addHtml(view));
+					if (view.asked) focus("#pim-new-name");
 				});
 			} else if (where === "photos") {
 				view = { name: "photos", form: {}, typing: false };
@@ -466,6 +473,7 @@
 		{% include "cetech_pim/pim/page/pim_home/pim_home_shared_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_list_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_add_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_asked_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_product_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_versions_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_codes_acts.js" %}
@@ -493,6 +501,7 @@
 					return link.dataset.part ? go("product", link.dataset.name, link.dataset.part) : go("product", link.dataset.name);
 				}
 				if (link.dataset.go === "photos" && link.dataset.name) return go("photos", link.dataset.name);
+				if (link.dataset.go === "asked") return go("add", "asked", link.dataset.name);
 				if (link.dataset.stage) frappe.route_options = { pim_stage: link.dataset.stage };
 				return go(link.dataset.go);
 			}
@@ -700,6 +709,8 @@
 		productsHtml: productsHtml,
 		addHtml: addHtml,
 		twinsHtml: twinsHtml,
+		askedRowHtml: askedRowHtml,
+		askedCardHtml: askedCardHtml,
 		partBody: partBody,
 		productHtml: productHtml,
 		googleHtml: googleHtml,
