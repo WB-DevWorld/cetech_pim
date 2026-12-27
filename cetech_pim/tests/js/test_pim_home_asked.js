@@ -51,9 +51,9 @@ test("My Work lists what customers asked for in their words, each one press from
 	assert.match(html, /pim-pill pim-orange">Needed by 3 Jan 2027</);
 	assert.match(html, /href="\/desk\/pim-home\/add\/asked\/REQ%202%2Fb"/);
 	assert.equal((html.match(/pim-pill/g) || []).length, 1);
-	assert.doesNotMatch(html, /Show all/);
+	assert.doesNotMatch(html, /See all/);
 	// Of more than it shows, all are one press away.
-	assert.match(page.homeHtml({ can_add: true, groups: [Object.assign({}, group, { count: 30 })], counts: {} }), /data-go="waiting" data-name="asked_for">Show all 30</);
+	assert.match(page.homeHtml({ can_add: true, groups: [Object.assign({}, group, { count: 30 })], counts: {} }), /data-go="waiting" data-name="asked_for">See all 30</);
 	assert.doesNotMatch(page.askedRowHtml(row({ words: "<img src=x>", line: "<b>", mark: "<i>" })), /<img|<b>|<i>/);
 });
 

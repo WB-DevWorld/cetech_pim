@@ -146,12 +146,12 @@ test("every row of a group is one press away, on a page of its own with a named 
 	const row = (name) => ({ name: name, product_name: "Hammer " + name, stage: { key: "sent_back", label: "Sent back" } });
 	const group = { key: "sent_back", title: "Sent back to you", count: 8, rows: ["A", "B"].map(row) };
 	const home = page.homeHtml({ groups: [group], photos: [{ name: "C 1", title: "Photos without a name yet", count: 2, by: "Ama" }], photos_count: 9, counts: {} });
-	assert.match(home, /<button class="pim-btn link" data-go="waiting" data-name="sent_back">Show all 8<\/button>/);
+	assert.match(home, /<button class="pim-btn link" data-go="waiting" data-name="sent_back">See all 8<\/button>/);
 	assert.match(home, /Photos waiting to become products <span class="pim-count">9<\/span>/);
-	assert.match(home, /data-go="waiting" data-name="photos">Show all 9</);
-	assert.doesNotMatch(page.homeHtml({ groups: [Object.assign({}, group, { count: 2 })], counts: {} }), /Show all|See all products/);
+	assert.match(home, /data-go="waiting" data-name="photos">See all 9</);
+	assert.doesNotMatch(page.homeHtml({ groups: [Object.assign({}, group, { count: 2 })], counts: {} }), /See all/);
 	// The categories are decided on in a list of their own, with the reasons.
-	assert.doesNotMatch(page.homeHtml({ groups: [Object.assign({}, group, { key: "google", opens: "google" })], counts: {} }), /Show all/);
+	assert.doesNotMatch(page.homeHtml({ groups: [Object.assign({}, group, { key: "google", opens: "google" })], counts: {} }), /See all/);
 
 	const whole = page.waitingHtml(group);
 	assert.match(whole, /data-go="home">Return to My Work<\/button>[^]*<h1>Sent back to you <span class="pim-count">8<\/span><\/h1>/);

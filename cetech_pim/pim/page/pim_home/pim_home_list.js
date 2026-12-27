@@ -207,7 +207,7 @@ function homeHtml(data) {
 		if (group.opens) {
 			html += '<button class="pim-btn" data-go="' + esc(group.opens) + '">' + esc(t("Read the reasons and decide")) + "</button>";
 		} else if (group.count > group.rows.length) {
-			html += '<button class="pim-btn link" data-go="waiting" data-name="' + esc(group.key) + '">' + esc(t("Show all {0}", [group.count])) + "</button>";
+			html += '<button class="pim-btn link" data-go="waiting" data-name="' + esc(group.key) + '">' + esc(t("See all {0}", [group.count])) + "</button>";
 		}
 		html += "</section>";
 	});
