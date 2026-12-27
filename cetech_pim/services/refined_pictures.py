@@ -583,7 +583,6 @@ def waiting_for_me():
 		filters={"status": "Offered", "made_by_ai": 1, "asked_by": frappe.session.user},
 		pluck="product_model",
 		order_by="creation asc",
-		limit=500,
 	)
 	# A picture is kept only while the product is in Draft or Enrichment; one that is being checked
 	# is not this person's next step, and its results are there again when it comes back.

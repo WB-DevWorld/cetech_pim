@@ -14,6 +14,7 @@ import frappe
 from cetech_pim.services import check_in, local_text, simple
 from cetech_pim.services.ai import page as ai_page
 from cetech_pim.tests.factories import make_family, make_item, make_sku
+from cetech_pim.tests.many import copies
 from cetech_pim.tests.test_ai_writeups import (
 	StandIn,
 	WriteUpCase,
@@ -123,6 +124,24 @@ class TestPhotos(CheckInCase):
 		).insert()
 		with self.assertRaises(frappe.ValidationError):
 			check_in.add_photo(name, "pack_back", other.name)
+
+	def test_my_own_photos_come_first_and_empty_check_ins_take_no_place(self):
+		"""The oldest fifty of everybody were read: whoever began one behind them never saw it again."""
+		self.as_user(self.manager)
+		theirs = check_in.start()["name"]
+		self.photo(theirs, "pack_front")
+		photo = frappe.db.get_value("PIM Check In Photo", {"parent": theirs})
+		self.as_user(self.editor)
+		copies("PIM Check In", theirs, 55, creation="2026-01-01")
+		self.assertNotIn(f"{theirs}-1", [row["name"] for row in check_in.waiting()])
+		copies("PIM Check In Photo", photo, 55, unique=("parent",))
+		mine, _page = self.taken("pack_front")
+		rows = [row["name"] for row in check_in.waiting()]
+		self.assertEqual((rows[0], len(rows)), (mine, 50))
+		# My Work shows six of them, says how many there are, and every one is one press away.
+		page = simple.home()
+		self.assertEqual((len(page["photos"]), page["photos_count"]), (6, 57))
+		self.assertEqual(len(simple.group("photos", most=72)["rows"]), 57)
 
 	def test_the_record_is_not_changed_from_a_form(self):
 		name, _page = self.taken("pack_front")

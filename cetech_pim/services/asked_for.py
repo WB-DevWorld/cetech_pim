@@ -33,8 +33,6 @@ ADDED = "pim_product_added_for"
 # has it and goes on; the goods customers waited for have come.
 STATES = frozenset({"needs_item", "choose", "goes_on", "goods_here"})
 COULD_NOT_SAY = "PIM: a store app could not say what customers asked for"
-# How many My Work shows. The rest come up as these are done.
-MOST = 24
 
 
 def waiting():
@@ -46,16 +44,16 @@ def waiting():
 	return rows
 
 
-def group():
-	"""The group of My Work, or None. For whoever may add products; the caller has looked."""
+def group(most):
+	"""The group of My Work with its first ``most`` rows, or None. For whoever may add products; the
+	caller has looked."""
 	rows = waiting()
 	if not rows:
 		return None
 	return {
-		"key": "asked_for",
 		"title": _("Customers asked for these: add the product"),
 		"count": len(rows),
-		"rows": rows[:MOST],
+		"rows": rows[:most],
 	}
 
 

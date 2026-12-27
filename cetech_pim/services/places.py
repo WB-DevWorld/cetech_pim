@@ -18,6 +18,7 @@ from frappe.utils import cint, cstr
 
 from cetech_pim.services.content import normalize_slug
 from cetech_pim.services.locales import FRENCH, assert_assignable_locale, primary_locale
+from cetech_pim.services.read_once import once
 
 DOCTYPE = "PIM Place"
 COUNTRY = "Country"
@@ -118,6 +119,10 @@ def enabled_places():
 
 	A place inside one that is switched off is out of use too.
 	"""
+	return [frappe._dict(row) for row in once(("enabled_places",), _read_places)]
+
+
+def _read_places():
 	rows = {
 		row.name: row
 		for row in frappe.get_all(
