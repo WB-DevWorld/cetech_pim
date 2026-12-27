@@ -177,7 +177,7 @@
    "fieldtype": "Check",
    "label": "Shows Goods With a Lowest Age",
    "default": "0",
-   "description": "The shop shows the lowest age to buy and checks it before a customer buys."
+   "description": "The shop shows the lowest age to buy, and somebody checks it when the goods are handed over. A tick by the customer proves no age."
   },
   {
    "fieldname": "shop_media_section",
