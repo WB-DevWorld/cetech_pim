@@ -8,6 +8,11 @@
 	line-height: 1.5;
 	color: var(--text-color);
 }
+/* Beside the Desk's menu the words keep a margin of their own: between 1000 and 1290 wide, which is
+   most laptops, they stood against it. On a phone Frappe gives the margin. */
+@media (min-width: 768px) {
+	.pim-simple { max-width: 1070px; padding-left: 15px; padding-right: 15px; }
+}
 .pim-simple h1 { font-size: 24px; font-weight: 600; margin: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .pim-simple h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
 .pim-simple p { margin: 0 0 8px; }

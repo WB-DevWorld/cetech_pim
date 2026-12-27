@@ -248,6 +248,32 @@ class TestSimplePages(PIMTestCase):
 		simple.send_for_check(name)
 		self.assertEqual(self.listing_states(name), ["Ready for Review"])
 
+	def test_after_sending_one_the_next_that_is_open_is_named(self):
+		back, begun, other = (self.filled(name) for name in ("Claw hammer", "Tack hammer", "Club hammer"))
+		for name in (back, other):
+			simple.send_for_check(name)
+			self.as_(self.reviewer).send_back(name, "Say how heavy it is.")
+			self.as_(self.editor)
+		# What was sent back comes before what was begun, whatever list was open.
+		found = simple.send_for_check(back)["next"]
+		self.assertEqual((found["name"], found["list"], found["count"]), (other, "Sent back to you", 1))
+		self.assertTrue(found["step"])
+		# From the list of what was begun it goes on in that list.
+		frappe.db.set_value("PIM Product Model", other, "changes_requested_by", None)
+		third = self.filled("Ball hammer")
+		found = simple.send_for_check(third, group="mine")["next"]
+		self.assertEqual(found["list"], "Finish what you started")
+		self.assertIn(found["name"], (begun, other))
+		# The one that stood after it on the screen comes first, unless it is not open any more.
+		fourth, fifth = self.filled("Sledge hammer"), self.filled("Mallet")
+		found = simple.send_for_check(fourth, group="mine", following=frappe.as_json([third, begun]))["next"]
+		self.assertEqual((found["name"], found["list"]), (begun, "Finish what you started"))
+		found = simple.send_for_check(fifth, group="mine", following=frappe.as_json([third]))["next"]
+		self.assertIn(found["name"], (begun, other))
+		# Any other word is no list of an editor's.
+		self.assertEqual(simple.send_for_check(other, group="approve")["next"]["name"], begun)
+		self.assertIsNone(simple.send_for_check(begun)["next"])
+
 	def test_nobody_passes_their_own_product(self):
 		frappe.get_doc("User", self.editor).add_roles("PIM Reviewer", "PIM Manager")
 		name = self.on_sale()

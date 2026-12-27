@@ -43,12 +43,14 @@ Object.assign(acts, {
 			.then(function () {
 				// Found while saving the last box: the person chooses first.
 				if (view.clashes.length) throw new Error("clash");
-				return call("send_for_check", { name: view.id });
+				return call("send_for_check", { name: view.id, group: view.from_group || "", following: JSON.stringify(view.following || []) });
 			})
 			.then(
 				function (answer) {
 					// In steps the page itself says what happened and who has it now, and keeps saying it.
 					view.did = "sent";
+					// Nothing else open: the way back stands there already.
+					view.after = answer.next || undefined;
 					took_product(answer.product);
 					pageTop();
 					if (pathOn(view)) publishDrawn();

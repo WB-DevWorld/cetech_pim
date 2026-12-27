@@ -289,7 +289,7 @@
 			} else if (where === "product" && route[2]) {
 				view = blank(route[2]);
 				var left = leftFor(route[2]) || {};
-				Object.assign(view, { from: left.list || "home", from_group: left.group, from_title: left.title });
+				Object.assign(view, { from: left.list || "home", from_group: left.group, from_title: left.title, following: left.following });
 				// Frappe puts route options in the address, so an object comes back as its text.
 				var wanted = (frappe.route_options || {}).pim_words;
 				if (typeof wanted === "string") wanted = wanted ? JSON.parse(wanted) : null;
@@ -439,10 +439,19 @@
 		// Which list a product was opened from, and how that list stood: what was searched, the
 		// filter, and how many rows were shown. Kept for this tab, so that a refresh of the product
 		// still knows the way back. Coming back, the list is as it was, with the product's row in hand.
-		function cameFrom(id) {
+		function cameFrom(id, link) {
 			var left = { id: id, list: view.name === "products" ? "products" : "home", search: view.search || "" };
 			if (left.list === "products") Object.assign(left, { stage: view.stage, shown: view.rows.length });
 			if (view.name === "waiting") Object.assign(left, { list: "waiting", group: view.group, title: view.data.title, shown: view.data.rows.length });
+			var part = link.closest("section");
+			if (part && view.name !== "product") {
+				// Which rows stood after this one: once it is sent, the next of them is one press away.
+				var rows = [].slice.call(part.querySelectorAll("a.pim-row"));
+				left.group = left.group || part.dataset.group;
+				left.following = rows.slice(rows.indexOf(link) + 1, rows.indexOf(link) + 41).map(function (row) {
+					return row.dataset.name;
+				});
+			}
 			// From one product to the next one that waits: the way back is still the list of the first.
 			if (view.name === "product") left = Object.assign({}, leftFor(view.id) || left, { id: id });
 			try {
@@ -544,7 +553,7 @@
 				event.preventDefault();
 				if (link.dataset.go === "home") return go();
 				if (link.dataset.go === "product") {
-					cameFrom(link.dataset.name);
+					cameFrom(link.dataset.name, link);
 					// In steps the row's own address names the step, and for a shop's words the shop.
 					if (link.dataset.route) return go.apply(null, JSON.parse(link.dataset.route));
 					if (link.dataset.words) frappe.route_options = { pim_words: link.dataset.words };

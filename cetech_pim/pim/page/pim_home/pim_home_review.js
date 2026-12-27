@@ -57,16 +57,18 @@ function nextHtml(view) {
 	return stepHtml(view) + afterHtml(view) + stopHtml(view.product);
 }
 
-// What waits next after a check: a product, or the words of one for a shop or a place.
+// What waits next: after a check a product, or the words of one for a shop or a place. After sending,
+// the next product of the list the person works through.
 function afterWords(after) {
+	if (after.list) return t("Next: {0}", [after.product_name]);
 	return after.words_for ? t("Next to check: {0}, the words for {1}", [after.product_name, after.label]) : t("Next to check: {0}", [after.product_name]);
 }
 
 function afterGo(after) {
-	return 'data-go="product" data-name="' + esc(after.name) + '"' + (after.words_for ? ' data-route="' + esc(JSON.stringify(rowRoute({ name: after.name, step: true, words_for: after.words_for }))) + '"' : "");
+	return 'data-go="product" data-name="' + esc(after.name) + '"' + (after.words_for || after.step ? ' data-route="' + esc(JSON.stringify(rowRoute(Object.assign({ step: true }, after)))) + '"' : "");
 }
 
-// After a check: straight on to the next one waiting.
+// After a check, or after sending: straight on to the next one waiting.
 function afterHtml(view, plain) {
 	if (view.after === undefined) return "";
 	return view.after
@@ -76,7 +78,8 @@ function afterHtml(view, plain) {
 				afterGo(view.after) +
 				">" +
 				esc(afterWords(view.after)) +
-				"</button>"
+				"</button>" +
+				(view.after.list ? '<p class="pim-help">' + esc(t("Still open in “{0}”: {1}", [view.after.list, view.after.count])) + "</p>" : "")
 		: '<button class="pim-btn wide" data-go="home">' + esc(plain ? t("Back to your work") : t("Nothing else is waiting. Back to your work")) + "</button>";
 }
 
