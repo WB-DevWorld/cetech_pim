@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.41.0 — 2026-12-27
+
+**Upgrade:** `bench migrate`, no patch, no new field, box or switch, and no record that exists is changed. Staff see at once: one dark button in each step of a product, always the next thing to do; a step reads Done only once somebody went on from it; Review and publish names who checks and who approves, leads each shop's own words to their check and says how it went for each shop.
+
 - **Review and publish says who, asks for each shop's words in turn, and says how it went** (D81 point 16, 27 Dec 2026; from the same walk of staging). Upgrading: no migration, no patch, no new box or switch.
   - **The faults.** The page named the same few administrators as those who check and those who approve. Words written for one shop stayed a draft after the product was approved, and nobody was led to them. An approved product did not say how it went for the shop it was prepared for, and said nothing about shops to the editor who had prepared it. An editor who found no kind of product that fits was told to "ask a PIM Manager" and left to find out who that is.
   - **Who checks and who approves** are named from the people whose own work it is, administrators who hold the role too after them, and "n others" where there are more than three.
