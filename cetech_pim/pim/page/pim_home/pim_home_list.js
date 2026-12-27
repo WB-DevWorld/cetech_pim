@@ -203,7 +203,7 @@ function homeHtml(data) {
 	}
 	html += "</div>" + searchHtml("", t("Find a product by name, brand or code"));
 	data.groups.concat(photoGroup(data)).forEach(function (group) {
-		html += '<section class="pim-card"><h2>' + esc(group.title) + ' <span class="pim-count">' + group.count + "</span></h2>" + groupRowsHtml(group);
+		html += '<section class="pim-card" data-group="' + esc(group.key) + '"><h2>' + esc(group.title) + ' <span class="pim-count">' + group.count + "</span></h2>" + groupRowsHtml(group);
 		if (group.opens) {
 			html += '<button class="pim-btn" data-go="' + esc(group.opens) + '">' + esc(t("Read the reasons and decide")) + "</button>";
 		} else if (group.count > group.rows.length) {

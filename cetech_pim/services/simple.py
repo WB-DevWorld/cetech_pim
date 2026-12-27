@@ -100,6 +100,8 @@ ROWS_ON_HOME = 6
 ROWS_IN_LIST = 24
 # One group of My Work read in full. Nobody works through more in one go, and the count says the rest.
 MOST_IN_GROUP = 480
+# How many products that stood after the one just sent are looked at for the next one.
+MOST_FOLLOWING = 40
 CHOICES_SHOWN = 30
 # Shops read before the goods' own are put first and those that would be refused are left out.
 SHOPS_READ = 200
@@ -2015,8 +2017,12 @@ def _switch_listing(name, enabled):
 
 
 @frappe.whitelist(methods=["POST"])
-def send_for_check(name):
-	"""One press: the product and its listings go to the person who checks them."""
+def send_for_check(name, group=None, following=None):
+	"""One press: the product and its listings go to the person who checks them.
+
+	``group``: the list of My Work the product was opened from, and ``following`` the products that
+	stood after it there: the next one of them is named (``next``).
+	"""
 	doc = _readable(name)
 	left, _later = _still_needed(doc, _versions(doc.name), [])
 	if left:
@@ -2037,7 +2043,11 @@ def send_for_check(name):
 	_close_todos(doc.name)
 	# Sent back or opened again, its page opens at the last stage, where what is left stands.
 	product_path.at_least(doc.name, "publish")
-	return {"problems": problems, "product": product(doc.name)}
+	return {
+		"problems": problems,
+		"product": product(doc.name),
+		"next": _next_to_prepare(doc.name, cstr(group), frappe.parse_json(following) or []),
+	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2201,6 +2211,34 @@ def _next_waiting(done):
 		limit=1,
 	)
 	return rows[0] if rows else None
+
+
+def _next_to_prepare(done, group, following=()):
+	"""The next product this person prepares, so that sending goes from one to the next: of the list
+	they came from, else what was given or sent back to them, else what they began. With the title of
+	that list and how many stand in it."""
+	mine = ("given", "sent_back", "mine")
+	makers = _groups_of_mine()
+	for key in dict.fromkeys((group if group in mine else mine[0], *mine)):
+		found = makers[key](ROWS_ON_HOME) if key in makers else None
+		rows = [row for row in (found or {}).get("rows", []) if row["name"] != done]
+		if rows:
+			# From the middle of the list the person goes on downwards, as long as one is open there.
+			row = (key == group and _first_open(following, done)) or rows[0]
+			return row | {"list": found["title"], "count": found["count"]}
+	return None
+
+
+def _first_open(names, done):
+	"""The first of these products that is still to prepare."""
+	names = [cstr(name) for name in names if name != done][:MOST_FOLLOWING]
+	found = frappe.get_list(
+		PRODUCT,
+		filters={"name": ["in", names or [""]], "editorial_state": ["in", ["Draft", "Enrichment"]]},
+		pluck="name",
+	)
+	name = next((name for name in names if name in found), None)
+	return name and _product_rows(frappe.get_list(PRODUCT, filters={"name": name}, fields=ROW_FIELDS))[0]
 
 
 # ---------------------------------------------------------------- giving work to someone

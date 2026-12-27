@@ -386,6 +386,19 @@ test("whoever has just sent it back is told it is with its editor, also where th
 	assert.ok(page.publishActHtml(view("publish", back)).includes("still open"));
 });
 
+test("whoever sent one is led on to the next of their list, at the step it stands at", () => {
+	const sent = reader({ stage: { key: "check", label: "Being checked", tone: "blue" }, own_submission: true });
+	const after = { name: "p2", product_name: "Lantern", step: { number: 2 }, list: "Sent back to you", count: 3 };
+	const html = page.publishActHtml(view("publish", sent, { did: "sent", after: after }));
+	assert.equal(dark(html), 1);
+	assert.ok(html.includes('class="pim-btn primary wide" data-go="product" data-name="p2" data-route="[&quot;product&quot;,&quot;p2&quot;,&quot;step-2&quot;]">Next: Lantern<'));
+	assert.ok(html.includes("Still open in “Sent back to you”: 3"));
+	// Nothing else is open: the way back stands there already, once.
+	const last = page.publishActHtml(view("publish", sent, { did: "sent", after: undefined }));
+	assert.equal(dark(last), 0);
+	assert.equal(acts(last).filter((act) => act === "leave").length, 1);
+});
+
 test("the next product to check is the plain button while this one still asks something", () => {
 	// Somebody who checks and approves: after passing it on, approving it is theirs too.
 	const both = reader({ stage: { key: "approve", label: "Waits for approval", tone: "blue" }, can_pass: true, can_send_back: true, passes_to: "Approved" });

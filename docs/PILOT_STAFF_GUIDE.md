@@ -71,6 +71,7 @@ The same on every step:
 - **The way back** is at the foot, on the left, and names the step it goes to, such as **Back to Step 1: Check photos and documents**.
 - **Return to My Work**, at the top, leaves the product. It is saved as it is and waits for you on My Work. If you came from the list of all products, the button reads **Return to All products**.
 - **My Work shows the first six of each kind of work.** Under them, **See all 12** opens every one on a page of its own. A product opened from there leads back to it: **Return to “Sent back to you”**. Products that wait for a check or an approval stand with the one that has waited longest first.
+- **One after another.** Once you have sent a product for review, checked it or approved it, the page names the next one of your list: **Next: …** or **Next to check: …**. Press it, or return to the list.
 - **On My Work and in the list of all products**, each product says its step, such as "Step 2 of 4 · Set up the product for sale", and in a few words what it waits for. Pressing it opens that step.
 - **Any step can be opened** from the row of steps. Nothing is locked. When you look at another step than the one the product has reached, the page says so and offers the way to return.
 - **It saves by itself**, as before; the top of the page says **Saved**. After a refresh, the browser's Back, or a link you kept, the page opens at the same step.
