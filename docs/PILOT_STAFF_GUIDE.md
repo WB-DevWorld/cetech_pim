@@ -21,7 +21,7 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 
 ## Which job do you have?
 
-**My Work > Add a product** asks one question: what do you have in front of you? Its three answers are the three jobs here, and **Only its name: type it in** is for a product you have neither goods nor a stock item of yet. Pick yours, follow its steps, and then finish the product's page as under "The short way" below.
+**My Work > Add a product** asks one question: what do you have in front of you? Its three answers are the first three jobs here, and **Only its name: type it in** is for a product you have neither goods nor a stock item of yet. Pick yours, follow its steps, and then finish the product's page as under "The short way" below.
 
 **1. The goods are already in ERPNext** (they have a stock item).
 
@@ -43,6 +43,14 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 2. If not, add one product, open **Sizes, colours and stock**, tap each colour or size you sell, and choose the stock item for each.
 3. A colour or size is missing from the list? A PIM Manager adds it with **Not here? Add a choice** on that page, or many at once under **Setup > Attribute**, open the attribute, **Add choices**.
 4. The page says that this kind has no versions yet? A PIM Manager presses **Set up this kind for it** there, reads what will be added, and presses Yes. Then bring the goods in again.
+
+**4. Customers asked for something we do not have.**
+
+1. **My Work > Customers asked for these: add the product.** Each line has the customers' own words, how many wait, and the day it is needed by. Press it.
+2. Is it in the PIM already, perhaps under another name? Look for it under **Is it in the PIM already?**, or press **This is the one they asked for** when the page finds it. The request goes on with that product, and you make no second one.
+3. If not, put the name right, because the box has the customers' words in it, choose the kind, and press **Save and continue**.
+4. The page opens at Step 2, because there is nothing to photograph yet. It asks for the business that owns the goods and for the stock item first: with those the request goes to buying by itself. What you only know once the goods are here can wait. The blue box at the top says that customers wait for it and what the request needs next.
+5. When the goods come, open the same product: it opens at Step 1 for the photos and the papers. Do not start a new one.
 
 **A version or a pack?** Another version is other goods with their own stock, such as Red and Blue. A pack is the same goods sold several at once, such as a box of 12, from the same stock.
 

@@ -436,13 +436,15 @@ Object.assign(forms, {
 		var button = form.querySelector('[type="submit"]');
 		busy(button, true);
 		// "It is different" was said for one name: another name is looked up again.
-		call("add_product", { product_name: name, product_family: view.family, different: view.different === name ? 1 : 0 }).then(
+		var told = { product_name: name, product_family: view.family, different: view.different === name ? 1 : 0 };
+		if (view.asked) told.asked = view.asked.key;
+		call("add_product", told).then(
 			function (made) {
 				if (!made.name) {
 					// The PIM may have it already (D73). Nothing was made: the person opens it or says it is different.
 					busy(button, false);
 					view.twins = made.twins;
-					form.querySelector("[data-twins]").innerHTML = twinsHtml(made.twins);
+					form.querySelector("[data-twins]").innerHTML = twinsHtml(made.twins, view.asked);
 					return;
 				}
 				var files = view.files.map(function (row) {
@@ -451,6 +453,7 @@ Object.assign(forms, {
 				return addPictures(files, made.name, false, function (at, all) {
 					button.textContent = t("Adding picture {0} of {1}…", [at, all]);
 				}).then(function () {
+					if (made.route) return askedGoOn(made);
 					go("product", made.name);
 				});
 			},

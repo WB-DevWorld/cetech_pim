@@ -40,7 +40,7 @@ function pick(button) {
 		shop: t("Shop or business"),
 		unit: t("Unit"),
 		person: t("Give it to someone"),
-		product: t("Goes well with"),
+		product: button.dataset.asked === undefined ? t("Goes well with") : t("The product they asked for"),
 	};
 	return new Promise(function (resolve) {
 		var sheet = scope.document.createElement("dialog");
@@ -83,7 +83,7 @@ function pick(button) {
 			asking.then(function (rows) {
 				if (mine !== turn) return;
 				// The product itself, and what is on its list already, are not offered again.
-				if (kind === "product") {
+				if (kind === "product" && view.product) {
 					var there = goesWithOrder(view.product.goes_with, view.id, "on");
 					rows = rows.filter(function (row) {
 						return there.indexOf(row.value) === -1;

@@ -154,6 +154,10 @@ function homeHtml(data) {
 	html += "</div>" + searchHtml("", t("Find a product by name, brand or code"));
 	data.groups.forEach(function (group) {
 		html += '<section class="pim-card"><h2>' + esc(group.title) + ' <span class="pim-count">' + group.count + "</span></h2>";
+		if (group.key === "asked_for") {
+			html += askedGroupHtml(group) + "</section>";
+			return;
+		}
 		html += group.rows
 			.map(function (row) {
 				return rowHtml(row, group.key);

@@ -33,6 +33,8 @@ function mainButton(view) {
 
 function mainOfSource(view) {
 	var s = view.source;
+	// Customers wait for goods that nobody has bought yet: there is nothing to photograph.
+	if (askedNotHere(view)) return MAIN_ON;
 	if (!view.product.pictures.length) return view.open === "photos" ? 'data-main="files"' : MAIN_ON;
 	if (!s) return "";
 	if (s.reading.state === "reading") return "";

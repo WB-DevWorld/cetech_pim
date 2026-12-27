@@ -114,6 +114,13 @@ function firstNeeded(product, after) {
 		var order = parts(product, null).map(function (part) {
 			return part.key;
 		});
+		// In steps a part leads on inside its own step only, also to one that stands higher on the page:
+		// the stock item is done first when customers wait for it. The step itself leads on at its foot.
+		if (product.path) {
+			list = list.filter(function (part) {
+				return pathStepOf(part.key) === pathStepOf(after);
+			});
+		}
 		var next = list.filter(function (part) {
 			return order.indexOf(part.key) > order.indexOf(after);
 		});
@@ -565,6 +572,7 @@ function productHtml(view) {
 	}
 	html += "<div data-clashes>" + clashesHtml(view.clashes) + "</div>";
 	html += stoppedHtml(p);
+	html += askedCardHtml(p);
 	html += batchesHtml(p);
 	html += inShopsHtml(p);
 	html += p.can_edit ? editHtml(view) : sourceTextHtml(view) + readHtml(view);

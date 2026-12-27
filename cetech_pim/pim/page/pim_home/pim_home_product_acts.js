@@ -183,6 +183,7 @@ Object.assign(acts, {
 				});
 			}
 			if (button.dataset.goes !== undefined) return chooseGoesWith(choice.value, "on");
+			if (button.dataset.asked !== undefined) return askedSame(choice.value).catch(said);
 			if (button.dataset.itemUnit !== undefined) {
 				view.item_unit = choice.value;
 				return redraw();

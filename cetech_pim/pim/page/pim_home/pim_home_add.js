@@ -1,37 +1,58 @@
 // Starting a product: by its name, from ERPNext's stock items, or from photos.
 // Included in pim_home.js, which holds the names used here and says how the page is put together.
 
-function addHtml(view) {
-	var few = view.families.length <= 12;
-	var html =
-		'<div class="pim-narrow"><button class="pim-btn link back" data-go="home">' +
-		esc(t("Back")) +
-		"</button><h1>" +
-		esc(t("Add a product")) +
-		'</h1><p class="pim-muted">' +
-		esc(t("What do you have in front of you?")) +
-		'</p><button class="pim-btn wide pim-from-photos" data-go="photos">' +
+// The two ways to start a product that is not typed in: from the goods, and from a stock item.
+function addWaysHtml() {
+	return (
+		'<button class="pim-btn wide pim-from-photos" data-go="photos">' +
 		icon("picture") +
 		esc(t("The goods: start from photos")) +
 		'</button><button class="pim-btn wide pim-from-photos" data-go="items">' +
 		icon("search") +
 		esc(t("A stock item in ERPNext: bring in stock items")) +
-		'</button><button class="pim-btn wide pim-from-photos" data-act="by-name" aria-controls="pim-by-name" aria-expanded="' +
-		!!view.by_name +
-		'">' +
-		icon("plus") +
-		esc(t("Only its name: type it in")) +
-		'</button><form data-form="add" class="pim-card" id="pim-by-name"' +
-		(view.by_name ? "" : " hidden") +
+		"</button>"
+	);
+}
+
+function addHtml(view) {
+	var few = view.families.length <= 12;
+	// Customers asked for it (pim_home_asked.js): its name is asked for at once, in their words.
+	var asked = view.asked;
+	var html =
+		'<div class="pim-narrow"><button class="pim-btn link back" data-go="home">' +
+		esc(t("Back")) +
+		"</button><h1>" +
+		esc(t("Add a product")) +
+		"</h1>" +
+		(asked !== undefined ? askedHeadHtml(view) : "") +
+		(asked ? askedHaveItHtml() : "") +
+		(asked
+			? ""
+			: '<p class="pim-muted">' +
+				esc(t("What do you have in front of you?")) +
+				"</p>" +
+				addWaysHtml() +
+				'<button class="pim-btn wide pim-from-photos" data-act="by-name" aria-controls="pim-by-name" aria-expanded="' +
+				!!view.by_name +
+				'">' +
+				icon("plus") +
+				esc(t("Only its name: type it in")) +
+				"</button>") +
+		'<form data-form="add" class="pim-card" id="pim-by-name"' +
+		(asked || view.by_name ? "" : " hidden") +
 		'><p class="pim-muted">' +
-		esc(t("Two answers start it. You can add the rest now or come back later.")) +
+		esc(asked ? t("Not there? Two answers start it: its name and its kind. The photos are added when the goods come.") : t("Two answers start it. You can add the rest now or come back later.")) +
 		"</p>";
 	html +=
 		'<div class="pim-field"><label for="pim-new-name">' +
 		esc(t("What is it called?")) +
 		'</label><input id="pim-new-name" name="product_name" autocomplete="off" maxlength="140" placeholder="' +
 		esc(t("For example Claw Hammer 16oz")) +
-		'"></div>';
+		'"' +
+		(asked ? ' value="' + esc(asked.words.slice(0, 140)) + '"' : "") +
+		">" +
+		(asked ? '<p class="pim-help">' + esc(t("These are the customers' words. Write the name staff know it by.")) + "</p>" : "") +
+		"</div>";
 	html += '<div class="pim-field"><span class="pim-label" id="pim-kind-label">' + esc(t("What kind of product is it?")) + "</span>";
 	if (!view.families.length) {
 		html += '<p class="pim-muted">' + esc(t("No kinds of product are set up yet.")) + "</p>";
@@ -66,16 +87,18 @@ function addHtml(view) {
 	return (
 		html +
 		"<div data-twins>" +
-		twinsHtml(view.twins) +
+		twinsHtml(view.twins, asked) +
 		'</div><div class="pim-error" role="alert" hidden></div><button class="pim-btn primary big wide" type="submit">' +
 		esc(t("Save and continue")) +
-		"</button></form></div>"
+		"</button></form>" +
+		(asked ? askedOtherWaysHtml() : "") +
+		"</div>"
 	);
 }
 
 // The same product twice (D73): what the PIM already has that looks like what was typed. The new
 // product is made only after the person has said that theirs is a different one.
-function twinsHtml(rows) {
+function twinsHtml(rows, asked) {
 	if (!(rows || []).length) return "";
 	var html = '<div class="pim-note" role="alert"><strong>' + esc(t("The PIM may have this product already.")) + '</strong><ul class="pim-lines">';
 	rows.forEach(function (row) {
@@ -91,14 +114,19 @@ function twinsHtml(rows) {
 			esc([row.why, row.kind].filter(Boolean).join(" · ")) +
 			"</span></span>" +
 			(row.product
-				? '<button type="button" class="pim-btn small" data-go="product" data-name="' + esc(row.product) + '">' + esc(t("Open it")) + "</button>"
+				? (asked ? '<button type="button" class="pim-btn small" data-act="asked-same" data-product="' + esc(row.product) + '">' + esc(t("This is the one they asked for")) + "</button>" : "") +
+					'<button type="button" class="pim-btn small" data-go="product" data-name="' +
+					esc(row.product) +
+					'">' +
+					esc(t("Open it")) +
+					"</button>"
 				: '<button type="button" class="pim-btn small" data-go="items">' + esc(t("Bring it in")) + "</button>") +
 			"</li>";
 	});
 	return (
 		html +
 		"</ul><p>" +
-		esc(t("Open it, or say that yours is a different product.")) +
+		esc(asked ? t("Say that it is the one they asked for, or that yours is a different product.") : t("Open it, or say that yours is a different product.")) +
 		'</p><button type="button" class="pim-btn" data-act="different">' +
 		esc(t("Mine is a different product")) +
 		"</button></div>"

@@ -367,6 +367,12 @@ label.pim-btn:focus-within { outline: 2px solid var(--pim-focus, #1f6feb); outli
 .pim-arrived { border-radius: 14px; padding: 14px 16px; margin-bottom: var(--pim-gap); background: var(--bg-green, #e4f5e9); color: var(--text-on-green, #16794c); }
 .pim-arrived .pim-said { margin: 6px 0 0; padding-left: 18px; }
 .pim-receipt p { margin: 4px 0 0; }
+/* What customers asked for (D81 point 17): something to know, so neither the orange of a warning nor the green of done. */
+.pim-asked { border-radius: 14px; padding: 14px 16px; margin-bottom: var(--pim-gap); background: var(--bg-blue, #e6f4ff); color: var(--text-on-blue, #0b5cad); overflow-wrap: anywhere; }
+.pim-asked p { margin: 4px 0 0; }
+.pim-asked .pim-btn { margin-top: 8px; }
+.pim-lines > li:has(> [data-act="asked-same"]) { flex-wrap: wrap; justify-content: flex-start; }
+.pim-lines > li:has(> [data-act="asked-same"]) > span { flex: 1 1 220px; }
 .pim-receipt-line { font-size: 13px; }
 .pim-receipt-needs { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
 .pim-receipt-who { opacity: 0.85; }
