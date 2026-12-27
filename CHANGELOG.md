@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.40.0 — 2026-12-27
+
+**Upgrade:** `bench migrate`, no patch, no box or switch, and no record that exists is changed. One new field nobody types, **Revision Sent Back** (hidden), on a product. Staff see at once: Step 2 names the business of each shop and keeps the chosen shop changeable, Step 3 says how the shop delivers in the market being prepared, and a product that was sent back opens where it is wrong.
+
 - **A product that was sent back is put right where it is wrong** (D81 point 14, 26 Dec 2026; found by walking a trial product on staging through two rounds of review). Upgrading: `bench migrate` for one new field nobody types (Revision Sent Back, hidden); no patch, no switch.
   - **The fault.** A title was sent back. In Step 3 the boxes stood empty with the refused text in grey under them, and the text itself could be changed only behind a small link. The repair was typed into the search phrases, the product was sent again without a word, and it was passed on with the text that had been refused.
   - **Now.** While a product is sent back about Step 3, or nobody said about which step, that step opens with the product's main words in their boxes, ready to be changed. A shop with words of its own still shows its own, and a person can still choose to write words for one shop only.
