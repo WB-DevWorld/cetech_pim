@@ -10,6 +10,8 @@ where a choice such as Yellow was missing, and where they had to guess which kin
 - `plan_versions`, `set_up_versions`: a PIM Manager lets a kind come in the versions an ERPNext
   template has. The attribute and its choices are copied from ERPNext once; ERPNext is only read.
 - `add_choices`: a PIM Manager adds choices to an attribute from where one was missing.
+- `ask_manager`: somebody who may add products and not set up kinds asks for a kind, or for a choice,
+  from where it was missing. A note for each PIM Manager; nothing is set up by it.
 
 Everything is written as ordinary records with the person's own rights and every rule of the forms.
 """
@@ -18,7 +20,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr
+from frappe.utils import cint, cstr, strip_html
 
 from cetech_pim.services.attributes import SELECT_TYPES
 from cetech_pim.services.variants import family_variant_dimensions
@@ -386,3 +388,45 @@ def read_choices(attribute):
 		fields=["name", "option_label", "enabled"],
 		order_by="sort_order asc, creation asc",
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def ask_manager(words, attribute=None):
+	"""Ask the PIM Managers for a kind of product, or for a choice of one detail, that is missing.
+
+	The page said "ask a PIM Manager" and left the person to find out who that is. The note goes under
+	the bell of each of them, says in the person's words what is missing, and opens the place where it
+	is added. Gives back whom it went to, so the page names them and claims nothing more."""
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	from cetech_pim.services.review_notices import MANAGER, users_with
+
+	if not frappe.has_permission("PIM Product Model", "create"):
+		frappe.throw(
+			_("Your login may not add products. Ask a PIM Manager if it should."), frappe.PermissionError
+		)
+	words = " ".join(strip_html(cstr(words)).split())
+	if not words:
+		frappe.throw(_("Write what is missing. It is what the other person reads."), frappe.ValidationError)
+	words = words[:140]
+	me = frappe.utils.get_fullname()
+	if attribute:
+		label = frappe.db.get_value(ATTRIBUTE, cstr(attribute), "attribute_name")
+		if not label:
+			frappe.throw(_("This detail is not there any more. Reload the page."), frappe.ValidationError)
+		subject = _("{0} asks for a choice of {1}: {2}").format(me, label, words)
+		link = f"/desk/pim-attribute/{attribute}"
+	else:
+		subject = _("{0} asks for a kind of product: {1}").format(me, words)
+		link = "/desk/pim-product-family"
+	users = [user for user in users_with(MANAGER) if user != frappe.session.user]
+	if not users:
+		frappe.throw(
+			_("Nobody has the PIM Manager role yet. Ask a System Manager to give it to somebody."),
+			frappe.ValidationError,
+		)
+	enqueue_create_notification(
+		users,
+		{"type": "Alert", "subject": subject, "from_user": frappe.session.user, "link": link},
+	)
+	return {"asked": [frappe.utils.get_fullname(user) for user in users]}

@@ -1046,7 +1046,7 @@ def _versions(name):
 
 def _places(doc):
 	"""Every place goods are sold, and whether this product is offered there."""
-	from cetech_pim.services.where_sold import sale_bar
+	from cetech_pim.services.where_sold import IN_PERSON_KINDS, sale_bar
 
 	if not frappe.has_permission("PIM Sales Surface", "read"):
 		return []
@@ -1062,7 +1062,7 @@ def _places(doc):
 	for surface in frappe.get_all(
 		"PIM Sales Surface",
 		filters={"enabled": 1},
-		fields=["name", "surface_name"],
+		fields=["name", "surface_name", "surface_kind"],
 		order_by="surface_name asc",
 	):
 		states = listed.get(surface.name, [])
@@ -1075,6 +1075,8 @@ def _places(doc):
 				# Someone has passed it on, so it is not taken off from here.
 				"fixed": any(not _is_open(state) for state in states),
 				"not_here": sale_bar(doc.name, surface.name) or "",
+				# A till or a counter: no store app sends it anything, so none is missed.
+				"in_person": surface.surface_kind in IN_PERSON_KINDS,
 			}
 		)
 	return places
@@ -1213,21 +1215,33 @@ def _approvers(doc):
 
 
 def _named(role, doc):
-	"""At most three people with this role, by name, without whoever sent the product."""
+	"""Who has this role, without whoever sent the product: at most three entries for the page to say.
+
+	The people whose own work it is come first. A System Manager who holds the role too may press the
+	same button and comes after them: named by the alphabet alone, the same few administrators stood
+	for checking and for approving, and the reviewer was nowhere. Where there are more than three, the
+	last entry says how many others there are, so nobody reads the names as the whole list."""
 	sender = frappe.session.user if _is_open(doc.editorial_state) else doc.submitted_by
-	users = frappe.get_all(
-		"Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent", distinct=True
-	)
-	return frappe.get_all(
+	held = {}
+	for row in frappe.get_all(
+		"Has Role",
+		filters={"role": ["in", [role, "System Manager"]], "parenttype": "User"},
+		fields=["parent", "role"],
+	):
+		held.setdefault(row.parent, set()).add(row.role)
+	users = [user for user, roles in held.items() if role in roles and user not in (sender, "Administrator")]
+	people = frappe.get_all(
 		"User",
-		filters={
-			"name": ["in", [user for user in users if user not in (sender, "Administrator")] or [""]],
-			"enabled": 1,
-		},
-		pluck="full_name",
+		filters={"name": ["in", users or [""]], "enabled": 1},
+		fields=["name", "full_name"],
 		order_by="full_name asc",
-		limit=3,
 	)
+	own = [row.full_name for row in people if "System Manager" not in held[row.name]]
+	names = own + [row.full_name for row in people if "System Manager" in held[row.name]]
+	if len(names) <= 3:
+		return names
+	shown = (own or names)[:2]
+	return [*shown, _("{0} others").format(len(names) - len(shown))]
 
 
 def _has_main(name):

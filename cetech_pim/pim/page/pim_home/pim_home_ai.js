@@ -70,7 +70,7 @@ function sourceButtons(s) {
 	var html = '<div class="pim-actions">';
 	if (!s.name) {
 		if (s.notes) html += '<button class="pim-btn primary" data-act="source-together">' + esc(t("Put together what was read")) + "</button>";
-		return html + '<button class="pim-btn" data-act="source-edit">' + esc(t("Write it yourself")) + "</button></div>";
+		return html + '<button class="pim-btn" data-act="source-edit">' + esc(t("Type what the pack says")) + "</button></div>";
 	}
 	if (!s.checked) html += '<button class="pim-btn primary" data-act="source-check">' + esc(t("I have checked this text")) + "</button>";
 	html += '<button class="pim-btn" data-act="source-edit">' + esc(t("Change the text")) + "</button>";

@@ -489,18 +489,43 @@ test("a shop the product is not for has no steps drawn under it", () => {
 	assert.ok(!html.includes("pim-path"));
 });
 
-test("a shop's line names the shops of Step 3 it stands for, only those the product sells in", () => {
+test("each shop goes by the name Step 3 gave it, with the connection it is sent through beside it", () => {
 	const places = [
 		{ surface: "gh", label: "Ghana shop", on: true },
 		{ surface: "tg", label: "Togo shop", on: false },
 		{ surface: "web", label: "Web shop", on: true },
+		{ surface: "till", label: "Accra till", on: true, in_person: true },
 	];
-	const html = page.publishShopsHtml(view("publish", { places: places, in_shops: [shopRow({ stage: "queued", stages: FIVE, surfaces: ["gh", "tg"] })] }));
-	assert.ok(html.includes("It sells there as: Ghana shop"));
+	const rows = [shopRow({ stage: "accepted", label: "The shop has it", stages: FIVE, surfaces: ["gh", "tg"] }), shopRow({ shop: "Shop Two", title: "Shop Two", stage: "not_for_shop", label: "Not for this shop", surfaces: [] })];
+	const html = page.publishShopsHtml(view("publish", { places: places, in_shops: rows }));
+	assert.ok(html.includes("<strong>Ghana shop</strong>"));
+	assert.ok(html.includes("Sent through Shop One"));
 	assert.ok(!html.includes("Togo shop"));
-	assert.ok(!html.includes("Web shop"));
-	// A line that names no shops of Step 3 says nothing about them.
-	assert.ok(!page.publishShopsHtml(view("publish", { places: places, in_shops: [shopRow()] })).includes("It sells there as"));
+	// A shop it sells in that no connection serves is said, not left out. A till is sent nothing.
+	assert.ok(/<strong>Web shop<\/strong><\/p><p class="pim-muted">No connection of the store app serves this shop yet/.test(html));
+	assert.ok(!html.includes("Accra till"));
+	// Shops it is not for are folded away under the ones it is for.
+	assert.ok(html.indexOf("Shops it is not for (1)") > html.indexOf("Ghana shop"));
+	assert.ok(html.indexOf("<strong>Shop Two</strong>") > html.indexOf("Shops it is not for (1)"));
+	// An older store app that names no shops of Step 3: its lines stand as they did, and nothing is missed.
+	const older = page.publishShopsHtml(view("publish", { places: places, in_shops: [shopRow()] }));
+	assert.ok(older.includes("<strong>Shop One</strong>"));
+	assert.ok(!older.includes("No connection"));
+	assert.ok(!older.includes("Sent through"));
+});
+
+test("the approved page says how it went for the shop it was prepared for", () => {
+	const approved = { stage: { key: "approved", label: "Approved", tone: "green" }, shop_copies: { approved: 1, ready: 1 }, can_reopen: true, places: [{ surface: "gh", label: "Ghana shop", on: true }] };
+	const went = page.publishActHtml(view("publish", reader(Object.assign({}, approved, { in_shops: [shopRow({ stage: "accepted", label: "The shop has it", note: "Last update: 26 Dec, 21:59", surfaces: ["gh"] })] }))));
+	assert.ok(went.includes("It is ready for the shops. How it went:"));
+	assert.ok(/<li><strong>Ghana shop<\/strong> .*The shop has it.*Last update: 26 Dec, 21:59/.test(went));
+	assert.ok(!went.includes("next round"));
+	const waits = page.publishActHtml(view("publish", reader(Object.assign({}, approved, { in_shops: [shopRow({ stage: "queued", surfaces: ["gh"] })] }))));
+	assert.ok(waits.includes("on its next round. Where it stands now:"));
+	// No line of the store app: nothing is said about how it went.
+	const unknown = page.publishActHtml(view("publish", reader(approved)));
+	assert.ok(unknown.includes("It is ready for the shops."));
+	assert.ok(!unknown.includes("How it went"));
 });
 
 test("a change that failed says who puts it right, and offers the retry only where the store app gives one", () => {
@@ -548,6 +573,94 @@ test("words are offered for checking only where something is written and the per
 	assert.equal(send(view("publish", {}, { shops: shopWords([text({ stage: { key: "approved", label: "Approved", tone: "green" } })]) })), false);
 	// Somebody who may not write these words only opens them.
 	assert.equal(send(view("publish", {}, { shops: shopWords([text()], { may_write: false }) })), false);
+});
+
+test("a shop's own words lead before the product is sent, and the product can go without them", () => {
+	// Everything in the steps is there: what is left is the words written for one shop, still a draft.
+	const ready = {
+		primary_category: "Toothbrushes",
+		pictures: [{ name: "m1", product_media: "m1", url: "/files/a.png", is_main: 1, label: "Front", alt_text: "Front" }],
+		text: { title: "Brush", short_description: "A brush.", long_description: "A good brush.", long_html: "", formatted: false },
+		versions: [{ name: "v1", item_code: "J-1", item_label: "J-1", choices: [] }],
+		general: { done: { by: "Ama", on: "26 Dec" }, can_press: false, company_skus: {}, companies: [], without_code: 0 },
+	};
+	const more = (texts) => ({ source: { name: "s1", text: "Brush", checked: { by: "Ama", on: "26 Dec" } }, shops: shopWords(texts) });
+	const nothing = page.publishActHtml(view("publish", ready, more([])));
+	assert.ok(nothing.includes("Nothing is open. It can go for review."), nothing);
+	assert.ok(/class="pim-btn big wide primary" data-act="send">Send for review</.test(nothing));
+	const html = page.publishActHtml(view("publish", ready, more([text()])));
+	assert.equal(dark(html), 1);
+	assert.ok(/class="pim-btn primary big wide" data-act="publish-words-send"[^>]*>Next: Send the words for Ghana shop for checking</.test(html));
+	assert.ok(/class="pim-btn big wide" data-act="send">Send for review without them</.test(html));
+	// Sent, and with their checker: the product itself is the next thing.
+	const waits = page.publishActHtml(view("publish", ready, more([text({ stage: { key: "check", label: "Being checked", tone: "blue" } })])));
+	assert.ok(/class="pim-btn big wide primary" data-act="send">Send for review</.test(waits));
+});
+
+test("whoever sent the product still finds the words of a shop to send", () => {
+	const sent = reader({ stage: { key: "check", label: "Being checked", tone: "blue" }, own_submission: true });
+	const html = page.publishActHtml(view("publish", sent, { shops: shopWords([text()]) }));
+	assert.equal(dark(html), 1);
+	assert.ok(acts(html).includes("publish-words-send"));
+	assert.ok(html.includes("are still a draft. They have their own check"));
+	assert.ok(!html.includes("There is nothing for you to do until then"));
+	// Refused once: the next press opens them, because the same press would be refused again.
+	const one = page.publishWordsNext(view("publish", sent, { shops: shopWords([text()]) }));
+	const refused = page.publishActHtml(view("publish", sent, { shops: shopWords([text()]), words_refused: page.publishWordsWhere(one) }));
+	assert.ok(!acts(refused).includes("publish-words-send"));
+	assert.ok(/data-act="publish-words"[^>]*>Next: Put the words for .* right</.test(refused));
+	// Words for a shop the product is not sold in: nobody reads them there, so nobody is asked for them.
+	const elsewhere = shopWords([]);
+	elsewhere.shops = [{ value: "tg", label: "Togo shop", on: false, texts: [text()] }, { value: "gh", label: "Ghana shop", on: true, texts: [text()] }];
+	assert.equal(page.publishWordsNext(view("publish", sent, { shops: elsewhere })).shop.value, "gh");
+	elsewhere.shops.pop();
+	assert.equal(page.publishWordsNext(view("publish", sent, { shops: elsewhere })), null);
+	// Somebody else's product, or words that were sent: nothing is asked.
+	assert.equal(dark(page.publishActHtml(view("publish", sent, { shops: shopWords([text({ stage: { key: "check", label: "Being checked", tone: "blue" } })]) }))), 0);
+	assert.equal(dark(page.publishActHtml(view("publish", Object.assign({}, sent, { own_submission: false }), { shops: shopWords([text()]) }))), 0);
+});
+
+test("after the approval the words that wait for this person are the next thing", () => {
+	const approved = reader({ stage: { key: "approved", label: "Approved", tone: "green" }, shop_copies: { approved: 1, ready: 1 }, can_reopen: true });
+	const waits = text({ stage: { key: "check", label: "Being checked", tone: "blue" }, yours: true });
+	const html = page.publishActHtml(view("publish", approved, { shops: shopWords([waits]), did: "approved_ready", after: { name: "p2", product_name: "Lantern" } }));
+	assert.equal(dark(html), 1);
+	assert.ok(/class="pim-btn primary big wide" data-act="publish-words"[^>]*>Next: Check the words for /.test(html));
+	assert.ok(html.includes("Approving the product did not approve them"));
+	assert.ok(/class="pim-btn wide" data-go="product" data-name="p2"/.test(html));
+	assert.ok(page.publishWordsHtml(view("publish", approved, { shops: shopWords([waits]) })).includes(">Check these words<"));
+	// No other product waits: with words that do, the way back does not say that nothing is waiting.
+	const last = page.publishActHtml(view("publish", approved, { shops: shopWords([waits]), did: "approved_ready", after: null }));
+	assert.ok(last.includes(">Back to your work<"));
+	assert.ok(!last.includes("Nothing else is waiting"));
+	// They wait for somebody else: there is nothing to press here, and the page says with whom they are.
+	const theirs = page.publishActHtml(view("publish", approved, { shops: shopWords([text({ stage: waits.stage, yours: false })]) }));
+	assert.equal(dark(theirs), 0);
+	assert.ok(theirs.includes("The words written for Ghana shop are being checked by a PIM Manager."));
+	assert.ok(!page.publishActHtml(view("publish", approved, { shops: shopWords([]) })).includes("are being checked by a PIM Manager"));
+	// The shops have not got the approved product: that press comes first.
+	const first = page.publishActHtml(view("publish", Object.assign({}, approved, { shop_copies: { approved: 1, ready: 0, why: [] } }), { shops: shopWords([waits]) }));
+	assert.equal(dark(first), 1);
+	assert.ok(/primary big wide" data-act="shops"/.test(first));
+});
+
+test("whoever wrote it reads how it went, and sends a shop's words, without the press that is a Manager's", () => {
+	const approved = reader({
+		stage: { key: "approved", label: "Approved", tone: "green" },
+		places: [{ surface: "gh", label: "Ghana shop", on: true }],
+		in_shops: [shopRow({ stage: "accepted", label: "The shop has it", surfaces: ["gh"] })],
+	});
+	const html = page.publishActHtml(view("publish", approved, { shops: shopWords([text()]) }));
+	assert.ok(html.includes("Where it stands in each shop:"));
+	assert.ok(html.includes("pim-publish-outcome"));
+	// Whether it was made ready for the shops is not known to this login, so nothing is said of it.
+	assert.ok(!html.includes("ready for the shops"));
+	assert.equal(dark(html), 1);
+	assert.ok(acts(html).includes("publish-words-send"));
+	assert.ok(html.includes("ask a PIM Manager to open it again"));
+	// Stopped: no words are asked for.
+	const stopped = Object.assign({ selling: { stopped: true } }, approved);
+	assert.equal(dark(page.publishActHtml(view("publish", stopped, { shops: shopWords([text()]) }))), 0);
 });
 
 test("search phrases on Review and publish are counted, never demanded", () => {

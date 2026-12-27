@@ -4,6 +4,7 @@
 """What stopped the first two staff members who tried the PIM (D62), each as the role that met it."""
 
 import json
+from unittest.mock import patch
 
 import frappe
 
@@ -272,7 +273,71 @@ class TestStaffTrial(PIMTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			kind_setup.add_choices("st_close", "Yes")
 
+	# ---- a kind or a choice that is missing
+
+	def test_what_only_a_manager_may_add_is_asked_for_from_where_it_is_missing(self):
+		sent = []
+		where = "frappe.desk.doctype.notification_log.notification_log.enqueue_create_notification"
+		frappe.set_user(self.editor)
+		with patch(where, side_effect=lambda users, doc: sent.append((users, doc))):
+			answer = kind_setup.ask_manager("  Electric <b>toothbrushes</b>\n")
+			choice = kind_setup.ask_manager("Light blue", "st_colour")
+			with self.assertRaises(frappe.ValidationError):
+				kind_setup.ask_manager("  ")
+			with self.assertRaises(frappe.ValidationError):
+				kind_setup.ask_manager("Light blue", "no_such_detail")
+			# Whoever may not add products has nothing to ask a kind for.
+			frappe.set_user(self.reviewer)
+			with self.assertRaises(frappe.PermissionError):
+				kind_setup.ask_manager("Toothbrushes")
+		self.assertEqual(len(sent), 2)
+		editor = frappe.utils.get_fullname(self.editor)
+		self.assertIn(frappe.utils.get_fullname(self.manager), answer["asked"])
+		self.assertEqual(choice["asked"], answer["asked"])
+		self.assertIn(self.manager, sent[0][0])
+		self.assertNotIn(self.editor, sent[0][0])
+		self.assertEqual(sent[0][1]["subject"], f"{editor} asks for a kind of product: Electric toothbrushes")
+		self.assertEqual(sent[0][1]["link"], "/desk/pim-product-family")
+		self.assertEqual(sent[1][1]["subject"], f"{editor} asks for a choice of Trial colour: Light blue")
+
 	# ---- who checks
+
+	def test_the_names_begin_with_whose_work_it_is_and_say_how_many_others(self):
+		"""Named by the alphabet alone, the same administrators stood for checking and for approving."""
+		name = self.start()
+		held = {
+			"a": {"Aaron Admin": ["PIM Reviewer", "PIM Manager", "System Manager"]},
+			"b": {"Abena Admin": ["PIM Reviewer", "PIM Manager", "System Manager"]},
+			"m": {"Mansa Manager": ["PIM Manager"]},
+			"r": {"Rita Reviewer": ["PIM Reviewer"]},
+		}
+		rows, people = [], []
+		for user, who in held.items():
+			for full_name, roles in who.items():
+				people.append(frappe._dict(name=user, full_name=full_name))
+				rows += [frappe._dict(parent=user, role=role) for role in roles]
+
+		def get_all(doctype, **asked):
+			wanted = asked["filters"]
+			if doctype == "Has Role":
+				return [row for row in rows if row.role in wanted["role"][1]]
+			return [row for row in people if row.name in wanted["name"][1]]
+
+		doc = frappe.get_doc("PIM Product Model", name)
+		with patch.object(simple.frappe, "get_all", get_all):
+			self.assertEqual(
+				simple._named("PIM Reviewer", doc), ["Rita Reviewer", "Aaron Admin", "Abena Admin"]
+			)
+			self.assertEqual(
+				simple._named("PIM Manager", doc), ["Mansa Manager", "Aaron Admin", "Abena Admin"]
+			)
+			for user in ("c", "d"):
+				people.append(frappe._dict(name=user, full_name=f"Admin {user}"))
+				rows += [frappe._dict(parent=user, role=role) for role in ("PIM Reviewer", "System Manager")]
+			# More than three: whose work it is, and how many others may do it.
+			self.assertEqual(simple._named("PIM Reviewer", doc), ["Rita Reviewer", "4 others"])
+			rows[:] = [row for row in rows if row.parent != "r"]
+			self.assertEqual(simple._named("PIM Reviewer", doc), ["Aaron Admin", "Abena Admin", "2 others"])
 
 	def test_the_page_names_who_checks_and_never_the_sender(self):
 		name = self.start()

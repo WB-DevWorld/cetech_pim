@@ -103,6 +103,18 @@ function stepLocal(method, button, args, done) {
 		);
 }
 
+// What was done, with the shop whose words they are where they are a shop's.
+function checkedWords(plain, named) {
+	var name = view.local.shop_name;
+	return name ? named.replace("{0}", name) : plain;
+}
+
+// Whoever checks a shop's words is done with Step 3 once they are answered. The way on is on Review
+// and publish: the next words that wait, or how it went. Somebody still at work on the product stays.
+function wordsChecked() {
+	if (pathOn(view) && view.step === "words" && !view.product.can_edit) pathShow("publish");
+}
+
 // The one picker (D74): the shop first, then its country, the place and the language. What it lists is
 // worked out in pim_home_words.js. With `to.copy` the row that is pressed gets a copy of the words on
 // the page; without it the row is opened.
@@ -238,12 +250,12 @@ Object.assign(acts, {
 		askSameWords(mine.same_as, advised);
 	},
 	"local-approve": function (button) {
-		stepLocal("approve", button, null, t("Approved")).catch(said);
+		stepLocal("approve", button, null, checkedWords(t("Approved"), t("The words for {0} are approved"))).then(wordsChecked, said);
 	},
 	"local-back": function (button) {
 		if (view.local.own) return stepLocal("send_back", button, null, t("Taken back")).catch(said);
 		askReason(function (reason) {
-			return stepLocal("send_back", button, { reason: reason }, t("Sent back"));
+			return stepLocal("send_back", button, { reason: reason }, checkedWords(t("Sent back"), t("The words for {0} were sent back"))).then(wordsChecked);
 		});
 	},
 });

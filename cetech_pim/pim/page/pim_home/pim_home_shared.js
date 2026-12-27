@@ -114,7 +114,7 @@ function missingChoice(attribute, label, p) {
 	if (!p) return "";
 	return p.can_add_choices
 		? '<button type="button" class="pim-btn link small" data-act="add-choice" data-attribute="' + esc(attribute) + '" data-label="' + esc(label) + '">' + esc(t("Not here? Add a choice")) + "</button>"
-		: '<p class="pim-help">' + esc(t("Not here? Ask a PIM Manager to add it.")) + "</p>";
+		: '<button type="button" class="pim-btn link small" data-act="ask-manager" data-attribute="' + esc(attribute) + '" data-label="' + esc(label) + '">' + esc(t("Not here? Ask a PIM Manager for it")) + "</button>";
 }
 
 function has(chosen, value) {

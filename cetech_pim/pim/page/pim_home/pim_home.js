@@ -90,6 +90,7 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_ai.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_refine.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_path.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_main.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_shop.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_publish.js" %}
 
@@ -752,6 +753,9 @@
 		pathReceiptHtml: pathReceiptHtml,
 		pathTillLine: pathTillLine,
 		pathRows: pathRows,
+		mainButton: mainButton,
+		mainShop: mainShop,
+		oneDark: oneDark,
 		shopAt: shopAt,
 		shopCanList: shopCanList,
 		shopMayWrite: shopMayWrite,
@@ -781,6 +785,8 @@
 		publishActHtml: publishActHtml,
 		publishWordsHtml: publishWordsHtml,
 		publishShopsHtml: publishShopsHtml,
+		publishWordsNext: publishWordsNext,
+		publishWordsWhere: publishWordsWhere,
 		publishBodyHtml: publishBodyHtml,
 		sentBackHtml: sentBackHtml,
 		sameAsHtml: sameAsHtml,

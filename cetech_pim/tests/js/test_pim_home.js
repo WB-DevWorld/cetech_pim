@@ -652,6 +652,10 @@ test("whoever checks sees who or what said a detail, and an old one says nothing
 test("a missing choice says who can add it", () => {
 	const detail = { attribute: "colour", label: "Colour", kind: "Select", has_box: true, options: [], value: null };
 	assert.match(page.detailHtml(detail, { can_add_choices: true }), /data-act="add-choice" data-attribute="colour"/);
+	// Whoever may not add one asks for it from the same place, instead of being told to ask somebody.
+	const asks = page.detailHtml(detail, { can_add_choices: false });
+	assert.ok(!asks.includes("add-choice"));
+	assert.match(asks, /data-act="ask-manager" data-attribute="colour"/);
 	assert.match(page.detailHtml(detail, { can_add_choices: false }), /Ask a PIM Manager/);
 });
 

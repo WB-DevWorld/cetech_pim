@@ -34,7 +34,7 @@ function addHtml(view) {
 		'"></div>';
 	html += '<div class="pim-field"><span class="pim-label" id="pim-kind-label">' + esc(t("What kind of product is it?")) + "</span>";
 	if (!view.families.length) {
-		html += '<p class="pim-muted">' + esc(t("No kinds of product are set up yet. Ask a PIM Manager to add one.")) + "</p>";
+		html += '<p class="pim-muted">' + esc(t("No kinds of product are set up yet.")) + "</p>";
 	} else if (few) {
 		html += '<div class="pim-chips" role="group" aria-labelledby="pim-kind-label">';
 		view.families.forEach(function (family) {
@@ -113,7 +113,7 @@ function kindHelp() {
 		" " +
 		(manages()
 			? esc(t("None fits?")) + ' <a href="/desk/pim-product-family">' + esc(t("Add a kind, or take a ready-made one")) + "</a>"
-			: esc(t("None fits? Do not take a wrong one: ask a PIM Manager to add it."))) +
+			: esc(t("None fits? Do not take a wrong one.")) + ' <button type="button" class="pim-btn link small" data-act="ask-manager">' + esc(t("Ask a PIM Manager for it")) + "</button>") +
 		"</p>"
 	);
 }

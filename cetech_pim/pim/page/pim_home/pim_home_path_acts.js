@@ -30,13 +30,9 @@ function pathFresh() {
 	if (list) list.outerHTML = pathToDoHtml(view, view.step);
 	var top = el.querySelector(".pim-path-top");
 	if (top && !top.contains(scope.document.activeElement)) top.innerHTML = wayHtml() + pathStepsHtml(view);
-	var says = el.querySelector(".pim-stage-says");
-	if (says) {
-		var fresh = scope.document.createElement("div");
-		fresh.innerHTML = pathFootHtml(view);
-		var now = fresh.querySelector(".pim-stage-says");
-		if (now) says.textContent = now.textContent;
-	}
+	// The way on follows what is still open. A foot somebody is pressing is left until they are done.
+	var foot = el.querySelector(".pim-stage-foot");
+	if (foot && !foot.contains(scope.document.activeElement)) foot.outerHTML = oneDark(pathFootHtml(view), mainButton(view));
 }
 
 // ---- The address ------------------------------------------------------------------------------
@@ -219,6 +215,40 @@ function addPaper(input) {
 		);
 }
 
+// Go to where one thing of a step is done.
+function pathTo(key) {
+	if (key.indexOf("step:") === 0) return pathShow(key.slice(5));
+	if (["dest", "phrases", "copy", "delivery", "check"].indexOf(key) !== -1) return shopFocus(el.querySelector("#pim-s3-" + key) ? key : "dest");
+	if (key === "general" || key === "source") {
+		var box = el.querySelector(key === "general" ? ".pim-general" : ".pim-source");
+		if (!box) return pathShow(pathStepOf(key));
+		box.scrollIntoView({ block: "start", behavior: "smooth" });
+		if (box.tagName === "DETAILS") box.open = true;
+		return null;
+	}
+	return openPart(key, true);
+}
+
+// The first box that has nothing in it yet gets the focus: that is where the person goes on. One that
+// is marked as needed comes first. A list to choose from is only stood on, never opened for them.
+function pathEmpty(key) {
+	var body = el.querySelector('.pim-part[data-key="' + key + '"] .pim-part-body') || el.querySelector("#pim-s3-" + key);
+	if (!body || scope.innerWidth <= 700) return;
+	var empty = Array.from(body.querySelectorAll('button[data-act="pick"], input:not([type]), input[type="text"], input[type="number"], textarea, select, .ql-editor[contenteditable="true"]')).filter(function (one) {
+		if (!one.offsetParent) return false;
+		if (one.classList.contains("ql-editor")) return one.classList.contains("ql-blank");
+		return !(one.dataset.act === "pick" ? one.dataset.value : one.value);
+	});
+	var needed = empty.filter(function (one) {
+		var box = one.closest(".pim-field");
+		return box && box.querySelector(".pim-need");
+	});
+	var box = needed[0] || empty[0];
+	if (!box) return;
+	box.scrollIntoView({ block: "center", behavior: "smooth" });
+	box.focus({ preventScroll: true });
+}
+
 Object.assign(acts, {
 	// A stage of the strip, or Back: only what is shown changes.
 	"path-go": function (button) {
@@ -256,20 +286,29 @@ Object.assign(acts, {
 			openPart(key, true);
 		}, said);
 	},
+	// The dark "Next: …" of the foot. A box that was being typed in is saved first, and that may have
+	// been the thing asked for: the foot then says what is next, and nothing is pressed for anybody.
+	"path-need": function (button) {
+		var key = button.dataset.part;
+		var mine = view;
+		Promise.all([flush(), mine.local_saving]).then(function () {
+			if (view !== mine) return;
+			var need = mainNeeds(mine)[0];
+			if (need && need.part === key) {
+				pathTo(key);
+				return pathEmpty(key);
+			}
+			button.blur();
+			pathFresh();
+			var on = el.querySelector(".pim-stage-on");
+			if (on) on.focus({ preventScroll: true });
+		}, said);
+	},
 	// A line of the to-do list: the page goes to where that is done.
 	"path-do": function (button) {
 		var key = button.dataset.part;
 		flush().then(function () {
-			if (key.indexOf("step:") === 0) return pathShow(key.slice(5));
-			if (["dest", "phrases", "copy", "delivery", "check"].indexOf(key) !== -1) return shopFocus(el.querySelector("#pim-s3-" + key) ? key : "dest");
-			if (key === "general" || key === "source") {
-				var box = el.querySelector(key === "general" ? ".pim-general" : ".pim-source");
-				if (!box) return pathShow(pathStepOf(key));
-				box.scrollIntoView({ block: "start", behavior: "smooth" });
-				if (box.tagName === "DETAILS") box.open = true;
-				return null;
-			}
-			return openPart(key, true);
+			pathTo(key);
 		}, said);
 	},
 });

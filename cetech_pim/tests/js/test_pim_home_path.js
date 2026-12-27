@@ -203,27 +203,59 @@ test("Step 1 lists what to do, and its way back is My Work", () => {
 	assert.deepEqual(page.pathToDo(ready, "source").map((row) => row.done), [true, false, true, true]);
 });
 
-test("in Step 1 the one dark button is the check of the text, and after it the way on", () => {
-	// Nothing read yet: no task has a dark button, and going on without a text is the plain way.
-	const empty = page.stagedHtml(view("source", {}, { source: source() }));
-	assert.equal(dark(empty), 0);
+test("in Step 1 the dark button is each task in turn, and after the check the way on", () => {
+	const text = { name: "E1", html: "<p>TOOTHBRUSH</p>", notes: 1 };
+	const at = (changes, s, more) => page.stagedHtml(view("source", changes, Object.assign({ source: source(s), open: "photos" }, more)));
+	// No photos yet: they come first, by a button that says so.
+	const empty = at({}, {});
+	assert.equal(dark(empty), 1);
+	assert.match(empty, /<label class="pim-btn primary big" data-main="files">.*?Add the photos<input class="pim-file" type="file"/);
 	assert.match(foot(empty), /<button type="button" class="pim-btn big pim-stage-on" data-act="path-next" data-step="general">Continue without a checked text/);
-	assert.match(foot(empty), /Better: check the text above first\./);
+	assert.match(foot(empty), /Better: do what is open above first\./);
+	// With the photos folded away the foot leads back to them.
+	const folded = at({}, {}, { open: null });
+	assert.equal(dark(folded), 1);
+	assert.match(foot(folded), /<button type="button" class="pim-btn big pim-stage-by" data-act="path-next" data-step="general">Continue without photos<\/button><button type="button" class="pim-btn primary big pim-stage-on" data-act="path-need" data-part="photos">Next: Add the photos of the product/);
+	// Photos, and no text: the AI reads them where it is on, and a person types it where it is off.
+	const reads = at({ pictures: [picture] }, {});
+	assert.equal(dark(reads), 1);
+	assert.match(reads, /<button class="pim-btn primary" data-act="source-choose">Read these pictures and papers</);
+	const typed = at({ pictures: [picture] }, { reads: false });
+	assert.equal(dark(typed), 1);
+	assert.match(typed, /<button class="pim-btn primary" data-act="source-edit">Type what the pack says</);
+	// While the AI reads there is nothing to press, and none is invented.
+	assert.equal(dark(at({ pictures: [picture] }, { reading: { state: "reading", message: "" } })), 0);
+	const together = at({ pictures: [picture] }, { notes: 2, new_notes: 2 });
+	assert.equal(dark(together), 1);
+	assert.match(together, /<button class="pim-btn primary" data-act="source-together">/);
 	// A text nobody has checked: checking it is the task.
-	const unchecked = page.stagedHtml(view("source", { pictures: [picture] }, { source: source({ name: "E1", html: "<p>TOOTHBRUSH</p>", notes: 1 }) }));
+	const unchecked = at({ pictures: [picture] }, text);
 	assert.equal(dark(unchecked), 1);
 	assert.match(unchecked, /<button class="pim-btn primary" data-act="source-check">I have checked this text</);
 	assert.match(foot(unchecked), /class="pim-btn big pim-stage-on" data-act="path-next" data-step="general">Continue without a checked text/);
 	// Checked: the way on names where it leads, and is the one dark button.
-	const checked = page.stagedHtml(view("source", { pictures: [picture] }, { source: source({ name: "E1", html: "<p>TOOTHBRUSH</p>", checked: true, checked_by: "Ama", checked_day: "26-12-2026", sent: true }) }));
+	const checked = at({ pictures: [picture] }, Object.assign({ checked: true, checked_by: "Ama", checked_day: "26-12-2026", sent: true }, text));
 	assert.equal(dark(checked), 1);
-	assert.match(foot(checked), /<button type="button" class="pim-btn big pim-stage-on primary" data-act="path-next" data-step="general">Continue to general details/);
+	assert.match(foot(checked), /<button type="button" class="pim-btn primary big pim-stage-on" data-act="path-next" data-step="general">Continue to general details/);
 });
 
 // ---- Step 2
 
-test("Step 2 has one dark button, Finish general details, and two different ways out", () => {
+test("Step 2 leads to what is still open, one thing after the other", () => {
 	const html = page.stagedHtml(view("general"));
+	assert.equal(dark(html), 1);
+	assert.match(foot(html), /<button type="button" class="pim-btn primary big pim-stage-on" data-act="path-need" data-part="basics">Next: Choose its category/);
+	assert.match(foot(html), /2 things are still open in this step\. They are listed at the top\. After that you finish general details here\./);
+	// The press that ends the step is not offered while it would only be refused.
+	assert.doesNotMatch(html, /data-act="details-done"/);
+	const last = page.stagedHtml(view("general", { primary_category: "tools" }));
+	assert.equal(dark(last), 1);
+	assert.match(foot(last), /data-act="path-need" data-part="versions">Next: Link it to its stock item/);
+	assert.match(foot(last), /It is the last thing this step needs\. After that you finish general details here\./);
+});
+
+test("with nothing open, Step 2 has one dark button, Finish general details, and two different ways out", () => {
+	const html = page.stagedHtml(view("general", { primary_category: "tools", versions: [{ sku: "S1", item: "ITEM-1", sold_as: [] }] }));
 	assert.equal(dark(html), 1);
 	assert.match(foot(html), /<button type="button" class="pim-btn primary big pim-stage-on" data-act="details-done">Finish general details/);
 	assert.match(foot(html), /One press: each version gets its company SKU, the till can sell it once it has a price and stock, and Step 3 opens\. No online shop has it yet\./);
@@ -233,14 +265,46 @@ test("Step 2 has one dark button, Finish general details, and two different ways
 	assert.match(html, /<div class="pim-bar-top"><button class="pim-btn link back" data-act="leave">Return to My Work<\/button>/);
 	// The card of the general details repeats no button: the press is in one place.
 	assert.equal((html.match(/data-act="details-done"/g) || []).length, 1);
+	// While it is on its way the button is taken.
+	const busy = page.pathFootHtml(view("general", { primary_category: "tools", versions: [{ sku: "S1", item: "ITEM-1", sold_as: [] }] }, { finishing: true }));
+	assert.match(busy, /class="pim-btn big pim-stage-on busy" disabled data-act="details-done">/);
+});
+
+test("a stock item that is chosen is saved by the press, so it is not asked for again", () => {
+	const chosen = { items: { "": { value: "ITEM-1", label: "Toothbrush" } }, open: "versions" };
+	const seen = view("general", { primary_category: "tools", left: [{ part: "versions", text: "Link it to a stock item" }] }, chosen);
+	const row = page.pathToDo(seen, "general").filter((one) => one.part === "versions")[0];
+	assert.deepEqual([row.done, row.maybe, row.note], [false, true, "saved when you finish"]);
+	const html = page.stagedHtml(seen);
+	assert.equal(dark(html), 1);
+	assert.match(foot(html), /<button type="button" class="pim-btn primary big pim-stage-on" data-act="details-done">/);
+	// The part's own button is there and plain.
+	assert.match(html, /<button class="pim-btn" data-act="save-versions">/);
+	// The product's own record does not have it yet, so the row of steps and the review say so.
+	assert.equal(page.pathDone(seen, "general"), false);
+	// Something else is open: then saving what was chosen comes first, and the foot is plain.
+	const more = page.stagedHtml(view("general", { left: [] }, chosen));
+	assert.equal(dark(more), 1);
+	assert.match(more, /<button class="pim-btn primary" data-act="save-versions">/);
+	// A new stock item that still lacks its shop or its unit is not ready to be saved by the press.
+	const making = (changes) => page.stagedHtml(view("general", Object.assign({ primary_category: "tools", makes_items: true, item_unit: "Nos" }, changes), { open: "versions" }));
+	assert.match(foot(making({})), /data-act="details-done"/);
+	assert.match(foot(making({ item_unit: "" })), /data-part="versions">Next: Link it to its stock item/);
+	assert.match(foot(making({ shop_needed: true })), /data-part="versions">Next: Choose the shop or business that sells it/);
+	assert.match(foot(making({ shop_chosen: { value: "c1", label: "Shop" } })), /data-act="details-done"/);
 });
 
 test("once general details are finished, Step 2's dark button is the way on to a shop", () => {
-	const html = page.stagedHtml(view("general", { general: general({ done: done, can_press: false }), path: { at: "words", steps: STEPS, paper_kinds: [] } }));
+	const finished = { general: general({ done: done, can_press: false }), path: { at: "words", steps: STEPS, paper_kinds: [] }, primary_category: "tools", versions: [{ sku: "S1", item: "ITEM-1", sold_as: [] }] };
+	const html = page.stagedHtml(view("general", finished));
 	assert.equal(dark(html), 1);
 	assert.doesNotMatch(html, /data-act="details-done"/);
-	assert.match(foot(html), /<button type="button" class="pim-btn big pim-stage-on primary" data-act="path-next" data-step="words">Continue to a shop and market/);
+	assert.match(foot(html), /<button type="button" class="pim-btn primary big pim-stage-on" data-act="path-next" data-step="words">Continue to a shop and market/);
 	assert.match(foot(html), /General details are finished\. Step 3 is where you choose a shop and write what its customers read\./);
+	// Something came open again after the press: it is the dark button, and the way on stays beside it.
+	const open = page.stagedHtml(view("general", Object.assign({}, finished, { primary_category: "" })));
+	assert.equal(dark(open), 1);
+	assert.match(foot(open), /<button type="button" class="pim-btn big pim-stage-by" data-act="path-next" data-step="words">Continue to a shop and market<\/button><button type="button" class="pim-btn primary big pim-stage-on" data-act="path-need" data-part="basics">/);
 });
 
 test("Step 2's list follows what the product still needs", () => {
@@ -309,12 +373,13 @@ test("the till's line says what is known, and says unknown as unknown", () => {
 	assert.match(some, /<strong>The till cannot sell 1 of 2 versions yet\.<\/strong>/);
 });
 
-test("Step 3 has no dark button while no shop is chosen: the question is the task", () => {
+test("while no shop is chosen, Step 3's dark button is one of the answers, never the way past them", () => {
 	const html = page.stagedHtml(view("words", { general: general({ done: done, can_press: false }), path: { at: "words", steps: STEPS, paper_kinds: [] } }, { shops: { shops: [{ value: "web", label: "Web shop", on: false, fixed: false, not_here: "", start: "", texts: [] }], fewest: 10, may_write: true } }));
-	assert.equal(dark(html), 0);
+	assert.equal(dark(html), 1);
 	assert.match(html, /<h3 class="pim-shop-ask" tabindex="-1">Which shop are you preparing\?<\/h3>/);
+	assert.match(html, /<button type="button" class="pim-btn primary" data-act="shop-pick" data-shop="web" data-label="Web shop">Prepare Web shop</);
 	assert.match(foot(html), /<button type="button" class="pim-btn pim-stage-back" data-act="path-go" data-step="general">Back to Step 2: Set up the product for sale<\/button>/);
-	assert.match(foot(html), /<button type="button" class="pim-btn big pim-stage-on" data-act="path-next" data-step="pictures">Continue to pictures/);
+	assert.match(foot(html), /<button type="button" class="pim-btn big pim-stage-on" data-act="path-next" data-step="pictures">Go to pictures without choosing a shop/);
 	assert.match(foot(html), /Choose the shop and its market above first\. You can also go on and come back\./);
 });
 

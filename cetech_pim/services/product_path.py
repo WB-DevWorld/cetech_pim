@@ -282,7 +282,15 @@ def destinations(product):
 	for row in frappe.get_all(
 		local_text.DOCTYPE,
 		filters={"product_model": doc.name, "sales_surface": ["is", "set"]},
-		fields=["sales_surface", "place", "locale", "check_state", "title", local_text.KEYWORDS],
+		fields=[
+			"sales_surface",
+			"place",
+			"locale",
+			"check_state",
+			"title",
+			"submitted_by",
+			local_text.KEYWORDS,
+		],
 		order_by="modified desc",
 	):
 		where = names.get(row.place) or row.place or _("Everywhere it sells")
@@ -294,6 +302,8 @@ def destinations(product):
 				"stage": local_text._stage(row.check_state),
 				"phrases": len(local_text.phrases(row.get(local_text.KEYWORDS))),
 				"own_words": bool(row.title),
+				# These words wait for the person who is reading: approving the product did not approve them.
+				"yours": row.check_state == local_text.WAITING and local_text._may_approve(row),
 			}
 		)
 	shops = []

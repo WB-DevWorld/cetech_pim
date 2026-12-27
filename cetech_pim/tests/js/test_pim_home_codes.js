@@ -112,10 +112,23 @@ test("before the press: the button, whose goods they are, and what the press als
 test("the business that owns the goods is chosen from the companies, and their names are only text", () => {
 	const html = page.generalHtml(view({ general: general({ owner_needed: true, owner: "", companies: ["Owner Ltd", 'Bad "<img src=x>" Ltd'] }) }));
 	assert.match(html, /Which business owns the goods\?/);
-	assert.match(html, /data-act="owner" data-value="Owner Ltd">Owner Ltd</);
+	assert.match(html, /data-act="owner" data-value="Owner Ltd" aria-pressed="false">Owner Ltd</);
 	assert.doesNotMatch(html, /<img src=x>/);
 	assert.match(html, /data-value="Bad &quot;&lt;img src=x&gt;&quot; Ltd"/);
 	assert.match(page.generalHtml(view({ general: general({ owner_needed: true, owner: "", companies: [] }) })), /No company is set up in ERPNext yet/);
+});
+
+test("an owner chosen by mistake can be changed until the press gives the codes", () => {
+	const chosen = general({ owner_open: true, companies: ["Owner Ltd", "Other Ltd"] });
+	const said = page.generalHtml(view({ general: chosen }));
+	assert.match(said, /The goods belong to Owner Ltd\. It gets the first company SKU\. <button type="button" class="pim-btn link" data-act="owner-ask">Change<\/button>/);
+	assert.doesNotMatch(said, /Which business owns the goods\?/);
+	// Asked again, the present answer is marked, for the eye and for a screen reader.
+	const asked = page.generalHtml(view({ general: chosen }, { owner_asked: true }));
+	assert.match(asked, /Which business owns the goods\?/);
+	assert.match(asked, /data-value="Owner Ltd" aria-pressed="true">Owner Ltd<\/button><button type="button" class="pim-chip" data-act="owner" data-value="Other Ltd" aria-pressed="false">/);
+	// Once the codes are given, or where the server says it is closed, there is nothing to press.
+	assert.doesNotMatch(page.generalHtml(view({ general: general() }, { owner_asked: true })), /owner-ask|data-act="owner"/);
 });
 
 test("what was still needed is listed with the part it is filled in on", () => {

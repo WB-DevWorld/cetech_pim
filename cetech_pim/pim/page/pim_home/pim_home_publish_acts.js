@@ -3,11 +3,15 @@
 // pim_home_publish.js; sending, checking, approving and sending back are in pim_home_review_acts.js.
 
 // Arriving at "Review and publish": the texts written for each shop are read, so that each can say
-// how far it is. Only their card is drawn, so the question of the step stays where it is.
+// how far it is. Their card is drawn, and the question of the step where nobody stands in it.
 function publishEnter() {
 	var mine = view;
 	return askDestinations().then(function () {
 		if (view !== mine || mine.step !== "publish") return;
+		// The words of each shop may be the next thing to do: the question is drawn again with them,
+		// unless somebody stands in it already.
+		var ask = el.querySelector("#pim-publish-act");
+		if (ask && !(ask.contains(ask.ownerDocument.activeElement) && /BUTTON|INPUT/.test(ask.ownerDocument.activeElement.tagName))) ask.outerHTML = publishActHtml(mine);
 		var card = el.querySelector("#pim-publish-words");
 		var html = publishWordsHtml(mine);
 		if (card) card.outerHTML = html || "";
@@ -78,13 +82,19 @@ Object.assign(acts, {
 		call(LOCAL + "send", { product: mine.id, locale: to.locale, place: to.place, shop: to.shop }).then(
 			function () {
 				if (view !== mine) return;
-				frappe.show_alert({ message: esc(t("Sent for checking")), indicator: "green" });
+				frappe.show_alert({ message: esc(t("The words for {0} were sent for checking", [to.label])), indicator: "green" });
+				mine.words_refused = null;
+				button.blur();
 				// The text on the page of Step 3, if it is this one, is read again when it is next opened.
 				if (mine.local && mine.local.shop === to.shop && (mine.local.place || "") === (to.place || "") && mine.local.locale === to.locale) mine.local = null;
 				publishEnter();
 			},
 			function () {
-				if (el.contains(button)) busy(button, false);
+				// ERPNext's window said why. The next press opens the words instead of sending them again.
+				if (view !== mine) return;
+				mine.words_refused = publishWordsWhere({ shop: { value: to.shop, label: to.label }, text: { place: to.place, locale: to.locale } });
+				button.blur();
+				publishEnter();
 			}
 		);
 	},

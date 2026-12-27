@@ -173,7 +173,7 @@ test("what was read is offered to be put together, or the text is written by han
 	const none = page.sourceTextHtml(view());
 	assert.match(none, /Nothing has been read from the pack or the papers yet\./);
 	assert.doesNotMatch(none, /data-act="source-together"/);
-	assert.match(none, /data-act="source-edit">Write it yourself</);
+	assert.match(none, /data-act="source-edit">Type what the pack says</);
 	const read = page.sourceTextHtml(view({ notes: 3, new_notes: 3 }));
 	assert.match(read, /3 notes of what was read/);
 	assert.match(read, /<button class="pim-btn primary" data-act="source-together">Put together what was read</);

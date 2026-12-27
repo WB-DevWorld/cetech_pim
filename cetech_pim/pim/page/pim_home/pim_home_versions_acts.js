@@ -168,6 +168,28 @@ Object.assign(acts, {
 				});
 		});
 	},
+	// A kind of product, or a choice of one detail, that only a PIM Manager may add: asked for from
+	// where it is missing. The page names who has the note and claims nothing more.
+	"ask-manager": function (button) {
+		var attribute = button.dataset.attribute || "";
+		askWords(
+			attribute ? t("Ask for a choice: {0}", [button.dataset.label]) : t("Ask for a kind of product"),
+			attribute ? t("Which choice is missing?") : t("What are the goods?"),
+			t("Ask"),
+			function (words) {
+				return call(KINDS + "ask_manager", { words: words, attribute: attribute }).then(function (answer) {
+					var names = answer.asked.length > 3 ? answer.asked.slice(0, 2).concat(t("{0} others", [answer.asked.length - 2])) : answer.asked;
+					frappe.msgprint({
+						title: t("Asked"),
+						message: esc(t("{0} will find a note under the bell.", [names.join(t(" and "))])) + " " + esc(attribute ? t("Go on with the rest: the product is kept as it is.") : t("Come back once it is there. What you typed here is not kept.")),
+						indicator: "blue",
+					});
+				});
+			},
+			undefined,
+			attribute ? t("As it is printed on the goods. For example Light blue.") : t("For example electric toothbrushes. One kind stands for all goods that need the same details.")
+		);
+	},
 	"change-item": function (button) {
 		pick(button).then(function (choice) {
 			if (!choice || !choice.value) return;

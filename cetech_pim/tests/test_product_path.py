@@ -474,6 +474,7 @@ class TestShopsToPrepare(PathCase):
 				# Lines and commas, tidied, each once whatever its capitals.
 				"phrases": 3,
 				"own_words": True,
+				"yours": False,
 			},
 		)
 		self.assertEqual(texts[""]["label"], f"Everywhere it sells, {language}")
@@ -484,6 +485,28 @@ class TestShopsToPrepare(PathCase):
 		local_text.send(self.product, EN, self.ghana, self.web)
 		stages = {row["place"]: row["stage"]["key"] for row in self.shops()[self.web]["texts"]}
 		self.assertEqual(stages, {self.ghana: "check", "": "draft"})
+
+	def test_words_that_wait_say_whose_turn_it_is(self):
+		"""Approving the product does not approve them, so the page asks whoever may approve them."""
+		local_text.save(self.product, EN, {"title": "Hammer, Ghana"}, self.ghana, self.web)
+		local_text.save(self.product, EN, {"title": "Hammer"}, None, self.web)
+
+		def yours():
+			return {row["place"]: row["yours"] for row in self.shops()[self.web]["texts"]}
+
+		frappe.set_user(self.manager)
+		self.assertEqual(yours(), {self.ghana: False, "": False})
+		frappe.set_user(self.editor)
+		local_text.send(self.product, EN, self.ghana, self.web)
+		# Whoever sent them does not approve them.
+		self.assertEqual(yours(), {self.ghana: False, "": False})
+		frappe.set_user(self.manager)
+		self.assertEqual(yours(), {self.ghana: True, "": False})
+
+	def test_a_till_is_told_from_a_shop_that_is_sent_things(self):
+		places_ = {row["surface"]: row["in_person"] for row in simple.product(self.product)["places"]}
+		self.assertTrue(places_[self.till])
+		self.assertFalse(places_[self.web])
 
 	def test_the_advised_number_of_phrases_and_who_may_write(self):
 		answer = product_path.destinations(self.product)
