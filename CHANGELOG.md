@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.43.0 — 2026-12-27
+
+**Upgrade:** `bench migrate`, no patch, no field, box or switch, and no record that exists is changed. Goes into one image with store app 0.37.0. Staff see at once: the next button is named at the foot of the screen while it stands further down, a reviewer says which step a product is sent back about, a second company is added once for every version, and Step 3 says which company sells in each shop.
+
 - **The list of shops in Step 3 says which company sells in each** (27 Dec 2026; the owner's staff workflow, test D, "add a second seller on the same shop"). "Sold by …" stands under the shop's name, in the store app's own words: its answer to `pim_product_in_shops` carries `sellers` (`{surface: [company names]}`). A store app that does not say it shows what it showed before. Read only; no field, right or switch. Code: `services/in_shops.py`, `pim_home_shop.js`. Tests: `test_in_shops`, `test_pim_home_shop.js`.
 - **The next thing to do is always in sight, and nothing typed in a window is lost** (D81 point 21, 27 Dec 2026; the owner's staff workflow: "Confirm every primary action is visible and honest", found by counting an editor's presses before and after). No field, right or switch is new.
   - **The faults.** On a long step the one dark button stood below the screen: 400 pixels in Step 1, more than a screen in Step 2. The question "Which colour?" was answered by a button called "Link it to a stock item" that did nothing one could see. The list of stock items began with whatever comes first in ERPNext's thousands. The window for what the pack says did not have the cursor in its box, and closing it threw the words away without a question.
