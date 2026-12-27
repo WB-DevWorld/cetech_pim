@@ -246,9 +246,14 @@ function pathTo(key) {
 
 // The first box that has nothing in it yet gets the focus: that is where the person goes on. One that
 // is marked as needed comes first. A list to choose from is only stood on, never opened for them.
-function pathEmpty(key) {
-	var body = el.querySelector('.pim-part[data-key="' + key + '"] .pim-part-body') || el.querySelector("#pim-s3-" + key);
-	if (!body || scope.innerWidth <= 700) return;
+function pathEmptyBox(key) {
+	var body = el.querySelector('.pim-part[data-key="' + key + '"] .pim-part-body') || el.querySelector(key === "general" ? ".pim-general" : "#pim-s3-" + key);
+	if (!body) return null;
+	// A question answered by pressing one or more of a row of choices: the first one nobody answered.
+	var asks = Array.from(body.querySelectorAll(".pim-chips")).filter(function (row) {
+		return row.offsetParent && row.querySelector("[aria-pressed]") && !row.querySelector('[aria-pressed="true"]');
+	})[0];
+	if (asks) return asks.querySelector("[aria-pressed]");
 	var empty = Array.from(body.querySelectorAll('button[data-act="pick"], input:not([type]), input[type="text"], input[type="number"], textarea, select, .ql-editor[contenteditable="true"]')).filter(function (one) {
 		if (!one.offsetParent) return false;
 		if (one.classList.contains("ql-editor")) return one.classList.contains("ql-blank");
@@ -258,7 +263,12 @@ function pathEmpty(key) {
 		var box = one.closest(".pim-field");
 		return box && box.querySelector(".pim-need");
 	});
-	var box = needed[0] || empty[0];
+	return needed[0] || empty[0] || null;
+}
+
+// On a phone the keyboard would cover the page, so nothing is focused there.
+function pathEmpty(key) {
+	var box = scope.innerWidth > 700 && pathEmptyBox(key);
 	if (!box) return;
 	box.scrollIntoView({ block: "center", behavior: "smooth" });
 	box.focus({ preventScroll: true });

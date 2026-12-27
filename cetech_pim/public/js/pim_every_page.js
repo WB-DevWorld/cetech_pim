@@ -16,6 +16,10 @@
 //       first: ["Send now"],              buttons to show first on a phone, by their label
 //   });
 //
+// A page of an app ("pim-home") is described with `who` (whose work it is, "whoever prepares products")
+// and, for a first page, `home` (its name on a button). A login that may not open it then reads that,
+// with the way to a first page of its own, in place of Frappe's refusal over an empty screen.
+//
 // A page nobody described is left exactly as Frappe draws it. Only words and places change: every
 // button shown here presses Frappe's own button.
 
@@ -29,6 +33,7 @@
 		root.jQuery(root.document).on("page-change", api.onPage).on("form-refresh", function (event, frm) {
 			api.dressForm(frm);
 		});
+		if (root.frappe && root.frappe.views && root.frappe.views.pageview) api.explainRefusals(root.frappe.views.pageview);
 	}
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	var pages = {};
@@ -54,6 +59,54 @@
 			.replace(/&/g, "&amp;")
 			.replace(/</g, "&lt;")
 			.replace(/>/g, "&gt;");
+	}
+
+	// Pages a login may not open
+	// --------------------------
+
+	function mayOpen(name) {
+		return Boolean(root.frappe.boot.page_info[name]);
+	}
+
+	// The first pages of the apps that this login may open: [{name, label}].
+	function homes() {
+		return Object.keys(pages)
+			.filter(function (name) {
+				return pages[name].home && mayOpen(name);
+			})
+			.map(function (name) {
+				return { name: name, label: translate(pages[name].home) };
+			});
+	}
+
+	function refusal(name) {
+		var words = pages[name];
+		var to = homes()[0];
+		return (
+			'<div class="pim-refused"><h2>' +
+			escapeText(translate("{0} does not open for your login", [translate(words.title || name)])) +
+			"</h2><p>" +
+			escapeText(translate("It is for {0}. If that is your work too, ask a System Manager for the role.", [translate(words.who)])) +
+			"</p>" +
+			(to ? '<a class="btn btn-primary" href="/desk/' + to.name + '">' + escapeText(translate("Go to {0}", [to.label])) + "</a>" : "") +
+			"</div>"
+		);
+	}
+
+	// Frappe asks the server for the page and shows its refusal ("does not have doctype access ...") over an
+	// empty screen. It knows the pages of this login already, so the answer is given before it asks.
+	// In an address with the menu's name in front (pim/pim-home/...), Frappe takes the menu's name for the
+	// page where the login may not open the page itself.
+	function explainRefusals(pageview) {
+		var show = pageview.show;
+		pageview.show = function (name) {
+			if (!root.frappe.boot.page_info) return show.apply(this, arguments);
+			var asked = [name].concat(mayOpen(name) ? [] : (root.frappe.get_route() || []).slice(1, 2)).find(function (one) {
+				return pages[one] && pages[one].who;
+			});
+			if (!asked || mayOpen(asked)) return show.apply(this, arguments);
+			root.frappe.show_message_page({ page_name: asked, message: refusal(asked) });
+		};
 	}
 
 	// Lists and reports
@@ -393,6 +446,9 @@
 		describe: describe,
 		pages: pages,
 		onPage: onPage,
+		homes: homes,
+		refusal: refusal,
+		explainRefusals: explainRefusals,
 		dressList: dressList,
 		dressReport: dressReport,
 		dressForm: dressForm,

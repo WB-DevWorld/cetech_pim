@@ -39,17 +39,61 @@ function companySkusHtml(p, version) {
 	return '<span class="pim-muted pim-company-skus">' + esc(t("Company SKU: {0}", [codes.join(" · ")])) + "</span>";
 }
 
-function companyButton(p, version) {
-	if (!(p.general || {}).can_add_company) return "";
-	return (
-		'<button class="pim-btn small" data-act="add-company" data-sku="' +
-		esc(version.sku) +
-		'" data-label="' +
-		esc(version.label || version.item_name || version.item) +
-		'">' +
-		esc(t("Add a company that sells this")) +
-		"</button>"
-	);
+// Who sells the product and under which codes, one company after the other: the owner of the goods
+// first, as the server sorts them. Shown once there is a code, or somebody who can give one.
+function sellersHtml(view) {
+	var p = view.product;
+	var general = p.general || {};
+	var companies = [];
+	var codes = {};
+	p.versions.forEach(function (version) {
+		((general.company_skus || {})[version.sku] || []).forEach(function (row) {
+			if (!codes[row.company]) {
+				companies.push(row.company);
+				codes[row.company] = {};
+			}
+			codes[row.company][version.sku] = row.code;
+		});
+	});
+	var add = general.can_add_company && p.versions.length > 0;
+	if (!companies.length && !add) return "";
+	var named = p.versions.length > 1;
+	var html = "<h3>" + esc(t("Who sells it, and under which code")) + "</h3>";
+	if (companies.length) {
+		html +=
+			'<ul class="pim-lines pim-sellers">' +
+			companies
+				.map(function (company) {
+					var not = p.versions.filter(function (version) {
+						return !codes[company][version.sku];
+					});
+					return (
+						"<li><span><strong>" +
+						esc(company) +
+						"</strong>" +
+						p.versions
+							.map(function (version) {
+								var code = codes[company][version.sku];
+								if (!code) return "";
+								return '<span class="pim-muted">' + esc(named ? t("{0}: {1}", [versionName(version), code]) : code) + "</span>";
+							})
+							.join("") +
+						(not.length ? '<span class="pim-muted">' + esc(t("Does not sell: {0}", [not.map(versionName).join(", ")])) + "</span>" : "") +
+						"</span></li>"
+					);
+				})
+				.join("") +
+			"</ul>";
+	}
+	if (view.seller_said) html += '<p class="pim-help" role="status">' + esc(view.seller_said) + "</p>";
+	if (add) {
+		return html + '<div class="pim-actions"><button type="button" class="pim-btn" data-act="add-company">' + esc(t("Add a company that sells this")) + "</button></div>";
+	}
+	return html + (general.can_press ? '<p class="pim-help">' + esc(t("A PIM Manager adds any other company that sells it.")) + "</p>" : "");
+}
+
+function versionName(version) {
+	return version.label || version.item_name || version.item || version.code;
 }
 
 // ---- General details are done -------------------------------------------------------------
@@ -58,7 +102,8 @@ function companyButton(p, version) {
 function generalHtml(view) {
 	var general = view.product.general;
 	if (!general || (!general.done && !general.can_press)) return "";
-	var body = general.done ? generalDoneHtml(view) : generalToDoHtml(view);
+	// A product that is no longer a draft may never have had the press: its sellers still show.
+	var body = general.done ? generalDoneHtml(view) : generalToDoHtml(view) + (view.product.can_add_items ? "" : sellersHtml(view));
 	// In stages the press is the way on at the foot of Stage 2, so this holds only what it asks or gave.
 	var staged = pathOn(view);
 	if (staged && !body) return "";
@@ -212,7 +257,7 @@ function generalDoneHtml(view) {
 			esc(t("Give the missing company SKUs")) +
 			"</button></div>";
 	}
-	return html + stillNeededHtml(view) + batchAdviceHtml(view.product) + "<div data-till>" + tillHtml(view) + "</div>";
+	return html + stillNeededHtml(view) + batchAdviceHtml(view.product) + sellersHtml(view) + "<div data-till>" + tillHtml(view) + "</div>";
 }
 
 // ---- Can the till sell it? ----------------------------------------------------------------

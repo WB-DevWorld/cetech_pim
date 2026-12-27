@@ -22,17 +22,24 @@
 .pim-path li.shown > * { color: var(--text-color); background: var(--bg-blue, #e6f4ff); box-shadow: inset 0 -3px 0 var(--btn-primary, var(--primary)); }
 .pim-path li.shown .pim-path-dot { border-color: var(--btn-primary, var(--primary)); background: var(--btn-primary, var(--primary)); color: var(--neutral, #fff); }
 .pim-path li.shown.done .pim-path-dot { background: var(--text-on-green, #16794c); border-color: var(--text-on-green, #16794c); }
+.pim-path .pim-path-more { display: none; }
 @media (max-width: 640px) {
+	.pim-path .pim-path-more { display: block; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; background: none; color: var(--text-color); font: inherit; font-size: 14px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+	.pim-path .pim-path-more:focus-visible { outline: 2px solid var(--blue-500, #0289f7); outline-offset: -2px; }
 	.pim-way li:not(.here) { display: none; }
 	.pim-way li.here::before { display: none; }
-	.pim-path button, .pim-path-plain { flex-direction: column; gap: 4px; min-height: 0; padding: 8px 2px; text-align: center; }
-	.pim-path li:not(.shown) .pim-path-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-	.pim-path-name { font-size: 12px; }
+	.pim-path:not(.named) li button, .pim-path:not(.named) .pim-path-plain { flex-direction: column; gap: 4px; min-height: 0; padding: 8px 2px; text-align: center; }
+	.pim-path:not(.named) li:not(.shown) .pim-path-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.pim-path:not(.named) .pim-path-name { font-size: 12px; }
+	/* All steps by name: one under the other, each over the whole width. */
+	.pim-path.named ol { grid-template-columns: minmax(0, 1fr); }
+	.pim-path.named li + li { border-left: 0; border-top: 1px solid var(--border-color); }
+	.pim-path.named button { min-height: 52px; }
 	/* The marks stand in one row. The step on the screen is named in full under them, over the whole
 	   width, where a narrow cell would break its name into single words. */
-	.pim-path ol:has(li.shown) { position: relative; padding-bottom: 58px; }
-	.pim-path li.shown .pim-path-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; min-height: 58px; padding: 8px 14px; border-top: 1px solid var(--border-color); background: var(--bg-blue, #e6f4ff); color: var(--text-color); font-size: 15px; text-align: left; }
-	.pim-path li.shown .pim-path-name small { font-size: 13px; }
+	.pim-path:not(.named) ol:has(li.shown) { position: relative; padding-bottom: 58px; }
+	.pim-path:not(.named) li.shown .pim-path-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; min-height: 58px; padding: 8px 14px; border-top: 1px solid var(--border-color); background: var(--bg-blue, #e6f4ff); color: var(--text-color); font-size: 15px; text-align: left; }
+	.pim-path:not(.named) li.shown .pim-path-name small { font-size: 13px; }
 	/* A step with something open is told by a shape as well as by its colour. */
 	.pim-path li.open .pim-path-dot, .pim-path li.blocked .pim-path-dot { position: relative; }
 	.pim-path li.open .pim-path-dot::after, .pim-path li.blocked .pim-path-dot::after { content: ""; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--card-bg, #fff); background: var(--text-on-orange, #a33e00); }

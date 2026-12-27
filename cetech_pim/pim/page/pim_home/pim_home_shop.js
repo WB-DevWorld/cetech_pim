@@ -98,6 +98,17 @@ function shopCopyDone(view) {
 
 // ---- Which shop, which market ---------------------------------------------------------------
 
+// The companies that sell in one shop, as the store app names them; nothing where it says nothing.
+function shopSellers(view, surface) {
+	var names = [];
+	(view.product.in_shops || []).forEach(function (row) {
+		((row.sellers || {})[surface] || []).forEach(function (name) {
+			if (names.indexOf(name) === -1) names.push(name);
+		});
+	});
+	return names;
+}
+
 function shopRowHtml(view, row) {
 	var fewest = view.shops.fewest;
 	var may = shopMayWrite(view);
@@ -109,6 +120,8 @@ function shopRowHtml(view, row) {
 		});
 	} else lines.push(row.on ? t("Sold here. It shows the product's main words: nothing is written for this shop yet.") : t("Not prepared yet."));
 	var html = '<li class="pim-shop-row"><div class="pim-shop-what"><strong>' + esc(row.label) + "</strong>";
+	var sellers = shopSellers(view, row.value);
+	if (sellers.length) html += '<span class="pim-muted">' + esc(t("Sold by {0}", [sellers.join(", ")])) + "</span>";
 	if (row.start) html += '<span class="pim-muted">' + esc(t("Starts in {0}", [row.start])) + "</span>";
 	html += lines
 		.map(function (line) {
@@ -185,6 +198,22 @@ function shopMarketRowsHtml(view) {
 	html += "</ul>";
 	if (mine.narrowed) html += '<button type="button" class="pim-btn" data-act="market-all">' + esc(t("Another country or language")) + "</button>";
 	return html;
+}
+
+// Words were saved: the list of this product's shops says at once how far they are. Without it the
+// shop just left stood there with the number of search phrases it had before. False where the list
+// has no such text yet, and is read again.
+function shopTextSaved(view, words) {
+	var shop = ((view.shops || {}).shops || []).filter(function (one) {
+		return one.value === (words.shop || "");
+	})[0];
+	var text = ((shop || {}).texts || []).filter(function (one) {
+		return one.place === (words.place || "") && one.locale === words.locale;
+	})[0];
+	if (!text) return false;
+	if (words.phrases) text.phrases = words.phrases.count;
+	if (words.stage) text.stage = words.stage;
+	return true;
 }
 
 // The other texts of this product: each is prepared on its own, and one press opens it.

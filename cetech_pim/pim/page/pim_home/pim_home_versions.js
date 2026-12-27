@@ -105,7 +105,6 @@ function versionsHtml(view) {
 	if (p.versions.length) {
 		html += '<ul class="pim-lines">';
 		p.versions.forEach(function (version) {
-			var company = companyButton(p, version);
 			html +=
 				"<li><span><strong>" +
 				esc(version.label || version.item_name || version.item) +
@@ -124,10 +123,8 @@ function versionsHtml(view) {
 				(p.can_add_items
 					? '<span class="pim-version-acts">' +
 						(version.made_here ? "" : '<button class="pim-btn small" data-act="change-item" data-kind="item" data-sku="' + esc(version.sku) + '" data-value="">' + esc(t("Change stock item")) + "</button>") +
-						'<button class="pim-btn small" data-act="remove-version" data-sku="' + esc(version.sku) + '" data-label="' + esc(version.label || version.item_name || version.item) + '">' + esc(t("Remove")) + "</button>" + company + "</span>"
-					: company
-						? '<span class="pim-version-acts">' + company + "</span>"
-						: "") +
+						'<button class="pim-btn small" data-act="remove-version" data-sku="' + esc(version.sku) + '" data-label="' + esc(version.label || version.item_name || version.item) + '">' + esc(t("Remove")) + "</button></span>"
+					: "") +
 				"</li>";
 		});
 		html += "</ul>";

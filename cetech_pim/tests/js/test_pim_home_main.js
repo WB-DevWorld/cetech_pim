@@ -118,6 +118,15 @@ test("in Step 2 a part's own question has the dark button while that part is ope
 	assert.match(only(view("general", {}, { open: "versions", adding: true, items: { "": { value: "ITEM-2" } } })), /data-act="save-versions"/);
 });
 
+test("the category most products of the kind have is one press, and only while none is chosen", () => {
+	const idea = { value: "tooth-care", label: "Tooth care", why: "Most approved products of this kind are there." };
+	const changes = { general: { done: null, can_press: true }, category_idea: idea, left: [{ part: "basics", text: "Choose a category" }] };
+	assert.match(only(view("general", Object.assign({ primary_category: "" }, changes), { open: "basics" })), /data-act="use-category" data-value="tooth-care"/);
+	// The list of categories stands above it, and nothing is chosen for anybody.
+	assert.doesNotMatch(only(view("general", Object.assign({ primary_category: "tools" }, changes), { open: "basics" })), /use-category/);
+	assert.doesNotMatch(only(view("general", Object.assign({ primary_category: "" }, changes), { open: "name" })), /use-category/);
+});
+
 test("a step is done once somebody has gone on from it, not as soon as something is in it", () => {
 	const states = (at, changes) => page.pathRows(view("source", Object.assign({ path: { at: at, steps: STEPS, paper_kinds: [] } }, changes))).map((row) => row.state + ": " + row.note);
 	// The first photo is the main picture by itself: Step 4 has nothing open and nobody has been there.

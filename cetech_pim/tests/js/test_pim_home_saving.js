@@ -155,3 +155,45 @@ test("an answer that comes after the person chose another market leaves the page
 	assert.equal(one.at.view.local, french);
 	assert.deepEqual(one.told, ["Matlao shop, English: The AI is writing"]);
 });
+
+test("while the mouse is down on a button nothing the server answers is drawn, and it is drawn right after the press", () => {
+	const pageScript = require("./support/pim_home_page.js");
+	const did = [];
+	const later = [];
+	const pressed = pageScript.pressWaits((work) => later.push(work));
+	pressed.then(() => did.push("not pressed"));
+	assert.deepEqual(did, ["not pressed"]);
+	pressed.down();
+	pressed.then(() => did.push("first"));
+	pressed.then(() => did.push("second"));
+	pressed.up();
+	// The press itself comes before what waited for it.
+	assert.deepEqual(did, ["not pressed"]);
+	did.push("the press");
+	later.forEach((work) => work());
+	assert.deepEqual(did, ["not pressed", "the press", "first", "second"]);
+	pressed.then(() => did.push("again at once"));
+	assert.equal(did.at(-1), "again at once");
+	// Letting go of a press that began elsewhere is nothing.
+	pressed.up();
+	assert.equal(later.length, 1);
+});
+
+test("a login that lost its role is told so once, and what was typed stays", () => {
+	const said = [];
+	const frappe = {
+		msg_dialog: { custom_onhide: () => assert.fail("Frappe's own message leaves the page") },
+		hide_msgprint: () => said.push("closed"),
+		msgprint: (words) => said.push(words.title),
+	};
+	const refused = { _error_message: "User ... does not have doctype access" };
+	const { turnedAway } = require("./support/pim_home_page.js");
+	assert.equal(turnedAway(refused, frappe), refused);
+	assert.deepEqual(said, ["closed", "Your login may not do this any more"]);
+	assert.equal(frappe.msg_dialog.custom_onhide, null);
+	// Our own refusals come with their own words: nothing is put in their place.
+	said.length = 0;
+	turnedAway({ _server_messages: "[]" }, frappe);
+	turnedAway(undefined, frappe);
+	assert.deepEqual(said, []);
+});

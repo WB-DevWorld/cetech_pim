@@ -101,11 +101,13 @@ function stepSource(method, button, args, done) {
 }
 
 // The text in a window of its own, with the editor of the descriptions. Nothing is kept until Save.
-function editSourceText() {
+// ``typed``: what a person typed before, when they closed the window and went on typing after all.
+function editSourceText(typed) {
 	var mine = view;
 	var s = mine.source;
 	if (!editors()) return frappe.msgprint(t("The text box could not be opened. Reload the page and try again."));
 	var editor;
+	var dirty = Boolean(typed);
 	var dialog = new frappe.ui.Dialog({
 		title: t("What the pack and papers say"),
 		size: "large",
@@ -115,6 +117,7 @@ function editSourceText() {
 			dialog.disable_primary_action();
 			call(SOURCE + "save", { product: mine.id, html: editor.get(), seen: s.seen }).then(
 				function (page) {
+					dirty = false;
 					dialog.hide();
 					if (mine !== view) return;
 					drawSourceText(page);
@@ -126,6 +129,15 @@ function editSourceText() {
 			);
 		},
 	});
+	// Closed by the cross, by Escape or by a press beside the window: what was typed is not lost
+	// before the person says so.
+	dialog.onhide = function () {
+		if (dirty && editor.size()) askTypedText(mine, editor.get());
+	};
+	// Once the window stands the box has the cursor: before that, showing it takes the cursor away.
+	dialog.on_page_show = function () {
+		editor.focus();
+	};
 	var box = dialog.fields_dict.words.$wrapper.get(0);
 	var help = s.checked
 		? t("This text is checked. If you change its words, it has to be checked again.")
@@ -138,10 +150,33 @@ function editSourceText() {
 		kind: "long",
 		id: "pim-source-words",
 		label: t("What the pack and papers say"),
-		html: s.html,
+		html: typed || s.html,
 		most: s.most,
+		onDirty: function () {
+			dirty = true;
+		},
 	});
-	editor.focus();
+}
+
+function askTypedText(mine, typed) {
+	var leave = false;
+	var dialog = new frappe.ui.Dialog({
+		title: t("Not saved yet"),
+		fields: [{ fieldtype: "HTML", options: '<p class="pim-leave-ask">' + esc(t("You closed the window before pressing Save. What you typed is still here.")) + "</p>" }],
+		primary_action_label: t("Go on with the text"),
+		primary_action: function () {
+			dialog.hide();
+		},
+		secondary_action_label: t("Throw it away"),
+		secondary_action: function () {
+			leave = true;
+			dialog.hide();
+		},
+	});
+	dialog.onhide = function () {
+		if (!leave && mine === view) editSourceText(typed);
+	};
+	dialog.show();
 }
 
 Object.assign(acts, {

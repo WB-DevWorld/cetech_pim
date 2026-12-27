@@ -238,8 +238,10 @@ function pathStageHtml(view) {
 	html += '<p class="pim-stage-eyebrow">' + esc(t("Prepare product")) + " · " + esc(pathNumber(step)) + "</p>";
 	html += '<h2 class="pim-stage-title" tabindex="-1">' + esc(step.title) + "</h2>";
 	html += "<p>" + esc(pathAbout(step.key)) + "</p>";
-	// Not where the page itself opened this step, to have the goods photographed.
-	if (step.key !== at && view.product.can_edit && !(step.key === "source" && askedForPhotos(view.product))) {
+	// Not where the page itself opened this step: to have the goods photographed, or because it was
+	// sent back about this step. Nobody is looking back there.
+	var ledHere = (step.key === "source" && askedForPhotos(view.product)) || (sentBackStep(view) || {}).key === step.key;
+	if (step.key !== at && view.product.can_edit && !ledHere) {
 		var where = pathStep(view, at);
 		html +=
 			'<p class="pim-stage-where">' +
@@ -405,6 +407,8 @@ function pathFootHtml(view) {
 
 // ---- What each stage shows ---------------------------------------------------------------
 
+// The button under an open part opens the next one. It does not say "Next": that word is the dark
+// button's alone, and two of them on one screen are two ways forward to choose from.
 function pathPartsHtml(view) {
 	var list = pathParts(view, view.step);
 	return list
@@ -422,7 +426,7 @@ function pathPartsHtml(view) {
 				(open
 					? partBody(view, part.key) +
 						(next
-							? '<div class="pim-part-foot"><button class="pim-btn" data-act="path-part" data-part="' + esc(next.key) + '">' + esc(t("Next: {0}", [next.title])) + icon("right") + "</button></div>"
+							? '<div class="pim-part-foot"><button class="pim-btn" data-act="path-part" data-part="' + esc(next.key) + '">' + esc(t("Also in this step: {0}", [next.title])) + icon("down") + "</button></div>"
 							: "")
 					: "") +
 				"</div></section>"
@@ -592,15 +596,23 @@ function pathReceiptHtml(view) {
 			"</button></p></div>"
 		);
 	}
-	// {version: [{company, code}]}: every code the versions have, each once.
-	var codes = [];
+	// {version: [{company, code}]}: the codes of each company that sells it, under its name.
+	var codes = {};
 	Object.keys(general.company_skus || {}).forEach(function (sku) {
 		general.company_skus[sku].forEach(function (row) {
-			if (row.code && codes.indexOf(row.code) === -1) codes.push(row.code);
+			if (!row.code) return;
+			codes[row.company] = codes[row.company] || [];
+			if (codes[row.company].indexOf(row.code) === -1) codes[row.company].push(row.code);
 		});
 	});
+	var given = Object.keys(codes).map(function (company) {
+		return t("{0}: {1}", [company, codes[company].join(", ")]);
+	});
 	var html = '<div class="pim-arrived pim-receipt" role="status"><strong>' + esc(t("General details saved. Company SKU assigned.")) + "</strong>";
-	html += '<p class="pim-receipt-line">' + esc([general.done.by, general.done.on].filter(Boolean).join(", ")) + (codes.length ? " · " + esc(codes.join(", ")) : "") + "</p>";
+	html += '<p class="pim-receipt-line">' + esc([general.done.by, general.done.on].filter(Boolean).join(", ")) + "</p>";
+	given.forEach(function (line) {
+		html += '<p class="pim-receipt-line">' + esc(line) + "</p>";
+	});
 	html += '<div data-till-line>' + pathTillLine(view) + "</div>";
 	if ((view.general_said || []).length) {
 		html +=

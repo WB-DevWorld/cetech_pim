@@ -202,6 +202,22 @@ class TestSimplePages(PIMTestCase):
 		found = {row["value"]: row for row in simple.choices("item", self.items[0])}
 		self.assertTrue(found[self.items[0]]["disabled"])
 
+	def test_the_stock_items_that_carry_the_products_name_are_offered_first(self):
+		for code, item_name in (
+			("SP-NAME-1", "Zeta brush soft, blue"),
+			("SP-NAME-2", "Zeta brush soft, green"),
+		):
+			frappe.db.set_value("Item", make_item(code).name, "item_name", item_name)
+		name = simple.add_product("Zeta Brush", "sp_paint")["name"]
+		codes = [row["value"] for row in simple.choices("item", product=name, version="Green")]
+		self.assertEqual(codes[:2], ["SP-NAME-2", "SP-NAME-1"])
+		self.assertEqual(len(codes), len(set(codes)))
+		# Typing searches as before, and a product nobody may read says nothing of its name.
+		self.assertEqual(
+			[row["value"] for row in simple.choices("item", "SP-NAME-1", product=name)], ["SP-NAME-1"]
+		)
+		self.assertEqual(simple._items_of_its_name("no such product"), [])
+
 	# ---- checking
 
 	def test_one_press_each_takes_a_product_and_its_places_to_approved(self):

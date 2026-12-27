@@ -47,6 +47,7 @@ function mainOfSource(view) {
 
 function mainOfGeneral(view) {
 	var p = view.product;
+	if (view.open === "basics" && p.category_idea && !p.primary_category) return 'data-act="use-category"';
 	if (view.open === "basics" && p.google && (p.google.can_decide || p.google.can_confirm)) return 'data-act="google-confirm"';
 	if (view.open === "versions") {
 		if (view.packing) return 'data-main="pack"';

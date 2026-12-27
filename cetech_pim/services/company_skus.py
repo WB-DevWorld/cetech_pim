@@ -294,24 +294,42 @@ def companies():
 
 @frappe.whitelist(methods=["POST"])
 def add_company(product, sku, company):
-	"""A PIM Manager adds a company that sells a version. It gets its company SKU; nothing else changes."""
+	"""A PIM Manager adds a company that sells a product: each version named gets a company SKU for it.
+
+	``sku`` is one version, or a list of them: a company sells all of a product, or only some of its
+	versions. Nothing else changes, and asking again gives the codes that are there.
+	"""
 	from cetech_pim.services import simple
 
 	doc = simple._readable(product)
-	if frappe.db.get_value(VERSION, sku if isinstance(sku, str) else None, "product_model") != doc.name:
-		frappe.throw(_("This version is not there any more. Reload the page."), frappe.DoesNotExistError)
+	if isinstance(sku, str) and sku.startswith("["):
+		sku = frappe.parse_json(sku)
+	names = list(dict.fromkeys(sku if isinstance(sku, list) else [sku]))
+	for name in names:
+		if (
+			not isinstance(name, str)
+			or frappe.db.get_value(VERSION, name or None, "product_model") != doc.name
+		):
+			frappe.throw(_("This version is not there any more. Reload the page."), frappe.DoesNotExistError)
 	if not is_manager():
 		frappe.throw(
 			_("Only a PIM Manager can add a company that sells a product. Ask a PIM Manager."),
 			frappe.PermissionError,
 		)
+	if not names:
+		frappe.throw(_("Choose at least one version that the company sells."), frappe.ValidationError)
 	if not isinstance(company, str) or not frappe.db.exists("Company", company):
 		frappe.throw(_("Choose the company from the list."), frappe.ValidationError)
+	codes = [_sells_again(name, company) or company_sku(name, company, make=True) for name in names]
+	return {"code": codes[0], "codes": codes, "product": simple.product(doc.name)}
+
+
+def _sells_again(sku, company):
+	"""A company that sells the item again has its old code back."""
 	had = frappe.db.get_value(DOCTYPE, {"sku": sku, "company": company}, ["name", "enabled"], as_dict=True)
-	if had and not cint(had.enabled):
-		# A company that sells the item again has its old code back.
-		again = frappe.get_doc(DOCTYPE, had.name)
-		again.enabled = 1
-		again.save()
-	code = company_sku(sku, company, make=True)
-	return {"code": code, "product": simple.product(doc.name)}
+	if not had or cint(had.enabled):
+		return None
+	again = frappe.get_doc(DOCTYPE, had.name)
+	again.enabled = 1
+	again.save()
+	return again.code

@@ -773,10 +773,11 @@ test("a product sent back about a step names that step and leads there in one pr
 	});
 });
 
-test("the window that asks what has to change offers the four numbered steps after not said", () => {
+test("the window that asks what has to change offers the four numbered steps and not being sure, with none chosen", () => {
 	const steps = page.reasonSteps(view("publish"));
-	assert.deepEqual(steps.map((one) => one.value), ["", "source", "general", "words", "pictures"]);
-	assert.equal(steps[0].label, "More than one step, or I am not sure");
+	assert.deepEqual(steps.map((one) => one.value), ["", "source", "general", "words", "pictures", "unsure"]);
+	assert.equal(steps[0].label, "Choose the step");
+	assert.equal(steps[5].label, "More than one step, or I am not sure");
 	assert.equal(steps[4].label, "Step 4: Choose and check pictures");
 });
 

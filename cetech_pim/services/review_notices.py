@@ -32,6 +32,7 @@ def product_moved(doc):
 		return
 	state = doc.editorial_state
 	name = frappe.bold(escape_html(doc.product_name))
+	_no_longer_so(doc)
 	if state in NEXT_ROLE:
 		if frappe.flags.get(HOLD_FLAG) != doc.name:
 			tell_next(doc)
@@ -45,6 +46,26 @@ def product_moved(doc):
 			if reason
 			else _("{0} was sent back to you").format(name),
 		)
+
+
+def _no_longer_so(doc):
+	"""The notes about the stage the product has left count as read for everyone they were sent to.
+
+	A product that waits for a check is told to every reviewer, and one of them checks it: the bell of
+	the others went on counting it, and said that it waits for them. Notes about a shop's words have
+	an address of their own and stay.
+	"""
+	frappe.db.set_value(
+		"Notification Log",
+		{"document_type": PRODUCT, "document_name": doc.name, "link": _page_of(doc), "read": 0},
+		"read",
+		1,
+		update_modified=False,
+	)
+
+
+def _page_of(doc):
+	return f"/desk/pim-home/product/{doc.name}"
 
 
 def tell_next(doc):
@@ -112,7 +133,7 @@ def _notify(users, doc, subject):
 			"document_name": doc.name,
 			"subject": subject,
 			"from_user": frappe.session.user,
-			"link": f"/desk/pim-home/product/{doc.name}",
+			"link": _page_of(doc),
 		},
 	)
 

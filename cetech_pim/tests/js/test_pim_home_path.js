@@ -97,6 +97,25 @@ test("every state of a step is said in words, never by colour alone", () => {
 	assert.match(journey.steps([{ key: "a", label: "Pack it", number: 3, state: "todo" }]), /<span class="pim-path-dot" aria-hidden="true">3<\/span>/);
 });
 
+test("a phone shows the names of all steps on one press, and from the start where none is on the screen", () => {
+	const rows = [{ key: "one", label: "First", number: 1, state: "done" }, { key: "two", label: "Second", number: 2, state: "here", shown: true }];
+	assert.match(journey.steps(rows), /<button type="button" class="pim-path-more" aria-expanded="false">Show all steps by name<\/button><\/nav>$/);
+	const none = journey.steps(rows.map((row) => ({ ...row, shown: false })));
+	assert.match(none, /^<nav class="pim-path named" /);
+	assert.doesNotMatch(none, /pim-path-more/);
+	const classes = new Set();
+	const button = {
+		open: "false",
+		getAttribute: () => button.open,
+		setAttribute: (_name, value) => (button.open = value),
+		closest: () => ({ classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) } }),
+	};
+	journey.showNames(button);
+	assert.deepEqual([button.open, button.textContent, [...classes]], ["true", "Show the steps in one row", ["named"]]);
+	journey.showNames(button);
+	assert.deepEqual([button.open, button.textContent, classes.size], ["false", "Show all steps by name", 0]);
+});
+
 test("the step on the screen is marked for a screen reader, as a button where it can be pressed", () => {
 	const rows = [
 		{ key: "one", label: "First", number: 1, state: "done" },
@@ -108,7 +127,7 @@ test("the step on the screen is marked for a screen reader, as a button where it
 	assert.match(pressed, /<li class="here shown"><button type="button" data-act="path-go" data-step="two" aria-current="step">/);
 	assert.equal((pressed.match(/aria-current="step"/g) || []).length, 1);
 	const plain = journey.steps(rows);
-	assert.doesNotMatch(plain, /<button/);
+	assert.doesNotMatch(plain, /data-act/);
 	assert.match(plain, /<li class="here shown"><span class="pim-path-plain" aria-current="step">/);
 	assert.match(plain, /aria-label="The steps of this job"/);
 	// What a record is called is text, never markup.
@@ -175,6 +194,10 @@ test("looking at another step than the one the product has reached says so, with
 	const back = page.pathStageHtml(view("general", { path: { at: "words", steps: STEPS, paper_kinds: [] } }));
 	assert.match(back, /You are looking back\. This product has reached Step 3: Prepare a shop and market\./);
 	assert.match(back, /<button type="button" class="pim-btn link" data-act="path-go" data-step="words">Return to Prepare a shop and market<\/button>/);
+	// Somebody was led to this step because the product was sent back about it: that is not looking back.
+	const sent = { path: { at: "publish", steps: STEPS, paper_kinds: [] }, sent_back: { by: "R", reason: "x", step: "general" } };
+	assert.doesNotMatch(page.pathStageHtml(view("general", sent)), /looking back/);
+	assert.match(page.pathStageHtml(view("words", sent)), /looking back/);
 	const ahead = page.pathStageHtml(view("general", { path: { at: "source", steps: STEPS, paper_kinds: [] } }));
 	assert.match(ahead, /You are looking ahead\. This product is still at Step 1: Check photos and documents\./);
 	assert.doesNotMatch(page.pathStageHtml(view("general", { path: { at: "general", steps: STEPS, paper_kinds: [] } })), /You are looking/);
@@ -332,13 +355,13 @@ test("Step 2's list follows what the product still needs", () => {
 // ---- Step 3: what Step 2 handed over
 
 test("Step 3 opens with what the press gave: the receipt, the codes, and the till's line", () => {
-	const handed = { general: general({ done: done, can_press: false, company_skus: { S1: [{ company: "Owner Ltd", code: "PIM-000096" }], S2: [{ company: "Owner Ltd", code: "PIM-000097" }, { company: "Other Ltd", code: "PIM-000096" }] } }), path: { at: "words", steps: STEPS, paper_kinds: [] } };
+	const handed = { general: general({ done: done, can_press: false, company_skus: { S1: [{ company: "Owner Ltd", code: "PIM-000096" }], S2: [{ company: "Owner Ltd", code: "PIM-000097" }, { company: "Other Ltd", code: "PIM-000098" }] } }), path: { at: "words", steps: STEPS, paper_kinds: [] } };
 	const html = page.stagedHtml(view("words", handed, { till: { rows: [{ answer: true, missing: [] }] } }));
 	const receipt = html.indexOf('<div class="pim-arrived pim-receipt" role="status"><strong>General details saved. Company SKU assigned.</strong>');
 	assert.ok(receipt > 0);
 	// It is said before anything is asked.
 	assert.ok(receipt < html.indexOf('class="pim-stage-title"'));
-	assert.match(html, /<p class="pim-receipt-line">Ama Editor, 26 Dec 2026, 16:38 · PIM-000096, PIM-000097<\/p>/);
+	assert.match(html, /<p class="pim-receipt-line">Ama Editor, 26 Dec 2026, 16:38<\/p><p class="pim-receipt-line">Owner Ltd: PIM-000096, PIM-000097<\/p><p class="pim-receipt-line">Other Ltd: PIM-000098<\/p>/);
 	assert.match(html, /<div data-till-line><p>The till can sell it now\.<\/p><\/div>/);
 	// What the press said in full is kept one press away, only where there is something to say.
 	assert.doesNotMatch(html, /What the press did/);

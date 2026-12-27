@@ -94,6 +94,7 @@
 	{% include "cetech_pim/pim/page/pim_home/pim_home_refine.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_path.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_main.js" %}
+	{% include "cetech_pim/pim/page/pim_home/pim_home_ahead.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_shop.js" %}
 	{% include "cetech_pim/pim/page/pim_home/pim_home_publish.js" %}
 
@@ -107,6 +108,16 @@
 		$(wrapper).find(".layout-main-section").empty().append(el);
 		var view = { name: "" };
 		var asked = 0;
+		var pressed = pressWaits(function (work) {
+			setTimeout(work, 0);
+		});
+		el.addEventListener("pointerdown", function (event) {
+			if (event.target.closest("button, a")) pressed.down();
+		});
+		// Let go anywhere, or taken over by scrolling, or gone with the window: the press is over.
+		["pointerup", "pointercancel", "blur"].forEach(function (name) {
+			scope.addEventListener(name, pressed.up, name !== "blur");
+		});
 
 		function call(method, args, options) {
 			return new Promise(function (resolve, reject) {
@@ -116,9 +127,13 @@
 							method: method.indexOf(".") === -1 ? METHOD + method : method,
 							args: args || {},
 							callback: function (response) {
-								resolve(response.message);
+								pressed.then(function () {
+									resolve(response.message);
+								});
 							},
-							error: reject,
+							error: function (xhr) {
+								reject(xhr || turnedAway(frappe.last_response, frappe));
+							},
 						},
 						options || {}
 					)
@@ -128,6 +143,14 @@
 
 		function go() {
 			frappe.set_route.apply(frappe, ["pim-home"].concat([].slice.call(arguments)));
+		}
+
+		// The browser's tab names what is open, so that somebody with five products open finds the one
+		// they want. Frappe names it when the page is made and leaves it alone after that.
+		function tabTitle() {
+			var named = el.querySelector("h1");
+			var name = view.name === "home" ? t("My Work") : named ? named.textContent.trim() : "";
+			if (frappe.utils && frappe.utils.set_title) frappe.utils.set_title(name || t("Products"));
 		}
 
 		// Drawing removes what had the focus. Without a new place for it, somebody on a keyboard or a
@@ -142,6 +165,7 @@
 			});
 			view.editors = [];
 			el.innerHTML = html;
+			tabTitle();
 			// What the boxes on the page now hold: a later save says so (D63).
 			if (view.name === "product" && view.product) {
 				view.drawn = boxValues(view.product);
@@ -497,6 +521,7 @@
 		{% include "cetech_pim/pim/page/pim_home/pim_home_path_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_shop_acts.js" %}
 		{% include "cetech_pim/pim/page/pim_home/pim_home_publish_acts.js" %}
+		{% include "cetech_pim/pim/page/pim_home/pim_home_ahead_acts.js" %}
 
 		el.addEventListener("click", function (event) {
 			var link = event.target.closest("[data-go]");
@@ -709,6 +734,8 @@
 		clashesHtml: clashesHtml,
 		takeBoxes: takeBoxes,
 		refused: refused,
+		pressWaits: pressWaits,
+		turnedAway: turnedAway,
 		combinations: combinations,
 		shopOrder: shopOrder,
 		goesWithOrder: goesWithOrder,
@@ -778,12 +805,15 @@
 		mainButton: mainButton,
 		mainShop: mainShop,
 		oneDark: oneDark,
+		aheadWhere: aheadWhere,
+		aheadHtml: aheadHtml,
 		shopAt: shopAt,
 		shopCanList: shopCanList,
 		shopMayWrite: shopMayWrite,
 		shopUsesMain: shopUsesMain,
 		shopCopyDone: shopCopyDone,
 		shopChoiceHtml: shopChoiceHtml,
+		shopTextSaved: shopTextSaved,
 		shopPhrasesHtml: shopPhrasesHtml,
 		shopCopyHtml: shopCopyHtml,
 		shopDeliveryHtml: shopDeliveryHtml,

@@ -230,6 +230,16 @@ test("the question lists each shop with where its words stand and one button tha
 	assert.equal((html.match(/data-act="shop-pick"/g) || []).length, 3);
 	// Which of them is the page's dark button is decided for the whole page (test_pim_home_main.js).
 	assert.doesNotMatch(html, /primary/);
+	// No store app says who sells there: nothing is said.
+	assert.doesNotMatch(html, /Sold by/);
+});
+
+test("each shop says which company sells there, as the store app names it, and each company once", () => {
+	const rows = [shop({ value: "gh", label: "Ghana shop", start: "Ghana, English" }), shop({ value: "tg", label: "Togo shop" })];
+	const at = [{ sellers: { gh: ["First & Co", "Second"] } }, { sellers: { gh: ["Second"] } }, {}];
+	const html = page.shopChoiceHtml(view({ shops: shops(rows) }, { in_shops: at }));
+	assert.match(html, /<strong>Ghana shop<\/strong><span class="pim-muted">Sold by First &amp; Co, Second<\/span><span class="pim-muted">Starts in Ghana, English<\/span>/);
+	assert.match(html, /<strong>Togo shop<\/strong><span class="pim-shop-line">/);
 });
 
 test("somebody who may not write is offered only what there is to look at", () => {
@@ -576,6 +586,19 @@ test("the check of a shop's words has a plain button: the dark one is the way on
 	assert.doesNotMatch(empty, /local-send/);
 	// Words that are in the shops stay there until the new ones are approved.
 	assert.match(page.shopCheckHtml(view({ local: words({ stage: draft, live: true }) })), /The shops keep the approved words until these are approved\./);
+});
+
+test("the list of the other shops says how far the words are that were saved a moment ago", () => {
+	const two = text({ place: "togo", locale: "fr", label: "Togo, French", phrases: 10 });
+	const seen = view({ shops: shops([shop({ texts: [text({ phrases: 10 }), two] })]) });
+	const saved = words({ place: "togo", locale: "fr", stage: approved, phrases: phrases(3) });
+	assert.equal(page.shopTextSaved(seen, saved), true);
+	assert.equal(two.phrases, 3);
+	assert.equal(two.stage.key, "approved");
+	assert.equal(seen.shops.shops[0].texts[0].phrases, 10);
+	// A text the list does not have yet: the list is read again.
+	assert.equal(page.shopTextSaved(seen, words({ place: "nigeria" })), false);
+	assert.equal(page.shopTextSaved(view(), saved), false);
 });
 
 // ---- the step as a whole

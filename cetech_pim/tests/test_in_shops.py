@@ -40,6 +40,7 @@ def reaches(product):
 			"tone": "orange",
 			"note": "The shop did not take it.",
 			"surfaces": ["web_gh"],
+			"sellers": {"web_gh": ["First Company", ""], "web_tg": [], "web_ng": "Second Company"},
 			"stage": "failed",
 			"stages": [
 				{"key": "prepared", "label": "Prepared", "number": 1, "state": "done", "note": None},
@@ -112,6 +113,7 @@ class TestInShops(FrappeTestCase):
 				"note": "The shop did not take it.",
 				"shop": "web",
 				"surfaces": ["web_gh"],
+				"sellers": {"web_gh": ["First Company"]},
 				"stage": "failed",
 				"stages": [
 					{"key": "prepared", "label": "Prepared", "number": 1, "state": "done", "note": ""},
@@ -139,3 +141,4 @@ class TestInShops(FrappeTestCase):
 		# A way that leads off this site is no way.
 		self.assertIsNone(second["go"])
 		self.assertEqual(second["surfaces"], [])
+		self.assertEqual(second["sellers"], {})
