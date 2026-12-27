@@ -98,7 +98,7 @@ function drawWhenFree() {
 	if (el.contains(at) && at.matches("input, textarea, select, .ql-editor")) {
 		at.addEventListener("blur", function () {
 			scope.setTimeout(function () {
-				if (view.name === "product") flush().then(drawWhenFree, said);
+				if (view.name === "product") allSaved().then(drawWhenFree, said);
 			}, 150);
 		}, { once: true });
 		return;
@@ -106,23 +106,34 @@ function drawWhenFree() {
 	redraw();
 }
 
+// The AI is writing for the words on the page: they are asked for until its answer is there, also
+// when the person comes back to a market where it was still writing. An answer for a market that is
+// no longer on the page is dropped here; it waits with that market's words.
 function waitForWords(times) {
 	var mine = view.local;
+	mine.awaited = true;
 	scope.setTimeout(function () {
 		if (mine !== view.local || times > ASK_TIMES) return;
-		call(LOCAL + "text", wordsAt()).then(function (words) {
-			if (mine !== view.local) return;
-			if (words.suggest_state === "writing" && words.suggest_note === mine.suggest_note) return waitForWords(times + 1);
-			// The boxes may stay as they are for a while, so they keep what they were drawn with.
-			words.had = mine.had;
-			if (words.suggest_state === "writing") {
+		function again() {
+			waitForWords(times + 1);
+		}
+		// What was typed meanwhile is with the server first, so that its answer holds it too.
+		sendLocal(view)
+			.then(function () {
+				return mine === view.local ? call(LOCAL + "text", wordsAt()) : null;
+			})
+			.then(function (words) {
+				if (mine !== view.local) return;
+				if (words.suggest_state === "writing" && words.suggest_note === mine.suggest_note) return again();
+				// The boxes may stay as they are for a while, so they keep what they were drawn with.
+				words.had = mine.had;
 				view.local = words;
+				if (words.suggest_state === "writing") again();
 				drawWhenFree();
-				return waitForWords(times + 1);
-			}
-			view.local = words;
-			drawWhenFree();
-		}, said);
+			})
+			.catch(function () {
+				if (mine === view.local) again();
+			});
 	}, ASK_EVERY);
 }
 

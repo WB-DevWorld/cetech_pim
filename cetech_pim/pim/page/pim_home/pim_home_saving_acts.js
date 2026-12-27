@@ -77,8 +77,112 @@ function flush() {
 function offerAgain() {
 	var box = el.querySelector(".pim-saved");
 	if (!box) return;
+	box.className = "pim-saved bad";
 	box.innerHTML = esc(t("Not saved. Check your connection.")) + ' <button class="pim-btn small" data-act="resave">' + esc(t("Try again")) + "</button>";
 }
+
+// ---- Nothing typed is left behind ------------------------------------------------------
+
+// What the server has not taken yet: boxes that wait or are on their way, and two versions of one box
+// of which nobody has chosen one.
+function unsaved(page) {
+	return Boolean(page.saving || Object.keys(page.waiting || {}).length || (page.words_waiting || []).length || (page.clashes || []).length);
+}
+
+// Before the page goes anywhere, everything typed on it is with the server, a shop's words too. What
+// did not arrive before is sent again.
+function allSaved() {
+	return Promise.all([flush(), sendLocal(view)]);
+}
+
+// It could not be: the page stays as it is, with everything on it, and says so.
+function notMoved(error) {
+	[].forEach.call(el.querySelectorAll("button.busy"), function (button) {
+		busy(button, false);
+	});
+	if (refused(error) || view.name !== "product" || !unsaved(view)) return said(error);
+	offerAgain();
+	frappe.show_alert({ message: esc(t("Not saved yet, so this page stays open. Nothing you typed is lost. Check your connection, then press Try again.")), indicator: "orange" }, 10);
+}
+
+function giveUp(page) {
+	page.waiting = {};
+	page.seen = {};
+	page.words_waiting = [];
+	page.clashes = [];
+}
+
+// Asked before anything typed is lost, whichever way the person leaves. The dark button keeps it.
+function askLeave(leave, stay) {
+	var clash = view.clashes.length && !Object.keys(view.waiting).length && !view.words_waiting.length;
+	var going = false;
+	var dialog = new frappe.ui.Dialog({
+		title: t("Not saved yet"),
+		fields: [
+			{
+				fieldtype: "HTML",
+				options:
+					'<p class="pim-leave-ask">' +
+					esc(
+						clash
+							? t("Someone else changed the same box, and nobody has chosen which one stays. If you leave now, theirs stays and yours is lost.")
+							: t("The last thing you typed has not reached the server. If you leave now, it is lost.")
+					) +
+					"</p>",
+			},
+		],
+		primary_action_label: clash ? t("Stay and choose") : t("Stay and try again"),
+		primary_action: function () {
+			dialog.hide();
+		},
+		secondary_action_label: t("Leave without it"),
+		secondary_action: function () {
+			going = true;
+			dialog.hide();
+			giveUp(view);
+			leave();
+		},
+	});
+	dialog.onhide = function () {
+		if (going) return;
+		if (stay) stay();
+		if (clash) lookAtClashes();
+		else allSaved().catch(notMoved);
+	};
+	dialog.show();
+}
+
+// Another page was asked for from the menu, a link or the browser's Back. True: it is dealt with here,
+// and the page that was asked for opens once nothing would be lost.
+function leavesUnsaved(route) {
+	if (view.name !== "product" || !view.product) return false;
+	(view.editors || []).forEach(function (editor) {
+		editor.save();
+	});
+	if (!unsaved(view)) return false;
+	var mine = view;
+	function on() {
+		if (view !== mine || !pathSame(route, frappe.get_route() || [])) return;
+		if (!unsaved(mine)) return show(route);
+		if (route[1] === "product" && route[2] === mine.id) return notMoved();
+		askLeave(
+			function () {
+				show(route);
+			},
+			function () {
+				if (pathOn(mine)) pathAddress();
+				else go("product", mine.id);
+			}
+		);
+	}
+	allSaved().then(on, on);
+	return true;
+}
+
+// The line is back: what waited goes by itself.
+scope.addEventListener("online", function () {
+	if (view.name === "product" && unsaved(view)) allSaved().catch(said);
+});
 
 // ---- Two people at one box (D63) -------------------------------------------------------
 
@@ -99,6 +203,9 @@ function nowHolds(product, sent, clashes) {
 }
 
 function savedAll() {
+	// The product's boxes and a shop's words go on their own: "Saved" is said when both are.
+	if (view.saving || view.local_saving) return saved(t("Saving…"));
+	if (Object.keys(view.waiting || {}).length || (view.words_waiting || []).length) return offerAgain();
 	if (view.clashes && view.clashes.length) return saved(t("Not all saved. Someone else changed the same box."), "bad");
 	saved(t("Saved"));
 }
@@ -214,6 +321,6 @@ Object.assign(acts, {
 		);
 	},
 	resave: function () {
-		flush().catch(said);
+		allSaved().catch(said);
 	},
 });

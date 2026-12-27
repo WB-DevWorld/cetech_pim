@@ -232,7 +232,7 @@ A second pack with the same word and another number, such as a Pack of 6 beside 
 
 **Someone else changed the same box.** When a colleague changed a box after you opened the page, your change of that box is not saved. The top of the page shows both, with who wrote the other one and when. Press **Keep this one** or **Use mine**. Everything else you changed is saved as usual.
 
-If it says **Not saved**, your words are still on the page. If a message says what is wrong, correct that box; otherwise check the connection and press **Try again**. Everything below is the long way, in the full forms: use it for sheets of many products, a second language, and the boxes the short page does not have (**More > Open the full form**).
+If it says **Not saved**, your words are still on the page. If a message says what is wrong, correct that box; otherwise check the connection and press **Try again**. When the connection is back it is saved by itself. If you leave the page before that, you are asked first: **Stay and try again** keeps your words, **Leave without it** loses them. Everything below is the long way, in the full forms: use it for sheets of many products, a second language, and the boxes the short page does not have (**More > Open the full form**).
 
 ## Before anyone starts
 

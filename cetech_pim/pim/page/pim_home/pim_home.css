@@ -94,7 +94,8 @@
 
 .pim-bar-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .pim-saved { margin-left: auto; color: var(--text-muted); font-size: 14px; }
-.pim-saved.bad { color: var(--text-on-orange, #a33e00); }
+/* What is not saved is said where the person is typing, not only at the head of the page. */
+.pim-saved.bad { position: fixed; top: 60px; right: 24px; z-index: 6; max-width: min(420px, calc(100vw - 24px)); padding: 10px 14px; border: 1px solid currentColor; border-radius: 12px; background: var(--card-bg, #fff); box-shadow: var(--shadow-lg); color: var(--text-on-orange, #a33e00); }
 .pim-menu { position: relative; }
 .pim-menu-list { position: absolute; right: 0; top: 48px; z-index: 5; min-width: 220px; padding: 6px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--card-bg, #fff); box-shadow: var(--shadow-lg); }
 .pim-menu-list > * { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--text-color); text-align: left; }

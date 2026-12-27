@@ -45,27 +45,27 @@ Object.assign(acts, {
 	// From Step 4 back to the question "which shop?" of Step 3.
 	"pictures-shop-other": function () {
 		var mine = view;
-		Promise.all([flush(), mine.local_saving]).then(function () {
+		allSaved().then(function () {
 			if (view !== mine) return;
 			mine.dest = null;
 			mine.local = null;
 			mine.market = null;
 			mine.market_open = false;
 			pathShow("words");
-		}, said);
+		}, notMoved);
 	},
 	"publish-open": function (button) {
 		var to = button.dataset;
-		flush().then(function () {
+		allSaved().then(function () {
 			publishGo(to.step, to.part);
-		}, said);
+		}, notMoved);
 	},
 	// The words of one shop and market, opened in Step 3.
 	"publish-words": function (button) {
 		var to = button.dataset;
 		var mine = view;
 		busy(button, true);
-		Promise.all([flush(), mine.local_saving]).then(function () {
+		allSaved().then(function () {
 			if (view !== mine) return null;
 			mine.step = "words";
 			mine.open = null;
@@ -73,7 +73,7 @@ Object.assign(acts, {
 			mine.dest = { shop: to.shop, shopName: to.label };
 			mine.market = null;
 			return shopOpenMarket(to.place, to.locale);
-		}, said);
+		}, notMoved);
 	},
 	"publish-words-send": function (button) {
 		var to = button.dataset;

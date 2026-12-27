@@ -146,7 +146,14 @@
 			if (view.name === "product" && view.product) {
 				view.drawn = boxValues(view.product);
 				view.packs_drawn = view.packs;
-				if (view.local) view.local.had = localValues(view.local);
+				if (view.local) {
+					view.local.had = localValues(view.local);
+					// A box whose words are still on their way is shown with them, and held before what it saw.
+					view.words_waiting.forEach(function (row) {
+						if (row.words === view.local && row.known) view.local.had[row.box] = row.seen;
+					});
+					if (view.local.suggest_state === "writing" && !view.local.awaited) waitForWords(0);
+				}
 			}
 			putEditors();
 			// In the steps of a product the heading of the step is where a person carries on.
@@ -200,6 +207,8 @@
 		function show(route) {
 			// Another step of the product that is open: nothing is read again (pim_home_path_acts.js).
 			if (pathStays(route)) return;
+			// What was typed on the open product and is not saved yet is dealt with first (pim_home_saving_acts.js).
+			if (leavesUnsaved(route)) return;
 			var where = route[1] || "home";
 			var ticket = ++asked;
 			function fresh(work) {
@@ -339,7 +348,7 @@
 		}
 
 		function blank(id) {
-			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, seen: {}, drawn: null, clashes: [], saving: null, prices: null, packs: null, pack: "", ai: null, local: null, local_saving: null };
+			return { name: "product", id: id, chosen: {}, items: {}, sold_as: t("1 piece"), waiting: {}, seen: {}, drawn: null, clashes: [], saving: null, prices: null, packs: null, pack: "", ai: null, local: null, local_saving: null, words_waiting: [] };
 		}
 
 		function lookAt(key) {
@@ -360,8 +369,10 @@
 			var note = el.querySelector(".pim-saved");
 			var text = note ? note.textContent : "";
 			var tone = note && note.classList.contains("bad") ? "bad" : "";
+			var again = Boolean(note && note.querySelector("[data-act]"));
 			draw(productHtml(view));
-			if (text) saved(text, tone);
+			if (again) offerAgain();
+			else if (text) saved(text, tone);
 		}
 
 		function took_product(product) {
@@ -378,13 +389,12 @@
 				if (view.again) view.again();
 			},
 			leave: function () {
-				flush().then(goBack, goBack);
+				allSaved().then(goBack, goBack);
 			},
 		};
 
 		function goBack() {
-			if (Object.keys(view.waiting || {}).length) return;
-			if ((view.clashes || []).length) return lookAtClashes();
+			if (unsaved(view)) return askLeave(goBack);
 			// To the list the person came from. The steps of a product are in the browser's history
 			// now, so its Back is no longer the way to the list.
 			if (view.name === "product" && view.from === "products") return go("products");
@@ -685,7 +695,7 @@
 		});
 
 		scope.addEventListener("beforeunload", function (event) {
-			if (view.name === "product" && (view.saving || Object.keys(view.waiting).length || view.clashes.length)) event.preventDefault();
+			if (view.name === "product" && unsaved(view)) event.preventDefault();
 		});
 
 		return { show: show };

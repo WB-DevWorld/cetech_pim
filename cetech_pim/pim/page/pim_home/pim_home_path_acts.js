@@ -187,13 +187,20 @@ function pathStays(route) {
 	mine.settled = null;
 	// The same address asked again: the person came back from another page, so it is read afresh.
 	if (pathSame(route, pathRoute())) return false;
-	Promise.all([flush(), mine.local_saving])
+	allSaved()
 		.then(function () {
 			return pathSettle(pathRead(route));
 		})
-		.then(function () {
-			if (view === mine) pathDrawn();
-		}, said);
+		.then(
+			function () {
+				if (view === mine) pathDrawn();
+			},
+			function (error) {
+				// The page stays where it was, so its address does too.
+				if (view === mine && unsaved(mine)) pathAddress();
+				notMoved(error);
+			}
+		);
 	return true;
 }
 
@@ -261,16 +268,16 @@ Object.assign(acts, {
 	// A stage of the strip, or Back: only what is shown changes.
 	"path-go": function (button) {
 		var step = button.dataset.step;
-		flush().then(function () {
+		allSaved().then(function () {
 			pathShow(step);
-		}, said);
+		}, notMoved);
 	},
 	// The way on. While the product is open, how far it has been taken is kept on its record.
 	"path-next": function (button) {
 		var step = button.dataset.step;
 		var mine = view;
 		if (button.tagName) busy(button, true);
-		flush()
+		allSaved()
 			.then(function () {
 				if (!mine.product.can_edit) return null;
 				return call(PATH + "go_on", { product: mine.id, step: step });
@@ -283,23 +290,23 @@ Object.assign(acts, {
 				},
 				function (error) {
 					if (button.tagName && el.contains(button)) busy(button, false);
-					said(error);
+					notMoved(error);
 				}
 			);
 	},
 	// The next part of the same stage.
 	"path-part": function (button) {
 		var key = button.dataset.part;
-		flush().then(function () {
+		allSaved().then(function () {
 			openPart(key, true);
-		}, said);
+		}, notMoved);
 	},
 	// The dark "Next: …" of the foot. A box that was being typed in is saved first, and that may have
 	// been the thing asked for: the foot then says what is next, and nothing is pressed for anybody.
 	"path-need": function (button) {
 		var key = button.dataset.part;
 		var mine = view;
-		Promise.all([flush(), mine.local_saving]).then(function () {
+		allSaved().then(function () {
 			if (view !== mine) return;
 			var need = mainNeeds(mine)[0];
 			if (need && need.part === key) {
@@ -310,14 +317,14 @@ Object.assign(acts, {
 			pathFresh();
 			var on = el.querySelector(".pim-stage-on");
 			if (on) on.focus({ preventScroll: true });
-		}, said);
+		}, notMoved);
 	},
 	// A line of the to-do list: the page goes to where that is done.
 	"path-do": function (button) {
 		var key = button.dataset.part;
-		flush().then(function () {
+		allSaved().then(function () {
 			pathTo(key);
-		}, said);
+		}, notMoved);
 	},
 });
 
