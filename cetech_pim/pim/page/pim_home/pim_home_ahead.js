@@ -3,8 +3,9 @@
 //
 // A step has one dark button (pim_home_main.js), and it stands where the work is done: under the
 // photos, or at the foot of the step. On a long step nobody saw it without looking for it. While it
-// is out of sight a bar at the foot of the screen names it, and goes away once it is in sight, so
-// two dark buttons are never on the screen together.
+// is out of sight a bar at the foot of the screen names it, and goes away once it is in sight. While
+// only a strip of it shows beside the bar, the strip is light (`pim-named-below`), so two dark buttons
+// are never on the screen together.
 
 // What may be pressed from the bar itself: a press that only opens something or shows the next
 // thing. Every other one saves, sends or approves what stands above it, so the bar leads there and
