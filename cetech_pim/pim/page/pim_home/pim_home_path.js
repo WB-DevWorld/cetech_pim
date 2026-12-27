@@ -128,15 +128,20 @@ function pathToDo(view, key, facts) {
 		// The shop of a new stock item is asked for in the same part, and is a line of its own.
 		if (p.makes_items && !p.versions.length && (p.shop_needed || p.shop_chosen)) add(t("Choose the shop or business that sells it"), p.shop_chosen, "versions");
 		// What is filled in under the versions is saved by the press that ends the step, so it is not
-		// asked for again before it. The product's own record does not have it yet.
-		var filled = !facts && !p.versions.length && general.can_press && !general.done && pendingVersions(view).length && !versionsLack(view).length;
+		// asked for again before it. The product's own record does not have it yet. Where customers wait
+		// for the stock item it is asked for by itself: that press may be days away.
+		var filled = !facts && !askedNeedsItem(p) && !p.versions.length && general.can_press && !general.done && pendingVersions(view).length && !versionsLack(view).length;
 		var versions = needed("versions");
 		if (versions.length && !filled) others("versions");
 		else add(p.differs_by.length ? t("Add the versions you sell, each with its stock item") : t("Link it to its stock item"), p.versions.length, "versions", filled ? t("saved when you finish") : false);
 		if (view.packs && view.packs.rows.length) add(t("Give the packed size and weight"), filledPacks(view.packs) >= view.packs.rows.length, "packs", true);
 		if (view.prices && view.prices.rows.length) add(t("Give it its selling price"), !unpriced(view.prices), "prices", true);
-		if (general.owner_needed) add(t("Say which business owns the goods"), false, "general");
+		var owner = null;
+		if (general.owner_needed) owner = add(t("Say which business owns the goods"), false, "general");
 		if (general.done || general.can_press) add(t("Finish general details: each version gets its company SKU"), general.done, "general").ends = true;
+		// Customers wait for it, and nothing is bought before it has its stock item: what that needs comes
+		// first. The rest may have to wait until the goods are in somebody's hands.
+		if (askedNeedsItem(p)) rows = askedFirst(rows, owner);
 	} else if (key === "words") {
 		if (facts) wordsFactsToDo(view, add, others);
 		else {
@@ -231,7 +236,8 @@ function pathStageHtml(view) {
 	html += '<p class="pim-stage-eyebrow">' + esc(t("Prepare product")) + " · " + esc(pathNumber(step)) + "</p>";
 	html += '<h2 class="pim-stage-title" tabindex="-1">' + esc(step.title) + "</h2>";
 	html += "<p>" + esc(pathAbout(step.key)) + "</p>";
-	if (step.key !== at && view.product.can_edit) {
+	// Not where the page itself opened this step, to have the goods photographed.
+	if (step.key !== at && view.product.can_edit && !(step.key === "source" && askedForPhotos(view.product))) {
 		var where = pathStep(view, at);
 		html +=
 			'<p class="pim-stage-where">' +
@@ -640,7 +646,7 @@ function stagedHtml(view) {
 // sent back about a step, that step; else the one the product reached.
 function pathOpenAt(product, part) {
 	if (!product.path) return "";
-	return (part && pathStepOf(part)) || (product.sent_back && product.sent_back.step) || product.path.at;
+	return (part && pathStepOf(part)) || (product.sent_back && product.sent_back.step) || (askedForPhotos(product) ? "source" : product.path.at);
 }
 
 // The part of a stage that is open when a person arrives: the first one with something to do.

@@ -224,7 +224,6 @@
 					// `asked` is null, and not missing, where it waits no more: the page says so.
 					if (key) view.asked = answers[1] || null;
 					draw(addHtml(view));
-					if (view.asked) focus("#pim-new-name");
 				});
 			} else if (where === "photos") {
 				view = { name: "photos", form: {}, typing: false };

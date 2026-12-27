@@ -4,11 +4,14 @@
 
 - **A product that customers asked for** (D81 point 17, 27 Dec 2026; the owner's brief: "For an unknown item, guide staff to create or link the minimum valid identity required by ERPNext, then return to the waiting request with the Item selected"). Upgrading: no migration, no patch, no new field, box or switch. Nothing shows until a store app answers the new hooks.
   - **My Work** has the group "Customers asked for these: add the product" for whoever may add products: the customers' words, who waits, and the day it is needed by. One press opens the page that adds it, with their words in the name box.
-  - **The PIM has it already?** "This is the one they asked for" beside each product that looks alike, or look it up on the same page. No second product is made.
+  - **The PIM has it already?** Look it up at the top of the page, before the form, or press "This is the one they asked for" beside a product that looks alike. No second product is made.
   - **The product opens at Step 2**, because the goods are not here yet. In Step 1 the dark button is "The goods are not here yet: go to Step 2" while the product has neither a photo nor a stock item; adding photos stays beside it.
+  - **The stock item comes first while customers wait for it.** Walked on the practice system, Step 2 led to the category and the material first, which may only be known once the goods are here, while nothing could be bought. Now it asks for the business that owns the goods and the stock item before them, and the stock item is saved at once, not only by the press that ends the step.
+  - **A part no longer runs ahead to another step.** Saving a stock item while the category was still open went on to Step 3. In steps, a part now leads on inside its own step only; the step leads on at its foot.
+  - **When the goods come** the product opens at Step 1 for its photos, whatever step it had reached.
   - **Each step says that customers wait for it**, and why, with a plain button to the request where the store app gives one.
   - **For apps beside the PIM:** new hooks `pim_products_asked_for`, `pim_product_asked_for` and `pim_product_added_for`, described in `docs/HOW_IT_WORKS.md` ("What customers asked for"). `simple.add_product` takes `asked`, `simple.product` carries `asked_for`. Additive.
-  - Code: `services/asked_for.py`, `pim_home_asked.js`, `pim_home_asked_acts.js`, `pim_home_add.js`, `pim_home_path.js` (`pathWay`), `pim_home_main.js`. Tests: `test_asked_for`, `tests/js/test_pim_home_asked.js`.
+  - Code: `services/asked_for.py`, `pim_home_asked.js`, `pim_home_asked_acts.js`, `pim_home_add.js`, `pim_home_path.js` (`pathWay`, `pathToDo`, `pathOpenAt`), `pim_home_product.js` (`firstNeeded`), `pim_home_main.js`. Tests: `test_asked_for`, `tests/js/test_pim_home_asked.js`.
 
 ## 0.41.0 — 2026-12-27
 

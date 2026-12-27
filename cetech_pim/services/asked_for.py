@@ -29,9 +29,9 @@ WAITING = "pim_products_asked_for"
 OF_PRODUCT = "pim_product_asked_for"
 ADDED = "pim_product_added_for"
 
-# The product has no stock item yet; it has one and the request has not been given it; the request
-# has it and goes on.
-STATES = frozenset({"needs_item", "choose", "goes_on"})
+# The product has no stock item yet; it has some and a person chooses one on the request; the request
+# has it and goes on; the goods customers waited for have come.
+STATES = frozenset({"needs_item", "choose", "goes_on", "goods_here"})
 # How many My Work shows. The rest come up as these are done.
 MOST = 24
 

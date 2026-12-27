@@ -97,6 +97,8 @@ test("a product the PIM has already is said to be the one they asked for, in one
 	const form = page.addHtml(add({ asked: row(), twins: [twin] }));
 	assert.match(form, /data-twins><div class="pim-note"[^]*asked-same/);
 	assert.match(form, /Is it in the PIM already\?[^]*data-act="pick" data-kind="product"[^>]* data-asked>/);
+	// It is asked before the form, so that nobody types in what we have.
+	assert.ok(form.indexOf("Is it in the PIM already?") < form.indexOf('data-form="add"'));
 });
 
 test("the buttons call only what the server offers, and both ways go on where it says", () => {
@@ -151,6 +153,60 @@ test("once a photo or a stock item is there, Step 1 is what it is for every prod
 	assert.match(darks(page.stagedHtml(view("source", { asked_for: waits({ state: "goes_on" }) }, { open: "photos" })))[0], /data-main="files"/);
 	// Whoever only reads is offered the next step to look at, as everywhere.
 	assert.equal(asked("needs_item", { can_edit: false }), plain({ can_edit: false }));
+});
+
+test("while customers wait for its stock item, Step 2 asks for what that needs first", () => {
+	const lacks = {
+		primary_category: "",
+		details: [{ key: "d1", label: "Material" }],
+		left: [{ part: "details", text: "Fill in Material" }, { part: "versions", text: "Link it to its stock item" }],
+		general: { done: null, can_press: true, owner_needed: true, owner: "", company_skus: {}, can_add_company: false, companies: [], without_code: 0 },
+	};
+	const order = (asked) => page.pathToDo(view("general", Object.assign({}, lacks, { asked_for: asked })), "general").map((one) => one.part);
+	assert.deepEqual(order(null), ["name", "basics", "details", "versions", "general", "general"]);
+	assert.deepEqual(order(waits()), ["name", "general", "versions", "basics", "details", "general"], "the material may only be known once the goods are here");
+	assert.match(page.pathFootHtml(view("general", Object.assign({}, lacks))), /Next: Say which business owns the goods/);
+	// Once it has one, everything stands in its usual order again.
+	assert.deepEqual(order(waits({ state: "goes_on" })), order(null));
+	// The PIM would make the stock item with the press that ends the step. Customers do not wait for that.
+	const makes = { makes_items: true, item_unit: "Nos", general: Object.assign({}, lacks.general, { owner_needed: false }), left: [{ part: "details", text: "Fill in Material" }] };
+	assert.match(page.pathFootHtml(view("general", Object.assign({}, lacks, makes))), /data-part="versions">Next: Link it to its stock item/);
+	assert.match(darks(page.stagedHtml(view("general", Object.assign({}, lacks, makes), { open: "versions" })))[0], /data-act="save-versions"/);
+	assert.match(page.pathFootHtml(view("general", Object.assign({}, lacks, makes, { asked_for: null }))), /Next: Choose its category/);
+	// Nothing is left out or said twice, and only what is needed is asked for.
+	assert.equal(new Set(page.pathToDo(view("general", Object.assign({}, lacks)), "general").map((one) => one.text)).size, 6);
+});
+
+test("after the stock item the page stays in Step 2 while that still needs something", () => {
+	const left = [{ part: "basics", text: "Choose a category" }, { part: "words", text: "Write the full description" }, { part: "pictures", text: "Add a main picture" }];
+	const product = view("general", { left: left }).product;
+	// The category stands above the stock item on the page, and was passed by for it.
+	assert.equal(page.firstNeeded(product, "versions"), "basics");
+	// Nothing is left in Step 2 but its own press: the page does not run ahead to another step.
+	assert.equal(page.firstNeeded(Object.assign({}, product, { left: left.slice(1) }), "versions"), null);
+	assert.equal(page.firstNeeded(Object.assign({}, product, { path: null }), "versions"), "pictures", "the old page goes down the list as it did");
+	// What it means for the customers is said where the person looks, not only in the card above.
+	const read = (file) => fs.readFileSync(path.join(page.files.folder, file), "utf8");
+	assert.match(read("pim_home_versions_acts.js"), /var waited = askedNeedsItem\(view\.product\);\n\t\t\tview\.product = answer\.product;\n\t\t\tif \(waited\) askedHasItem\(view\.product\);/);
+	assert.match(read("pim_home_asked_acts.js"), /if \(!p\.asked_for \|\| askedNeedsItem\(p\)\) return;/);
+});
+
+test("once the goods are here, the product opens where its photos are taken", () => {
+	const here = (changes) => view("general", Object.assign({ asked_for: waits({ state: "goods_here", why: "The goods are at Front Shop." }), path: { at: "general", steps: STEPS, paper_kinds: [] } }, changes)).product;
+	assert.equal(page.pathOpenAt(here()), "source", "it was set up before they came, so it had reached Step 2");
+	assert.match(page.askedCardHtml(here()), /The goods are at Front Shop\.<\/p><p>Take its photos now, at Step 1: the piece, the pack and the label\./);
+	// With a photo, or before the goods come, it opens where it was left. An address that names a step is followed.
+	assert.equal(page.pathOpenAt(here({ pictures: [picture] })), "general");
+	assert.doesNotMatch(page.askedCardHtml(here({ pictures: [picture] })), /Take its photos/);
+	assert.equal(page.pathOpenAt(here({ asked_for: waits({ state: "goes_on" }) })), "general");
+	assert.equal(page.pathOpenAt(here(), "words"), "words");
+	// Whoever may not add photos is not told to.
+	assert.equal(page.pathOpenAt(here({ can_edit: false })), "general");
+	// The page opened Step 1 itself, so it does not send them away from it again.
+	const stage = (changes) => page.pathStageHtml(view("source", Object.assign({ asked_for: here().asked_for, path: { at: "general", steps: STEPS, paper_kinds: [] } }, changes)));
+	assert.doesNotMatch(stage(), /You are looking back/);
+	assert.match(stage({ pictures: [picture] }), /You are looking back/);
+	assert.match(darks(page.stagedHtml(view("source", { asked_for: here().asked_for }, { open: "photos", source: { name: "", reading: {}, sources: [] } })))[0], /data-main="files"/);
 });
 
 test("in Step 2 the step's own list leads on, whoever waits", () => {

@@ -55,16 +55,23 @@ function askedHeadHtml(view) {
 	);
 }
 
-// Under the form: the PIM may have the product under another name, and the two other ways to start.
-function askedOtherWaysHtml() {
+// Before the form that makes a new one: the PIM may have the product under another name.
+function askedHaveItHtml() {
 	return (
 		'<section class="pim-card"><h2>' +
 		esc(t("Is it in the PIM already?")) +
 		'</h2><p class="pim-muted">' +
-		esc(t("Customers may call it something else. Choose it here, and the request goes on with it.")) +
+		esc(t("Customers may call it something else. Look for it first: choose it here, and the request goes on with it.")) +
 		"</p>" +
-		pickHtml("product", "", "", t("Choose the product they asked for"), "", " data-asked") +
-		'</section><section class="pim-card"><h2>' +
+		pickHtml("product", "", "", t("Look for the product they asked for"), "", " data-asked") +
+		"</section>"
+	);
+}
+
+// Under the form: the two other ways to start.
+function askedOtherWaysHtml() {
+	return (
+		'<section class="pim-card"><h2>' +
 		esc(t("Are the goods here, or is it a stock item?")) +
 		'</h2><p class="pim-muted">' +
 		esc(t("The request is not told of a product that is started in one of these ways. Come back to this page afterwards and choose it above.")) +
@@ -83,15 +90,43 @@ function askedCardHtml(p) {
 		esc(asked.line) +
 		"</strong>" +
 		(asked.why ? "<p>" + esc(asked.why) + "</p>" : "") +
+		(askedForPhotos(p) ? "<p>" + esc(t("Take its photos now, at Step 1: the piece, the pack and the label.")) + "</p>" : "") +
 		(asked.go && asked.label ? '<a class="pim-btn small" href="' + esc(asked.go) + '">' + esc(asked.label) + "</a>" : "") +
 		"</div>"
 	);
+}
+
+// The goods have come and nobody has photographed them. The product was set up before they came, so
+// it opens at Step 1 in place of the step it has reached (pathOpenAt).
+function askedForPhotos(p) {
+	return Boolean(p.asked_for && p.asked_for.state === "goods_here" && !p.pictures.length && p.can_edit);
+}
+
+function askedNeedsItem(p) {
+	return Boolean(p.asked_for && p.asked_for.state === "needs_item");
+}
+
+// What Step 2 asks for, with the stock item first: its name, the business that owns the goods (the
+// stock item carries it), the stock item, and then everything else in its usual order.
+function askedFirst(rows, owner) {
+	function rank(row) {
+		return row.part === "name" ? 0 : row === owner ? 1 : row.part === "versions" ? 2 : 3;
+	}
+	return rows
+		.map(function (row, index) {
+			return { row: row, index: index };
+		})
+		.sort(function (one, other) {
+			return rank(one.row) - rank(other.row) || one.index - other.index;
+		})
+		.map(function (at) {
+			return at.row;
+		});
 }
 
 // Customers wait for a product that has no stock item, so nobody can have bought or received it, and
 // it has no photo: the goods are not here, and Step 1 has nothing to ask. Once it has its stock item
 // the goods may be here any day, and Step 1 asks for the photos as it does for every product.
 function askedNotHere(view) {
-	var asked = view.product.asked_for;
-	return Boolean(asked && asked.state === "needs_item" && !view.product.pictures.length);
+	return askedNeedsItem(view.product) && !view.product.pictures.length;
 }

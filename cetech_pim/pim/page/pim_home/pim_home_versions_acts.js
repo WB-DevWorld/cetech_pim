@@ -307,7 +307,9 @@ Object.assign(acts, {
 				view.adding = false;
 			}
 			var next = answer.failed.length ? null : firstNeeded(answer.product, "versions");
+			var waited = askedNeedsItem(view.product);
 			view.product = answer.product;
+			if (waited) askedHasItem(view.product);
 			if (next) openPart(next, true);
 			else redraw();
 			askPrices();

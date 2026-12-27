@@ -11,6 +11,13 @@ function askedGoOn(answer) {
 	go.apply(null, answer.route);
 }
 
+// The stock item customers waited for is there. The page goes on to the next part, away from the card
+// that says so, so it is said once more where the person looks.
+function askedHasItem(p) {
+	if (!p.asked_for || askedNeedsItem(p)) return;
+	frappe.show_alert({ message: "<strong>" + esc(p.asked_for.line) + "</strong><br>" + esc(p.asked_for.why), indicator: "green" }, 12);
+}
+
 function askedSame(product) {
 	var mine = view;
 	return call(ASKED + "same", { product: product, key: mine.asked.key }).then(function (answer) {

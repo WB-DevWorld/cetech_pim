@@ -25,6 +25,7 @@ function addHtml(view) {
 		esc(t("Add a product")) +
 		"</h1>" +
 		(asked !== undefined ? askedHeadHtml(view) : "") +
+		(asked ? askedHaveItHtml() : "") +
 		(asked
 			? ""
 			: '<p class="pim-muted">' +
@@ -40,7 +41,7 @@ function addHtml(view) {
 		'<form data-form="add" class="pim-card" id="pim-by-name"' +
 		(asked || view.by_name ? "" : " hidden") +
 		'><p class="pim-muted">' +
-		esc(asked ? t("Two answers start it: its name and its kind. The photos are added when the goods come.") : t("Two answers start it. You can add the rest now or come back later.")) +
+		esc(asked ? t("Not there? Two answers start it: its name and its kind. The photos are added when the goods come.") : t("Two answers start it. You can add the rest now or come back later.")) +
 		"</p>";
 	html +=
 		'<div class="pim-field"><label for="pim-new-name">' +
