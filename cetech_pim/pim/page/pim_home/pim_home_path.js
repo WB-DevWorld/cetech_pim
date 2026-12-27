@@ -407,6 +407,8 @@ function pathFootHtml(view) {
 
 // ---- What each stage shows ---------------------------------------------------------------
 
+// The button under an open part opens the next one. It does not say "Next": that word is the dark
+// button's alone, and two of them on one screen are two ways forward to choose from.
 function pathPartsHtml(view) {
 	var list = pathParts(view, view.step);
 	return list
@@ -424,7 +426,7 @@ function pathPartsHtml(view) {
 				(open
 					? partBody(view, part.key) +
 						(next
-							? '<div class="pim-part-foot"><button class="pim-btn" data-act="path-part" data-part="' + esc(next.key) + '">' + esc(t("Next: {0}", [next.title])) + icon("right") + "</button></div>"
+							? '<div class="pim-part-foot"><button class="pim-btn" data-act="path-part" data-part="' + esc(next.key) + '">' + esc(t("Also in this step: {0}", [next.title])) + icon("down") + "</button></div>"
 							: "")
 					: "") +
 				"</div></section>"

@@ -9,6 +9,7 @@
   - **Request changes** asks which step it is about and chooses nothing by itself. "More than one step, or I am not sure" stood there already chosen, so it was passed over, and whoever had to put it right was left to guess between four steps. Whoever is led to that step is no longer told "You are looking back" there.
   - Code: `pim_home_ahead.js`, `pim_home_ahead_acts.js` (both new), `pim_home_path_acts.js` (`pathEmptyBox`), `pim_home_main.js`, `pim_home_ai_acts.js`, `services/simple.py` (`_items_of_its_name`). Tests: `test_pim_home_ahead.js` (new), `test_pim_home_main.js`, `test_simple_pages.py`.
 - **The list "Also prepared for this product" says what was saved a moment ago** (27 Dec 2026, the owner's test D walked by its script). Seven of ten search phrases were taken away for one shop; back at the other shop the list still said 10 of 10. Code: `pim_home_shop.js` (`shopTextSaved`), `pim_home_words_acts.js`. Test: `test_pim_home_shop.js`.
+- **"Next: …" is said by one button.** Under each open part of a step a light button said "Next: Pictures in each shop" while the dark one named something else. It says "Also in this step: …" now.
 - **Every way back says where it goes**: Return to My Work, Back to Add a product, Back to Start from photos. Six pages said only Back.
 - **The browser's tab names what is open**: the product, a list, or My Work. It kept the name of the page that was opened first. Code: `pim_home.js` (`tabTitle`).
 - **Add the photos** stands on one line. It was squeezed into the width of one picture.
