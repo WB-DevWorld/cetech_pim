@@ -34,11 +34,17 @@ function rowNext(row, group) {
 		if (group === "local_phrases") return t("Add search phrases for this shop");
 		if (stage === "sent_back") return t("Put these words right and send them again");
 		if (stage === "check") return t("Check these words");
+		if (stage === "approved") return t("The main text has changed: read these words again");
 		if (stage === "suggested") return t("Read the suggested words, then keep or change them");
 		return t("Finish these words and send them for checking");
 	}
 	if (group === "refined") return t("Look at the refined pictures, and keep or drop each one");
 	if (group === "local_shared") return t("Write words of its own for each shop, or leave the main ones");
+	if (row.not_taken) {
+		return row.not_taken.shops.length
+			? t("Read why {0} did not take it, and send it again", [row.not_taken.shops.join(", ")])
+			: t("Look whether {0} has it, and say so", [row.not_taken.unsure.join(", ")]);
+	}
 	if (group === "google") return t("Decide on its Google category");
 	if (group === "google_back") return t("Choose another Google category");
 	if (stage === "sent_back") return t("Read why it came back and put it right");
@@ -46,6 +52,7 @@ function rowNext(row, group) {
 	if (stage === "approve") return group === "approve" ? t("Approve it or request changes") : t("It waits for a PIM Manager to approve it");
 	if (stage === "changed") return t("Look at what changed since it was approved");
 	if (stage !== "draft") return "";
+	if (row.reopened) return t("It was opened for changes: change it and send it for review");
 	return (
 		{
 			source: t("Add its photos and check what the pack says"),

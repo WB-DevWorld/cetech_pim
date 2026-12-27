@@ -26,11 +26,15 @@
   "submitted_by",
   "submitted_on",
   "sent_back_reason",
+  "sent_back_box",
+  "sent_back_by",
+  "sent_back_marks",
   "col2",
   "approved_by",
   "approved_on",
   "text_key",
   "approved_base",
+  "approved_main",
   "approved_copy",
   "copied_from"
  ],
@@ -192,6 +196,31 @@
    "no_copy": 1
   },
   {
+   "fieldname": "sent_back_box",
+   "fieldtype": "Select",
+   "label": "It Is About",
+   "options": "\nSearch phrases\nTitle\nShort description\nFull description",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The box the reason is about, where whoever sent the words back said which."
+  },
+  {
+   "fieldname": "sent_back_by",
+   "fieldtype": "Link",
+   "label": "Sent Back By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sent_back_marks",
+   "fieldtype": "Small Text",
+   "label": "Words When Sent Back",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "col2",
    "fieldtype": "Column Break"
   },
@@ -223,6 +252,14 @@
    "fieldname": "approved_base",
    "fieldtype": "Data",
    "label": "Main Text at Approval",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approved_main",
+   "fieldtype": "Data",
+   "label": "Catalogue Text at Approval",
    "hidden": 1,
    "read_only": 1,
    "no_copy": 1

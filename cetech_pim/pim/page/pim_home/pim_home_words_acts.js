@@ -9,48 +9,118 @@ function wordsAt() {
 	return { product: view.id, locale: words.locale, place: words.place, shop: words.shop };
 }
 
-// One save after the other, each box as it is left. The boxes themselves are not drawn again.
+// A formatted text is written in one box and kept in two: with its layout, and as plain words. The to-do
+// list, the dark button and the hint under the box read the plain ones.
+var PLAIN = { long_html: "long_description", short_html: "short_description" };
+
+// One save after the other, each box as it is left. The boxes themselves are not drawn again. What the
+// server has not answered for yet waits in `words_waiting`, and stays there when the line is down.
 function saveLocal(box, value) {
+	var page = view;
 	var mine = view.local;
-	var at = wordsAt();
-	var changes = {};
-	changes[box] = value;
 	mine.boxes[box] = value;
 	mine.had = mine.had || {};
-	saved(t("Saving…"));
-	view.local_saving = (view.local_saving || Promise.resolve())
-		.catch(function () {})
-		.then(function () {
-			var seen = {};
-			if (box in mine.had) seen[box] = mine.had[box];
-			return call(LOCAL + "save", Object.assign({ changes: JSON.stringify(changes), seen: JSON.stringify(seen) }, at));
+	var row = { box: box, value: value, words: mine, at: wordsAt(), seen: mine.had[box], known: box in mine.had };
+	page.words_waiting = page.words_waiting.filter(function (other) {
+		if (other.going || other.words !== mine || other.box !== box) return true;
+		// Never sent: what the box held before is still what the first of them saw.
+		row.seen = other.seen;
+		row.known = other.known;
+		return false;
+	});
+	page.words_waiting.push(row);
+	sendLocal(page).catch(said);
+}
+
+// Sends every box that waits. The answer comes when all are with the server, and is an error when one is not.
+function sendLocal(page) {
+	if (page.local_saving) return page.local_saving;
+	if (!page.words_waiting.length) return Promise.resolve();
+	if (page === view) saved(t("Saving…"));
+	function ended(work) {
+		return function (answer) {
+			page.local_saving = null;
+			return work(answer);
+		};
+	}
+	page.local_saving = nextLocal(page).then(
+		ended(function () {
+			if (page === view) savedAll();
+		}),
+		ended(function (error) {
+			if (page === view) {
+				saved(t("Not saved"), "bad");
+				if (!refused(error)) offerAgain();
+			}
+			throw error;
 		})
-		.then(function (words) {
-			if (words.clashes) tookLocalClash(words, at, box, value);
-			else mine.had[box] = localValues(words)[box];
-			return words;
+	);
+	page.local_saving.catch(function () {});
+	return page.local_saving;
+}
+
+function nextLocal(page) {
+	var row = page.words_waiting[0];
+	if (!row) return Promise.resolve();
+	function done() {
+		page.words_waiting = page.words_waiting.filter(function (other) {
+			return other !== row;
 		});
-	view.local_saving.then(
+	}
+	var changes = {};
+	var seen = {};
+	changes[row.box] = row.value;
+	if (row.known) seen[row.box] = row.seen;
+	row.going = true;
+	return call(LOCAL + "save", Object.assign({ changes: JSON.stringify(changes), seen: JSON.stringify(seen) }, row.at)).then(
 		function (words) {
-			if (view.local !== mine) return;
-			["stage", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy", "ask_before_send", "same_as"].forEach(function (key) {
-				mine[key] = words[key];
-			});
-			var step = el.querySelector(".pim-local-step");
-			if (step) step.innerHTML = localStepHtml(mine, pathOn(view));
-			var phrases = el.querySelector(".pim-local-phrases");
-			if (phrases) phrases.innerHTML = phrasesHtml(mine);
-			var copied = el.querySelector(".pim-local-copied");
-			if (copied) copied.innerHTML = copiedHtml(mine);
-			var same = el.querySelector(".pim-local-same");
-			if (same) same.innerHTML = sameAsHtml(mine);
-			if (pathOn(view)) pathFresh();
-			savedAll();
+			done();
+			if (words.clashes) tookLocalClash(words, row.at, row.box, row.value);
+			else {
+				row.words.had[row.box] = localValues(words)[row.box];
+				page.words_waiting.forEach(function (other) {
+					if (other.words !== row.words || other.box !== row.box) return;
+					other.seen = row.words.had[row.box];
+					other.known = true;
+				});
+			}
+			if (view === page && view.local === row.words) localArrived(row.words, words, row.box);
+			return nextLocal(page);
 		},
-		function () {
-			saved(t("Not saved"), "bad");
+		function (error) {
+			row.going = false;
+			if (!refused(error)) throw error;
+			// The server said why it does not take this one: it is given up, and the others go on.
+			done();
+			return nextLocal(page).then(function () {
+				throw error;
+			});
 		}
 	);
+}
+
+// The answer to a save of words: everything beside the boxes is drawn again.
+function localArrived(mine, words, box) {
+	["stage", "back", "sent_back_reason", "can_send", "live", "name", "look_again", "phrases", "copy_note", "can_copy", "ask_before_send", "same_as"].forEach(function (key) {
+		mine[key] = words[key];
+	});
+	if (PLAIN[box] && words.boxes) mine.boxes[PLAIN[box]] = words.boxes[PLAIN[box]];
+	[].forEach.call(el.querySelectorAll("[data-instead]"), function (hint) {
+		hint.textContent = insteadHtml(mine, hint.dataset.instead);
+		hint.hidden = !hint.textContent;
+	});
+	var step = el.querySelector(".pim-local-step");
+	if (step) step.innerHTML = localStepHtml(mine, pathOn(view), pathOn(view) && shopSends(view));
+	[].forEach.call(el.querySelectorAll("[data-back-for]"), function (note) {
+		note.innerHTML = backNoteHtml(mine, note.dataset.backFor);
+	});
+	var phrases = el.querySelector(".pim-local-phrases");
+	if (phrases) phrases.innerHTML = phrasesHtml(mine);
+	var copied = el.querySelector(".pim-local-copied");
+	if (copied) copied.innerHTML = copiedHtml(mine);
+	var same = el.querySelector(".pim-local-same");
+	if (same) same.innerHTML = sameAsHtml(mine);
+	if (pathOn(view)) pathFresh();
 }
 
 function tookLocalClash(words, at, box, typed) {
@@ -81,23 +151,38 @@ function tookLocalClash(words, at, box, typed) {
 	});
 }
 
+// The answer is null where the person went on to another market or page before it came: it is about words
+// that are no longer on the page, so nothing on the page changes. What was done is said all the same.
 function stepLocal(method, button, args, done) {
+	var page = view;
+	var mine = view.local;
+	var at = Object.assign(wordsAt(), args || {});
 	busy(button, true);
-	return (view.local_saving || Promise.resolve())
+	return sendLocal(page)
 		.then(function () {
-			return call(LOCAL + method, Object.assign(wordsAt(), args || {}));
+			return call(LOCAL + method, at);
 		})
 		.then(
 			function (words) {
+				var moved = view !== page || view.local !== mine;
+				frappe.show_alert({ message: esc(moved && words.label ? words.label + ": " + done : done), indicator: "green" });
+				if (moved) return null;
 				view.local = words;
 				redraw();
 				// The list of this product's destinations says how far each is: read it again.
-				if (pathOn(view) && view.step === "words") askDestinations().then(drawWhenFree);
-				frappe.show_alert({ message: esc(done), indicator: "green" });
+				if (pathOn(view) && view.step === "words") {
+					askDestinations().then(function () {
+						var on = el.querySelector(".pim-stage-on");
+						var stood = on && on === on.ownerDocument.activeElement;
+						drawWhenFree();
+						if (stood) focus(".pim-stage-on");
+					});
+				}
 				return words;
 			},
 			function (error) {
 				busy(button, false);
+				if (view === page && unsaved(page)) notMoved(error);
 				throw error;
 			}
 		);
@@ -110,9 +195,27 @@ function checkedWords(plain, named) {
 }
 
 // Whoever checks a shop's words is done with Step 3 once they are answered. The way on is on Review
-// and publish: the next words that wait, or how it went. Somebody still at work on the product stays.
-function wordsChecked() {
-	if (pathOn(view) && view.step === "words" && !view.product.can_edit) pathShow("publish");
+// and publish: what was just done, then the next that waits for them, or how it went. Somebody who
+// may still change the product stays, and the way on there leads to the next that waits.
+function wordsChecked(words, did) {
+	if (!words || !pathOn(view) || view.step !== "words") return;
+	view.after = words.next || null;
+	if (!view.product.can_edit) return pathShow("publish", "", { words: did, name: words.shop_name || words.label, label: words.label, with: (words.back || {}).with || "" });
+	view.words_answered = words.name;
+	pathFresh();
+}
+
+// What the reason can be about, for the window that asks why words go back.
+function reasonBoxes() {
+	return {
+		label: t("What is it about?"),
+		help: t("The page then opens there for whoever puts it right."),
+		options: [{ label: t("All of it, or more than one box"), value: "" }].concat(
+			["search_words", "title", "short_description", "long_description"].map(function (box) {
+				return { label: boxName(box), value: box };
+			})
+		),
+	};
 }
 
 // The one picker (D74): the shop first, then its country, the place and the language. What it lists is
@@ -207,8 +310,7 @@ Object.assign(acts, {
 	"local-suggest": function (button) {
 		busy(button, true);
 		stepLocal("suggest", button, howNow("local"), t("The AI is writing")).then(function (words) {
-			howUsed("local");
-			if (words.suggest_state === "writing") waitForWords(0);
+			if (words) howUsed("local");
 		}, said);
 	},
 	"local-answer": function (button) {
@@ -216,25 +318,28 @@ Object.assign(acts, {
 		stepLocal("answer", button, { box: button.dataset.for, use: use ? 1 : 0 }, use ? t("Saved") : t("Left out")).catch(said);
 	},
 	"words-for": function () {
-		Promise.all([flush(), view.local_saving]).then(function () {
+		allSaved().then(function () {
 			pickWords();
-		}, said);
+		}, notMoved);
 	},
 	"local-copy": function () {
-		Promise.all([flush(), view.local_saving]).then(function () {
+		allSaved().then(function () {
 			pickWords({ copy: true });
-		}, said);
+		}, notMoved);
 	},
 	"words-shop": function (button) {
 		var to = { shop: button.dataset.shop, shopName: button.dataset.label };
-		Promise.all([flush(), view.local_saving]).then(function () {
+		allSaved().then(function () {
 			pickWords(to);
-		}, said);
+		}, notMoved);
 	},
 	"local-send": function (button) {
 		var mine = view.local;
 		function send() {
-			stepLocal("send", button, null, t("Sent for checking")).catch(said);
+			stepLocal("send", button, null, t("Sent for checking")).then(function (words) {
+				// The button is gone with its task: the focus goes to the way on.
+				if (words && pathOn(view)) focus(".pim-stage-on");
+			}, said);
 		}
 		// Words for every shop are asked about once, while PIM Settings asks for this advice (D74).
 		function advised() {
@@ -250,12 +355,21 @@ Object.assign(acts, {
 		askSameWords(mine.same_as, advised);
 	},
 	"local-approve": function (button) {
-		stepLocal("approve", button, null, checkedWords(t("Approved"), t("The words for {0} are approved"))).then(wordsChecked, said);
+		stepLocal("approve", button, null, checkedWords(t("Approved"), t("The words for {0} are approved"))).then(function (words) {
+			wordsChecked(words, "approved");
+		}, said);
+	},
+	"local-still-right": function (button) {
+		stepLocal("still_right", button, null, checkedWords(t("Kept as they are"), t("The words for {0} stay as they are"))).then(function (words) {
+			wordsChecked(words, "still_right");
+		}, said);
 	},
 	"local-back": function (button) {
 		if (view.local.own) return stepLocal("send_back", button, null, t("Taken back")).catch(said);
-		askReason(function (reason) {
-			return stepLocal("send_back", button, { reason: reason }, checkedWords(t("Sent back"), t("The words for {0} were sent back"))).then(wordsChecked);
-		});
+		askReason(function (reason, about) {
+			return stepLocal("send_back", button, { reason: reason, about: about }, checkedWords(t("Sent back"), t("The words for {0} were sent back"))).then(function (words) {
+				wordsChecked(words, "sent_back");
+			});
+		}, reasonBoxes());
 	},
 });

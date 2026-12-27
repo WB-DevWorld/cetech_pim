@@ -98,7 +98,13 @@ function field(label, control, options) {
 		(o.needed ? ' <span class="pim-need">' + esc(t("needed")) + "</span>" : "") +
 		"</label>" +
 		control +
-		(o.help ? '<p class="pim-help">' + esc(o.help) + "</p>" : "") +
+		// A hint that depends on what is in the box stands there also while it is empty, so that it can be
+		// drawn again when the box is saved (saveLocal in pim_home_words_acts.js).
+		(o.instead
+			? '<p class="pim-help" data-instead="' + esc(o.instead) + '"' + (o.help ? "" : " hidden") + ">" + esc(o.help || "") + "</p>"
+			: o.help
+				? '<p class="pim-help">' + esc(o.help) + "</p>"
+				: "") +
 		"</div>"
 	);
 }

@@ -67,12 +67,33 @@ function shopFocus(part) {
 	if (heading) heading.focus({ preventScroll: true });
 }
 
+// Words that came back open where the reason points: at the box it is about, with the reason right
+// above it, or at the reason itself where no box was named. False where there is nothing like that.
+// `again`: a person asked for it, so it is opened also where the box was changed already.
+function shopFocusBack(again) {
+	var words = view.local;
+	if (!wordsCameBack(words) || !words.back || (words.back.right && !again)) return false;
+	var place = el.querySelector('[data-back-for="' + words.back.box + '"]');
+	var note = place && place.querySelector(".pim-back");
+	if (!note) return false;
+	note.scrollIntoView({ block: "start" });
+	note.id = "pim-back-note";
+	var box = words.back.box && place.nextElementSibling ? place.nextElementSibling.querySelector('textarea, input:not([type=hidden]), .ql-editor[contenteditable="true"]') : null;
+	// On a phone the keyboard would cover the reason before it is read.
+	if (!box || scope.innerWidth <= 700) note.focus({ preventScroll: true });
+	else {
+		box.setAttribute("aria-describedby", note.id);
+		box.focus({ preventScroll: true });
+	}
+	return true;
+}
+
 // One shop is chosen. A shop the product is prepared for the first time gets it on its list (a
 // draft there, sent nowhere until the product is approved); then its market is found or asked.
 // `quiet`: the shop was not chosen by a press just now, so nothing is put on any list.
 function shopPick(shop, label, market, quiet) {
 	var mine = view;
-	return Promise.all([flush(), mine.local_saving])
+	return allSaved()
 		.then(function () {
 			mine.dest = { shop: shop, shopName: label };
 			mine.local = null;
@@ -124,16 +145,19 @@ function shopPick(shop, label, market, quiet) {
 function shopOpenMarket(place, locale) {
 	var mine = view;
 	var shop = mine.dest ? mine.dest.shop : (shopAt(mine) || {}).shop || "";
+	// Of two markets asked for one after the other, the last one opens, whichever answer comes first.
+	var asking = {};
+	mine.opening = asking;
 	return call(LOCAL + "text", { product: mine.id, locale: locale, place: place || "", shop: shop }).then(function (words) {
-		if (view !== mine) return;
+		if (view !== mine || mine.opening !== asking) return;
 		mine.local = words;
 		mine.market_open = false;
 		mine.words_own = null;
 		pathAddress();
 		redraw();
 		askDelivery(words.shop, words.place);
-		shopFocus("phrases");
-	}, said);
+		if (!shopFocusBack()) shopFocus(shopIsMain(mine) ? "copy" : "phrases");
+	}, notMoved);
 }
 
 // What the store app says about delivery at a shop, for the market being prepared: the place of
@@ -192,7 +216,7 @@ Object.assign(acts, {
 	// Back to the question "which shop?". What was written for the shop in view is saved first.
 	"shop-other": function () {
 		var mine = view;
-		Promise.all([flush(), mine.local_saving])
+		allSaved()
 			.then(askDestinations)
 			.then(function () {
 				if (view !== mine) return;
@@ -204,19 +228,19 @@ Object.assign(acts, {
 				redraw();
 				var ask = el.querySelector(".pim-shop-ask");
 				if (ask) ask.focus({ preventScroll: true });
-			}, said);
+			}, notMoved);
 	},
 	"market-pick": function (button) {
 		var row = view.market && view.market.rows[Number(button.dataset.index)];
 		if (!row) return;
 		busy(button, true);
-		Promise.all([flush(), view.local_saving]).then(function () {
+		allSaved().then(function () {
 			if (!view.dest) {
 				var at = shopAt(view);
 				view.dest = { shop: at.shop, shopName: at.shopName };
 			}
 			return shopOpenMarket(row.place, row.locale);
-		}, said);
+		}, notMoved);
 	},
 	"market-all": function () {
 		view.market_all = true;
@@ -228,7 +252,7 @@ Object.assign(acts, {
 	"market-change": function () {
 		var mine = view;
 		var at = shopAt(mine);
-		Promise.all([flush(), mine.local_saving])
+		allSaved()
 			.then(function () {
 				return call(LOCAL + "choices", { product: mine.id, shop: at.shop });
 			})
@@ -241,27 +265,38 @@ Object.assign(acts, {
 				redraw();
 				var ask = el.querySelector(".pim-shop-ask");
 				if (ask) ask.focus({ preventScroll: true });
-			}, said);
+			}, notMoved);
 	},
 	// Another destination of this product, from the list under the answers.
 	"dest-go": function (button) {
 		var to = button.dataset;
 		var mine = view;
-		Promise.all([flush(), mine.local_saving]).then(function () {
+		allSaved().then(function () {
 			mine.dest = { shop: to.shop, shopName: to.label };
 			mine.market = null;
 			return shopOpenMarket(to.place, to.locale);
-		}, said);
+		}, notMoved);
 	},
 	// The product's main words, or words for this shop alone: which boxes the page shows.
+	// The product's main words, opened by themselves.
+	"shop-main": function (button) {
+		var mine = view;
+		busy(button, true);
+		allSaved().then(function () {
+			if (view !== mine) return null;
+			mine.dest = null;
+			mine.local = null;
+			return shopOpenMarket("", mine.product.words.main_locale);
+		}, notMoved);
+	},
 	"words-own": function (button) {
 		var mine = view;
-		Promise.all([flush(), mine.local_saving]).then(function () {
+		allSaved().then(function () {
 			if (view !== mine) return;
 			mine.words_own = button.dataset.own === "1";
 			redraw();
 			shopFocus("copy");
-		}, said);
+		}, notMoved);
 	},
 	"shop-sell": function (button) {
 		var mine = view;

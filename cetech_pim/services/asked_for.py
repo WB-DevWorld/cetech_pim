@@ -32,6 +32,7 @@ ADDED = "pim_product_added_for"
 # The product has no stock item yet; it has some and a person chooses one on the request; the request
 # has it and goes on; the goods customers waited for have come.
 STATES = frozenset({"needs_item", "choose", "goes_on", "goods_here"})
+COULD_NOT_SAY = "PIM: a store app could not say what customers asked for"
 # How many My Work shows. The rest come up as these are done.
 MOST = 24
 
@@ -39,7 +40,7 @@ MOST = 24
 def waiting():
 	"""What customers asked for that still needs a product, in the order the store app gives."""
 	rows = []
-	for answer in _answers(WAITING):
+	for answer in answers(WAITING):
 		if isinstance(answer, list | tuple):
 			rows += [_row(row) for row in answer if _named(row)]
 	return rows
@@ -72,16 +73,16 @@ def one(key):
 
 def of_product(product):
 	"""That customers wait for this product, for its page; None where nobody said so."""
-	for answer in _answers(OF_PRODUCT, product):
-		line = _words(answer, "line")
+	for answer in answers(OF_PRODUCT, product):
+		line = words(answer, "line")
 		if line:
 			state = answer.get("state")
 			return {
 				"line": line,
-				"why": _words(answer, "why"),
+				"why": words(answer, "why"),
 				"state": state if state in STATES else "",
-				"go": _address(answer.get("go")),
-				"label": _words(answer, "label"),
+				"go": address(answer.get("go")),
+				"label": words(answer, "label"),
 			}
 	return None
 
@@ -135,7 +136,7 @@ def way_to(product):
 	return ["product", product, "step-2"]
 
 
-def _answers(hook, *args):
+def answers(hook, *args, title=COULD_NOT_SAY):
 	"""What each store app says. One that fails, or gives nothing, is left out."""
 	found = []
 	for method in frappe.get_hooks(hook):
@@ -143,7 +144,7 @@ def _answers(hook, *args):
 		try:
 			answer = frappe.get_attr(method)(*args)
 		except Exception:
-			_log(said, "PIM: a store app could not say what customers asked for")
+			_log(said, title)
 			continue
 		if answer:
 			found.append(answer)
@@ -157,19 +158,19 @@ def _log(said, title):
 
 
 def _named(row):
-	return isinstance(row, dict) and _words(row, "key") and _words(row, "words")
+	return isinstance(row, dict) and words(row, "key") and words(row, "words")
 
 
 def _row(row):
-	shown = {key: _words(row, key) for key in ("key", "words", "line", "mark")}
-	return shown | {"go": _address(row.get("go"))}
+	shown = {key: words(row, key) for key in ("key", "words", "line", "mark")}
+	return shown | {"go": address(row.get("go"))}
 
 
-def _words(row, key):
+def words(row, key):
 	return " ".join(cstr(row.get(key)).split()) if isinstance(row, dict) else ""
 
 
-def _address(value):
+def address(value):
 	"""An address on this site, or nothing: a link never leads elsewhere."""
 	address = cstr(value).strip()
 	return address if address.startswith("/") and address[1:2] not in ("/", "\\") else ""

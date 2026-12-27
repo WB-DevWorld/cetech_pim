@@ -362,6 +362,27 @@ class TestListsAndTheReview(PathCase):
 		frappe.db.set_value("PIM Product Model", name, "changes_requested_revision", 0)
 		self.assertFalse(simple.product(name)["sent_back"]["unchanged"])
 
+	def test_an_approved_product_that_was_opened_again_says_so_until_it_is_sent(self):
+		row = frappe._dict(editorial_state="Enrichment", approved_on="2026-12-20 10:00:00")
+		self.assertTrue(product_path.reopened(frappe._dict(row, submitted_on="2026-12-19 10:00:00")))
+		# Sent since then, and sent back: that is another matter, with a reason of its own.
+		self.assertFalse(product_path.reopened(frappe._dict(row, submitted_on="2026-12-21 10:00:00")))
+		self.assertFalse(product_path.reopened(frappe._dict(row, editorial_state="Approved")))
+		self.assertFalse(product_path.reopened(frappe._dict(row, approved_on=None)))
+		name = self.added()
+		self.assertIsNone(simple.product(name)["reopened"])
+		frappe.db.set_value(
+			"PIM Product Model",
+			name,
+			{"editorial_state": "Enrichment", "approved_on": "2026-12-20 10:00:00", "approved_revision": 1},
+		)
+		frappe.db.set_value("PIM Product Model", name, "editorial_revision", 1)
+		self.assertEqual(simple.product(name)["reopened"], {"unchanged": True})
+		frappe.db.set_value("PIM Product Model", name, "editorial_revision", 2)
+		self.assertEqual(simple.product(name)["reopened"], {"unchanged": False})
+		rows = [row for group in simple.home()["groups"] for row in group["rows"] if row["name"] == name]
+		self.assertEqual({row["reopened"] for row in rows}, {True})
+
 	def test_a_step_that_is_not_one_of_the_four_is_read_as_not_said(self):
 		name = self.filled()
 		simple.send_for_check(name)
@@ -475,6 +496,11 @@ class TestShopsToPrepare(PathCase):
 				"phrases": 3,
 				"own_words": True,
 				"yours": False,
+				"mine": True,
+				"with": frappe.utils.get_fullname(self.editor),
+				"back": None,
+				"look_again": False,
+				"live": False,
 			},
 		)
 		self.assertEqual(texts[""]["label"], f"Everywhere it sells, {language}")
@@ -502,6 +528,25 @@ class TestShopsToPrepare(PathCase):
 		self.assertEqual(yours(), {self.ghana: False, "": False})
 		frappe.set_user(self.manager)
 		self.assertEqual(yours(), {self.ghana: True, "": False})
+
+	def test_words_that_came_back_say_who_has_them_and_why(self):
+		local_text.save(self.product, EN, {"title": "Hammer, Ghana"}, self.ghana, self.web)
+		local_text.send(self.product, EN, self.ghana, self.web)
+		frappe.set_user(self.manager)
+		local_text.send_back(self.product, EN, self.ghana, "Name the handle.", self.web, about="title")
+
+		def row():
+			return self.shops()[self.web]["texts"][0]
+
+		self.assertEqual((row()["stage"]["key"], row()["mine"]), ("sent_back", False))
+		self.assertEqual(row()["with"], frappe.utils.get_fullname(self.editor))
+		self.assertEqual((row()["back"]["reason"], row()["back"]["right"]), ("Name the handle.", False))
+		frappe.set_user(self.editor)
+		self.assertTrue(row()["mine"])
+		local_text.save(self.product, EN, {"title": "Hammer, wooden handle"}, self.ghana, self.web)
+		self.assertTrue(row()["back"]["right"])
+		local_text.send(self.product, EN, self.ghana, self.web)
+		self.assertIsNone(row()["back"])
 
 	def test_a_till_is_told_from_a_shop_that_is_sent_things(self):
 		places_ = {row["surface"]: row["in_person"] for row in simple.product(self.product)["places"]}

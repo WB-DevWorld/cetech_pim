@@ -57,16 +57,25 @@ function nextHtml(view) {
 	return stepHtml(view) + afterHtml(view) + stopHtml(view.product);
 }
 
+// What waits next after a check: a product, or the words of one for a shop or a place.
+function afterWords(after) {
+	return after.words_for ? t("Next to check: {0}, the words for {1}", [after.product_name, after.label]) : t("Next to check: {0}", [after.product_name]);
+}
+
+function afterGo(after) {
+	return 'data-go="product" data-name="' + esc(after.name) + '"' + (after.words_for ? ' data-route="' + esc(JSON.stringify(rowRoute({ name: after.name, step: true, words_for: after.words_for }))) + '"' : "");
+}
+
 // After a check: straight on to the next one waiting.
 function afterHtml(view, plain) {
 	if (view.after === undefined) return "";
 	return view.after
 		? '<button class="pim-btn' +
 				(plain ? "" : " primary") +
-				' wide" data-go="product" data-name="' +
-				esc(view.after.name) +
-				'">' +
-				esc(t("Next to check: {0}", [view.after.product_name])) +
+				' wide" ' +
+				afterGo(view.after) +
+				">" +
+				esc(afterWords(view.after)) +
 				"</button>"
 		: '<button class="pim-btn wide" data-go="home">' + esc(plain ? t("Back to your work") : t("Nothing else is waiting. Back to your work")) + "</button>";
 }

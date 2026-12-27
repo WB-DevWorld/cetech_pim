@@ -3,6 +3,8 @@
 
 """Text for one place and one language on one product (D37), each step as the role that takes it."""
 
+from unittest.mock import patch
+
 import frappe
 
 from cetech_pim.services import local_text, places, simple
@@ -163,6 +165,118 @@ class TestLocalText(PIMTestCase):
 		self.assertEqual((page["stage"]["key"], page["sent_back_reason"]), ("sent_back", "Which branch?"))
 		self.assertIn("local", [group["key"] for group in simple.home()["groups"]])
 
+	# ---- words that came back (D81 point 18)
+
+	def came_back(self, about="short_description", **boxes):
+		"""Words for Accra that a PIM Manager sent back; the editor is signed in again."""
+		self.write(self.accra, **(boxes or {"title": "Hammer, Accra", "short_description": "From Osu."}))
+		local_text.send(self.product, EN, self.accra)
+		frappe.set_user(self.manager)
+		answer = local_text.send_back(
+			self.product, EN, self.accra, "The branch is in Madina, not Osu.", about=about
+		)
+		frappe.set_user(self.editor)
+		return answer
+
+	def back(self):
+		return local_text.text(self.product, EN, self.accra)["back"]
+
+	def test_words_that_came_back_say_which_box_and_whether_it_was_changed(self):
+		self.came_back()
+		back = self.back()
+		self.assertEqual(
+			(back["reason"], back["box"], back["by"], back["changed"], back["right"]),
+			(
+				"The branch is in Madina, not Osu.",
+				"short_description",
+				frappe.utils.get_fullname(self.manager),
+				[],
+				False,
+			),
+		)
+		self.assertEqual((back["mine"], back["with"]), (False, frappe.utils.get_fullname(self.editor)))
+		frappe.set_user(self.manager)
+		self.assertTrue(self.back()["mine"])
+		self.write(self.accra, title="Hammer in Accra")
+		self.assertEqual((self.back()["changed"], self.back()["right"]), (["title"], False))
+		self.write(self.accra, short_description="Collect it at our Madina branch.")
+		self.assertTrue(self.back()["right"])
+		self.assertEqual(local_text.text(self.product, EN, self.accra)["stage"]["key"], "sent_back")
+		self.assertIn("local", [group["key"] for group in simple.home()["groups"]])
+		self.write(self.accra, short_description="From Osu.")
+		self.assertFalse(self.back()["right"])
+
+	def test_a_reason_about_no_box_is_answered_by_any_change(self):
+		self.came_back(about=None)
+		self.assertEqual((self.back()["box"], self.back()["right"]), ("", False))
+		self.write(self.accra, title="Hammer in Accra")
+		self.assertTrue(self.back()["right"])
+
+	def test_whoever_checks_again_reads_what_was_asked_and_what_changed(self):
+		self.came_back()
+		self.write(self.accra, short_description="Collect it at our Madina branch.")
+		local_text.send(self.product, EN, self.accra)
+		frappe.set_user(self.manager)
+		page = local_text.text(self.product, EN, self.accra)
+		self.assertTrue(page["can_approve"])
+		self.assertEqual((page["back"]["changed"], page["back"]["right"]), (["short_description"], True))
+		self.assertEqual(page["sent_back_reason"], "")
+		page = local_text.approve(self.product, EN, self.accra)
+		self.assertIsNone(page["back"])
+		frappe.set_user(self.editor)
+		self.write(self.accra, title="Changed once more")
+		self.assertIsNone(self.back())
+
+	def test_words_taken_back_after_a_second_sending_keep_their_reason(self):
+		self.came_back()
+		local_text.send(self.product, EN, self.accra)
+		page = local_text.send_back(self.product, EN, self.accra)
+		self.assertEqual((page["stage"]["key"], page["back"]["box"]), ("sent_back", "short_description"))
+		self.assertEqual(page["back"]["by"], frappe.utils.get_fullname(self.manager))
+
+	def test_the_box_is_one_of_the_page_and_no_form_writes_it(self):
+		self.write(self.accra, short_description="From Osu.")
+		local_text.send(self.product, EN, self.accra)
+		frappe.set_user(self.manager)
+		with self.assertRaises(frappe.ValidationError):
+			local_text.send_back(self.product, EN, self.accra, "Look again.", about="approved_copy")
+		frappe.set_user(self.editor)
+		local_text.send_back(self.product, EN, self.accra)
+		doc = local_text._find(self.product, local_text._spot(self.accra, EN), EN)
+		doc.update({"sent_back_reason": "x", "sent_back_box": "Title", "sent_back_marks": "{}"})
+		doc.save()
+		self.assertFalse(doc.sent_back_reason or doc.sent_back_box or doc.sent_back_marks)
+
+	def test_words_that_came_back_before_the_marks_were_kept_are_not_called_unchanged(self):
+		self.came_back(about=None)
+		doc = local_text._find(self.product, local_text._spot(self.accra, EN), EN)
+		doc.db_set("sent_back_marks", None)
+		self.assertEqual((self.back()["changed"], self.back()["right"]), (None, True))
+
+	def test_a_check_leads_on_to_what_waits_next(self):
+		"""Words of another product first, then a product; the same product's page leads to its own."""
+		other = simple.add_product("LT Sledge Hammer", "lt_tool")["name"]
+		local_text.save(other, EN, {"title": "Sledge hammer, Kumasi"}, self.kumasi)
+		local_text.send(other, EN, self.kumasi)
+		following = self.came_back()["next"]
+		self.assertEqual(
+			(following["name"], following["product_name"], following["words_for"]),
+			(other, "LT Sledge Hammer", {"place": self.kumasi, "shop": "", "locale": EN}),
+		)
+		self.assertIn("LT Kumasi", following["label"])
+		self.assertNotIn("next", local_text.send(self.product, EN, self.accra))
+		frappe.set_user(self.manager)
+		self.assertEqual(local_text.next_words(self.product), following)
+		self.assertEqual(local_text.next_words(other)["name"], self.product)
+
+	def test_the_note_under_the_bell_opens_these_words(self):
+		where = "frappe.desk.doctype.notification_log.notification_log.enqueue_create_notification"
+		with patch(where) as told:
+			self.came_back()
+		people, note = told.call_args.args
+		self.assertEqual(people, [self.editor])
+		self.assertEqual(note["link"], f"/desk/pim-home/product/{self.product}/step-3/-/{EN}/{self.accra}")
+
 	def test_the_check_cannot_be_moved_on_from_the_form(self):
 		self.write(self.accra, short_description="Sold with a spare handle at our Osu branch.")
 		doc = local_text._find(self.product, local_text._spot(self.accra, EN), EN)
@@ -194,7 +308,77 @@ class TestLocalText(PIMTestCase):
 		self.assertFalse(page["look_again"])
 		frappe.set_user(self.editor)
 		simple.save(self.product, {"text": {"short_description": "A fibreglass hammer now."}})
-		self.assertTrue(local_text.text(self.product, EN, self.accra)["look_again"])
+		page = local_text.text(self.product, EN, self.accra)
+		self.assertTrue(page["look_again"])
+		self.assertFalse(page["can_confirm"])
+
+	def with_a_new_main_text(self):
+		"""Approved words for Accra, and a main text that was changed and approved after them."""
+		self.approved(self.accra, short_description="With a spare handle at our Osu branch.")
+		frappe.db.set_value("PIM Local Text", {"product_model": self.product}, "approved_on", "2026-01-01")
+		frappe.set_user(self.editor)
+		simple.save(self.product, {"text": {"short_description": "A fibreglass hammer now."}})
+		frappe.set_user(self.manager)
+		self.assertFalse(local_text.text(self.product, EN, self.accra)["can_confirm"])
+		self.assertEqual(local_text.waiting_for_me(), ([], 0))
+		# The product's own review has tests of its own.
+		frappe.db.set_value("PIM Product Model", self.product, "editorial_state", "Approved")
+
+	def test_a_manager_says_that_words_on_a_new_main_text_are_still_right(self):
+		self.with_a_new_main_text()
+		self.assertTrue(local_text.text(self.product, EN, self.accra)["can_confirm"])
+		self.assertEqual([row.place for row in local_text.waiting_for_me()[0]], [self.accra])
+		self.assertEqual(simple.home()["groups"][-1]["rows"][0]["stage"]["key"], "approved")
+		words = local_text.approved_local_texts(self.product)[0]["text"]
+		frappe.set_user(self.editor)
+		self.assertFalse(local_text.text(self.product, EN, self.accra)["can_confirm"])
+		with self.assertRaises(frappe.PermissionError):
+			local_text.still_right(self.product, EN, self.accra)
+		frappe.set_user(self.manager)
+		page = local_text.still_right(self.product, EN, self.accra)
+		self.assertEqual((page["stage"]["key"], page["look_again"]), ("approved", False))
+		self.assertEqual(local_text.approved_local_texts(self.product)[0]["text"], words)
+		self.assertEqual(local_text.waiting_for_me(), ([], 0))
+		with self.assertRaises(frappe.ValidationError):
+			local_text.still_right(self.product, EN, self.accra)
+
+	def test_words_that_no_longer_fit_the_main_text_go_back_and_the_shops_keep_them(self):
+		self.with_a_new_main_text()
+		words = local_text.approved_local_texts(self.product)[0]["text"]
+		page = local_text.send_back(
+			self.product, EN, self.accra, "It is fibreglass now.", about="short_description"
+		)
+		self.assertEqual((page["stage"]["key"], page["live"]), ("sent_back", True))
+		self.assertEqual(local_text.approved_local_texts(self.product)[0]["text"], words)
+		frappe.set_user(self.editor)
+		self.assertEqual([row.place for row in local_text.waiting_for_me()[0]], [self.accra])
+		self.assertEqual(self.back()["box"], "short_description")
+
+	def test_a_translation_is_read_again_when_the_catalogues_own_text_changes(self):
+		self.approved(self.lome, FR, title="Marteau", short_description="Un marteau en acier.")
+		name = local_text._find(self.product, local_text._spot(self.lome, FR), FR).name
+		self.assertFalse(local_text.text(self.product, FR, self.lome)["look_again"])
+		frappe.set_user(self.editor)
+		simple.save(self.product, {"text": {"short_description": "A fibreglass hammer now."}})
+		read = local_text.text(self.product, FR, self.lome)
+		self.assertTrue(read["look_again"])
+		# Whoever reads them again sees what the catalogue says now.
+		now = {row["box"]: row["text"] for row in read["main_words"]["boxes"]}
+		self.assertEqual(now["short_description"], "A fibreglass hammer now.")
+		self.assertIsNone(local_text.text(self.product, EN, self.accra)["main_words"])
+		# Approved before the mark was kept: nobody is asked to read every translation again.
+		frappe.db.set_value("PIM Local Text", name, "approved_main", None)
+		self.assertFalse(local_text.text(self.product, FR, self.lome)["look_again"])
+
+	def test_approved_words_on_an_unchanged_main_text_do_not_go_back(self):
+		self.approved(self.accra, short_description="With a spare handle at our Osu branch.")
+		with self.assertRaises(frappe.ValidationError):
+			local_text.send_back(self.product, EN, self.accra, "Look again.")
+
+	def test_words_for_a_place_that_is_no_longer_in_use_ask_nothing(self):
+		self.with_a_new_main_text()
+		frappe.db.set_value("PIM Place", self.accra, "enabled", 0)
+		self.assertEqual(local_text.waiting_for_me(), ([], 0))
 
 	# ---- one shop among several
 

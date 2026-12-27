@@ -85,15 +85,28 @@ KEYWORDS = "search_words"
 CHECKED = (*FIELDS, KEYWORDS)
 # What the simple page has a box for.
 BOXES = ("title", "short_description", "long_description", "search_words")
+# The box a reason is about, as the record keeps it for whoever reads its form (D81 point 18).
+ABOUT = {
+	"search_words": "Search phrases",
+	"title": "Title",
+	"short_description": "Short description",
+	"long_description": "Full description",
+}
+# What came back is answered for: cleared by an approval, and by nothing else.
+NOTHING_CAME_BACK = dict.fromkeys(("sent_back_reason", "sent_back_box", "sent_back_by", "sent_back_marks"))
 STEP_FLAG = "pim_local_text_step"
 STEP_FIELDS = (
 	"check_state",
 	"submitted_by",
 	"submitted_on",
 	"sent_back_reason",
+	"sent_back_box",
+	"sent_back_by",
+	"sent_back_marks",
 	"approved_by",
 	"approved_on",
 	"approved_base",
+	"approved_main",
 	"approved_copy",
 	"copied_from",
 )
@@ -227,7 +240,21 @@ def inherited(product, spot, locale):
 def _base_key(product, spot, locale):
 	"""A mark of the words underneath, to tell later that they have changed."""
 	words = inherited(product, spot, locale)
-	raw = json.dumps([cstr(words[field]["value"]) for field in FIELDS])
+	return _key_of([words[field]["value"] for field in FIELDS])
+
+
+def _catalogue_key(product, locale):
+	"""The same for words in another language than the catalogue's, which were written from its text:
+	a mark of that text. Empty for words in the catalogue's own language, whose text is underneath."""
+	main = primary_locale()
+	if base_locale(locale) == main:
+		return ""
+	words = frappe.db.get_value(CONTENT, {"product_model": product, "locale": main}, FIELDS, as_dict=True)
+	return _key_of([words.get(field) for field in FIELDS]) if words else ""
+
+
+def _key_of(values):
+	raw = json.dumps([cstr(value) for value in values])
 	return hashlib.sha256(raw.encode()).hexdigest()[:40]
 
 
@@ -536,6 +563,7 @@ def text(product, locale, place=None, shop=None):
 		can_edit = simple._is_open(model.editorial_state) and bool(frappe.has_permission(CONTENT, "write"))
 	below = inherited(product, spot, locale)
 	html = words.get("long_description") or ""
+	stale = bool(doc and main_text_changed(doc))
 	return {
 		"product": product,
 		"name": doc.name if doc else "",
@@ -577,11 +605,15 @@ def text(product, locale, place=None, shop=None):
 		"areas": _lines(spot.popular_areas) if spot else [],
 		"local_words": _lines(spot.local_words) if spot else [],
 		"sent_back_reason": (doc.sent_back_reason or "") if doc and state == SENT_BACK else "",
+		# What these words came back for, until they are approved (D81 point 18).
+		"back": came_back(doc) if doc else None,
 		"sent_by": get_fullname(doc.submitted_by) if doc and state == WAITING and doc.submitted_by else "",
 		# The main text was changed after this one was approved, so someone should read it again.
-		"look_again": bool(
-			doc and state == APPROVED and doc.approved_base != _base_key(product, spot, locale)
-		),
+		"look_again": stale,
+		# What these words are held against: the catalogue's own text as it reads now.
+		"main_words": _main_words(product, locale, stale) if spot else None,
+		# Whoever may approve them says that they are still right, or sends them back.
+		"can_confirm": bool(doc and state == APPROVED and waits_for_me(doc, model)),
 		"live": bool(doc and doc.approved_copy and state != APPROVED),
 		"can_edit": can_edit,
 		"can_send": bool(spot and doc and state in (DRAFT, SENT_BACK) and _may_write()),
@@ -593,6 +625,25 @@ def text(product, locale, place=None, shop=None):
 		"can_approve": bool(doc and state == WAITING and _may_approve(doc)),
 		"can_send_back": bool(doc and state == WAITING and (_approves() or _sent_by_me(doc))),
 		"own": bool(doc and state == WAITING and _sent_by_me(doc)),
+	}
+
+
+def _main_words(product, locale, stale):
+	"""The catalogue's own text, for whoever writes or checks a translation of it, or reads words again
+	because it changed. None for other words: their empty boxes show it already."""
+	from cetech_pim.services import simple
+
+	main = primary_locale()
+	if base_locale(locale) == main and not stale:
+		return None
+	words = frappe.db.get_value(CONTENT, {"product_model": product, "locale": main}, FIELDS, as_dict=True)
+	if not words or not any(words.values()):
+		return None
+	return {
+		"language": places.language_name(main),
+		"boxes": [
+			{"box": field, "text": simple.to_plain(words[field])} for field in BOXES if words.get(field)
+		],
 	}
 
 
@@ -858,7 +909,11 @@ def _suggest_state(doc):
 
 @frappe.whitelist(methods=["POST"])
 def send(product, locale, place=None, shop=None):
-	"""Send one text for checking, once it says something the wider text does not."""
+	"""Send one text for checking, once it says something the wider text does not.
+
+	What it came back for the last time stays with it, so that whoever checks it reads what was
+	asked and what was changed since.
+	"""
 	spot = _spot(place, locale, shop)
 	doc = _held(product, spot, locale)
 	doc.check_permission("write")
@@ -872,7 +927,6 @@ def send(product, locale, place=None, shop=None):
 		check_state=WAITING,
 		submitted_by=frappe.session.user,
 		submitted_on=now_datetime(),
-		sent_back_reason=None,
 	)
 	return text(product, locale, place, shop)
 
@@ -893,29 +947,166 @@ def approve(product, locale, place=None, shop=None):
 		approved_by=frappe.session.user,
 		approved_on=now_datetime(),
 		approved_base=_base_key(product, spot, locale),
+		approved_main=_catalogue_key(product, locale),
 		approved_copy=json.dumps({field: cstr(doc.get(field)) for field in CHECKED}, ensure_ascii=False),
+		**NOTHING_CAME_BACK,
 	)
 	_tell(doc, spot, _("Approved: the text for {0}").format(spot.label))
-	return text(product, locale, place, shop)
+	return {**text(product, locale, place, shop), "next": next_to_check(product)}
+
+
+def main_text_changed(row):
+	"""Whether approved words stand on a main text that reads differently now (D81 point 18): the one
+	underneath them, or for a translation the catalogue's own. Words that were approved before the
+	second was kept are held to the first alone."""
+	if row.check_state != APPROVED or not _in_use(row):
+		return False
+	if row.approved_main and row.approved_main != _catalogue_key(row.product_model, row.locale):
+		return True
+	spot = _spot(row.place, row.locale, row.sales_surface)
+	return row.approved_base != _base_key(row.product_model, spot, row.locale)
+
+
+def _in_use(row):
+	"""Whether the place, the shop and the language of a text can still be written for."""
+	if row.sales_surface and row.sales_surface not in _shops():
+		return False
+	if not row.place:
+		return row.locale in pim_locales()
+	return any(place.name == row.place and row.locale in place.languages for place in places.enabled_places())
+
+
+def waits_for_me(row, model, changed=None):
+	"""Whether this person is to read a text now: it was sent for checking, or its main text changed.
+
+	Words on a main text that is being changed are read once that text is approved, not before.
+	``changed`` is `main_text_changed`, where whoever asks has worked it out already.
+	"""
+	if row.check_state == WAITING:
+		return _may_approve(row)
+	if model.editorial_state != "Approved" or not _may_approve(row):
+		return False
+	return main_text_changed(row) if changed is None else changed
 
 
 @frappe.whitelist(methods=["POST"])
-def send_back(product, locale, place=None, reason=None, shop=None):
-	"""Send a text back with a reason, or take back one's own."""
+def still_right(product, locale, place=None, shop=None):
+	"""The main text was changed after these words were approved; they were read again and stay."""
 	spot = _spot(place, locale, shop)
 	doc = _held(product, spot, locale)
-	if doc.check_state != WAITING:
+	if doc.check_state != APPROVED or not main_text_changed(doc):
 		_moved_on()
-	own = _sent_by_me(doc)
+	if not waits_for_me(doc, _readable(product)):
+		frappe.throw(
+			_("A PIM Manager who did not send these words says that they are still right."),
+			frappe.PermissionError,
+		)
+	_step(
+		doc,
+		approved_by=frappe.session.user,
+		approved_on=now_datetime(),
+		approved_base=_base_key(product, spot, locale),
+		approved_main=_catalogue_key(product, locale),
+	)
+	return {**text(product, locale, place, shop), "next": next_to_check(product)}
+
+
+@frappe.whitelist(methods=["POST"])
+def send_back(product, locale, place=None, reason=None, shop=None, about=None):
+	"""Send a text back with a reason, or take back one's own.
+
+	``about`` is the box the reason is about, where one is named: the page then opens at that box
+	for whoever puts it right. It says where to look and nothing else. Approved words go back too
+	where the main text was changed since: the shops keep them until new ones are approved.
+	"""
+	spot = _spot(place, locale, shop)
+	doc = _held(product, spot, locale)
+	again = doc.check_state == APPROVED and waits_for_me(doc, _readable(product))
+	if doc.check_state != WAITING and not again:
+		_moved_on()
+	own = not again and _sent_by_me(doc)
 	if not (own or _approves()):
 		frappe.throw(_("A PIM Manager sends a text back."), frappe.PermissionError)
+	if own:
+		# Words that came back before are still to be put right: their reason stays with them.
+		_step(doc, check_state=SENT_BACK if doc.sent_back_reason else DRAFT)
+		return text(product, locale, place, shop)
 	reason = cstr(reason).strip()
-	if not own and not reason:
+	if not reason:
 		frappe.throw(_("Say what has to change."), frappe.ValidationError)
-	_step(doc, check_state=DRAFT if own else SENT_BACK, sent_back_reason=None if own else reason)
-	if not own:
-		_tell(doc, spot, _("Sent back: the text for {0}").format(spot.label))
-	return text(product, locale, place, shop)
+	if about and about not in ABOUT:
+		frappe.throw(_("Choose the box it is about, or none."), frappe.ValidationError)
+	_step(
+		doc,
+		check_state=SENT_BACK,
+		sent_back_reason=reason,
+		sent_back_box=ABOUT.get(about),
+		sent_back_by=frappe.session.user,
+		sent_back_marks=json.dumps(_marks(doc)),
+	)
+	_tell(doc, spot, _("Sent back: the text for {0}").format(spot.label))
+	return {**text(product, locale, place, shop), "next": next_to_check(product)}
+
+
+def _marks(row):
+	"""A short mark of what each box says, to tell later which were changed."""
+	return {
+		box: hashlib.sha256(cstr(row.get(box)).strip().encode()).hexdigest()[:12] if row.get(box) else ""
+		for box in ABOUT
+	}
+
+
+def came_back(row):
+	"""What a text was sent back for, for its page and the lists; None where nothing is open.
+
+	It stays while the words are sent again, so that a second check starts from what the first one
+	asked. ``right`` says that the box it is about reads differently now (any box, where none was
+	named). It is a word on the page: words may be sent with nothing changed, and nobody but the
+	person who checks them decides whether they are right.
+	"""
+	if row.check_state not in (SENT_BACK, WAITING) or not row.sent_back_reason:
+		return None
+	box = {label: key for key, label in ABOUT.items()}.get(row.sent_back_box, "")
+	was = json.loads(row.sent_back_marks or "{}")
+	now = _marks(row)
+	# Words from before this was kept have no marks: nobody is told that nothing changed.
+	changed = [key for key in ABOUT if was.get(key) != now[key]] if was else None
+	return {
+		"reason": row.sent_back_reason,
+		"box": box,
+		"by": get_fullname(row.sent_back_by) if row.sent_back_by else "",
+		# Whoever sent them back is done with them: somebody else puts them right.
+		"mine": bool(row.sent_back_by) and row.sent_back_by == frappe.session.user,
+		"with": get_fullname(row.submitted_by) if row.submitted_by else "",
+		"changed": changed,
+		"right": changed is None or (box in changed if box else bool(changed)),
+	}
+
+
+def next_to_check(done):
+	"""What waits for this person's check after the product ``done``: words first, then a product."""
+	from cetech_pim.services import simple
+
+	return next_words(done) or simple._next_waiting(done)
+
+
+def next_words(done):
+	"""The words of another product that wait for this person's check; None where there are none.
+
+	Other words of the product itself are not named: its own page leads to them.
+	"""
+	row = next((row for row in (*_to_check(), *_to_read_again()) if row.product_model != done), None)
+	if not row:
+		return None
+	# By name alone: a shop or a place that is no longer in use must not stop the check before it.
+	where = {place.name: place.label for place in places.enabled_places()}.get(row.place)
+	named = [_shops().get(row.sales_surface), where, places.language_name(row.locale)]
+	return {
+		"name": row.product_model,
+		"product_name": frappe.db.get_value(PRODUCT, row.product_model, "product_name"),
+		"label": ", ".join(part for part in named if part),
+		"words_for": {"place": row.place or "", "shop": row.sales_surface or "", "locale": row.locale},
+	}
 
 
 def _step(doc, **values):
@@ -1050,19 +1241,7 @@ def waiting_for_me(limit=6):
 	if not frappe.has_permission(DOCTYPE, "read"):
 		return [], 0
 	fields = ["product_model", "place", "sales_surface", "locale", "check_state", "submitted_by"]
-	rows = []
-	if _approves():
-		rows += [
-			row
-			for row in frappe.get_all(
-				DOCTYPE,
-				filters={"check_state": WAITING},
-				fields=fields,
-				order_by="submitted_on asc",
-				limit=200,
-			)
-			if _may_approve(row)
-		]
+	rows = [*_to_check(), *_to_read_again()]
 	rows += frappe.get_all(
 		DOCTYPE,
 		filters={"check_state": SENT_BACK, "submitted_by": frappe.session.user},
@@ -1072,6 +1251,59 @@ def waiting_for_me(limit=6):
 	)
 	rows += _suggested_for_me(fields)
 	return rows[:limit], len(rows)
+
+
+def _to_check():
+	"""Texts that wait for this person's approval, the one sent first at the head."""
+	if not _approves():
+		return []
+	return [
+		row
+		for row in frappe.get_all(
+			DOCTYPE,
+			filters={"check_state": WAITING},
+			fields=[
+				"product_model",
+				"place",
+				"sales_surface",
+				"locale",
+				"check_state",
+				"submitted_by",
+			],
+			order_by="submitted_on asc",
+			limit=200,
+		)
+		if _may_approve(row)
+	]
+
+
+def _to_read_again():
+	"""Approved words whose product has a newer main text, for whoever may say they are still right."""
+	if not _approves():
+		return []
+	words, main, model = (frappe.qb.DocType(name) for name in (DOCTYPE, CONTENT, PRODUCT))
+	rows = (
+		frappe.qb.from_(words)
+		.join(main)
+		.on((main.product_model == words.product_model) & (main.modified > words.approved_on))
+		.join(model)
+		.on(model.name == words.product_model)
+		.select(
+			words.product_model,
+			words.place,
+			words.sales_surface,
+			words.locale,
+			words.check_state,
+			words.submitted_by,
+			words.approved_base,
+			words.approved_main,
+		)
+		.distinct()
+		.where((words.check_state == APPROVED) & (model.editorial_state == "Approved"))
+		.limit(200)
+		.run(as_dict=True)
+	)
+	return [row for row in rows if _may_approve(row) and main_text_changed(row)]
 
 
 def few_phrases_for_me(limit=6):
@@ -1396,6 +1628,16 @@ def _tell(doc, spot, subject):
 			"document_name": doc.product_model,
 			"subject": f"{strip_html(cstr(name))}: {subject}",
 			"from_user": frappe.session.user,
-			"link": f"/desk/pim-home/product/{doc.product_model}/words",
+			# Straight to these words: the step, the shop, the language and the place.
+			"link": "/".join(
+				[
+					"/desk/pim-home/product",
+					doc.product_model,
+					"step-3",
+					doc.sales_surface or "-",
+					doc.locale,
+					*([doc.place] if doc.place else []),
+				]
+			),
 		},
 	)

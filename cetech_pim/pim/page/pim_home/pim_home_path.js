@@ -147,6 +147,7 @@ function pathToDo(view, key, facts) {
 		else {
 			// Whoever checks these words has one thing to do here. It is said first.
 			if (view.local && view.local.can_approve) add(t("Read these words, then approve them or send them back"), false, "check");
+			if (view.local && view.local.can_confirm) add(t("Read these words again: are they still right on the new main text?"), false, "check");
 			// With the product's own words done and no shop at hand, nothing is asked for: a shop
 			// may still get words of its own. The list then agrees with the row of steps.
 			if (!shopAt(view) && pathDone(view, "words")) {
@@ -187,7 +188,8 @@ function pathRows(view) {
 		// nobody has looked at it in Step 4 yet.
 		var state = done && (before || step.key === "publish") ? "done" : step.key === at ? "here" : before ? "open" : "todo";
 		// The step it was sent back about is not "Done" until the product is sent again.
-		var back = view.product.sent_back && view.product.sent_back.step === step.key;
+		// Words for a shop that came back make it the same for Step 3, for whoever puts them right.
+		var back = (view.product.sent_back && view.product.sent_back.step === step.key) || (step.key === "words" && view.step === "words" && wordsCameBack(view.local));
 		if (back) state = "open";
 		var words = { done: t("Done"), here: t("The product is here"), open: t("Something is still open"), todo: done ? t("Still to look at") : t("Not started") }[state];
 		return {
@@ -275,6 +277,9 @@ function pathWay(view) {
 		// Whoever checks or approves reads along here; their question is on the last page.
 		return { label: t("Go to Review and publish"), does: 'data-act="path-next" data-step="publish"', by: look, says: t("Nothing changes when you press it. You check or approve the product there.") };
 	}
+	// Everything was done before, and somebody came back to change a thing: the product goes for review
+	// from here, and not through the steps after this one.
+	var back = p.can_edit && view.step !== "pictures" && p.path.at === "publish" && !publishOpenCount(view) ? { label: t("Go to Review and publish"), does: 'data-act="path-next" data-step="publish"', says: t("Every step is done. Look it over there and send it for review.") } : null;
 	if (view.step === "source") {
 		if (askedNotHere(view)) {
 			return {
@@ -288,6 +293,7 @@ function pathWay(view) {
 			return { label: t("Next: {0}", [t("Add the photos of the product")]), does: 'data-act="path-need" data-part="photos"', by: { label: t("Continue without photos"), does: go }, says: t("Everything after this is written from the photos and the papers. You can also go on and come back.") };
 		}
 		if (view.source && view.source.checked && p.pictures.length) {
+			if (back) return Object.assign({ by: { label: t("Continue to general details"), does: go } }, back);
 			return { label: t("Continue to general details"), does: go, says: t("Step 2 is where you say what the product is and how it is sold. The checked text stays beside you there.") };
 		}
 		return {
@@ -315,8 +321,27 @@ function pathWay(view) {
 		// what comes after them is on the last page, not in the steps.
 		on = { label: t("Go to Review and publish"), does: 'data-act="path-next" data-step="publish"', says: t("The product itself is not changed here. How far it is, and what waits for you, is on the last page.") };
 	}
-	if (view.step === "words" && view.local && view.local.can_approve) {
-		on.says = t("These words wait for you: approve them or send them back, above. Going on changes nothing.");
+	if (view.step === "words" && view.local) {
+		// Whoever has just answered these words goes on to what waits next; these are done with.
+		if (view.words_answered && view.words_answered === view.local.name) {
+			return Object.assign({ by: { label: on.label, does: on.does } }, view.after ? { label: afterWords(view.after), does: afterGo(view.after), says: t("Your answer is saved.") } : { label: leaveWords(view), does: 'data-act="leave"', says: t("Your answer is saved. Nothing else waits for your check.") });
+		}
+		// Sent. On a product that is not open here, what is left is another set of its words, or nothing.
+		if (view.local.own && !p.can_edit) {
+			var words = publishWordsNext(view);
+			if (words) {
+				return {
+					label: t("Next: Open the words for {0} ({1})", [words.shop.label, words.text.label]),
+					does: 'data-act="publish-words" ' + publishWordsWhere(words),
+					by: on,
+					says: t("A PIM Manager reads these words next. Those others are not sent yet."),
+				};
+			}
+			return { label: leaveWords(view), does: 'data-act="leave"', by: on, says: t("A PIM Manager reads these words next. If something has to change, they come back to My Work with the reason.") };
+		}
+	}
+	if (view.step === "words" && view.local && (view.local.can_approve || view.local.can_confirm)) {
+		on.says = view.local.can_approve ? t("These words wait for you: approve them or send them back, above. Going on changes nothing.") : t("These words wait for you: say that they are still right or send them back, above. Going on changes nothing.");
 		return on;
 	}
 	var press = view.step === "general" && p.general && p.general.can_press && !p.general.done;
@@ -333,6 +358,14 @@ function pathWay(view) {
 				(press ? t("After that you finish general details here.") : t("You can also go on and come back.")),
 		};
 	}
+	if (view.step === "words" && shopSends(view)) {
+		return {
+			label: view.local.sent_back_reason ? t("Send these words for checking again") : t("Send these words for checking"),
+			does: 'data-act="local-send"',
+			by: on,
+			says: t("A PIM Manager reads them next. Customers see them only after they are approved."),
+		};
+	}
 	if (press) {
 		// While the press is on its way the button stays taken, also when the page is drawn again.
 		return {
@@ -342,6 +375,7 @@ function pathWay(view) {
 			says: t("One press: each version gets its company SKU, the till can sell it once it has a price and stock, and Step 3 opens. No online shop has it yet. You can come back and change these details."),
 		};
 	}
+	if (back) return Object.assign({ by: { label: on.label, does: on.does } }, back);
 	on.says = {
 		general: p.general && p.general.done ? t("General details are finished. Step 3 is where you choose a shop and write what its customers read.") : t("Step 3 is where you choose a shop and write what its customers read."),
 		words: on.says || t("Step 4 is where you choose the pictures {0} shows.", [(dest && dest.shopName) || t("each shop")]),
