@@ -261,6 +261,8 @@ function phrasesHtml(words) {
 		'">' +
 		esc(t("{0} of at least {1} search phrases", [p.count, p.fewest])) +
 		'</p><div class="pim-advice">' +
+		// Whoever checks them reads the same advice and is not the one who follows it.
+		(p.advice.length && !words.can_edit ? '<p class="pim-advice-for">' + esc(t("The advice to whoever writes them:")) + "</p>" : "") +
 		p.advice
 			.map(function (line) {
 				return "<p>" + esc(line) + "</p>";
@@ -365,7 +367,8 @@ function localPhrasesBox(words) {
 	});
 }
 
-function localRead(words) {
+// `apart`: the search phrases stand on a card of their own, so they are not said twice.
+function localRead(words, apart) {
 	var html = "";
 	[
 		["title", t("Title customers see")],
@@ -377,7 +380,7 @@ function localRead(words) {
 		html += own ? '<div class="pim-formatted">' + own + "</div>" : '<p class="pim-help">' + esc(insteadHtml(words, row[0]) || t("Nothing written")) + "</p>";
 		html += "</div>";
 	});
-	if (words.phrases) {
+	if (words.phrases && !apart) {
 		// They are checked and approved with the text, so whoever checks reads them as the shop gets them.
 		html += '<div class="pim-field"><span class="pim-label">' + esc(t("Search phrases customers type")) + "</span>";
 		html += words.phrases.sent.length ? wordList(words.phrases.sent) : '<p class="pim-help">' + esc(t("Nothing written")) + "</p>";

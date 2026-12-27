@@ -116,6 +116,7 @@
 .pim-clash-words { max-height: 180px; overflow: auto; margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-color); }
 
 .pim-part { margin-bottom: 12px; scroll-margin-top: 64px; }
+.pim-shop-card { scroll-margin-top: 64px; }
 .pim-part-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 16px; border: 0; border-radius: 14px; background: none; color: var(--text-color); text-align: left; }
 .pim-part-title { flex: 1; min-width: 0; }
 .pim-part-title strong { display: block; font-weight: 600; }
@@ -252,7 +253,8 @@
 	.pim-next:has(.pim-btn.big) .pim-btn.wide { margin-top: 0; }
 	.pim-next:has(.pim-btn.big) .pim-btn + .pim-btn { margin-top: 8px; }
 	.pim-pair .pim-btn + .pim-btn { margin-top: 0 !important; }
-	.pim-part { scroll-margin-top: 108px; }
+	.pim-part,
+	.pim-shop-card { scroll-margin-top: 108px; }
 	/* One "Next" on the screen, not two. */
 	.pim-part-foot { display: none; }
 }
@@ -584,6 +586,12 @@ label.pim-btn:focus-within { outline: 2px solid var(--pim-focus, #1f6feb); outli
 .pim-publish-card {
 	margin-top: 12px;
 }
+
+.pim-publish-act .pim-btn.wide + .pim-muted { margin-top: 12px; }
+.pim-publish-outcome { list-style: none; margin: 0 0 12px; padding: 0; }
+.pim-publish-outcome li { padding: 6px 0; overflow-wrap: anywhere; }
+.pim-publish-rest { margin-top: 12px; }
+.pim-publish-rest summary { cursor: pointer; min-height: 32px; }
 
 .pim-publish-rows,
 .pim-publish-shops {

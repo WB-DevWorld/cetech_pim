@@ -785,6 +785,8 @@
 		publishActHtml: publishActHtml,
 		publishWordsHtml: publishWordsHtml,
 		publishShopsHtml: publishShopsHtml,
+		publishWordsNext: publishWordsNext,
+		publishWordsWhere: publishWordsWhere,
 		publishBodyHtml: publishBodyHtml,
 		sentBackHtml: sentBackHtml,
 		sameAsHtml: sameAsHtml,

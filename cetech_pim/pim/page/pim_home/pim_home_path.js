@@ -296,6 +296,11 @@ function pathWay(view) {
 		words: { label: t("Continue to pictures"), does: go },
 		pictures: { label: t("Continue to review and publish"), does: go },
 	}[view.step];
+	if (view.step === "words" && !p.can_edit) {
+		// The product itself is with a checker or approved: only this shop's words are open here, and
+		// what comes after them is on the last page, not in the steps.
+		on = { label: t("Go to Review and publish"), does: 'data-act="path-next" data-step="publish"', says: t("The product itself is not changed here. How far it is, and what waits for you, is on the last page.") };
+	}
 	if (view.step === "words" && view.local && view.local.can_approve) {
 		on.says = t("These words wait for you: approve them or send them back, above. Going on changes nothing.");
 		return on;
@@ -325,7 +330,7 @@ function pathWay(view) {
 	}
 	on.says = {
 		general: p.general && p.general.done ? t("General details are finished. Step 3 is where you choose a shop and write what its customers read.") : t("Step 3 is where you choose a shop and write what its customers read."),
-		words: t("Step 4 is where you choose the pictures {0} shows.", [(dest && dest.shopName) || t("each shop")]),
+		words: on.says || t("Step 4 is where you choose the pictures {0} shows.", [(dest && dest.shopName) || t("each shop")]),
 		pictures: t("Nothing is sent to anyone yet. The next page shows what is still open, and the button that sends it for review."),
 	}[view.step];
 	return on;

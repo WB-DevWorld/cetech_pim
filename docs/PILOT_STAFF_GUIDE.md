@@ -27,7 +27,7 @@ The PIM is where a product gets its name, text, pictures, specifications and the
 
 1. **My Work > Add a product > Bring in stock items.**
 2. Find them by name or code, or choose their item group. Tick only goods of the same kind.
-3. Look at **What kind of product are they?** The page fills it in when the item group points to one kind. If no kind fits, do not take a wrong one: ask a PIM Manager to add it.
+3. Look at **What kind of product are they?** The page fills it in when the item group points to one kind. If no kind fits, do not take a wrong one: press **Ask a PIM Manager for it** and write what the goods are. The page says who got the note.
 4. Press **Start**, then **Open it and fill in the rest**.
 
 **2. New goods are in front of you.**
@@ -107,7 +107,11 @@ Choose the main picture and the order, say in words what each picture shows, and
 
 **Review and publish**
 
-This comes after the four steps and has no number. It shows what is still open in the steps, the button that sends the product for review, and afterwards who has it and how far it has come in each shop. A second person checks it, and a PIM Manager approves it, as described under "Reviewer" and "Manager" below.
+This comes after the four steps and has no number. It shows what is still open in the steps, the button that sends the product for review, and afterwards who has it and how far it has come in each shop. A second person checks it, and a PIM Manager approves it, as described under "Reviewer" and "Manager" below. The page names them.
+
+Words you wrote for one shop have a check of their own: approving the product does not approve them. The page asks for them in turn. While you prepare the product the dark button says **Next: Send the words for** that shop **for checking**; **Send for review without them** leaves them for later, and the same button waits for you here until you press it. A PIM Manager who has approved the product is led on with **Next: Check the words for** that shop, reads them, and presses **Approve these words** or **Send back**.
+
+Once the product is approved, this page says how it went for each shop it is sold in, such as "The shop has it". Where it says that no connection of the store app serves a shop, nothing is sent there until a System Manager sets one up.
 
 **Manager:** to have the page as it was before the steps, with every part in one list, tick **PIM Settings > Products > Show the Old Product Page**. Nothing on a product changes either way.
 
@@ -289,7 +293,7 @@ For a PIM Manager, on **Product Families**: press **Ready-made kinds**.
 
 Specifications you already have are used again. If one is set up differently here, the page says that it is left out. One that is typed as text here, and has a list of choices in the ready-made kinds, stays a text, and the page says so.
 
-Many details are picked from a list, so that customers can filter by them. When nothing in a list fits, choose **Other** and write what it is in the box **Further details**, one line for each, such as "Material: rattan". The page reminds you when that is still empty. Where a list has no **Other**, such as an oil grade or a mattress size, ask a PIM Manager to add the missing choice.
+Many details are picked from a list, so that customers can filter by them. When nothing in a list fits, choose **Other** and write what it is in the box **Further details**, one line for each, such as "Material: rattan". The page reminds you when that is still empty. Where a list has no **Other**, such as an oil grade or a mattress size, press **Not here? Ask a PIM Manager for it** under the list and write the choice as it is printed on the goods. The PIM Managers find a note under the bell that opens the place where it is added.
 
 Where a note speaks of the law, ask whoever is responsible: the PIM reminds and does not decide.
 

@@ -68,7 +68,7 @@ function afterHtml(view, plain) {
 				'">' +
 				esc(t("Next to check: {0}", [view.after.product_name])) +
 				"</button>"
-		: '<button class="pim-btn wide" data-go="home">' + esc(t("Nothing else is waiting. Back to your work")) + "</button>";
+		: '<button class="pim-btn wide" data-go="home">' + esc(plain ? t("Back to your work") : t("Nothing else is waiting. Back to your work")) + "</button>";
 }
 
 function stepHtml(view) {

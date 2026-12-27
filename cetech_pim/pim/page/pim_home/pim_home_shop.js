@@ -225,6 +225,11 @@ function shopPhrasesHtml(view) {
 	if (!words.phrases) return "";
 	var title = t("Search phrases customers type");
 	var html = '<section class="pim-card pim-shop-card" id="pim-s3-phrases"><h3 tabindex="-1">' + esc(title) + "</h3>";
+	// Whoever only reads them is not told how to write them.
+	if (!words.can_edit) {
+		html += words.phrases.sent.length ? wordList(words.phrases.sent) : '<p class="pim-help">' + esc(t("Nothing written")) + "</p>";
+		return html + phrasesHtml(words) + "</section>";
+	}
 	html +=
 		'<p class="pim-help">' +
 		esc(
@@ -234,14 +239,10 @@ function shopPhrasesHtml(view) {
 			])
 		) +
 		"</p>";
-	if (words.can_edit) {
-		html += '<div class="pim-field"><textarea id="pim-l-search" rows="6" aria-label="' + esc(title) + '" data-local="search_words">' + esc(words.boxes.search_words) + "</textarea>";
-		html += '<div class="pim-local-phrases">' + phrasesHtml(words) + "</div>";
-		html += '<p class="pim-help">' + esc(t("They are checked with the words below and sent to the shop as tags or search words. Never list them inside the description.")) + "</p></div>";
-		return html + "</section>";
-	}
-	html += words.phrases.sent.length ? wordList(words.phrases.sent) : '<p class="pim-help">' + esc(t("Nothing written")) + "</p>";
-	return html + phrasesHtml(words) + "</section>";
+	html += '<div class="pim-field"><textarea id="pim-l-search" rows="6" aria-label="' + esc(title) + '" data-local="search_words">' + esc(words.boxes.search_words) + "</textarea>";
+	html += '<div class="pim-local-phrases">' + phrasesHtml(words) + "</div>";
+	html += '<p class="pim-help">' + esc(t("They are checked with the words below and sent to the shop as tags or search words. Never list them inside the description.")) + "</p></div>";
+	return html + "</section>";
 }
 
 function shopCopyNotesHtml(view) {
@@ -276,7 +277,7 @@ function shopCopyHtml(view) {
 			"</button></p>";
 		return html + mainWordsBoxes(view) + "</section>";
 	}
-	if (!words.can_edit) return html + localRead(words) + "</section>";
+	if (!words.can_edit) return html + localRead(words, true) + "</section>";
 	var shares = ((p.words || {}).shared || []).some(function (row) {
 		return row.value === at.shop;
 	});
@@ -371,7 +372,9 @@ function shopCheckHtml(view) {
 function shopStepHtml(view) {
 	var at = shopAt(view);
 	if (!(at && at.known) || view.market_open) return "";
-	return shopPhrasesHtml(view) + shopCopyHtml(view) + shopDeliveryHtml(view) + shopCheckHtml(view);
+	var copy = shopPhrasesHtml(view) + shopCopyHtml(view);
+	// Whoever approves these words has the question right under what they read.
+	return view.local.can_approve ? copy + shopCheckHtml(view) + shopDeliveryHtml(view) : copy + shopDeliveryHtml(view) + shopCheckHtml(view);
 }
 
 // What Step 3 asks, each line done or not. `add` is pathToDo's own.

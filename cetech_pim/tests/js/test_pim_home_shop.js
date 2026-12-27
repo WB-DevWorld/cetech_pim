@@ -416,6 +416,11 @@ test("somebody who only reads sees the phrases as the shop would get them, with 
 	assert.doesNotMatch(html, /<textarea/);
 	assert.match(html, /<ul><li>osu hammer<\/li><li>claw hammer<\/li><\/ul><p class="pim-length low">2 of at least 10 search phrases<\/p>/);
 	assert.match(page.shopPhrasesHtml(view({ local: words({ can_edit: false }) })), /<p class="pim-help">Nothing written<\/p>/);
+	// Neither how to write them nor the advice to write more is said to them as theirs to do.
+	assert.doesNotMatch(html, /Aim for at least/);
+	const few = page.shopPhrasesHtml(view({ local: words({ can_edit: false, phrases: phrases(2, { advice: ["Add at least 10."] }) }) }));
+	assert.match(few, /The advice to whoever writes them:<\/p><p>Add at least 10\.<\/p>/);
+	assert.doesNotMatch(page.shopPhrasesHtml(view({ local: words({ phrases: phrases(2, { advice: ["Add at least 10."] }) }) })), /advice to whoever/);
 	// A text that takes no phrases has no card.
 	assert.equal(page.shopPhrasesHtml(view({ local: words({ phrases: null }) })), "");
 });
@@ -577,6 +582,11 @@ test("the cards of a destination come only once shop and market are both known",
 	const html = page.shopStepHtml(view({ shops: shops([shop()]), local: words() }));
 	const order = ['id="pim-s3-phrases"', 'id="pim-s3-copy"', 'id="pim-s3-delivery"', 'id="pim-s3-check"'].map((part) => html.indexOf(part));
 	assert.ok(order.every((at, index) => at > -1 && (!index || at > order[index - 1])), String(order));
+	// Whoever approves the words has the question right under what they read, and reads nothing twice.
+	const checks = page.shopStepHtml(view({ shops: shops([shop()]), local: words({ can_edit: false, can_approve: true, sent_by: "Ama", stage: { key: "check", label: "Being checked", tone: "blue" }, phrases: phrases(2) }) }));
+	const asked = ['id="pim-s3-phrases"', 'id="pim-s3-copy"', 'id="pim-s3-check"', 'data-act="local-approve"', 'id="pim-s3-delivery"'].map((part) => checks.indexOf(part));
+	assert.ok(asked.every((at, index) => at > -1 && (!index || at > asked[index - 1])), String(asked));
+	assert.equal(checks.split("osu hammer").length, 2);
 	// The same words in every shop: no delivery card.
 	const every = page.shopStepHtml(view({ shops: shops([shop()]), local: words({ shop: "", shop_name: "", place: "togo", where: "Togo" }) }));
 	assert.doesNotMatch(every, /pim-s3-delivery/);
