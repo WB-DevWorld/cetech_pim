@@ -230,6 +230,16 @@ test("the question lists each shop with where its words stand and one button tha
 	assert.equal((html.match(/data-act="shop-pick"/g) || []).length, 3);
 	// Which of them is the page's dark button is decided for the whole page (test_pim_home_main.js).
 	assert.doesNotMatch(html, /primary/);
+	// No store app says who sells there: nothing is said.
+	assert.doesNotMatch(html, /Sold by/);
+});
+
+test("each shop says which company sells there, as the store app names it, and each company once", () => {
+	const rows = [shop({ value: "gh", label: "Ghana shop", start: "Ghana, English" }), shop({ value: "tg", label: "Togo shop" })];
+	const at = [{ sellers: { gh: ["First & Co", "Second"] } }, { sellers: { gh: ["Second"] } }, {}];
+	const html = page.shopChoiceHtml(view({ shops: shops(rows) }, { in_shops: at }));
+	assert.match(html, /<strong>Ghana shop<\/strong><span class="pim-muted">Sold by First &amp; Co, Second<\/span><span class="pim-muted">Starts in Ghana, English<\/span>/);
+	assert.match(html, /<strong>Togo shop<\/strong><span class="pim-shop-line">/);
 });
 
 test("somebody who may not write is offered only what there is to look at", () => {

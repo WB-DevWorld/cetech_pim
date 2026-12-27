@@ -12,6 +12,7 @@ A store app may also say how far the product has come at the shop (D81): `stage`
 (each `key`, `label`, `number`, `state`, `note`), `last` (the last thing known for certain: `result`,
 `when`), `who` puts it right, the shop's sales surfaces `surfaces`, and `retry` (`label`, `method`,
 `args`, `confirm`, and `helps`: sending it again is the thing to do) for a login that may try again.
+`sellers` names the companies that sell in each of those surfaces: `{surface: [names]}`.
 `go` (`label`, `address` on this site) is where a person says whether an update arrived. A row without
 `stage` is passed on as before.
 The PIM draws what it is told and adds nothing: it never says a shop shows a product on its own.
@@ -61,6 +62,16 @@ def _way(go):
 	return {"label": label, "address": address} if label and address else None
 
 
+def _sellers(told):
+	"""``{surface: [company names]}``, without what is empty or of another shape."""
+	found = {}
+	for surface, names in (told if isinstance(told, dict) else {}).items():
+		names = [str(name) for name in names if name] if isinstance(names, list | tuple) else []
+		if names:
+			found[str(surface)] = names
+	return found
+
+
 def _reach(row):
 	"""How far it has come at one shop, in the shapes the page draws. Anything else is left out."""
 	last = row.get("last") if isinstance(row.get("last"), dict) else {}
@@ -69,6 +80,7 @@ def _reach(row):
 	return {
 		"shop": str(row.get("shop") or ""),
 		"surfaces": [str(code) for code in row.get("surfaces") or []],
+		"sellers": _sellers(row.get("sellers")),
 		"stage": str(row["stage"]),
 		"stages": [
 			{

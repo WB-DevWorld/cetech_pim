@@ -98,6 +98,17 @@ function shopCopyDone(view) {
 
 // ---- Which shop, which market ---------------------------------------------------------------
 
+// The companies that sell in one shop, as the store app names them; nothing where it says nothing.
+function shopSellers(view, surface) {
+	var names = [];
+	(view.product.in_shops || []).forEach(function (row) {
+		((row.sellers || {})[surface] || []).forEach(function (name) {
+			if (names.indexOf(name) === -1) names.push(name);
+		});
+	});
+	return names;
+}
+
 function shopRowHtml(view, row) {
 	var fewest = view.shops.fewest;
 	var may = shopMayWrite(view);
@@ -109,6 +120,8 @@ function shopRowHtml(view, row) {
 		});
 	} else lines.push(row.on ? t("Sold here. It shows the product's main words: nothing is written for this shop yet.") : t("Not prepared yet."));
 	var html = '<li class="pim-shop-row"><div class="pim-shop-what"><strong>' + esc(row.label) + "</strong>";
+	var sellers = shopSellers(view, row.value);
+	if (sellers.length) html += '<span class="pim-muted">' + esc(t("Sold by {0}", [sellers.join(", ")])) + "</span>";
 	if (row.start) html += '<span class="pim-muted">' + esc(t("Starts in {0}", [row.start])) + "</span>";
 	html += lines
 		.map(function (line) {
