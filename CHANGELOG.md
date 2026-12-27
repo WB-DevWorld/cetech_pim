@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The first press on Save saves** (27 Dec 2026, found while walking the owner's staff workflow). On every form of the Desk, ERPNext's own too, whoever typed in a box and went straight to Save with the mouse got nothing: the form still said Not Saved, and only a second press saved it. Frappe 16.60 draws the inside of the button anew at the first change of a form, and that is when the box is left: between pressing the mouse and letting go. The browser gives no click for something that is gone. Now the button itself is what is pressed (one rule in `public/css/pim_every_page.css`; no script, no field). Test: `tests/js/test_pim_save_press.js`.
+
 ## 0.42.0 — 2026-12-27
 
 **Upgrade:** `bench migrate`, no patch, no box or switch, and no record that exists is changed. Four new read-only fields on PIM Local Text (**It Is About**, **Sent Back By** and two hidden marks). Goes into one image with store app 0.36.0. Staff see at once: products that customers asked for on My Work, words that came back with their reason, products a shop did not take, and a question before anything typed is lost.
