@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Upgrade:** `bench migrate`, two new boxes on PIM Sales Surface and one patch, which works out again the listings of products whose Condition or Lowest age to buy is filled in. **This changes what is sold online:** goods that are not new, or have a lowest age, leave every online shop until its box is ticked. Before the upgrade, list the products with such a detail.
+
+- **Goods that are not new, and goods with a lowest age to buy, stay off a shop that cannot show them** (D82, 27 Dec 2026; agreed with the shops' teams in CETECH-ERPNext issue 157, and nothing held to it). Only the reviewer and the choice of shop kept them off. A sales surface says now what it can show, under **Goods This Shop Can Show**: **Shows Goods That Are Not New** and **Shows Goods With a Lowest Age**, both unticked. Until then the listing there is Not Ready, no store app sends it, and the product's page says why. One version that is not new keeps the whole product off. The till and the internal catalogue are not asked. A product whose Condition nobody filled in is not stopped by this. Code: `services/where_sold.py`, `patches/v0_44`. Tests: `test_goods_a_shop_can_show.py`.
+  - **Public surface:** `api.sale_bar` and `api.may_be_sold_on` answer for these two as well. No name and no argument changed.
+
 ## 0.43.0 — 2026-12-27
 
 **Upgrade:** `bench migrate`, no patch, no field, box or switch, and no record that exists is changed. Goes into one image with store app 0.37.0. Staff see at once: the next button is named at the foot of the screen while it stands further down, a reviewer says which step a product is sent back about, a second company is added once for every version, and Step 3 says which company sells in each shop.

@@ -22,6 +22,10 @@
   "shows_tab",
   "businesses_not_sold_here",
   "allowed_audiences",
+  "goods_section",
+  "shows_goods_not_new",
+  "goods_column",
+  "shows_goods_with_lowest_age",
   "shop_media_section",
   "usual_pictures",
   "media_column",
@@ -151,6 +155,31 @@
    "description": "Who can buy here. At least one is needed."
   },
   {
+   "fieldname": "goods_section",
+   "fieldtype": "Section Break",
+   "label": "Goods This Shop Can Show",
+   "depends_on": "eval:!['POS', 'Internal Catalogue'].includes(doc.surface_kind)",
+   "description": "Tick one only when the shop is ready for such goods. Until then they are kept off it, and the product's page says why."
+  },
+  {
+   "fieldname": "shows_goods_not_new",
+   "fieldtype": "Check",
+   "label": "Shows Goods That Are Not New",
+   "default": "0",
+   "description": "The shop shows a product's Condition, such as Used or Refurbished, before a customer buys."
+  },
+  {
+   "fieldname": "goods_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "shows_goods_with_lowest_age",
+   "fieldtype": "Check",
+   "label": "Shows Goods With a Lowest Age",
+   "default": "0",
+   "description": "The shop shows the lowest age to buy and checks it before a customer buys."
+  },
+  {
    "fieldname": "shop_media_section",
    "fieldtype": "Section Break",
    "label": "Pictures, Videos and Documents in This Shop",
@@ -179,7 +208,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-27 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Sales Surface",

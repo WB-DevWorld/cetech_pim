@@ -308,7 +308,7 @@
 			empty: "No place we sell yet",
 			none: "No place we sell found",
 			add: "Add a place we sell",
-			keep: ["enabled", "businesses_not_sold_here", "usual_pictures"],
+			keep: ["enabled", "businesses_not_sold_here", "shows_goods_not_new", "shows_goods_with_lowest_age", "usual_pictures"],
 		},
 		"PIM External System": {
 			title: "Kinds of Shop System",

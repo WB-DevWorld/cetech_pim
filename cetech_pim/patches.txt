@@ -28,3 +28,4 @@ cetech_pim.patches.v0_34.give_lasting_ids
 cetech_pim.patches.v0_34.answer_ticked_marks
 cetech_pim.patches.v0_35.numbers_below_zero
 cetech_pim.patches.v0_35.listings_of_retired_products
+cetech_pim.patches.v0_44.listings_of_goods_a_shop_cannot_show
