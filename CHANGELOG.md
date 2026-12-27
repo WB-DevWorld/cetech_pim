@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A product that was sent back is put right where it is wrong** (D81 point 14, 26 Dec 2026; found by walking a trial product on staging through two rounds of review). Upgrading: `bench migrate` for one new field nobody types (Revision Sent Back, hidden); no patch, no switch.
+  - **The fault.** A title was sent back. In Step 3 the boxes stood empty with the refused text in grey under them, and the text itself could be changed only behind a small link. The repair was typed into the search phrases, the product was sent again without a word, and it was passed on with the text that had been refused.
+  - **Now.** While a product is sent back about Step 3, or nobody said about which step, that step opens with the product's main words in their boxes, ready to be changed. A shop with words of its own still shows its own, and a person can still choose to write words for one shop only.
+  - **Said before it is sent again.** Where nothing on the product was changed since it came back, Review and publish says so, leads to the step the reason named, and the button reads "Send for review as it is". Nothing is refused: the reason may be about words for one shop, which have their own check.
+  - The row of steps says "Sent back: put this right" on the step that was named, where it said "Done".
+  - Once the shop is chosen, the line under Step 3 asks for the market and language only.
+  - In steps, Save size and weight is no longer a second dark button: a product that was just sent for review had it as its only one.
 - **Step 2 no longer lets a wrong shop slip through** (26 Dec 2026; found on staging, where a made-up product was taken through the four steps with real work). Upgrading: `bench migrate`, no patch, no switch.
   - **The fault.** "Which shop or business sells it?" listed the shops of every business by a name several of them share, such as "Main". After one press the question was gone, nothing said which shop had been taken, and the stock item was made under it.
   - **Now.** Each shop in the list says its business, those of the business that owns the goods come first, and a cost centre that would be refused is not offered. The shop chosen stays on the page and can be changed until the stock item is made. Where it is of another business than the goods, the page says so; it is not refused, because one business may sell another's goods. The last question before a stock item is made names the shop.

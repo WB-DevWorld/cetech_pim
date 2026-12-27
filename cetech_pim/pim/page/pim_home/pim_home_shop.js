@@ -58,8 +58,8 @@ function shopTextWords(text, fewest) {
 }
 
 // Whether the boxes shown are the product's main words. They are while nothing is written for
-// this shop alone, the language is the main one and the main words are not complete: the first
-// shop a product is prepared for gives it its first words. A person can say otherwise.
+// this shop alone, the language is the main one, and the main words are not complete (the first
+// shop a product is prepared for gives it its first words) or were sent back. A person can say otherwise.
 function shopUsesMain(view) {
 	var p = view.product;
 	var words = view.local;
@@ -67,6 +67,9 @@ function shopUsesMain(view) {
 	if (view.words_own !== undefined && view.words_own !== null) return !view.words_own;
 	if (words.boxes.title || words.boxes.short_description || words.boxes.long_description) return false;
 	if (words.locale !== (p.words || {}).main_locale) return false;
+	// What was sent back is what the reviewer read: the main words. They stand in their boxes, ready
+	// to be put right; empty boxes with that text in grey under them made the repair go elsewhere.
+	if (p.sent_back && (!p.sent_back.step || p.sent_back.step === "words")) return true;
 	return !(pathText(p, "title") && pathText(p, "short") && pathText(p, "long"));
 }
 

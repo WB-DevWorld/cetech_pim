@@ -390,7 +390,7 @@ function packsHtml(view) {
 				"</div>";
 			return;
 		}
-		html += packForm(packs, row, "pim-k" + index);
+		html += packForm(packs, row, "pim-k" + index, pathOn(view));
 	});
 	return html + drawingHtml(packs);
 }
@@ -431,7 +431,8 @@ function measuredIn(form) {
 	return { sizes: [at.s0.value, at.s1.value, at.s2.value], size_unit: at.size_unit.value, weight: at.weight.value, weight_unit: at.weight_unit.value };
 }
 
-function packForm(packs, row, id) {
+// `plain`: on a page in steps, where the one dark button is the step's own.
+function packForm(packs, row, id, plain) {
 	var waiting = row.waiting;
 	var html = '<form class="pim-sub" data-form="size" data-offer="' + esc(row.offer) + '">' + (packs.rows.length > 1 ? "<strong>" + esc(row.label) + "</strong>" : "");
 	if (waiting) html += '<p class="pim-note">' + esc(t("Filled in from check-in. {0}. Look at it, then save.", [waiting.measured])) + "</p>";
@@ -449,7 +450,7 @@ function packForm(packs, row, id) {
 	if (alike > 1) {
 		html += '<label class="pim-switch"><input type="checkbox" name="every"><span>' + esc(t("The same for every version sold as {0}", [row.sold_as])) + "</span></label>";
 	}
-	return html + '<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary" type="submit">' + esc(t("Save size and weight")) + "</button></form>";
+	return html + '<div class="pim-error" role="alert" hidden></div><button class="pim-btn' + (plain ? "" : " primary") + '" type="submit">' + esc(t("Save size and weight")) + "</button></form>";
 }
 
 function pricesHtml(view) {

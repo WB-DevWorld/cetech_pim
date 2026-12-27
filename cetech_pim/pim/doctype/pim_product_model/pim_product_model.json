@@ -83,7 +83,8 @@
   "changes_requested_by",
   "changes_requested_on",
   "changes_requested_reason",
-  "changes_requested_step"
+  "changes_requested_step",
+  "changes_requested_revision"
  ],
  "fields": [
   {
@@ -687,6 +688,15 @@
    "no_copy": 1,
    "options": "\nStep 1\nStep 2\nStep 3\nStep 4",
    "read_only": 1
+  },
+  {
+   "description": "The revision the product had when it was sent back. While it still has it, nothing on the product has been changed since. It is cleared when the record is sent for review again.",
+   "fieldname": "changes_requested_revision",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Revision Sent Back",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
@@ -707,7 +717,7 @@
    "link_fieldname": "product_model"
   }
  ],
- "modified": "2026-12-26 19:50:00.000000",
+ "modified": "2026-12-26 23:45:00.000000",
  "modified_by": "Administrator",
  "module": "PIM",
  "name": "PIM Product Model",

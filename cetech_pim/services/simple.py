@@ -826,6 +826,10 @@ def _sent_back(doc):
 		"reason": doc.get("changes_requested_reason") or "",
 		# The step the reason is about, where whoever sent it back said which; None otherwise.
 		"step": product_path.about(doc),
+		# Nothing on the product has been changed since. A product that was sent back before this
+		# was kept has no revision here, and nothing is said about it.
+		"unchanged": bool(cint(doc.get("changes_requested_revision")))
+		and cint(doc.changes_requested_revision) == cint(doc.editorial_revision),
 	}
 
 

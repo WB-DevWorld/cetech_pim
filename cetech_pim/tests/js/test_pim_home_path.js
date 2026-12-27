@@ -162,6 +162,11 @@ test("the steps of the strip say where the product is, apart from the step on th
 	assert.equal(at.source.note, "Step 1 · Something is still open");
 	assert.equal(at.words.state, "here");
 	assert.equal(at.words.note, "Step 3 · The product is here");
+	// The step it was sent back about is named, and is not "Done" before the product is sent again.
+	const back = page.pathRows(view("words", { path: { at: "publish", steps: STEPS, paper_kinds: [] }, product_name: "Toothbrush", sent_back: { by: "R", reason: "x", step: "general" } }));
+	assert.equal(back[1].state, "open");
+	assert.equal(back[1].note, "Step 2 · Sent back: put this right");
+	assert.ok(!back[0].note.includes("Sent back"));
 	// The review has no number.
 	assert.doesNotMatch(at.publish.note, /Step/);
 });
@@ -311,6 +316,12 @@ test("Step 3 has no dark button while no shop is chosen: the question is the tas
 	assert.match(foot(html), /<button type="button" class="pim-btn pim-stage-back" data-act="path-go" data-step="general">Back to Step 2: Set up the product for sale<\/button>/);
 	assert.match(foot(html), /<button type="button" class="pim-btn big pim-stage-on" data-act="path-next" data-step="pictures">Continue to pictures/);
 	assert.match(foot(html), /Choose the shop and its market above first\. You can also go on and come back\./);
+});
+
+test("with a shop chosen, Step 3 asks for the market and language only", () => {
+	const html = page.stagedHtml(view("words", { general: general({ done: done, can_press: false }), path: { at: "words", steps: STEPS, paper_kinds: [] } }, { dest: { shop: "web", shopName: "Web shop" }, shops: { shops: [{ value: "web", label: "Web shop", on: true, fixed: false, not_here: "", start: "", texts: [] }], fewest: 10, may_write: true } }));
+	assert.match(foot(html), /Choose the market and language above first\./);
+	assert.doesNotMatch(foot(html), /Choose the shop and its market/);
 });
 
 // ---- where the page opens, and somebody who only reads
