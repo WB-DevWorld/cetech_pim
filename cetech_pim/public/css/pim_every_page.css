@@ -22,3 +22,8 @@
 }
 /* The page is still empty behind the opening picture, so taking the space then moves nothing in sight. */
 body:has(> .splash) > .main-section { visibility: hidden; }
+
+/* Frappe draws the inside of Save anew at the first change of a box. For whoever types and goes straight
+   to Save, that is between pressing the mouse and letting go: what was pressed was gone, and the press
+   did nothing. Now the button itself is what is pressed, and it stays. */
+.page-actions :is(.primary-action, .secondary-action) > * { pointer-events: none; }
