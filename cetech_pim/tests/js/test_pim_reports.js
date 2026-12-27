@@ -68,6 +68,15 @@ test("every PIM page that is described exists, and every list is described", () 
 		}
 	}
 	assert.ok(reportTitles.includes("Prices Below Floor"));
+	// A page says whose it is, by the roles that open it, for whoever is turned away.
+	for (const folder of fs.readdirSync(path.join(root, "pim", "page"))) {
+		const file = path.join(root, "pim", "page", folder, folder + ".json");
+		if (!fs.existsSync(file)) continue;
+		const page = JSON.parse(fs.readFileSync(file, "utf8"));
+		types[page.name] = page;
+		const roles = page.roles.map((row) => row.role).filter((role) => role !== "System Manager");
+		for (const role of roles) assert.ok(pages[page.name].who.includes(role), page.name + ": " + role);
+	}
 	for (const [name, words] of Object.entries(pages)) {
 		assert.ok(types[name] || reportTitles.includes(name), name);
 		for (const field of words.keep || []) {

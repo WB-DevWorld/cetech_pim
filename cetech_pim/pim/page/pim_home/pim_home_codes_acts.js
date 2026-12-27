@@ -1,6 +1,12 @@
 // What the press General details are done, the company SKUs and the till panel do (D73).
 // Included in start() of pim_home.js, which holds the names used here and says how the page is put together.
 
+function sells(general, version, company) {
+	return ((general.company_skus || {})[version.sku] || []).some(function (row) {
+		return row.company === company;
+	});
+}
+
 function lookAtGeneral() {
 	var section = el.querySelector(".pim-general");
 	if (!section) return;
@@ -142,40 +148,55 @@ Object.assign(acts, {
 			}
 		);
 	},
-	"add-company": function (button) {
+	"add-company": function () {
 		var mine = view;
 		var general = mine.product.general;
-		var sku = button.dataset.sku;
-		var have = ((general.company_skus || {})[sku] || []).map(function (row) {
-			return row.company;
-		});
+		var versions = mine.product.versions;
+		// The companies that do not sell every version yet.
 		var free = general.companies.filter(function (name) {
-			return have.indexOf(name) === -1;
+			return versions.some(function (version) {
+				return !sells(general, version, name);
+			});
 		});
 		if (!free.length) {
-			return frappe.msgprint({ title: t("Add a company that sells this"), message: esc(t("Every company has a company SKU for this version already.")) });
+			return frappe.msgprint({ title: t("Add a company that sells this"), message: esc(t("Every company has a company SKU for this product already.")) });
+		}
+		var fields = [
+			{
+				fieldtype: "Select",
+				fieldname: "company",
+				label: t("Company"),
+				options: [""].concat(free),
+				reqd: 1,
+				description: esc(t("It gets company SKUs of its own. The stock item and its code stay as they are.")),
+			},
+		];
+		if (versions.length > 1) {
+			fields.push({
+				fieldtype: "MultiCheck",
+				fieldname: "versions",
+				label: t("What it sells"),
+				columns: 1,
+				options: versions.map(function (version) {
+					return { label: esc(versionName(version)), value: version.sku, checked: 1 };
+				}),
+			});
 		}
 		var dialog = new frappe.ui.Dialog({
 			title: t("Add a company that sells this"),
-			fields: [
-				{
-					fieldtype: "Select",
-					fieldname: "company",
-					label: t("Company"),
-					options: free,
-					reqd: 1,
-					description: esc(t("It gets a company SKU of its own for {0}. The stock item and its code stay as they are.", [button.dataset.label])),
-				},
-			],
+			fields: fields,
 			primary_action_label: t("Add"),
 			primary_action: function (values) {
+				var chosen = versions.length > 1 ? values.versions || [] : [versions[0].sku];
+				if (!chosen.length) return frappe.show_alert({ message: esc(t("Tick what the company sells.")), indicator: "orange" });
 				dialog.disable_primary_action();
-				call(COMPANY_SKUS + "add_company", { product: mine.id, sku: sku, company: values.company }).then(
+				call(COMPANY_SKUS + "add_company", { product: mine.id, sku: JSON.stringify(chosen), company: values.company }).then(
 					function (answer) {
 						dialog.hide();
 						if (view !== mine) return;
+						mine.seller_said = t("{0} sells it now. The till says below what it still needs there. Choose its shop in Step 3.", [values.company]);
 						took_product(answer.product);
-						saved(t("{0} sells it as {1}", [values.company, answer.code]));
+						saved(t("Saved"));
 						askTill();
 					},
 					function () {

@@ -4,6 +4,16 @@
 
 (function (root) {
 	var PAGES = {
+		// Pages
+		"pim-home": {
+			title: "Products",
+			home: "My Work",
+			who: "whoever prepares, checks or looks up products (the roles PIM Editor, PIM Reviewer, PIM Manager and PIM Viewer)",
+		},
+		"pim-many-photos": {
+			title: "Photos of Many Products",
+			who: "whoever adds products (the roles PIM Editor and PIM Manager)",
+		},
 		// Reports
 		"PIM Catalogue Health": {
 			title: "Catalogue Health",

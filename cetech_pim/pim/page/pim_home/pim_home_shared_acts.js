@@ -79,7 +79,7 @@ function pick(button) {
 								return row.label.toLowerCase().indexOf(box.value.toLowerCase()) !== -1;
 							});
 						})
-					: call("choices", { kind: kind, search: box.value, attribute: button.dataset.unitOf || "", product: kind === "shop" ? view.id : "" });
+					: call("choices", { kind: kind, search: box.value, attribute: button.dataset.unitOf || "", product: kind === "shop" || kind === "item" ? view.id : "", version: button.dataset.version || "" });
 			asking.then(function (rows) {
 				if (mine !== turn) return;
 				// The product itself, and what is on its list already, are not offered again.

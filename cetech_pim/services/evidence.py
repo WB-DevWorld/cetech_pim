@@ -187,7 +187,7 @@ def validate_evidence(doc):
 	elif doc.kind in TEXT_KINDS:
 		doc.text = cstr(doc.text).strip()
 		if not plain_text(doc.text):
-			frappe.throw(_("Write the text of this evidence, or remove the row."), frappe.ValidationError)
+			frappe.throw(_("Write the text of this evidence, or delete it."), frappe.ValidationError)
 		if len(doc.text) > LONGEST_TEXT:
 			frappe.throw(
 				_(
@@ -224,7 +224,9 @@ def _validate_source_text(doc):
 
 	doc.text = source_html(doc.text)
 	if not plain_text(doc.text):
-		frappe.throw(_("Write what the pack and the papers say, or remove the row."), frappe.ValidationError)
+		frappe.throw(
+			_("Write what the pack and the papers say. Nothing is written yet."), frappe.ValidationError
+		)
 	if length(doc.text) > LONGEST_SOURCE_TEXT:
 		frappe.throw(
 			_(

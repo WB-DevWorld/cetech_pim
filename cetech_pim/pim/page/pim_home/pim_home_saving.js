@@ -99,6 +99,32 @@ function takeBoxes(waiting, seen, apart) {
 	return taken;
 }
 
+// While the mouse is down on a button, nothing the server answers is drawn. Leaving a box saves it, and the
+// answer can come before the person lets go: the page grew above the button, the button was no longer
+// under the mouse, and the press did nothing. What waited runs right after the press.
+function pressWaits(later) {
+	var waiting = null;
+	return {
+		down: function () {
+			waiting = waiting || [];
+		},
+		up: function () {
+			if (!waiting) return;
+			later(function () {
+				var works = waiting || [];
+				waiting = null;
+				works.forEach(function (work) {
+					work();
+				});
+			});
+		},
+		then: function (work) {
+			if (waiting) waiting.push(work);
+			else work();
+		},
+	};
+}
+
 // Refused by the server, with its reason, and not lost on the way. Frappe gives the answer itself
 // for a refusal (417) and the request for the rest.
 function refused(error) {
@@ -124,4 +150,19 @@ function clashesHtml(clashes) {
 			);
 		})
 		.join("");
+}
+
+// Refused by Frappe itself, because the login lost its role while the page was open. Frappe hands
+// over no reason, names a record type, and leaves the page when its message is closed: whatever
+// was typed would go with it. Our own refusals come with their own words and are left alone.
+function turnedAway(answer, frappe) {
+	if (!answer || !answer._error_message || !frappe.msg_dialog) return answer;
+	frappe.msg_dialog.custom_onhide = null;
+	frappe.hide_msgprint(true);
+	frappe.msgprint({
+		title: t("Your login may not do this any more"),
+		message: esc(t("Nothing was changed by it. What you typed stays on this page, so you can copy it. If this is still your work, ask a System Manager for the role you had.")),
+		indicator: "orange",
+	});
+	return answer;
 }

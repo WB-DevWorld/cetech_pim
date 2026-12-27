@@ -73,8 +73,14 @@
 	// options: {label: what the steps are of, act: the data-act of a step's button; none makes them plain}
 	function steps(rows, options) {
 		var o = options || {};
+		// With none of them on the screen, a phone names them all from the start.
+		var one = rows.some(function (row) {
+			return row.shown;
+		});
 		return (
-			'<nav class="pim-path" aria-label="' +
+			'<nav class="pim-path' +
+			(one ? "" : " named") +
+			'" aria-label="' +
 			esc(o.label || t("The steps of this job")) +
 			'"><ol style="--pim-path-steps:' +
 			rows.length +
@@ -101,9 +107,26 @@
 					);
 				})
 				.join("") +
-			"</ol></nav>"
+			"</ol>" +
+			// Only a phone shows this: there the marks stand in one row and only one step has its name.
+			(one ? '<button type="button" class="pim-path-more" aria-expanded="false">' + esc(t("Show all steps by name")) + "</button>" : "") +
+			"</nav>"
 		);
 	}
 
-	return { stations: stations, strip: strip, steps: steps, stateWords: stateWords };
+	function showNames(button) {
+		var open = button.getAttribute("aria-expanded") !== "true";
+		button.setAttribute("aria-expanded", String(open));
+		button.textContent = open ? t("Show the steps in one row") : t("Show all steps by name");
+		button.closest(".pim-path").classList.toggle("named", open);
+	}
+
+	if (root.document && root.document.addEventListener) {
+		root.document.addEventListener("click", function (event) {
+			var button = event.target.closest && event.target.closest(".pim-path-more");
+			if (button) showNames(button);
+		});
+	}
+
+	return { stations: stations, strip: strip, steps: steps, showNames: showNames, stateWords: stateWords };
 });

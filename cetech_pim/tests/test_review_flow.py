@@ -113,6 +113,32 @@ class TestNotices(ReviewFlowCase):
 		self.assertEqual(len(notes), 1)
 		self.assertIn("was sent back to you: Say how heavy &amp; big it is.", notes[0].subject)
 
+	def test_a_note_counts_as_read_once_its_stage_is_over(self):
+		def unread(user):
+			return frappe.db.count("Notification Log", {"for_user": user, "read": 0})
+
+		make_user("sp.second@example.com", "PIM Reviewer")
+		name = self.sent()
+		words = frappe.get_doc("Notification Log", {"for_user": self.reviewer}).as_dict()
+		self.assertEqual((unread(self.reviewer), unread("sp.second@example.com")), (1, 1))
+		# A note about a shop's words of the same product has an address of its own.
+		frappe.get_doc(
+			{
+				"doctype": "Notification Log",
+				"for_user": self.reviewer,
+				"type": "Alert",
+				"subject": "Words",
+				"document_type": PRODUCT,
+				"document_name": name,
+				"link": f"{words.link}/step-3/one/en",
+			}
+		).insert(ignore_permissions=True)
+		self.pages.as_(self.reviewer).pass_product(name)
+		self.assertEqual((unread(self.reviewer), unread("sp.second@example.com")), (1, 0))
+		self.assertEqual(unread(self.manager), 1)
+		self.pages.as_(self.manager).send_back(name, "Not yet.")
+		self.assertEqual((unread(self.manager), unread(self.editor)), (0, 1))
+
 	def test_nobody_is_told_of_a_product_they_may_not_open(self):
 		frappe.get_doc(
 			{

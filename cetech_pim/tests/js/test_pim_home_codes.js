@@ -228,13 +228,31 @@ test("a version shows the company SKU of each company that sells it, read only",
 	assert.doesNotMatch(page.versionsHtml(view({ versions: [hammer] })), /Company SKU/);
 });
 
-test("a PIM Manager is offered Add a company that sells this, also on a product that is no longer a draft", () => {
-	const may = general({ done, can_add_company: true, companies: ["Owner Ltd", "Shop Ltd"] });
-	const open = page.versionsHtml(view({ versions: [hammer], general: may }));
-	assert.match(open, /data-act="remove-version"[^>]*>Remove<\/button><button class="pim-btn small" data-act="add-company" data-sku="SKU-1" data-label="Claw hammer">Add a company that sells this</);
-	const approved = page.versionsHtml(view({ versions: [hammer], can_add_items: false, general: may }));
-	assert.match(approved, /<span class="pim-version-acts"><button class="pim-btn small" data-act="add-company"/);
-	assert.doesNotMatch(approved, /remove-version|change-item/);
+test("who sells it stands with its codes, company by company, and a PIM Manager adds another there", () => {
+	const blue = { ...hammer, sku: "SKU-1", label: "Blue" };
+	const green = { ...hammer, sku: "SKU-2", label: "Green" };
+	const skus = {
+		"SKU-1": [{ company: "Owner Ltd", code: "PIM-000102" }, { company: "Shop <b>Ltd</b>", code: "PIM-000140" }],
+		"SKU-2": [{ company: "Owner Ltd", code: "PIM-000103" }],
+	};
+	const may = general({ done, can_add_company: true, companies: ["Owner Ltd", "Shop Ltd"], company_skus: skus });
+	const html = page.generalHtml(view({ versions: [blue, green], general: may }));
+	assert.match(html, /<h3>Who sells it, and under which code<\/h3>/);
+	assert.match(html, /<strong>Owner Ltd<\/strong><span class="pim-muted">Blue: PIM-000102<\/span><span class="pim-muted">Green: PIM-000103<\/span><\/span>/);
+	assert.match(html, /<strong>Shop &lt;b&gt;Ltd&lt;\/b&gt;<\/strong><span class="pim-muted">Blue: PIM-000140<\/span><span class="pim-muted">Does not sell: Green<\/span>/);
+	// One button for the product, before the till, and none beside each version.
+	assert.equal((html.match(/data-act="add-company"/g) || []).length, 1);
+	assert.ok(html.indexOf('data-act="add-company"') < html.indexOf("data-till"));
+	assert.doesNotMatch(page.versionsHtml(view({ versions: [blue, green], general: may })), /add-company/);
+	// An Editor reads who adds one, and whoever only reads is told nothing they cannot do.
+	const editor = page.generalHtml(view({ versions: [blue], general: general({ done, company_skus: skus }) }));
+	assert.match(editor, /<span class="pim-muted">PIM-000102<\/span>/);
+	assert.match(editor, /A PIM Manager adds any other company that sells it\./);
+	assert.doesNotMatch(editor, /add-company/);
+	assert.doesNotMatch(page.generalHtml(view({ versions: [blue], general: general({ done, can_press: false, company_skus: skus }) })), /A PIM Manager adds/);
+	// A product that is no longer a draft, and never had the press.
+	assert.match(page.generalHtml(view({ versions: [blue], can_add_items: false, general: { ...may, done: null, company_skus: {} } })), /data-act="add-company"/);
+	assert.doesNotMatch(page.generalHtml(view({ versions: [blue], can_add_items: true, general: { ...may, done: null } })), /add-company/);
 });
 
 // ---- can the till sell it?

@@ -103,3 +103,38 @@ test("an arrow of the side menu is named after its part of the menu", () => {
 	assert.equal(named.set["aria-label"], "Open or close Setup");
 	assert.equal(alone.set["aria-label"], "Open or close this part of the menu");
 });
+
+test("whoever may not open a page reads whose it is, with the way to a page of their own", () => {
+	const shown = [];
+	const asked = [];
+	const pageview = { show: (name) => asked.push(name) };
+	let route = [];
+	globalThis.frappe = { boot: { page_info: { "a-store-home": {} } }, get_route: () => route, show_message_page: (told) => shown.push(told) };
+	try {
+		page.describe("a-pim-home", { title: "Products", home: "My Work", who: "whoever prepares <products>" });
+		page.describe("a-store-home", { title: "Orders", home: "Orders and Shops", who: "sales staff" });
+		page.explainRefusals(pageview);
+		pageview.show("a-store-home");
+		pageview.show("some-page-of-frappe");
+		assert.deepEqual(asked, ["a-store-home", "some-page-of-frappe"]);
+		pageview.show("a-pim-home");
+		assert.equal(asked.length, 2, "Frappe is not asked, so its own refusal does not show");
+		assert.equal(shown[0].page_name, "a-pim-home");
+		assert.match(shown[0].message, /Products does not open for your login/);
+		assert.match(shown[0].message, /It is for whoever prepares &lt;products&gt;\. If that is your work too, ask a System Manager/);
+		assert.match(shown[0].message, /href="\/desk\/a-store-home">Go to Orders and Shops</);
+		// With the menu's name in front of the address Frappe asks for a page of that name.
+		route = ["a-menu", "a-pim-home", "product", "PIM-1"];
+		pageview.show("a-menu");
+		assert.deepEqual([asked.length, shown[1].page_name], [2, "a-pim-home"]);
+		route = ["a-menu", "a-store-home"];
+		pageview.show("a-menu");
+		assert.deepEqual(asked.slice(2), ["a-menu"]);
+		route = [];
+		frappe.boot.page_info = {};
+		pageview.show("a-pim-home");
+		assert.doesNotMatch(shown[2].message, /href=/, "nowhere to lead: Frappe's own Home stays");
+	} finally {
+		delete globalThis.frappe;
+	}
+});

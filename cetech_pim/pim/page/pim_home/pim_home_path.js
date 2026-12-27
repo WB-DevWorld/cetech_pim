@@ -592,15 +592,23 @@ function pathReceiptHtml(view) {
 			"</button></p></div>"
 		);
 	}
-	// {version: [{company, code}]}: every code the versions have, each once.
-	var codes = [];
+	// {version: [{company, code}]}: the codes of each company that sells it, under its name.
+	var codes = {};
 	Object.keys(general.company_skus || {}).forEach(function (sku) {
 		general.company_skus[sku].forEach(function (row) {
-			if (row.code && codes.indexOf(row.code) === -1) codes.push(row.code);
+			if (!row.code) return;
+			codes[row.company] = codes[row.company] || [];
+			if (codes[row.company].indexOf(row.code) === -1) codes[row.company].push(row.code);
 		});
 	});
+	var given = Object.keys(codes).map(function (company) {
+		return t("{0}: {1}", [company, codes[company].join(", ")]);
+	});
 	var html = '<div class="pim-arrived pim-receipt" role="status"><strong>' + esc(t("General details saved. Company SKU assigned.")) + "</strong>";
-	html += '<p class="pim-receipt-line">' + esc([general.done.by, general.done.on].filter(Boolean).join(", ")) + (codes.length ? " · " + esc(codes.join(", ")) : "") + "</p>";
+	html += '<p class="pim-receipt-line">' + esc([general.done.by, general.done.on].filter(Boolean).join(", ")) + "</p>";
+	given.forEach(function (line) {
+		html += '<p class="pim-receipt-line">' + esc(line) + "</p>";
+	});
 	html += '<div data-till-line>' + pathTillLine(view) + "</div>";
 	if ((view.general_said || []).length) {
 		html +=

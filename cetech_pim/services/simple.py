@@ -464,10 +464,12 @@ def products(search=None, stage=None, start=0):
 
 
 @frappe.whitelist()
-def choices(kind, search=None, attribute=None, product=None):
+def choices(kind, search=None, attribute=None, product=None, version=None):
 	"""What a pick box offers, as ``[{"value", "label", "hint"}]``. Read with the person's own rights.
 
-	``product`` is the product the box is on: its shops come first in the list of shops.
+	``product`` is the product the box is on: its shops come first in the list of shops, and the
+	stock items that carry its name come first in the list of stock items, those that name the
+	``version`` in front of them all.
 	"""
 	_require_reader()
 	text = cstr(search).strip()[:140]
@@ -517,6 +519,9 @@ def choices(kind, search=None, attribute=None, product=None):
 				(taken if code in used else free).append((code, name))
 			if len(rows) < 200 or len(free) >= CHOICES_SHOWN:
 				break
+		if not text:
+			likely = _items_of_its_name(product, version)
+			free = likely + [row for row in free if row not in likely]
 		choices = [_choice(code, name or code, code) | {"disabled": False} for code, name in free]
 		if text:
 			# Someone looking for one item is told why it cannot be chosen.
@@ -541,6 +546,37 @@ def choices(kind, search=None, attribute=None, product=None):
 		)
 		return [_choice(row.name, row.product_name, row.brand) for row in rows]
 	frappe.throw(_("There is nothing to choose from here. Reload the page."), frappe.ValidationError)
+
+
+def _items_of_its_name(product, version=None):
+	"""The free stock items whose name holds every word of the product's name, as (code, name).
+
+	ERPNext holds thousands of Items; whoever opens the list for a product looks for these. They
+	are only shown first: a person still chooses.
+	"""
+	from cetech_pim.services.search_phrases import words_of as words_to_compare
+
+	if not product or not frappe.has_permission(PRODUCT, "read", product):
+		return []
+	words = sorted(words_to_compare(frappe.db.get_value(PRODUCT, product, "product_name")))[:10]
+	if not words:
+		return []
+	Item, Sku = frappe.qb.DocType("Item"), frappe.qb.DocType("PIM SKU")
+	query = (
+		frappe.qb.from_(Item)
+		.left_join(Sku)
+		.on((Sku.erp_item == Item.name) & (Sku.enabled == 1))
+		.select(Item.name, Item.item_name)
+		.where((Item.has_variants == 0) & Sku.name.isnull())
+		.orderby(Item.item_name, Item.name)
+		.limit(CHOICES_SHOWN)
+	)
+	for word in words:
+		query = query.where(Item.item_name.like(f"%{word}%"))
+	asked = words_to_compare(version)
+	return sorted(
+		((code, name) for code, name in query.run()), key=lambda row: -len(asked & words_to_compare(row[1]))
+	)
 
 
 def _shop_choices(like, product=None):
@@ -1178,7 +1214,14 @@ def _still_needed(doc, versions, places):
 
 	later = []
 	if not versions and not any(row["part"] == "versions" for row in left):
-		add(later, "versions", _("Link it to a stock item"))
+		# With a choice such as its colour nobody can link anything before the choice is made.
+		add(
+			later,
+			"versions",
+			_("Choose which ones you sell, each with its stock item")
+			if differs
+			else _("Link it to a stock item"),
+		)
 	elif versions and any(not version["sold_as"] for version in versions):
 		add(later, "versions", _("Say how each version is sold"))
 	if places and not any(place["on"] for place in places):

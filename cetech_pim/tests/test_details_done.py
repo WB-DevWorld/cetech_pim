@@ -574,10 +574,17 @@ class TestGeneralDetailsAreDone(PIMTestCase):
 		self.assertEqual(len(simple.product(name)["general"]["company_skus"][version.name]), 1)
 		self.assertEqual(company_skus.add_company(name, version.name, self.other)["code"], answer["code"])
 		self.assertEqual(len(simple.product(name)["general"]["company_skus"][version.name]), 2)
+		# Several versions are named at once, each once, and an empty choice is asked about.
+		again = company_skus.add_company(name, frappe.as_json([version.name, version.name]), self.other)
+		self.assertEqual(again["codes"], [answer["code"]])
+		with self.assertRaises(frappe.ValidationError):
+			company_skus.add_company(name, "[]", self.other)
 		# A version of another product is not reached through this one.
 		other = self.filled("Details other")
 		with self.assertRaises(frappe.DoesNotExistError):
 			company_skus.add_company(other, version.name, self.other)
+		with self.assertRaises(frappe.DoesNotExistError):
+			company_skus.add_company(name, ["no such version"], self.other)
 
 
 class TestGeneralDetailsSource(PIMTestCase):
