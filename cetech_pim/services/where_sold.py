@@ -17,6 +17,11 @@ places, and says nothing about any store:
 A product whose Lifecycle Status is **Discontinued** or **Archived** is kept off the same surfaces as one
 Not Sold Online (D64). The till sells from ERPNext, so what is left in the shop can still be sold there.
 
+Goods that are not new, and goods with a lowest age to buy, are kept off every surface that has not
+said it can show them (D82): **Shows Goods That Are Not New** and **Shows Goods With a Lowest Age** on
+the sales surface, both unticked to start with. What the product is comes from its own details, or
+those of one of its versions.
+
 A listing on a sales surface its product is kept off is Not Ready (``services/listings.py``), so it
 cannot be prepared and its sealed copy is out of date: no store app sends it. A store app that
 publishes by some other path asks ``sale_bar`` itself (``cetech_pim.api``). None of this changes an
@@ -35,6 +40,15 @@ BUSINESS_NOT_SOLD = "PIM Surface Business Not Sold"
 ITEM_OWNER_FIELD = "owning_company"
 # Lifecycle Status of a product CETECH no longer sells.
 RETIRED = ("Discontinued", "Archived")
+SKU = "PIM SKU"
+DETAIL_VALUE = "PIM Product Attribute Value"
+# The two details of the ready-made kinds (``data/product_kinds/details.json``) that a shop has to be
+# able to show before it may sell the goods, by code.
+CONDITION = "condition"
+LOWEST_AGE = "age_limit"
+NEW = "new"
+# A lowest age that is none, however a site wrote it.
+NO_AGE = ("", "0", "no", "none")
 
 
 def sale_bar(product_model, sales_surface, owners=()):
@@ -54,7 +68,10 @@ def sale_bar(product_model, sales_surface, owners=()):
 		as_dict=True,
 	)
 	surface = frappe.db.get_value(
-		SURFACE, sales_surface, ["name", "surface_name", "surface_kind"], as_dict=True
+		SURFACE,
+		sales_surface,
+		["name", "surface_name", "surface_kind", "shows_goods_not_new", "shows_goods_with_lowest_age"],
+		as_dict=True,
 	)
 	if not product or not surface:
 		return _("The product or the sales surface no longer exists.")
@@ -71,6 +88,8 @@ def sale_bar(product_model, sales_surface, owners=()):
 			return _(
 				"This product is marked {0}, so it is not sold on {1}. To sell it there, a PIM Manager reopens it and sets Lifecycle Status to Active."
 			).format(_(product.lifecycle_status), place)
+		if bar := _cannot_show(product.name, surface, place):
+			return bar
 	reason = frappe.db.get_value(
 		NOT_SOLD_ON,
 		{"parent": product.name, "parenttype": PRODUCT, "sales_surface": surface.name},
@@ -97,6 +116,52 @@ def sale_bar(product_model, sales_surface, owners=()):
 				"Goods of {0} are not sold on {1} ({2}). A PIM Manager takes {0} off the sales surface's list of businesses to sell them there."
 			).format(row.owning_business, place, row.reason or _("no reason given"))
 	return None
+
+
+def _cannot_show(product_model, surface, place):
+	"""Why this surface cannot show these goods: not new, or with a lowest age (D82). None when it can."""
+	asked = [
+		code
+		for code, shown in (
+			(CONDITION, surface.shows_goods_not_new),
+			(LOWEST_AGE, surface.shows_goods_with_lowest_age),
+		)
+		if not int(shown or 0)
+	]
+	for row in _details(product_model, asked):
+		if row.attribute == CONDITION and _said(row) not in ("", NEW):
+			return _(
+				"This product is not new ({0}), and {1} is not set up to show that, so it is not sold there. A PIM Manager ticks Shows Goods That Are Not New on the sales surface once the shop can."
+			).format(row.display_value, place)
+		if row.attribute == LOWEST_AGE and _said(row) not in NO_AGE:
+			return _(
+				"This product has a lowest age to buy ({0}), and {1} is not set up to check that, so it is not sold there. A PIM Manager ticks Shows Goods With a Lowest Age on the sales surface once the shop can."
+			).format(row.display_value, place)
+	return None
+
+
+def _details(product_model, codes):
+	"""These details of the product and of its versions in use, the product's own first."""
+	if not codes:
+		return []
+	fields = ["attribute", "value_option", "display_value"]
+	own = {"parent": product_model, "parenttype": PRODUCT, "attribute": ("in", codes)}
+	rows = frappe.get_all(DETAIL_VALUE, filters=own, fields=fields, order_by="idx asc")
+	versions = frappe.get_all(SKU, filters={"product_model": product_model, "enabled": 1}, pluck="name")
+	if versions:
+		theirs = {"parent": ("in", versions), "parenttype": SKU, "attribute": ("in", codes)}
+		rows += frappe.get_all(DETAIL_VALUE, filters=theirs, fields=fields, order_by="parent asc, idx asc")
+	return rows
+
+
+def _said(row):
+	"""What a detail says, in small letters: the choice's code, or the words where the site has it as text."""
+	code = (
+		frappe.db.get_value("PIM Attribute Option", row.value_option, "option_code")
+		if row.value_option
+		else ""
+	)
+	return (code or row.display_value or "").strip().lower()
 
 
 def may_be_sold_on(product_model, sales_surface, owners=()):
