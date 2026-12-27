@@ -331,6 +331,9 @@ def for_page(doc, versions):
 	owner_needed = bool(
 		can_press and simple._is_open(doc.editorial_state) and not _owner_known(doc.name, versions)
 	)
+	owner = (owner_for(doc.name) or "") if can_press else ""
+	# Until the press gives the codes, an owner chosen by mistake is changed on the page.
+	owner_open = bool(owner and not done and simple._is_open(doc.editorial_state))
 	without = 0
 	if can_press and done:
 		without = len(versions) - len(company_skus.have_a_code(versions, owners))
@@ -339,10 +342,11 @@ def for_page(doc, versions):
 		"can_press": can_press,
 		"owner_needed": owner_needed,
 		# Whose company SKU the press gives, where an Item does not name another owner of its own.
-		"owner": (owner_for(doc.name) or "") if can_press else "",
+		"owner": owner,
+		"owner_open": owner_open,
 		"company_skus": company_skus.for_page(versions, owners),
 		"can_add_company": manager,
-		"companies": company_skus.companies() if manager or owner_needed else [],
+		"companies": company_skus.companies() if manager or owner_needed or owner_open else [],
 		"without_code": without,
 		# Goods that expire: advice for whoever presses, never one of the things the press asks
 		# for. Only while PIM Settings has Batches for Goods That Expire ticked (D70).

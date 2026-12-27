@@ -228,7 +228,7 @@ test("the question lists each shop with where its words stand and one button tha
 	// A shop the product may not go to says why and has no button.
 	assert.match(html, /<strong>Closed shop<\/strong><span class="pim-shop-line">This product is on its Not Sold On list\.<\/span><\/div><\/li>/);
 	assert.equal((html.match(/data-act="shop-pick"/g) || []).length, 3);
-	// None of them is the page's dark button: choosing is the task, not one of the choices.
+	// Which of them is the page's dark button is decided for the whole page (test_pim_home_main.js).
 	assert.doesNotMatch(html, /primary/);
 });
 
@@ -259,8 +259,9 @@ test("once a shop is chosen the next question is its market, with the shop kept 
 	const html = page.shopChoiceHtml(view(Object.assign({ market: market() }, chosen)));
 	assert.equal((html.match(/data-act="market-pick"/g) || []).length, 4);
 	// A row without a place is every country the shop sells in, in that language.
-	assert.match(html, /<button type="button" data-act="market-pick" data-index="0"><strong>Every country it sells in, English \(Ghana\)<\/strong><span class="pim-muted">Not written<\/span><\/button>/);
-	assert.match(html, /data-index="1"><strong>Ghana, English \(Ghana\)<\/strong><span class="pim-muted">The whole country · <\/span><span class="pim-pill pim-gray">Draft<\/span><\/button>/);
+	assert.match(html, /<li class="pim-shop-row"><div class="pim-shop-what"><strong>Every country it sells in, English \(Ghana\)<\/strong><span><span class="pim-muted">Not written<\/span><\/span><\/div><button type="button" class="pim-btn" data-act="market-pick" data-index="0" aria-label="Write for Every country it sells in, English \(Ghana\)">Write for this market<\/button><\/li>/);
+	// Words that are there already are opened, not begun.
+	assert.match(html, /<strong>Ghana, English \(Ghana\)<\/strong><span><span class="pim-muted">The whole country · <\/span><span class="pim-pill pim-gray">Draft<\/span><\/span><\/div><button type="button" class="pim-btn" data-act="market-pick" data-index="1" aria-label="Open Ghana, English \(Ghana\)">Open these words<\/button>/);
 	assert.doesNotMatch(html, /market-all/);
 });
 
@@ -268,9 +269,9 @@ test("a shop that says where its words start shows those rows first, and the res
 	const chosen = { shops: shops([shop()]), dest: { shop: "gh", shopName: "Ghana shop" }, market: market({ start: { country: "Ghana", locale: "en-GH", label: "Ghana, English" } }) };
 	const near = page.shopChoiceHtml(view(chosen));
 	assert.equal((near.match(/data-act="market-pick"/g) || []).length, 2);
-	assert.match(near, /data-index="1"><strong>Ghana, English/);
-	assert.match(near, /data-index="2"><strong>Ghana, Accra, English/);
-	assert.match(near, /<button type="button" data-act="market-all"><strong>Another country or language<\/strong><\/button>/);
+	assert.match(near, /data-index="1" aria-label="Open Ghana, English/);
+	assert.match(near, /data-index="2" aria-label="Write for Ghana, Accra, English/);
+	assert.match(near, /<button type="button" class="pim-btn" data-act="market-all">Another country or language<\/button>/);
 	const all = page.shopChoiceHtml(view(Object.assign({}, chosen, { market_all: true })));
 	assert.equal((all.match(/data-act="market-pick"/g) || []).length, 4);
 	assert.doesNotMatch(all, /market-all/);
@@ -351,9 +352,16 @@ test("Step 3 asks for the shop, its market, its words, and advises its search ph
 test("a shop that has words and does not sell the product yet keeps a line open", () => {
 	const texts = (seen) => page.pathToDo(seen, "words").map((row) => row.text);
 	const line = "Put it on this shop's list, so that it is sold there";
-	const off = view({ shops: shops([shop({ on: false, texts: [text()] })]), dest: { shop: "gh", shopName: "Ghana shop" } });
-	const rows = page.pathToDo(off, "words");
-	assert.deepEqual([rows[1].text, rows[1].done, rows[1].part, rows[1].maybe], [line, false, "dest", false]);
+	const off = { shops: shops([shop({ on: false, texts: [text()] })]), dest: { shop: "gh", shopName: "Ghana shop" } };
+	const listing = (changes) => {
+		const row = page.pathToDo(view(off, changes), "words")[1];
+		return [row.text, row.done, row.part, row.maybe, row.note];
+	};
+	assert.deepEqual(listing({ versions: [{ sku: "S1", item: "ITEM-1" }] }), [line, false, "dest", false, ""]);
+	// Without a stock item it cannot be listed yet, and the line says when: nobody is asked for it here.
+	assert.deepEqual(listing(), [line, false, "dest", true, "after Step 2"]);
+	// Whoever only writes words is told whose it is.
+	assert.deepEqual(listing({ can_edit: false, versions: [{ sku: "S1", item: "ITEM-1" }] }), [line, false, "dest", true, "for a PIM Editor"]);
 	// Sold there: the line is not asked. A shop that cannot sell it at all is not asked either.
 	assert.equal(texts(view({ shops: shops([shop()]), dest: { shop: "gh", shopName: "Ghana shop" } })).includes(line), false);
 	assert.equal(texts(view({ shops: shops([shop({ on: false, not_here: "Not sold in this shop." })]), dest: { shop: "gh", shopName: "Ghana shop" } })).includes(line), false);

@@ -1,7 +1,16 @@
 // The pictures of a product, and which of them each shop shows.
 // Included in pim_home.js, which holds the names used here and says how the page is put together.
 
-function addPictureHtml() {
+// The first photos are asked for by a button; once there are some, more are added at the end of them.
+function addPictureHtml(first) {
+	if (first) {
+		return (
+			'<label class="pim-btn big" data-main="files">' +
+			icon("plus") +
+			esc(t("Add the photos")) +
+			'<input class="pim-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-act="files"></label>'
+		);
+	}
 	return (
 		'<label class="pim-picture add">' +
 		icon("plus") +
@@ -316,6 +325,6 @@ function pictureStrip(p, plain) {
 		}
 		html += "</span>";
 	});
-	if (p.can_edit) html += addPictureHtml();
+	if (p.can_edit) html += addPictureHtml(Boolean(p.path) && !p.pictures.length);
 	return html + "</div>";
 }

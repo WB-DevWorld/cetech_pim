@@ -59,7 +59,7 @@ At the top the page says where you are on the whole way of a product: Request an
 The same on every step:
 
 - **The card at the top** says which step this is, such as "Prepare product · Step 2 of 4", what the step is for, and **What to do in this step**. Each line says done, to do, if it applies, or advised. Press a line that is not done to go to where it is done.
-- **The dark button** is the one thing to do next. There is never more than one on the page.
+- **The dark button** is the one thing to do next. There is never more than one on the page. If you are not sure what to do, press it: it takes you to the first thing that is still open, one after the other, until the product can be sent for review. While something is being read there is none; wait a moment.
 - **The way back** is at the foot, on the left, and names the step it goes to, such as **Back to Step 1: Check photos and documents**.
 - **Return to My Work**, at the top, leaves the product. It is saved as it is and waits for you on My Work. If you came from the list of all products, the button reads **Return to All products**.
 - **On My Work and in the list of all products**, each product says its step, such as "Step 2 of 4 · Set up the product for sale", and in a few words what it waits for. Pressing it opens that step.
@@ -69,16 +69,18 @@ The same on every step:
 
 **Step 1 of 4 · Check photos and documents**
 
-1. Add every photo you took: the product from each side, each way it is packed, its label and its plate. Which of them the shops show is chosen in Step 4.
+1. Press **Add the photos** and add every photo you took: the product from each side, each way it is packed, its label and its plate. Which of them the shops show is chosen in Step 4.
 2. If it came with a manual, a datasheet or a certificate, choose **What kind of document is it?** and press **Add a document (PDF)**.
-3. Under **What the pack and papers say**, press **Put together what was read**, or **Write it yourself**. Correct the text, compare it with the pack, and press **I have checked this text**. (More under "What the pack and papers say" below.)
+3. Under **What the pack and papers say**, press **Put together what was read**, or **Type what the pack says** where the AI is not switched on. Correct the text, compare it with the pack, and press **I have checked this text**. (More under "What the pack and papers say" below.)
 4. Press **Continue to general details**. Before the text is checked the button reads **Continue without a checked text**. You may go on and come back, but the next steps, and the AI, are written from that text, so check it first if you can.
 
 **Step 2 of 4 · Set up the product for sale**
 
 This step is the same for every shop: the name staff see, **Category and brand**, **Details**, **Sizes, colours and stock** (or **Stock item** for a product with one version), **Packed size and weight** and, if you may set prices, **Selling price**. The checked text from Step 1 stays beside you while you fill them in.
 
-When they are in, press **Finish general details** at the foot. One press saves the versions, gives each version its company SKU, and opens Step 3. No online shop has the product yet, and you can come back and change these details. If something is missing, the page lists it and nothing is done.
+The dark button at the foot leads you through them: **Next:** and the first thing that is still needed. A stock item you have chosen is saved when you finish. **Before you go on** says which business owns the goods; press **Change** if it is wrong, because the codes are given with the next press.
+
+When nothing is open, the dark button reads **Finish general details**. One press saves the versions, gives each version its company SKU, and opens Step 3. No online shop has the product yet, and you can come back and change these details. If something is missing, the page lists it and nothing is done.
 
 **Step 3 of 4 · Prepare a shop and market**
 
@@ -87,7 +89,7 @@ Step 3 opens with what Step 2 gave: **General details saved. Company SKU assigne
 One shop at a time:
 
 1. **Which shop are you preparing?** Each shop is listed with where its words stand. Press **Prepare** and the shop's name, or **Carry on with** it where words are there already. A shop the product may not be sold at says why and has no button.
-2. **Which market and language is this for?** Choose the country, or a place inside it only where the words should differ there, and the language. A country means the whole country. Where the shop has one text already, or a Manager has said where its words start, the page takes that and does not ask.
+2. **Which market and language is this for?** Choose the country, or a place inside it only where the words should differ there, and the language. A country means the whole country. Press **Write for this market**, or **Open these words** where some are written. Where the shop has one text already, or a Manager has said where its words start, the page takes that and does not ask.
 3. Both answers stay at the top of the step. **Choose another shop** and **Change the market or language** change them.
 4. **Search phrases customers type.** Write what people there type, one on each line. Aim for at least 10. That is advice: the line in the list says "advised", and you can go on with fewer.
 5. **What customers of this shop read.** For the first shop you prepare, these boxes are the product's main words, which every shop shows until it has words of its own; the page says so. For the next shop the boxes are that shop's own: write what should read differently for its customers and leave the rest empty. **Write words only for this shop instead** and **Change the main words** switch between the two.
@@ -142,7 +144,7 @@ Sign in and you are on **My Work**. It shows what needs you, first things first.
 **What the pack and papers say.** A part of the product's page, closed until you open it. It holds one text of everything read from the pack, the photos and the papers, so that you need not look for it in several places while you fill in the details.
 1. Press **Put together what was read**. What the AI read at check-in, what was said there, and what it read from pictures and papers come into one text, each under the name of the photo or the document it was read from.
 2. To have more read, press **Read these pictures and papers**, tick the pictures and PDF documents, and press **Read what is ticked**. The AI copies their words into notes; it fills in nothing on the product. Then press **Add what was read later**.
-3. Press **Change the text**. Correct what was read wrongly, take out what does not belong to this product, and tidy it. You can also write or paste the whole text yourself with **Write it yourself**.
+3. Press **Change the text**. Correct what was read wrongly, take out what does not belong to this product, and tidy it. You can also write or paste the whole text yourself with **Type what the pack says**.
 4. Compare it with the pack once more, then press **I have checked this text**. The page shows your name and the day. If anyone changes its words afterwards, it has to be checked again.
 
 Only a checked text is given to the AI. From then on the AI works from it first when it suggests words and details, and when it writes for a place it also knows the versions and what the product is sold as. **Start again from what was read** throws away the corrections, so it asks first.

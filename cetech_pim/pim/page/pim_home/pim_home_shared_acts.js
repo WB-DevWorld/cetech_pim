@@ -148,9 +148,9 @@ function askWords(title, label, press, send, now, help, steps) {
 			label: label,
 			description: help || "",
 			default: now || "",
-			reqd: now === undefined ? 1 : 0,
 		},
 	];
+	var needed = now === undefined;
 	if (steps && steps.length) {
 		fields.push({
 			fieldtype: "Select",
@@ -166,6 +166,12 @@ function askWords(title, label, press, send, now, help, steps) {
 		fields: fields,
 		primary_action_label: press,
 		primary_action: function (values) {
+			// Asked for here, under its own box: ERPNext's own window says "Missing Values Required".
+			if (needed && !String(values.reason || "").trim()) {
+				dialog.set_df_property("reason", "description", '<span class="pim-ask-empty" role="alert">' + esc(t("Write this first. It is what the other person reads.")) + "</span>");
+				dialog.fields_dict.reason.set_focus();
+				return;
+			}
 			dialog.disable_primary_action();
 			send(values.reason, values.step || "").then(
 				function () {

@@ -277,9 +277,9 @@
 .pim-voice audio { width: 100%; margin-bottom: 12px; }
 /* The hidden file box stays inside its label. Without a frame of its own it stood under the whole
    Desk and made the window itself scroll, which slid the Desk up when a line of the list was pressed. */
-.pim-voice, .pim-paper-add { position: relative; }
-.pim-voice .pim-file, .pim-paper-add .pim-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.pim-voice label:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.pim-voice, .pim-paper-add, label.pim-btn { position: relative; }
+.pim-btn .pim-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.pim-btn:focus-within { outline: 2px solid var(--pim-focus, #1f6feb); outline-offset: 2px; }
 [data-google-box] p { margin-bottom: 6px; }
 [data-google-box] .pim-actions, .pim-card[data-google] .pim-actions { margin-top: 12px; }
 .pim-google-row { padding: 10px 0; border-top: 1px solid var(--border-color); }
@@ -353,7 +353,9 @@
 .pim-todo li.todo .pim-todo-state { color: var(--text-on-orange, #a33e00); font-weight: 500; }
 .pim-stage-foot { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-color); }
 .pim-stage-ways { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.pim-stage-on { margin-left: auto; }
+.pim-stage-onward { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+.pim-stage-on, .pim-stage-by { max-width: 100%; }
+.pim-ask-empty { color: var(--text-on-red, #b52a2a); font-weight: 500; }
 .pim-stage-says { text-align: right; max-width: 560px; margin-left: auto !important; }
 .pim-stage-side { align-self: start; padding: 0; border: 0; background: none; }
 .pim-beside { border: 1px solid var(--border-color); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; background: var(--card-bg, var(--bg-color)); }
@@ -383,7 +385,8 @@
 }
 @media (max-width: 640px) {
 	.pim-stage-ways { flex-direction: column-reverse; align-items: stretch; }
-	.pim-stage-on, .pim-stage-back { width: 100%; margin-left: 0; }
+	.pim-stage-onward { flex-direction: column-reverse; align-items: stretch; margin-left: 0; }
+	.pim-stage-on, .pim-stage-by, .pim-stage-back { width: 100%; }
 	.pim-stage-says { text-align: left; }
 }
 
@@ -487,9 +490,8 @@
 	margin-top: 10px;
 }
 
-.pim-market-rows {
-	margin-top: 8px;
-	max-height: none;
+.pim-market-rows + .pim-btn {
+	margin-top: 4px;
 }
 
 .pim-shop-others {

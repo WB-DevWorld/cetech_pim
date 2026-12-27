@@ -29,7 +29,7 @@ function shopEnter() {
 		if (at && !at.known && !mine.market) return shopPick(at.shop, at.shopName, null, true);
 		// Only the question and its answers are drawn again: no box loses what is typed in it.
 		var block = el.querySelector("#pim-s3-dest");
-		if (block && !block.contains(scope.document.activeElement)) block.outerHTML = shopChoiceHtml(mine);
+		if (block && !block.contains(scope.document.activeElement)) block.outerHTML = oneDark(shopChoiceHtml(mine), mainButton(mine));
 		else if (!block) drawWhenFree();
 		pathFresh();
 		if (at && at.shop) askDelivery(at.shop, at.place);

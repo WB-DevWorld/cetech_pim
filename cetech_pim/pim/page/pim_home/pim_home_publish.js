@@ -212,8 +212,7 @@ function publishSendHtml(view) {
 	html += publishOpenHtml(view);
 	var same = Boolean(p.sent_back && p.sent_back.unchanged);
 	if (same) html += publishUnchangedHtml(view);
-	if (!p.can_send) return html + '<p class="pim-muted">' + esc(t("A PIM Editor sends it for review.")) + "</p>";
-	if (first) {
+	if (first && p.can_edit) {
 		html +=
 			'<button type="button" class="pim-btn primary big wide" data-act="publish-open" data-step="' +
 			esc(first.step.key) +
@@ -223,6 +222,7 @@ function publishSendHtml(view) {
 			esc(t("Next: {0}", [first.open[0].text])) +
 			"</button>";
 	}
+	if (!p.can_send) return html + '<p class="pim-muted">' + esc(t("A PIM Editor sends it for review.")) + "</p>";
 	// What the review itself requires is the server's list. With that empty it may be sent.
 	if (!p.left.length) {
 		html += '<button type="button" class="pim-btn big wide' + (first || same ? "" : " primary") + '" data-act="send">' + esc(first || same ? t("Send for review as it is") : t("Send for review")) + "</button>";

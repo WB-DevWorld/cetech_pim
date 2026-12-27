@@ -18,6 +18,16 @@ function pendingVersions(view) {
 	return p.makes_items || chosen ? rows : [];
 }
 
+// What has to be given before a new stock item can be made for them: the server asks for the same.
+function versionsLack(view) {
+	var p = view.product;
+	var makes = versionRows(view).some(function (row) {
+		return !row.erp_item;
+	});
+	if (!makes) return [];
+	return [p.makes_items ? "" : "item", view.item_unit || p.item_unit ? "" : "unit", p.shop_needed ? "shop" : ""].filter(Boolean);
+}
+
 // ---- The company SKUs of a version --------------------------------------------------------
 
 function companySkusHtml(p, version) {
@@ -70,16 +80,17 @@ function generalToDoHtml(view) {
 		: "<p>" +
 			esc(t("Press the button when the name, the kind of product, the category, the details marked as needed and the stock item are in. Each version then has its codes, and the shop counter does not have to wait for the pictures and the words.")) +
 			"</p>";
-	if (general.owner_needed) {
+	if (general.owner_needed || (general.owner_open && view.owner_asked)) {
 		html +=
-			'<div class="pim-field"><span class="pim-label">' +
+			'<div class="pim-field pim-owner"><span class="pim-label" tabindex="-1">' +
 			esc(t("Which business owns the goods?")) +
 			"</span>" +
 			(general.companies.length
 				? '<div class="pim-chips">' +
 					general.companies
 						.map(function (name) {
-							return '<button type="button" class="pim-chip" data-act="owner" data-value="' + esc(name) + '">' + esc(name) + "</button>";
+							var now = !general.owner_needed && name === general.owner;
+							return '<button type="button" class="pim-chip" data-act="owner" data-value="' + esc(name) + '" aria-pressed="' + (now ? "true" : "false") + '">' + esc(name) + "</button>";
 						})
 						.join("") +
 					"</div>"
@@ -88,7 +99,10 @@ function generalToDoHtml(view) {
 			esc(t("It gets the first company SKU. A PIM Manager adds any other company that sells it.")) +
 			"</p></div>";
 	} else if (general.owner) {
-		html += '<p class="pim-help">' + esc(t("The goods belong to {0}. It gets the first company SKU.", [general.owner])) + "</p>";
+		html += '<p class="pim-help">' + esc(t("The goods belong to {0}. It gets the first company SKU.", [general.owner]));
+		// Until the press gives the codes a wrong answer is put right here.
+		if (general.owner_open) html += ' <button type="button" class="pim-btn link" data-act="owner-ask">' + esc(t("Change")) + "</button>";
+		html += "</p>";
 	}
 	html += stillNeededHtml(view) + batchAdviceHtml(p);
 	var pending = pendingVersions(view);

@@ -121,21 +121,28 @@ function shopMarketRowsHtml(view) {
 	if (!answer) return '<p class="pim-muted" role="status">' + esc(t("Reading what this shop's words can be for…")) + "</p>";
 	var to = { shop: view.dest.shop, all: view.market_all };
 	var mine = wordsRowsFor(answer, to);
-	var html = '<div class="pim-options pim-market-rows">';
+	var html = '<ul class="pim-shop-rows pim-market-rows">';
 	mine.rows.forEach(function (item) {
 		var row = item.row;
+		var name = row.place ? row.label : t("Every country it sells in, {0}", [row.label.split(", ").slice(1).join(", ")]);
+		var none = row.stage.key === "none";
 		html +=
-			'<button type="button" data-act="market-pick" data-index="' +
-			item.index +
-			'"><strong>' +
-			esc(row.place ? row.label : t("Every country it sells in, {0}", [row.label.split(", ").slice(1).join(", ")])) +
-			"</strong>" +
+			'<li class="pim-shop-row"><div class="pim-shop-what"><strong>' +
+			esc(name) +
+			"</strong><span>" +
 			(row.hint ? '<span class="pim-muted">' + esc(row.hint) + " · </span>" : "") +
-			(row.stage.key === "none" ? '<span class="pim-muted">' + esc(row.stage.label) + "</span>" : pill(row.stage)) +
-			"</button>";
+			(none ? '<span class="pim-muted">' + esc(row.stage.label) + "</span>" : pill(row.stage)) +
+			'</span></div><button type="button" class="pim-btn" data-act="market-pick" data-index="' +
+			item.index +
+			'" aria-label="' +
+			esc(none ? t("Write for {0}", [name]) : t("Open {0}", [name])) +
+			'">' +
+			esc(none ? t("Write for this market") : t("Open these words")) +
+			"</button></li>";
 	});
-	if (mine.narrowed) html += '<button type="button" data-act="market-all"><strong>' + esc(t("Another country or language")) + "</strong></button>";
-	return html + "</div>";
+	html += "</ul>";
+	if (mine.narrowed) html += '<button type="button" class="pim-btn" data-act="market-all">' + esc(t("Another country or language")) + "</button>";
+	return html;
 }
 
 // The other texts of this product: each is prepared on its own, and one press opens it.
@@ -377,7 +384,7 @@ function shopToDo(view, add, others) {
 	// Words can be written for a shop that does not sell the product yet. The list then says so:
 	// without this line the step read as done while the product was sold nowhere.
 	var row = at && at.shop ? shopRow(view, at.shop) : null;
-	if (row && !row.on && !row.not_here) add(t("Put it on this shop's list, so that it is sold there"), false, "dest");
+	if (row && !row.on && !row.not_here) add(t("Put it on this shop's list, so that it is sold there"), false, "dest", !p.can_edit ? t("for a PIM Editor") : shopCanList(p) ? false : t("after Step 2"));
 	add(t("Say which market and language it is for"), words, "dest");
 	add(t("Give at least {0} search phrases its customers type", [fewest]), words && words.phrases && words.phrases.count >= fewest, "phrases", "advice");
 	add(t("Write the title, the short and the full description"), shopCopyDone(view), "copy");

@@ -110,7 +110,7 @@ function versionsHtml(view) {
 				"<li><span><strong>" +
 				esc(version.label || version.item_name || version.item) +
 				'</strong><span class="pim-muted">' +
-				esc([version.item, version.code !== version.item ? version.code : ""].filter(Boolean).join(" · ")) +
+				esc([version.item ? t("Stock item: {0}", [version.item]) : "", version.code !== version.item ? version.code : ""].filter(Boolean).join(" · ")) +
 				"</span>" +
 				companySkusHtml(p, version) +
 				"</span><span>" +
@@ -164,7 +164,7 @@ function versionsHtml(view) {
 						"</select>",
 					{ id: "pim-pack-for", help: t("Trade customers are businesses that buy to sell again or to use at work. It is a note for staff for now: no shop reads it yet.") }
 				) +
-				'<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary">' +
+				'<div class="pim-error" role="alert" hidden></div><button class="pim-btn primary" data-main="pack">' +
 				esc(t("Add this pack to every version")) +
 				"</button></form>";
 		}

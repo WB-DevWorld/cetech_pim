@@ -530,11 +530,28 @@ class TestGeneralDetailsAreDone(PIMTestCase):
 		frappe.set_user(self.editor)
 		simple.save(name, {"product": {"owning_business": self.owner}})
 		general = simple.product(name)["general"]
-		self.assertEqual((general["owner_needed"], general["companies"]), (False, []))
+		# Answered, and not asked for again: it can still be changed until the press gives the codes.
+		self.assertEqual((general["owner_needed"], general["owner_open"]), (False, True))
+		self.assertEqual(general["owner"], self.owner)
+		self.assertIn(self.other, general["companies"])
 		frappe.set_user(self.manager)
 		general = simple.product(name)["general"]
 		self.assertTrue(general["can_add_company"])
 		self.assertIn(self.other, general["companies"])
+
+	def test_the_owner_can_be_changed_until_the_press_gives_the_codes(self):
+		name = self.filled("Details changed owner")
+		simple.save(name, {"product": {"owning_business": self.other}})
+		self.assertEqual(simple.product(name)["general"]["owner"], self.other)
+		details_done.press(name, [self.linked(0)], "1 piece")
+		self.assertEqual([row.company for row in self.company_skus(name)], [self.other])
+		general = simple.product(name)["general"]
+		self.assertEqual((general["owner_open"], general["companies"]), (False, []))
+		# Whoever may not press is offered nothing to change.
+		other = self.filled("Details for a reader")
+		frappe.set_user(self.viewer)
+		general = simple.product(other)["general"]
+		self.assertEqual((general["owner_open"], general["companies"]), (False, []))
 
 	def test_a_manager_adds_a_company_that_sells_a_version(self):
 		name = self.pressed()

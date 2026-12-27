@@ -129,7 +129,9 @@ function editSourceText() {
 	var box = dialog.fields_dict.words.$wrapper.get(0);
 	var help = s.checked
 		? t("This text is checked. If you change its words, it has to be checked again.")
-		: t("Correct what was read wrongly and take out what does not belong to this product. Then press Save.");
+		: s.name || s.notes
+			? t("Correct what was read wrongly and take out what does not belong to this product. Then press Save.")
+			: t("Type what is printed on the pack, the label and the papers: what it is, the brand, the size or contents, what it is made of, how it is used and any warning. Leave prices out. Then press Save, read it once more and press “I have checked this text”.");
 	box.innerHTML = '<p class="pim-help">' + esc(help) + "</p><div></div>";
 	dialog.show();
 	editor = editors().mount(box.lastElementChild, {

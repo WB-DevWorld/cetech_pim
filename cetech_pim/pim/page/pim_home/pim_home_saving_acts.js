@@ -174,7 +174,7 @@ function arrived(product, sent) {
 	});
 	// A new category may bring the category map's suggestion with it.
 	var google = el.querySelector("[data-google-box]");
-	if (google) google.innerHTML = googleHtml(product);
+	if (google) google.innerHTML = pathOn(view) ? oneDark(googleHtml(product), mainButton(view)) : googleHtml(product);
 	[].forEach.call(el.querySelectorAll(".pim-advice[data-advice]"), function (box) {
 		if (!view.local || pathOn(view)) box.outerHTML = adviceHtml(product.text, box.dataset.advice);
 	});

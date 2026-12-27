@@ -119,6 +119,13 @@ Object.assign(acts, {
 				saved(t("Not finished"), "bad");
 			});
 	},
+	// The question about the owner again, with the present answer marked.
+	"owner-ask": function () {
+		view.owner_asked = true;
+		redraw();
+		var label = el.querySelector(".pim-owner .pim-label");
+		if (label) label.focus({ preventScroll: true });
+	},
 	owner: function (button) {
 		var mine = view;
 		busy(button, true);
@@ -126,6 +133,7 @@ Object.assign(acts, {
 			function () {
 				if (view !== mine) return;
 				mine.general_left = null;
+				mine.owner_asked = false;
 				redraw();
 				lookAtGeneral();
 			},
