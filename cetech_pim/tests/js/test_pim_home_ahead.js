@@ -40,6 +40,18 @@ test("the bar presses only what opens something, and leads to everything that sa
 	assert.match(page.aheadHtml("<b>", "send", "down"), /&lt;b&gt;/);
 });
 
+// While a strip of the button shows beside the bar that names it, both stood there dark.
+test("the button that the bar names is light until the bar is gone", () => {
+	const acts = fs.readFileSync(path.join(page.files.folder, "pim_home_ahead_acts.js"), "utf8");
+	const css = fs.readFileSync(path.join(page.files.folder, "pim_home.css"), "utf8");
+	const light = css.match(/\.pim-btn\.primary\.pim-named-below \{([^}]*)\}/);
+	assert.ok(light, "the light look has a rule");
+	assert.doesNotMatch(light[1], /--btn-primary|--primary/);
+	assert.ok(css.indexOf(light[0]) > css.indexOf(".pim-btn.primary {"), "and it stands after the dark one");
+	assert.match(acts, /if \(where && !main\.classList\.contains\("pim-named-below"\)\)/);
+	assert.match(acts, /classList\.remove\("pim-named-below"\)/);
+});
+
 // The files are put together into one script, so a second function of the same name silently takes the
 // place of the first one: a window that asked "Not saved yet" opened with every product that way.
 test("no two files of the page give a function the same name", () => {

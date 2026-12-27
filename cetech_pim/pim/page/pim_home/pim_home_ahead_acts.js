@@ -31,6 +31,12 @@ function aheadLook() {
 	var main = aheadMain();
 	var where = main && !aheadInSight(main) ? aheadSide(main) : "";
 	var html = where ? aheadHtml(main.innerText.trim(), main.dataset.act, where) : "";
+	// Only one of the two is dark: the bar while it stands there, else the button itself.
+	[].forEach.call(el.querySelectorAll(".pim-named-below"), function (one) {
+		if (one !== main || !where) one.classList.remove("pim-named-below");
+	});
+	// Written once: every writing of a class wakes the observer below, and it would never rest.
+	if (where && !main.classList.contains("pim-named-below")) main.classList.add("pim-named-below");
 	if (ahead.said === html) return;
 	ahead.said = html;
 	ahead.innerHTML = html;
