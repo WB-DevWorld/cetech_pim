@@ -35,7 +35,6 @@ app_include_css = [
 	"/assets/cetech_pim/css/pim_every_page.css",
 	# The whole way of a product and the steps of one job, on every guided page (D81).
 	"/assets/cetech_pim/css/pim_journey.css",
-	"/assets/cetech_pim/css/pim_google_chooser.css",
 	"/assets/cetech_pim/css/pim_text_editor.css",
 ]
 app_include_js = [
@@ -52,8 +51,9 @@ app_include_js = [
 	"/assets/cetech_pim/js/pim_reports.js",
 	# What each page says about itself, for pim_every_page.js.
 	"/assets/cetech_pim/js/pim_pages.js",
-	# The window for choosing a Google category, on the simple page, the product form and the category map.
-	"/assets/cetech_pim/js/pim_google_chooser.js",
+	# Windows loaded when somebody first opens them: choosing a Google category, on the simple page,
+	# the product form and the category map. Their own files are in no list here.
+	"/assets/cetech_pim/js/pim_on_demand.js",
 	# The text editor of the descriptions, on the simple page and on the full forms (D59).
 	"/assets/cetech_pim/js/pim_text_editor.js",
 	# What is used, counted without names (D67; services/use_counts.py).
