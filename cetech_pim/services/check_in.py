@@ -22,7 +22,7 @@ import re
 
 import frappe
 from frappe import _, _lt
-from frappe.utils import cstr, get_fullname
+from frappe.utils import cint, cstr, get_fullname
 
 from cetech_pim.services import check_in_measures, kind_setup, media, voice_notes
 from cetech_pim.services import evidence as evidence_service
@@ -39,6 +39,11 @@ KNOWN = "Already in the PIM"
 PAGE_FLAG = "pim_check_in_page"
 MOST_PHOTOS = 12
 MOST_MATCHES = 5
+MOST_WAITING = 50
+# Open check-ins that have a photo: one without is only a page somebody opened.
+_WAITING = f"""from `tab{DOCTYPE}` check_in
+	where check_in.check_in_state = %s and exists (select 1 from `tabPIM Check In Photo` photo
+		where photo.parent = check_in.name and photo.parenttype = %s)"""
 
 # What to photograph, in the order it is done. The pack comes first, while it is still closed.
 PACK = "pack"
@@ -219,17 +224,20 @@ def state(check_in=None):
 	return page
 
 
-@frappe.whitelist()
-def waiting():
-	"""Check-ins that are not products yet, for My Work: one's own first."""
+def how_many_wait():
+	"""How many `waiting` could name."""
+	return frappe.db.sql(f"select count(*) {_WAITING}", (OPEN, DOCTYPE))[0][0] if _may_add() else 0
+
+
+def waiting(most=MOST_WAITING):
+	"""Check-ins with photos that are not products yet, for My Work: one's own first, then the oldest."""
 	if not _may_add():
 		return []
-	rows = frappe.get_all(
-		DOCTYPE,
-		filters={"check_in_state": OPEN},
-		fields=["name", "owner", "read_name", "read_state", "creation"],
-		order_by="creation asc",
-		limit=50,
+	rows = frappe.db.sql(
+		f"""select check_in.name, check_in.owner, check_in.read_name {_WAITING}
+		order by check_in.owner = %s desc, check_in.creation asc limit %s""",
+		(OPEN, DOCTYPE, frappe.session.user, cint(most)),
+		as_dict=True,
 	)
 	photos = {}
 	for photo in frappe.get_all(
@@ -239,7 +247,6 @@ def waiting():
 		order_by="idx asc",
 	):
 		photos.setdefault(photo.parent, []).append(photo.file_url)
-	rows.sort(key=lambda row: row.owner != frappe.session.user)
 	return [
 		{
 			"name": row.name,

@@ -111,7 +111,8 @@ function missingHtml(id) {
 
 // The way back from a product names the list the person came from.
 function leaveWords(view) {
-	return view && view.from === "products" ? t("Return to All products") : t("Return to My Work");
+	if (view && view.from === "products") return t("Return to All products");
+	return view && view.from === "waiting" && view.from_title ? t("Return to “{0}”", [view.from_title]) : t("Return to My Work");
 }
 
 // What to do on a page with nothing on it, for somebody's first day.
@@ -148,6 +149,48 @@ function updatedHtml() {
 	);
 }
 
+// The photos come after the groups of products, and are read like one of them.
+function photoGroup(data) {
+	var rows = data.photos || [];
+	return rows.length ? [{ key: "photos", title: t("Photos waiting to become products"), count: data.photos_count || rows.length, rows: rows }] : [];
+}
+
+function photoRowHtml(row) {
+	return (
+		'<a class="pim-row" href="/desk/pim-home/photos/' +
+		encodeURIComponent(row.name) +
+		'" data-go="photos" data-name="' +
+		esc(row.name) +
+		'">' +
+		thumb(row.picture) +
+		'<span class="pim-row-main"><span class="pim-row-name">' +
+		esc(row.title) +
+		'</span><span class="pim-muted">' +
+		esc(count(row.count, "photo", "photos") + " · " + row.by) +
+		"</span></span></a>"
+	);
+}
+
+function groupRowsHtml(group) {
+	var one = { asked_for: askedRowHtml, photos: photoRowHtml }[group.key];
+	return group.rows
+		.map(function (row) {
+			return one ? one(row) : rowHtml(row, group.key);
+		})
+		.join("");
+}
+
+// One group of My Work with all its rows, at an address of its own (pim-home/waiting/<group>).
+function waitingHtml(group) {
+	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-go="home">' + esc(t("Return to My Work")) + "</button></div>";
+	if (!group.rows.length) {
+		return html + '<div class="pim-empty"><h1 tabindex="-1">' + esc(group.title || t("Nothing is waiting here")) + "</h1><p>" + esc(t("Nothing in this list waits for you now.")) + "</p></div>";
+	}
+	html += '<div class="pim-top"><h1>' + esc(group.title) + ' <span class="pim-count">' + group.count + '</span></h1></div><section class="pim-card pim-list">' + groupRowsHtml(group) + "</section>";
+	if (group.count > group.rows.length) html += '<button class="pim-btn wide" data-act="more-waiting">' + esc(t("Show more")) + "</button>";
+	return html;
+}
+
 function homeHtml(data) {
 	var html = (data.updated ? updatedHtml() : "") + '<div class="pim-top"><div><h1>' + esc(data.first_name ? t("Hello {0}", [data.first_name]) : t("Hello")) + "</h1>";
 	html +=
@@ -159,42 +202,15 @@ function homeHtml(data) {
 			'<button class="pim-btn primary big" data-go="add">' + icon("plus") + esc(t("Add a product")) + "</button>";
 	}
 	html += "</div>" + searchHtml("", t("Find a product by name, brand or code"));
-	data.groups.forEach(function (group) {
-		html += '<section class="pim-card"><h2>' + esc(group.title) + ' <span class="pim-count">' + group.count + "</span></h2>";
-		if (group.key === "asked_for") {
-			html += askedGroupHtml(group) + "</section>";
-			return;
-		}
-		html += group.rows
-			.map(function (row) {
-				return rowHtml(row, group.key);
-			})
-			.join("");
+	data.groups.concat(photoGroup(data)).forEach(function (group) {
+		html += '<section class="pim-card"><h2>' + esc(group.title) + ' <span class="pim-count">' + group.count + "</span></h2>" + groupRowsHtml(group);
 		if (group.opens) {
 			html += '<button class="pim-btn" data-go="' + esc(group.opens) + '">' + esc(t("Read the reasons and decide")) + "</button>";
 		} else if (group.count > group.rows.length) {
-			html += '<button class="pim-btn link" data-go="products">' + esc(t("See all products")) + "</button>";
+			html += '<button class="pim-btn link" data-go="waiting" data-name="' + esc(group.key) + '">' + esc(t("See all {0}", [group.count])) + "</button>";
 		}
 		html += "</section>";
 	});
-	if ((data.photos || []).length) {
-		html += '<section class="pim-card"><h2>' + esc(t("Photos waiting to become products")) + ' <span class="pim-count">' + data.photos.length + "</span></h2>";
-		data.photos.slice(0, 6).forEach(function (row) {
-			html +=
-				'<a class="pim-row" href="/desk/pim-home/photos/' +
-				encodeURIComponent(row.name) +
-				'" data-go="photos" data-name="' +
-				esc(row.name) +
-				'">' +
-				thumb(row.picture) +
-				'<span class="pim-row-main"><span class="pim-row-name">' +
-				esc(row.title) +
-				'</span><span class="pim-muted">' +
-				esc(count(row.count, "photo", "photos") + " · " + row.by) +
-				"</span></span></a>";
-		});
-		html += "</section>";
-	}
 	var stages = [
 		["draft", t("Drafts"), data.counts.drafts],
 		["waiting", t("Being checked"), data.counts.waiting],

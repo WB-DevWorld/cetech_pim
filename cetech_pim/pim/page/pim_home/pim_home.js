@@ -4,7 +4,8 @@
 //
 // Addresses: pim-home (my work), pim-home/add, pim-home/add/asked/<key> (what customers asked for),
 // pim-home/photos, pim-home/photos/<check-in>, pim-home/products, pim-home/product/<name>,
-// pim-home/google (a PIM Manager's list, D58).
+// pim-home/waiting/<group> (one group of my work with all its rows), pim-home/google (a PIM
+// Manager's list, D58).
 //
 // This file opens a page and passes each press and change on. The rest is in the files beside it, one
 // for each job, which Frappe puts in at the lines with "include" when it reads the page:
@@ -149,7 +150,7 @@
 		// they want. Frappe names it when the page is made and leaves it alone after that.
 		function tabTitle() {
 			var named = el.querySelector("h1");
-			var name = view.name === "home" ? t("My Work") : named ? named.textContent.trim() : "";
+			var name = view.name === "home" ? t("My Work") : view.name === "waiting" && view.data ? view.data.title : named ? named.textContent.trim() : "";
 			if (frappe.utils && frappe.utils.set_title) frappe.utils.set_title(name || t("Products"));
 		}
 
@@ -287,7 +288,8 @@
 				});
 			} else if (where === "product" && route[2]) {
 				view = blank(route[2]);
-				view.from = (leftFor(route[2]) || {}).list || "home";
+				var left = leftFor(route[2]) || {};
+				Object.assign(view, { from: left.list || "home", from_group: left.group, from_title: left.title });
 				// Frappe puts route options in the address, so an object comes back as its text.
 				var wanted = (frappe.route_options || {}).pim_words;
 				if (typeof wanted === "string") wanted = wanted ? JSON.parse(wanted) : null;
@@ -347,6 +349,14 @@
 						);
 					}
 				);
+			} else if (where === "waiting" && route[2]) {
+				var returned = view.name === "product" ? leftFor(view.id) : null;
+				if (returned && returned.group !== route[2]) returned = null;
+				view = { name: "waiting", group: route[2] };
+				open(call("group", { key: route[2], most: returned ? returned.shown : 0 }), function (group) {
+					tookGroup(group);
+					if (returned) backAtRow(returned.id);
+				});
 			} else if (where === "google") {
 				view = { name: "google" };
 				open(call(CHOOSER + "exceptions", {}, { type: "GET" }), function (data) {
@@ -422,6 +432,7 @@
 			// To the list the person came from. The steps of a product are in the browser's history
 			// now, so its Back is no longer the way to the list.
 			if (view.name === "product" && view.from === "products") return go("products");
+			if (view.name === "product" && view.from === "waiting") return go("waiting", view.from_group);
 			go();
 		}
 
@@ -431,6 +442,9 @@
 		function cameFrom(id) {
 			var left = { id: id, list: view.name === "products" ? "products" : "home", search: view.search || "" };
 			if (left.list === "products") Object.assign(left, { stage: view.stage, shown: view.rows.length });
+			if (view.name === "waiting") Object.assign(left, { list: "waiting", group: view.group, title: view.data.title, shown: view.data.rows.length });
+			// From one product to the next one that waits: the way back is still the list of the first.
+			if (view.name === "product") left = Object.assign({}, leftFor(view.id) || left, { id: id });
 			try {
 				scope.sessionStorage.setItem("pim-home-left", JSON.stringify(left));
 			} catch (error) {
@@ -538,6 +552,7 @@
 				}
 				if (link.dataset.go === "photos" && link.dataset.name) return go("photos", link.dataset.name);
 				if (link.dataset.go === "asked") return go("add", "asked", link.dataset.name);
+				if (link.dataset.go === "waiting") return go("waiting", link.dataset.name);
 				if (link.dataset.stage) frappe.route_options = { pim_stage: link.dataset.stage };
 				return go(link.dataset.go);
 			}
@@ -744,6 +759,7 @@
 		parts: parts,
 		firstNeeded: firstNeeded,
 		homeHtml: homeHtml,
+		waitingHtml: waitingHtml,
 		productsHtml: productsHtml,
 		addHtml: addHtml,
 		twinsHtml: twinsHtml,

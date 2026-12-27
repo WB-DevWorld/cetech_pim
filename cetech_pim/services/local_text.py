@@ -65,6 +65,7 @@ from cetech_pim.services import places
 from cetech_pim.services.content import plain_text, text_present
 from cetech_pim.services.description_html import advice, limits, refuse_longer, tidy_long
 from cetech_pim.services.locales import pim_locales, primary_locale
+from cetech_pim.services.read_once import once, one_reading
 
 DOCTYPE = "PIM Local Text"
 CONTENT = "PIM Localized Content"
@@ -489,6 +490,10 @@ def choices(product, shop=None):
 
 
 def _shop_rows():
+	return once(("shop_rows",), _read_shops)
+
+
+def _read_shops():
 	return {
 		row.name: row
 		for row in frappe.get_all(
@@ -1241,7 +1246,8 @@ def waiting_for_me(limit=6):
 	if not frappe.has_permission(DOCTYPE, "read"):
 		return [], 0
 	fields = ["product_model", "place", "sales_surface", "locale", "check_state", "submitted_by"]
-	rows = [*_to_check(), *_to_read_again()]
+	with one_reading():
+		rows = [*_to_check(), *_to_read_again()]
 	rows += frappe.get_all(
 		DOCTYPE,
 		filters={"check_state": SENT_BACK, "submitted_by": frappe.session.user},
@@ -1271,14 +1277,15 @@ def _to_check():
 				"submitted_by",
 			],
 			order_by="submitted_on asc",
-			limit=200,
 		)
 		if _may_approve(row)
 	]
 
 
 def _to_read_again():
-	"""Approved words whose product has a newer main text, for whoever may say they are still right."""
+	"""Approved words whose product has a newer main text, for whoever may say they are still right: the
+	text that changed first at the head. Whether it reads differently shows only when both are compared, so
+	every one that was saved since is looked at: two hundred of them, in no order, lost some for good."""
 	if not _approves():
 		return []
 	words, main, model = (frappe.qb.DocType(name) for name in (DOCTYPE, CONTENT, PRODUCT))
@@ -1297,13 +1304,20 @@ def _to_read_again():
 			words.submitted_by,
 			words.approved_base,
 			words.approved_main,
+			main.modified.as_("changed_on"),
 		)
 		.distinct()
 		.where((words.check_state == APPROVED) & (model.editorial_state == "Approved"))
-		.limit(200)
+		.orderby(main.modified)
 		.run(as_dict=True)
 	)
-	return [row for row in rows if _may_approve(row) and main_text_changed(row)]
+	found = {}
+	for row in rows:
+		# A product has a main text for each language: the words are read again once.
+		key = (row.product_model, row.place, row.sales_surface, row.locale)
+		if key not in found:
+			found[key] = _may_approve(row) and main_text_changed(row) and row
+	return [row for row in found.values() if row]
 
 
 def few_phrases_for_me(limit=6):
@@ -1506,12 +1520,16 @@ def _phrase_set(value):
 
 def _suggested_for_me(fields):
 	"""Words the AI suggested for this person and nobody has answered."""
+	mine = json.dumps(frappe.session.user, ensure_ascii=False)
 	found = frappe.get_all(
 		DOCTYPE,
-		filters={"suggested": ["like", '%"state": "ready"%'], "check_state": ["!=", WAITING]},
+		filters=[
+			["suggested", "like", '%"state": "ready"%'],
+			["suggested", "like", f'%"by": {mine}%'],
+			["check_state", "!=", WAITING],
+		],
 		fields=[*fields, "suggested"],
 		order_by="modified desc",
-		limit=500,
 	)
 	rows = []
 	for row in found:
@@ -1526,7 +1544,10 @@ def _suggested_for_me(fields):
 
 
 def _approves():
-	return bool(set(frappe.get_roles()) & APPROVERS) or frappe.session.user == "Administrator"
+	return once(
+		("approves_texts",),
+		lambda: bool(set(frappe.get_roles()) & APPROVERS) or frappe.session.user == "Administrator",
+	)
 
 
 def _sent_by_me(row):

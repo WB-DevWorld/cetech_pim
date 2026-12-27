@@ -180,8 +180,8 @@ class TestAskedFor(PIMTestCase):
 
 	def test_a_long_list_is_counted_whole_and_shown_in_part(self):
 		with store_app(waiting=["asks_for_many"]):
-			group = asked_for.group()
-		self.assertEqual((group["count"], len(group["rows"])), (30, asked_for.MOST))
+			part, whole = asked_for.group(6), asked_for.group(48)
+		self.assertEqual((part["count"], len(part["rows"]), len(whole["rows"])), (30, 6, 30))
 
 	# ---- adding the product
 

@@ -3,6 +3,7 @@
 
 """Text for one place and one language on one product (D37), each step as the role that takes it."""
 
+import json
 from unittest.mock import patch
 
 import frappe
@@ -19,6 +20,7 @@ from cetech_pim.tests.factories import (
 	make_system,
 	make_user,
 )
+from cetech_pim.tests.many import copies
 
 EN = "en-GH"
 FR = "fr"
@@ -341,6 +343,43 @@ class TestLocalText(PIMTestCase):
 		self.assertEqual(local_text.waiting_for_me(), ([], 0))
 		with self.assertRaises(frappe.ValidationError):
 			local_text.still_right(self.product, EN, self.accra)
+
+	def test_words_to_read_again_are_found_among_hundreds_whose_main_text_was_only_saved(self):
+		"""Two hundred of them were compared, in no order: the ones behind them were on nobody's list."""
+		self.approved(self.kumasi, short_description="With a spare handle at our Adum branch.")
+		saved = frappe.db.get_value("PIM Local Text", {"product_model": self.product})
+		frappe.db.set_value("PIM Local Text", saved, "approved_on", "2026-01-01")
+		frappe.db.set_value("PIM Product Model", self.product, "editorial_state", "Approved")
+		copies("PIM Local Text", saved, 201, unique=("text_key", "submitted_by"))
+		frappe.set_user(self.editor)
+		self.product = simple.add_product("LT Saw", "lt_tool")["name"]
+		simple.save(self.product, {"text": {"short_description": MAIN}})
+		self.with_a_new_main_text()
+		self.assertEqual([row.product_model for row in local_text.waiting_for_me()[0]], [self.product])
+
+	def test_words_suggested_for_me_are_found_behind_five_hundred_of_somebody_else(self):
+		self.write(self.accra, short_description="With a spare handle at our Osu branch.")
+		name = frappe.db.get_value("PIM Local Text", {"product_model": self.product})
+
+		def suggested(login):
+			return json.dumps({"state": "ready", "words": {"title": "Hammer"}, "by": login})
+
+		frappe.db.set_value(
+			"PIM Local Text",
+			name,
+			{"suggested": suggested(self.editor), "modified": "2026-01-01"},
+			update_modified=False,
+		)
+		copies(
+			"PIM Local Text",
+			name,
+			501,
+			("text_key",),
+			suggested=suggested(self.manager),
+			modified="2026-01-02",
+		)
+		rows, count = local_text.waiting_for_me()
+		self.assertEqual(([row.place for row in rows], count), ([self.accra], 1))
 
 	def test_words_that_no_longer_fit_the_main_text_go_back_and_the_shops_keep_them(self):
 		self.with_a_new_main_text()

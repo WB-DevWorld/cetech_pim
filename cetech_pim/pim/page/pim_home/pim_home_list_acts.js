@@ -7,6 +7,12 @@ function took(answer, afresh) {
 	draw(productsHtml(view));
 }
 
+// One group of My Work with all its rows.
+function tookGroup(group) {
+	view.data = group;
+	draw(waitingHtml(group));
+}
+
 // Coming back from a product: as many rows as were shown before, then the product's own row.
 function showAsFarAs(shown, id) {
 	if (!view.more || view.rows.length >= shown) return backAtRow(id);
@@ -88,6 +94,14 @@ Object.assign(acts, {
 	},
 	more: function () {
 		ask(view.rows.length);
+	},
+	// The whole group is read again and not only what follows: what somebody did meanwhile has gone
+	// from the front, and rows further on would be passed over.
+	"more-waiting": function () {
+		var mine = ++asked;
+		call("group", { key: view.group, most: view.data.rows.length + view.data.step }).then(function (group) {
+			if (mine === asked) tookGroup(group);
+		}, said);
 	},
 });
 

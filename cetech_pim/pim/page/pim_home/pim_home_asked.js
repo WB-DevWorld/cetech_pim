@@ -26,11 +26,6 @@ function askedRowHtml(row) {
 	);
 }
 
-function askedGroupHtml(group) {
-	var more = group.count - group.rows.length;
-	return group.rows.map(askedRowHtml).join("") + (more > 0 ? '<p class="pim-muted">' + esc(t("{0} more come up here as these are done.", [more])) + "</p>" : "");
-}
-
 // Above the form that adds it. `view.asked` is null where the address names something that waits no
 // more, or that this login may not see: then the page says so, and adds a product as always.
 function askedHeadHtml(view) {

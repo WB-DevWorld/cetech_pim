@@ -98,6 +98,8 @@ OTHER_PICTURE_ROLE = "alternate_image"
 FORWARD = ("Mark Reviewed", "Approve")
 ROWS_ON_HOME = 6
 ROWS_IN_LIST = 24
+# One group of My Work read in full. Nobody works through more in one go, and the count says the rest.
+MOST_IN_GROUP = 480
 CHOICES_SHOWN = 30
 # Shops read before the goods' own are put first and those that would be refused are left out.
 SHOPS_READ = 200
@@ -146,102 +148,7 @@ ROW_ERRORS = (
 def home():
 	"""The person's own work, in the order to do it, and what they may start."""
 	_require_reader()
-	user = frappe.session.user
-	roles = _roles()
-	edits = bool(roles & {"PIM Editor", "System Manager"}) and _can_add()
-	groups = []
-
-	given = frappe.get_all(
-		"ToDo",
-		filters={"reference_type": PRODUCT, "allocated_to": user, "status": "Open"},
-		pluck="reference_name",
-		limit=100,
-	)
-	if given:
-		groups.append(
-			_group("given", _("Given to you"), {"name": ["in", given], "editorial_state": ["!=", "Approved"]})
-		)
-	if edits:
-		groups.append(
-			_group(
-				"sent_back",
-				_("Sent back to you"),
-				{"editorial_state": "Enrichment", "changes_requested_by": ["is", "set"]},
-				or_filters={"owner": user, "submitted_by": user},
-			)
-		)
-	# What customers wait for comes before what was begun and nobody waits for (D81).
-	asked = asked_for.group() if _can_add() else None
-	if asked:
-		groups.append(asked)
-	if edits:
-		groups.append(
-			_group(
-				"mine",
-				_("Finish what you started"),
-				{
-					"editorial_state": ["in", ["Draft", "Enrichment"]],
-					"changes_requested_by": ["is", "not set"],
-					"owner": user,
-				},
-			)
-		)
-	if roles & {"PIM Reviewer", "System Manager"}:
-		groups.append(_group("check", _("Waiting for you to check"), {"editorial_state": "Ready for Review"}))
-	if roles & {"PIM Manager", "System Manager"}:
-		groups.append(_group("approve", _("Waiting for you to approve"), {"editorial_state": "Reviewed"}))
-		# Approved, and a shop has not got it: customers there read what it had before.
-		stopped = not_taken.products()
-		if stopped:
-			group = _group(
-				"not_taken", _("These did not reach a shop, or may not have"), {"name": ["in", list(stopped)]}
-			)
-			groups.append(
-				group | {"rows": [row | {"not_taken": stopped[row["name"]]} for row in group["rows"]]}
-			)
-		groups.append(
-			_group(
-				"changed",
-				_("Changed after approval"),
-				{"editorial_state": "Approved", "approval_current": 0},
-			)
-		)
-		if google_chooser.waiting_count():
-			broad = _group(
-				"google",
-				_("Google categories for you to decide"),
-				{"google_category_state": "Proposed", "google_category_fit": "Broader"},
-			)
-			groups.append(broad | {"opens": "google"})
-	if edits:
-		groups.append(
-			_group(
-				"google_back",
-				_("Choose another Google category"),
-				{"google_category_state": "Sent back", "google_category_proposed_by": user},
-			)
-		)
-	refined = refined_pictures.waiting_for_me()
-	if refined:
-		# Pictures the AI refined for this person (D78): each opens at the product's pictures.
-		group = _group("refined", _("Refined pictures for you to look at"), {"name": ["in", refined]})
-		groups.append(group | {"rows": [row | _opens_at("pictures", row) for row in group["rows"]]})
-	groups.append(_local_texts_group())
-	groups.append(
-		_local_texts_group(
-			"local_phrases",
-			_("Your words with fewer than {0} search phrases").format(local_text.FEWEST_PHRASES),
-			local_text.few_phrases_for_me,
-		)
-	)
-	shared = local_text.products_sharing_words()
-	if shared:
-		group = _group(
-			"local_shared", _("Products in shops without words of their own"), {"name": ["in", shared]}
-		)
-		# Each opens at its words, where the shops are named.
-		groups.append(group | {"rows": [row | _opens_at("words", row) for row in group["rows"]]})
-	groups = [group for group in groups if group["count"]]
+	groups = [make(ROWS_ON_HOME) for make in _groups_of_mine().values()]
 	counts = {
 		"drafts": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Draft", "Enrichment"]]}),
 		"waiting": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Ready for Review", "Reviewed"]]}),
@@ -250,13 +157,150 @@ def home():
 	return {
 		# The mark of the page's script now: a browser that runs an older one loads it afresh.
 		"page_mark": page_script.mark(),
-		"first_name": frappe.db.get_value("User", user, "first_name") or "",
+		"first_name": frappe.db.get_value("User", frappe.session.user, "first_name") or "",
 		"can_add": _can_add(),
-		"photos": check_in.waiting(),
-		"checks": bool(roles & {"PIM Reviewer", "PIM Manager", "System Manager"}),
-		"groups": groups,
+		"photos": check_in.waiting(ROWS_ON_HOME),
+		"photos_count": check_in.how_many_wait(),
+		"checks": bool(_roles() & {"PIM Reviewer", "PIM Manager", "System Manager"}),
+		"groups": [group for group in groups if group and group["count"]],
 		"counts": counts,
 	}
+
+
+@frappe.whitelist()
+def group(key, most=0):
+	"""One group of My Work with every row in reach: the first ``most``, and one page more to read on.
+
+	My Work shows the first six of each. Without this the seventh product sent back to somebody was
+	found only by looking through all products. A group that is empty by now, or is not this
+	person's, answers with no rows, and the page says so.
+	"""
+	_require_reader()
+	key = cstr(key)
+	most = min(max(cint(most), ROWS_IN_LIST), MOST_IN_GROUP)
+	if key == "photos":
+		found = {
+			"title": _("Photos waiting to become products"),
+			"count": check_in.how_many_wait(),
+			"rows": check_in.waiting(most),
+		}
+	else:
+		make = _groups_of_mine().get(key)
+		found = make and make(most)
+	return {"key": key, "title": "", "count": 0, "rows": []} | (found or {}) | {"step": ROWS_IN_LIST}
+
+
+def _groups_of_mine():
+	"""The groups of My Work that this person may have, in the order to do them: key to a function
+	that gives the group with its first ``most`` rows, or None."""
+	user = frappe.session.user
+	roles = _roles()
+	edits = bool(roles & {"PIM Editor", "System Manager"}) and _can_add()
+	checks = bool(roles & {"PIM Reviewer", "System Manager"})
+	manages = bool(roles & {"PIM Manager", "System Manager"})
+	broad = {"google_category_state": "Proposed", "google_category_fit": "Broader"}
+
+	def of(title, filters, or_filters=None, order_by="modified desc"):
+		return lambda most: _group(title, filters, or_filters, order_by, most)
+
+	groups = {"given": lambda most: _given_to_me(user, most)}
+	if edits:
+		groups["sent_back"] = of(
+			_("Sent back to you"),
+			{"editorial_state": "Enrichment", "changes_requested_by": ["is", "set"]},
+			or_filters={"owner": user, "submitted_by": user},
+		)
+	# What customers wait for comes before what was begun and nobody waits for (D81).
+	if _can_add():
+		groups["asked_for"] = asked_for.group
+	if edits:
+		groups["mine"] = of(
+			_("Finish what you started"),
+			{
+				"editorial_state": ["in", ["Draft", "Enrichment"]],
+				"changes_requested_by": ["is", "not set"],
+				"owner": user,
+			},
+		)
+	# Whoever has waited longest for somebody else stands first, as `_next_waiting` goes on.
+	if checks:
+		groups["check"] = of(
+			_("Waiting for you to check"),
+			{"editorial_state": "Ready for Review"},
+			order_by="submitted_on asc",
+		)
+	if manages:
+		groups["approve"] = of(
+			_("Waiting for you to approve"), {"editorial_state": "Reviewed"}, order_by="submitted_on asc"
+		)
+		groups["not_taken"] = _not_taken_by_a_shop
+		groups["changed"] = of(
+			_("Changed after approval"), {"editorial_state": "Approved", "approval_current": 0}
+		)
+		# Only decided on in the list of its own, with the reasons.
+		groups["google"] = lambda most: (
+			_group(_("Google categories for you to decide"), broad, most=most) | {"opens": "google"}
+		)
+	if edits:
+		groups["google_back"] = of(
+			_("Choose another Google category"),
+			{"google_category_state": "Sent back", "google_category_proposed_by": user},
+		)
+	# Pictures the AI refined for this person (D78): each opens at the product's pictures.
+	groups["refined"] = lambda most: _group_at_part(
+		"pictures", _("Refined pictures for you to look at"), refined_pictures.waiting_for_me(), most
+	)
+	groups["local"] = lambda most: _local_texts_group(most)
+	groups["local_phrases"] = lambda most: _local_texts_group(
+		most,
+		_("Your words with fewer than {0} search phrases").format(local_text.FEWEST_PHRASES),
+		local_text.few_phrases_for_me,
+	)
+	# Each opens at its words, where the shops are named.
+	groups["local_shared"] = lambda most: _group_at_part(
+		"words", _("Products in shops without words of their own"), local_text.products_sharing_words(), most
+	)
+	return {key: _with_key(key, make) for key, make in groups.items()}
+
+
+def _with_key(key, make):
+	def group(most):
+		found = make(most)
+		return found and {"key": key} | found
+
+	return group
+
+
+def _given_to_me(user, most):
+	given = frappe.get_all(
+		"ToDo",
+		filters={"reference_type": PRODUCT, "allocated_to": user, "status": "Open"},
+		pluck="reference_name",
+	)
+	if not given:
+		return None
+	return _group(
+		_("Given to you"), {"name": ["in", given], "editorial_state": ["!=", "Approved"]}, most=most
+	)
+
+
+def _not_taken_by_a_shop(most):
+	"""Approved, and a shop has not got it: customers there read what it had before."""
+	stopped = not_taken.products()
+	if not stopped:
+		return None
+	group = _group(
+		_("These did not reach a shop, or may not have"), {"name": ["in", list(stopped)]}, most=most
+	)
+	return group | {"rows": [row | {"not_taken": stopped[row["name"]]} for row in group["rows"]]}
+
+
+def _group_at_part(part, title, names, most):
+	"""Products named one by one, whose rows open at one part of the product."""
+	if not names:
+		return None
+	group = _group(title, {"name": ["in", names]}, most=most)
+	return group | {"rows": [row | _opens_at(part, row) for row in group["rows"]]}
 
 
 def _opens_at(part, row):
@@ -264,30 +308,27 @@ def _opens_at(part, row):
 	return {"part": part, "step": row["step"] and product_path.for_key(part)}
 
 
-def _group(key, title, filters, or_filters=None):
+def _group(title, filters, or_filters=None, order_by="modified desc", most=ROWS_ON_HOME):
 	rows = frappe.get_list(
 		PRODUCT,
 		filters=filters,
 		or_filters=or_filters,
 		fields=ROW_FIELDS,
-		order_by="modified desc",
-		limit=ROWS_ON_HOME + 1,
+		order_by=order_by,
+		limit=most + 1,
 	)
-	more = len(rows) > ROWS_ON_HOME
 	count = len(rows)
-	if more:
-		count = len(
-			frappe.get_list(PRODUCT, filters=filters, or_filters=or_filters, pluck="name", limit=1000)
-		)
-	return {"key": key, "title": title, "count": count, "rows": _product_rows(rows[:ROWS_ON_HOME])}
+	if count > most:
+		count = len(frappe.get_list(PRODUCT, filters=filters, or_filters=or_filters, pluck="name"))
+	return {"title": title, "count": count, "rows": _product_rows(rows[:most])}
 
 
-def _local_texts_group(key="local", title=None, found=None):
+def _local_texts_group(most, title=None, found=None):
 	"""Texts for a place or a shop that wait for this person (D37), each on its product's own page.
 
 	``found`` gives other texts in the same way, such as the ones advice is given on (D74).
 	"""
-	rows, count = (found or local_text.waiting_for_me)(ROWS_ON_HOME)
+	rows, count = (found or local_text.waiting_for_me)(most)
 	products = {
 		row["name"]: row
 		for row in _product_rows(
@@ -301,7 +342,6 @@ def _local_texts_group(key="local", title=None, found=None):
 	labels = {row.name: row.label for row in places.enabled_places()}
 	shops = local_text._shops() if any(row.sales_surface for row in rows) else {}
 	return {
-		"key": key,
 		"title": title or _("Words for a place, waiting for you"),
 		"count": count,
 		"rows": [

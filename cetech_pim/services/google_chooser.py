@@ -355,13 +355,6 @@ def _mark(doc, row, waiting):
 # ---------------------------------------------------------------- the PIM Manager's list
 
 
-def waiting_count():
-	return frappe.db.count(
-		google.PRODUCT,
-		{"google_category_state": google.PROPOSED, "google_category_fit": google.BROADER},
-	)
-
-
 @frappe.whitelist()
 def exceptions():
 	"""Broader categories that wait for a PIM Manager, and what else is worth a look now and then."""

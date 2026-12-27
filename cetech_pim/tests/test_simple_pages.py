@@ -28,6 +28,7 @@ from cetech_pim.tests.factories import (
 	make_system,
 	make_user,
 )
+from cetech_pim.tests.many import copies
 
 
 class TestSimplePages(PIMTestCase):
@@ -314,6 +315,42 @@ class TestSimplePages(PIMTestCase):
 		self.assertEqual(self.as_(self.editor).home()["groups"][0]["key"], "given")
 		simple.send_for_check(name)
 		self.assertEqual(simple.product(name)["given_to"], [])
+
+	def test_every_row_of_a_group_is_in_reach_and_who_waited_longest_stands_first(self):
+		"""My Work showed the six that were sent last. The oldest was found only among all products."""
+		name = self.on_sale()
+		simple.send_for_check(name)
+		once_only = ("product_model_code", "lasting_id")
+		copies("PIM Product Model", name, 30, unique=once_only, submitted_on="2026-01-02")
+		frappe.db.set_value("PIM Product Model", f"{name}-30", "submitted_on", "2026-01-01")
+		self.as_(self.reviewer)
+		shown = next(group for group in simple.home()["groups"] if group["key"] == "check")
+		self.assertEqual((shown["count"], len(shown["rows"])), (31, 6))
+		self.assertEqual(shown["rows"][0]["name"], f"{name}-30")
+		page = simple.group("check")
+		self.assertEqual((page["title"], page["count"], len(page["rows"])), (shown["title"], 31, 24))
+		page = simple.group("check", most=len(page["rows"]) + page["step"])
+		self.assertEqual([row["name"] for row in page["rows"]][-1], name)
+		self.assertEqual(len(page["rows"]), 31)
+		# A group is read with the rights of whoever asks, and one that is not there has no rows.
+		self.as_(self.editor)
+		for key in ("check", "approve", "anything", "home"):
+			self.assertEqual(simple.group(key)["rows"], [], key)
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			simple.group("check")
+
+	def test_a_product_given_to_me_long_ago_stays_on_the_list_behind_a_hundred_done_ones(self):
+		mine = self.as_(self.manager).add_product("Simple rake", "sp_tool")["name"]
+		done = simple.add_product("Simple hoe", "sp_tool")["name"]
+		for name in (mine, done):
+			simple.give_to(name, self.editor)
+		frappe.db.set_value("PIM Product Model", done, "editorial_state", "Approved")
+		todo = {name: frappe.db.get_value("ToDo", {"reference_name": name}) for name in (mine, done)}
+		frappe.db.set_value("ToDo", todo[mine], "creation", "2026-01-01", update_modified=False)
+		copies("ToDo", todo[done], 101)
+		group = self.as_(self.editor).home()["groups"][0]
+		self.assertEqual((group["key"], [row["name"] for row in group["rows"]]), ("given", [mine]))
 
 	def test_the_list_finds_by_name_and_by_stage(self):
 		first, second = self.on_sale("Simple hammer"), self.filled("Simple zzmallet")
