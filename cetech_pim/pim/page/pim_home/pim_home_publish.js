@@ -703,17 +703,20 @@ function sentBackStep(view) {
 }
 
 // The steps a reason can be about, for the window that asks what has to change: the four numbered
-// steps by name, after "not said". Empty while the old page is switched on.
+// steps by name, and last that it is not one of them. Nothing is chosen for the person: whoever puts
+// it right is led to that step, and is left to guess where nobody said. Empty while the old page is
+// switched on.
+var REASON_UNSURE = "unsure";
+
 function reasonSteps(view) {
 	var p = view.product;
 	if (!p.path) return [];
-	return [{ label: t("More than one step, or I am not sure"), value: "" }].concat(
-		p.path.steps
-			.filter(function (step) {
-				return step.number;
-			})
-			.map(function (step) {
-				return { label: pathName(step), value: step.key };
-			})
-	);
+	var steps = p.path.steps
+		.filter(function (step) {
+			return step.number;
+		})
+		.map(function (step) {
+			return { label: pathName(step), value: step.key };
+		});
+	return [{ label: t("Choose the step"), value: "" }].concat(steps, [{ label: t("More than one step, or I am not sure"), value: REASON_UNSURE }]);
 }

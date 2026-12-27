@@ -578,6 +578,19 @@ test("the check of a shop's words has a plain button: the dark one is the way on
 	assert.match(page.shopCheckHtml(view({ local: words({ stage: draft, live: true }) })), /The shops keep the approved words until these are approved\./);
 });
 
+test("the list of the other shops says how far the words are that were saved a moment ago", () => {
+	const two = text({ place: "togo", locale: "fr", label: "Togo, French", phrases: 10 });
+	const seen = view({ shops: shops([shop({ texts: [text({ phrases: 10 }), two] })]) });
+	const saved = words({ place: "togo", locale: "fr", stage: approved, phrases: phrases(3) });
+	assert.equal(page.shopTextSaved(seen, saved), true);
+	assert.equal(two.phrases, 3);
+	assert.equal(two.stage.key, "approved");
+	assert.equal(seen.shops.shops[0].texts[0].phrases, 10);
+	// A text the list does not have yet: the list is read again.
+	assert.equal(page.shopTextSaved(seen, words({ place: "nigeria" })), false);
+	assert.equal(page.shopTextSaved(view(), saved), false);
+});
+
 // ---- the step as a whole
 
 test("the cards of a destination come only once shop and market are both known", () => {

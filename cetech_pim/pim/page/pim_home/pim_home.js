@@ -145,6 +145,14 @@
 			frappe.set_route.apply(frappe, ["pim-home"].concat([].slice.call(arguments)));
 		}
 
+		// The browser's tab names what is open, so that somebody with five products open finds the one
+		// they want. Frappe names it when the page is made and leaves it alone after that.
+		function tabTitle() {
+			var named = el.querySelector("h1");
+			var name = view.name === "home" ? t("My Work") : named ? named.textContent.trim() : "";
+			if (frappe.utils && frappe.utils.set_title) frappe.utils.set_title(name || t("Products"));
+		}
+
 		// Drawing removes what had the focus. Without a new place for it, somebody on a keyboard or a
 		// screen reader starts again from the top of the menu, so it goes to the page's heading.
 		var lost = false;
@@ -157,6 +165,7 @@
 			});
 			view.editors = [];
 			el.innerHTML = html;
+			tabTitle();
 			// What the boxes on the page now hold: a later save says so (D63).
 			if (view.name === "product" && view.product) {
 				view.drawn = boxValues(view.product);
@@ -804,6 +813,7 @@
 		shopUsesMain: shopUsesMain,
 		shopCopyDone: shopCopyDone,
 		shopChoiceHtml: shopChoiceHtml,
+		shopTextSaved: shopTextSaved,
 		shopPhrasesHtml: shopPhrasesHtml,
 		shopCopyHtml: shopCopyHtml,
 		shopDeliveryHtml: shopDeliveryHtml,

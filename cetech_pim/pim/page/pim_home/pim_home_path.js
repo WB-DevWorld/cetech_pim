@@ -238,8 +238,10 @@ function pathStageHtml(view) {
 	html += '<p class="pim-stage-eyebrow">' + esc(t("Prepare product")) + " · " + esc(pathNumber(step)) + "</p>";
 	html += '<h2 class="pim-stage-title" tabindex="-1">' + esc(step.title) + "</h2>";
 	html += "<p>" + esc(pathAbout(step.key)) + "</p>";
-	// Not where the page itself opened this step, to have the goods photographed.
-	if (step.key !== at && view.product.can_edit && !(step.key === "source" && askedForPhotos(view.product))) {
+	// Not where the page itself opened this step: to have the goods photographed, or because it was
+	// sent back about this step. Nobody is looking back there.
+	var ledHere = (step.key === "source" && askedForPhotos(view.product)) || (sentBackStep(view) || {}).key === step.key;
+	if (step.key !== at && view.product.can_edit && !ledHere) {
 		var where = pathStep(view, at);
 		html +=
 			'<p class="pim-stage-where">' +

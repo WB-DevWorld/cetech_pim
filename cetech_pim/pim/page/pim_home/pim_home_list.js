@@ -210,7 +210,7 @@ function homeHtml(data) {
 
 // The PIM Manager's list: broad categories to decide on, then what is worth a look.
 function googleListHtml(data) {
-	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-go="home">' + esc(t("Back")) + '</button></div><div class="pim-top"><h1>' + esc(t("Google categories to decide on")) + "</h1></div>";
+	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-go="home">' + esc(t("Return to My Work")) + '</button></div><div class="pim-top"><h1>' + esc(t("Google categories to decide on")) + "</h1></div>";
 	html += '<p class="pim-muted">' + esc(t("Each of these has a category with more exact ones below it, and a reason. A broad category is not sent to Google. The product can be checked and sold meanwhile.")) + "</p>";
 	if (!data.waiting.length) html += '<section class="pim-card"><p>' + esc(t("Nothing is waiting for you.")) + "</p></section>";
 	data.waiting.forEach(function (row) {

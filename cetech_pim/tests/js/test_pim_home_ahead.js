@@ -28,6 +28,10 @@ test("the bar presses only what opens something, and leads to everything that sa
 	const opens = page.aheadHtml("Type what the pack says", "source-edit", "down");
 	assert.match(opens, /data-ahead="press">Type what the pack says</);
 	assert.match(page.aheadHtml("Next: Choose its category", "path-need", "down"), /data-ahead="press">Next: Choose its category</);
+	// A button that says "Next: …" itself only opens: the bar never says "Next" twice.
+	["path-need", "publish-open"].forEach((act) => {
+		assert.match(page.aheadHtml("Next: Write the title", act, "down"), /data-ahead="press">Next: Write the title</);
+	});
 	["source-check", "details-done", "local-approve", "save-versions", "send", "approve", "use-category", "", undefined].forEach((act) => {
 		const html = page.aheadHtml("I have checked this text", act, "down");
 		assert.match(html, /data-ahead="show">Next, further down: I have checked this text</);

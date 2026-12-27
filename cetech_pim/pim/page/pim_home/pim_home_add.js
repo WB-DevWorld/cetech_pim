@@ -20,7 +20,7 @@ function addHtml(view) {
 	var asked = view.asked;
 	var html =
 		'<div class="pim-narrow"><button class="pim-btn link back" data-go="home">' +
-		esc(t("Back")) +
+		esc(t("Return to My Work")) +
 		"</button><h1>" +
 		esc(t("Add a product")) +
 		"</h1>" +
@@ -180,7 +180,7 @@ function itemsHtml(view) {
 	var chosen = Object.keys(view.chosen).length;
 	var html =
 		'<button class="pim-btn link back" data-go="add">' +
-		esc(t("Back")) +
+		esc(t("Back to Add a product")) +
 		"</button><h1>" +
 		esc(t("Bring in stock items")) +
 		'</h1><p class="pim-muted">' +
@@ -283,7 +283,7 @@ function photosHtml(view) {
 	var page = view.page;
 	var html =
 		'<div class="pim-narrow pim-check-in"><div class="pim-bar-top"><button class="pim-btn link back" data-go="add">' +
-		esc(t("Back")) +
+		esc(t("Back to Add a product")) +
 		'</button><span class="pim-saved" role="status" aria-live="polite"></span></div><h1>' +
 		esc(t("Start from photos")) +
 		'</h1><p class="pim-muted">' +

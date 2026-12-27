@@ -9,7 +9,7 @@
 // What may be pressed from the bar itself: a press that only opens something or shows the next
 // thing. Every other one saves, sends or approves what stands above it, so the bar leads there and
 // the person presses it with that in front of them.
-var AHEAD_OPENS = ["path-need", "path-go", "source-edit", "source-choose"];
+var AHEAD_OPENS = ["path-need", "path-go", "publish-open", "source-edit", "source-choose"];
 
 // Where a button stands for somebody who looks at the screen: "down", "up", or "" while they see it.
 // A strip of it at the edge of the screen is not seeing it: most of it has to show.

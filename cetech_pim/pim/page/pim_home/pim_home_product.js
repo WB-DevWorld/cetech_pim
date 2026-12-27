@@ -555,7 +555,7 @@ function productHtml(view) {
 	// One step at a time, unless PIM Settings has the old page switched on (D81).
 	if (pathOn(view)) return stagedHtml(view);
 	var p = view.product;
-	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-act="leave">' + esc(t("Back")) + "</button>";
+	var html = '<div class="pim-bar-top"><button class="pim-btn link back" data-act="leave">' + esc(leaveWords(view)) + "</button>";
 	html += '<span class="pim-saved" role="status" aria-live="polite"></span>';
 	html += '<div class="pim-menu"><button class="pim-btn" data-act="menu" aria-haspopup="true" aria-expanded="false">' + esc(t("More")) + icon("down") + '</button><div class="pim-menu-list" hidden>';
 	if (p.can_give) html += '<button data-act="give">' + esc(t("Give it to someone")) + "</button>";

@@ -194,6 +194,10 @@ test("looking at another step than the one the product has reached says so, with
 	const back = page.pathStageHtml(view("general", { path: { at: "words", steps: STEPS, paper_kinds: [] } }));
 	assert.match(back, /You are looking back\. This product has reached Step 3: Prepare a shop and market\./);
 	assert.match(back, /<button type="button" class="pim-btn link" data-act="path-go" data-step="words">Return to Prepare a shop and market<\/button>/);
+	// Somebody was led to this step because the product was sent back about it: that is not looking back.
+	const sent = { path: { at: "publish", steps: STEPS, paper_kinds: [] }, sent_back: { by: "R", reason: "x", step: "general" } };
+	assert.doesNotMatch(page.pathStageHtml(view("general", sent)), /looking back/);
+	assert.match(page.pathStageHtml(view("words", sent)), /looking back/);
 	const ahead = page.pathStageHtml(view("general", { path: { at: "source", steps: STEPS, paper_kinds: [] } }));
 	assert.match(ahead, /You are looking ahead\. This product is still at Step 1: Check photos and documents\./);
 	assert.doesNotMatch(page.pathStageHtml(view("general", { path: { at: "general", steps: STEPS, paper_kinds: [] } })), /You are looking/);

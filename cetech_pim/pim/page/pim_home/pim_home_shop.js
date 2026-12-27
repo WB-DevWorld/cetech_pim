@@ -187,6 +187,22 @@ function shopMarketRowsHtml(view) {
 	return html;
 }
 
+// Words were saved: the list of this product's shops says at once how far they are. Without it the
+// shop just left stood there with the number of search phrases it had before. False where the list
+// has no such text yet, and is read again.
+function shopTextSaved(view, words) {
+	var shop = ((view.shops || {}).shops || []).filter(function (one) {
+		return one.value === (words.shop || "");
+	})[0];
+	var text = ((shop || {}).texts || []).filter(function (one) {
+		return one.place === (words.place || "") && one.locale === words.locale;
+	})[0];
+	if (!text) return false;
+	if (words.phrases) text.phrases = words.phrases.count;
+	if (words.stage) text.stage = words.stage;
+	return true;
+}
+
 // The other texts of this product: each is prepared on its own, and one press opens it.
 function shopOthersHtml(view, at) {
 	var fewest = view.shops.fewest;

@@ -120,7 +120,9 @@ function localArrived(mine, words, box) {
 	if (copied) copied.innerHTML = copiedHtml(mine);
 	var same = el.querySelector(".pim-local-same");
 	if (same) same.innerHTML = sameAsHtml(mine);
-	if (pathOn(view)) pathFresh();
+	if (!pathOn(view)) return;
+	if (words.shop && !shopTextSaved(view, words)) askDestinations();
+	pathFresh();
 }
 
 function tookLocalClash(words, at, box, typed) {

@@ -134,10 +134,8 @@ function pick(button) {
 }
 
 // Why something is sent back. The window stays open, with the words, when sending fails.
-// `steps`: for a product in steps, the steps the reason can be about (reasonSteps); the one chosen
-// is given to `send` after the words, empty where the person did not say.
-// `about`: what the reason can be about, as { label, help, options }. What is chosen is handed on
-// with the reason, or "" where the person did not say.
+// `about`: what the reason can be about, as { label, help, options } (reasonSteps). The person answers
+// it, if only with "I am not sure"; the step chosen is handed on with the reason, or "" for that.
 function askReason(send, about) {
 	askWords(t("What has to change?"), t("Say what is wrong and what you expect"), t("Send back"), send, undefined, "", about);
 }
@@ -167,8 +165,13 @@ function askWords(title, label, press, send, now, help, about) {
 				dialog.fields_dict.reason.set_focus();
 				return;
 			}
+			if (dialog.fields_dict.about && !values.about) {
+				dialog.set_df_property("about", "description", '<span class="pim-ask-empty" role="alert">' + esc(t("Choose the step first, or say that you are not sure.")) + "</span>");
+				dialog.fields_dict.about.set_focus();
+				return;
+			}
 			dialog.disable_primary_action();
-			send(values.reason, values.about || "").then(
+			send(values.reason, values.about === REASON_UNSURE ? "" : values.about || "").then(
 				function () {
 					dialog.hide();
 				},
