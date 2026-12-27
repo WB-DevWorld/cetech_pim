@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Less weight on every page of the Desk** (27 Dec 2026; the page check of the image with 0.41.0 and store app 0.35.0 found both apps' shared files just over their limit of 60 KB). The window for choosing a Google category is loaded when somebody first opens it (`public/js/pim_on_demand.js`), not on every page. It looks and works as before; where its files do not arrive, the page says so and the next press tries again. Upgrading: `bench migrate` or a cleared cache; no patch, no switch.
 - **A product that customers asked for** (D81 point 17, 27 Dec 2026; the owner's brief: "For an unknown item, guide staff to create or link the minimum valid identity required by ERPNext, then return to the waiting request with the Item selected"). Upgrading: no migration, no patch, no new field, box or switch. Nothing shows until a store app answers the new hooks.
   - **My Work** has the group "Customers asked for these: add the product" for whoever may add products: the customers' words, who waits, and the day it is needed by. One press opens the page that adds it, with their words in the name box.
   - **The PIM has it already?** Look it up at the top of the page, before the form, or press "This is the one they asked for" beside a product that looks alike. No second product is made.
