@@ -10,6 +10,10 @@
   - A shop's short or full description without a title counts as words of its own too: the page said there were none.
   - Who cannot finish Step 2 because no item group is set reads what is missing and who sets it, in the words of the page.
   - Code: `services/local_text.py` (`problems_with`, `main_text_changed`), `services/product_path.py`, `services/items.py`, `pim_home_publish.js`. Tests: `test_words_for_shops`, `test_product_path`, `test_local_text`, `test_pim_home_publish.js`.
+- **Once the goods came, My Work leads to the photos** (31 Dec 2026; from playing one business day through by role). No field, right, box or switch is new, and no `bench migrate`.
+  - A product that customers asked for is written down before anybody has it in hand, so its photos wait. Its page opens at Step 1 once its goods are here and no photo stands on it. My Work of its editor went on leading to Step 2, where they had left it, so nobody was told that the photos can be taken now. The row says "Step 1 of 4: Check photos and documents" and opens there.
+  - Whether goods came is the store app's to say, by the hook `pim_products_goods_here` (a list of product names in, those with goods on a shelf out). Without a store app that has it, everything is as before.
+  - Code: `services/asked_for.py` (`goods_here`), `services/simple.py`. Test: `test_asked_for`. Page: `docs/HOW_IT_WORKS.md`.
 - **The Google category that is suggested fits the product's name** (31 Dec 2026; found on staging, where Stock Pots was the one suggestion for a drinking bottle).
   - A kind like "Pots, plates and kitchen tools" holds many sorts of goods. What was chosen for other products of the same kind is offered only where it shares a word with the product's own name.
   - A category whose own words all stand in the product's name comes first, with "The product's name says so": Water Bottles for a steel water bottle of 1 litre. A person still chooses, as before.

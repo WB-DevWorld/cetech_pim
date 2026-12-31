@@ -398,6 +398,7 @@ def _product_rows(rows):
 	pictures = _main_pictures(names)
 	families = _titles("PIM Product Family", "family_name", {row.product_family for row in rows})
 	staged = product_path.switched_on()
+	photos = _wait_for_photos(rows, pictures) if staged else ()
 	return [
 		{
 			"name": row.name,
@@ -408,11 +409,43 @@ def _product_rows(rows):
 			"stage": stage_of(row),
 			"left": cint(row.blocking_quality_issue_count) if _is_open(row.editorial_state) else 0,
 			# Which stage of its page it has reached; None while the old page is switched on.
-			"step": product_path.for_row(row) if staged else None,
+			"step": (product_path.for_key("source") if row.name in photos else product_path.for_row(row))
+			if staged
+			else None,
 			"reopened": product_path.reopened(row),
 		}
 		for row in rows
 	]
+
+
+def _wait_for_photos(rows, pictures):
+	"""The open products whose goods have come for customers who asked, and that have no picture: the
+	photos come first, whatever step was reached while the goods were on their way. The page itself
+	opens there too (`askedForPhotos`); the address of a row names the step, so the row has to know."""
+	names = [
+		row.name
+		for row in rows
+		if _is_open(row.editorial_state) and row.name not in pictures and not product_path.about(row)
+	]
+	here = asked_for.goods_here(names)
+	return here and here - _with_a_picture(here)
+
+
+def _with_a_picture(names):
+	"""Those of these products that have any picture, not only a main one."""
+	placed = frappe.get_all(
+		"PIM Product Media",
+		filters={"product_model": ["in", sorted(names)], "enabled": 1},
+		fields=["product_model", "media_asset"],
+	)
+	images = set(
+		frappe.get_all(
+			"PIM Media Asset",
+			filters={"name": ["in", [row.media_asset for row in placed] or [""]], "asset_kind": "Image"},
+			pluck="name",
+		)
+	)
+	return {row.product_model for row in placed if row.media_asset in images}
 
 
 def _main_pictures(names):
