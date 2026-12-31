@@ -5,7 +5,7 @@
 
 A customer asks for something nobody has sold here. Before it can be bought it needs a product, and
 a stock item in ERPNext. The PIM does not know who asked for what: a store app does. It answers
-three hooks, and the PIM never imports it. Each hook may be missing, and one that fails is logged and
+four hooks, and the PIM never imports it. Each hook may be missing, and one that fails is logged and
 left out, so that no page of the PIM depends on it:
 
 - `pim_products_asked_for`: ``fn()`` gives what waits for a product, for this login: rows of ``key``,
@@ -14,6 +14,8 @@ left out, so that no page of the PIM depends on it:
   that may not read it). The PIM asks it only for somebody who may add products.
 - `pim_product_asked_for`: ``fn(product)`` gives nothing, or that customers wait for this product:
   ``line``, ``why`` (one sentence), ``state`` (one of `STATES`), ``go`` and ``label``.
+- `pim_products_goods_here`: ``fn(products)`` gives those of these products whose goods have come, all of
+  them or the first pieces. One question for a whole list, so that its rows can lead to the photos.
 - `pim_product_added_for`: ``fn(product, key)`` is told which product it is, once it was made or once a
   person said that one the PIM has is the one asked for. It may refuse with a ``ValidationError`` in
   staff words. Any other failure is logged, and never undoes the product.
@@ -27,6 +29,7 @@ from frappe.utils import cstr
 
 WAITING = "pim_products_asked_for"
 OF_PRODUCT = "pim_product_asked_for"
+GOODS_HERE = "pim_products_goods_here"
 ADDED = "pim_product_added_for"
 
 # The product has no stock item yet; it has some and a person chooses one on the request; the request
@@ -83,6 +86,21 @@ def of_product(product):
 				"label": words(answer, "label"),
 			}
 	return None
+
+
+def goods_here(products):
+	"""Those of these products that customers wait for and whose goods have come."""
+	if not products or not frappe.get_hooks(GOODS_HERE):
+		return set()
+	said = answers(GOODS_HERE, sorted(products))
+	names = {
+		name
+		for answer in said
+		if isinstance(answer, list | tuple | set)
+		for name in answer
+		if isinstance(name, str)
+	}
+	return names & set(products)
 
 
 def started(product, key):

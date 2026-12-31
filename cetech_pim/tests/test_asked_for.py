@@ -13,7 +13,16 @@ import frappe
 
 from cetech_pim.services import asked_for, product_path, simple
 from cetech_pim.tests.base import PIMTestCase
-from cetech_pim.tests.factories import ensure_language, make_attribute, make_family, make_group, make_user
+from cetech_pim.tests.factories import (
+	ensure_language,
+	make_attribute,
+	make_family,
+	make_group,
+	make_media_asset,
+	make_private_file,
+	make_product_media,
+	make_user,
+)
 
 PRODUCT = "PIM Product Model"
 HERE = "cetech_pim.tests.test_asked_for."
@@ -75,6 +84,11 @@ def says_nothing(*args):
 	return None
 
 
+def came(products):
+	CALLS.append(("here", products))
+	return [*products, "PIM-NOT-ASKED", None]
+
+
 def takes(product, key):
 	CALLS.append(("added", product, key))
 
@@ -89,10 +103,11 @@ def writes_and_fails(product, key):
 
 
 def store_app(**hooks):
-	"""`frappe.get_hooks` that answers the three hooks with these functions, and others as the site does."""
+	"""`frappe.get_hooks` that answers the four hooks with these functions, and others as the site does."""
 	named = {
 		asked_for.WAITING: hooks.get("waiting", []),
 		asked_for.OF_PRODUCT: hooks.get("of_product", []),
+		asked_for.GOODS_HERE: hooks.get("goods_here", []),
 		asked_for.ADDED: hooks.get("added", []),
 	}
 	original = frappe.get_hooks
@@ -286,6 +301,29 @@ class TestAskedFor(PIMTestCase):
 		self.assertEqual(CALLS, [("of", name)])
 		with store_app(of_product=["says_little"]):
 			self.assertEqual(simple.product(name)["asked_for"]["state"], "")
+
+	def test_once_its_goods_came_the_row_leads_to_the_photos(self):
+		"""The page opened at Step 1 by itself, but the row on My Work named the step reached before."""
+		name = self.add()["name"]
+		product_path.at_least(name, "general")
+
+		def row():
+			return next(row for row in simple.products()["rows"] if row["name"] == name)["step"]["key"]
+
+		self.assertEqual(row(), "general")
+		with store_app(goods_here=["says_nothing", "came"]):
+			self.assertEqual(row(), "source")
+			# One question for the whole list, and only about products without a main picture.
+			self.assertEqual([what for what, _names in CALLS], ["here"])
+			frappe.set_user("Administrator")
+			file_doc = make_private_file("af_side.png")
+			asset = make_media_asset("af_side", "The side", file=file_doc.name)
+			make_product_media(name, asset.name, "packaging_image")
+			frappe.set_user(self.editor)
+			self.assertEqual(row(), "general")
+		with store_app(goods_here=["fails"]), patch.object(frappe, "log_error") as logged:
+			self.assertEqual(row(), "general")
+		logged.assert_called_once()
 
 	def test_the_products_page_opens_whatever_the_store_app_does(self):
 		name = self.add()["name"]
