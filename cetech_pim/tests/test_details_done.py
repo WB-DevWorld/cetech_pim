@@ -597,7 +597,7 @@ class TestGeneralDetailsSource(PIMTestCase):
 		for module in (details_done, company_skus, till, twins):
 			source = Path(module.__file__).read_text(encoding="utf-8")
 			posts[module.__name__.rsplit(".", 1)[-1]] = set(
-				re.findall(r'@frappe\.whitelist\(methods=\["POST"\]\)\ndef (\w+)', source)
+				re.findall(r'@frappe\.whitelist\(methods=\["POST"\]\)\n(?:@done_afresh\n)?def (\w+)', source)
 			)
 			for lifted in ("ignore_permissions", "ignore_validate", "ignore_links", "ignore_mandatory"):
 				self.assertNotIn(lifted, source, module.__name__)

@@ -63,6 +63,7 @@ from cetech_pim.services.attributes import SELECT_TYPES, format_number
 from cetech_pim.services.content import plain_text
 from cetech_pim.services.locales import primary_locale
 from cetech_pim.services.number_reader import is_unclear, may_be_below_zero, understood
+from cetech_pim.services.same_moment import back_to
 
 RUN = "PIM AI Run"
 PROPOSAL = "PIM AI Proposal"
@@ -646,8 +647,8 @@ def _write_one(doc, row, settings):
 	frappe.db.savepoint("pim_write_up_proposal")
 	try:
 		proposal, dropped = make_proposal(row.product_model, doc, answer.data, request.offer)
-	except Exception:
-		frappe.db.rollback(save_point="pim_write_up_proposal")
+	except Exception as exc:
+		back_to("pim_write_up_proposal", exc)
 		raise
 	row.status = "Proposal made"
 	row.proposal = proposal.name

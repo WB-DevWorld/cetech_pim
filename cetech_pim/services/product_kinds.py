@@ -32,6 +32,7 @@ from frappe.utils import cint, cstr
 
 from cetech_pim.services.attributes import SELECT_TYPES
 from cetech_pim.services.google_categories import SEPARATOR
+from cetech_pim.services.same_moment import back_to
 
 DATA_FOLDER = ("data", "product_kinds")
 CONDITION = "condition"
@@ -305,8 +306,8 @@ def add_kind(kind, used=0):
 		for row in plan["rows"]:
 			_ensure_attribute(row)
 		family = _make_family(kind, plan["rows"])
-	except Exception:
-		frappe.db.rollback(save_point=SAVEPOINT)
+	except Exception as exc:
+		back_to(SAVEPOINT, exc)
 		raise
 	return {
 		"family": family.name,

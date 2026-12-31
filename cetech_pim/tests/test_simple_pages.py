@@ -408,7 +408,9 @@ class TestSimplePagesSource(PIMTestCase):
 			"make_ready_for_shops",
 			"give_to",
 		}
-		posts = set(re.findall(r'@frappe\.whitelist\(methods=\["POST"\]\)\ndef (\w+)', source))
+		posts = set(
+			re.findall(r'@frappe\.whitelist\(methods=\["POST"\]\)\n(?:@done_afresh\n)?def (\w+)', source)
+		)
 		self.assertEqual(posts, changing)
 		# The one record saved past the rights is the person's own reminder, closed when handed in.
 		self.assertEqual(source.count("ignore_permissions"), 1)

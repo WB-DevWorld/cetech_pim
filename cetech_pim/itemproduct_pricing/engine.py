@@ -591,6 +591,8 @@ def refresh_many(item_codes, save_as_you_go=False):
 		messages = len(frappe.local.message_log)
 		try:
 			refresh_item_floors(code)
+		except frappe.QueryDeadlockError:
+			raise  # The database has undone every savepoint with it. The background job is started again by Frappe.
 		except Exception:
 			frappe.db.rollback(save_point="itemproduct_item")
 			del frappe.local.message_log[messages:]

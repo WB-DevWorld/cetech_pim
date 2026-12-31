@@ -7,6 +7,7 @@ from frappe.model.document import Document
 
 from cetech_pim.services.health import refresh_product
 from cetech_pim.services.lasting_ids import keep_lasting_id
+from cetech_pim.services.same_moment import back_to
 from cetech_pim.services.sku import copy_item_snapshot, validate_sku
 
 
@@ -36,8 +37,8 @@ class PIMSKU(Document):
 		frappe.db.savepoint(point)
 		try:
 			return super().insert(*args, **kwargs)
-		except Exception:
-			frappe.db.rollback(save_point=point)
+		except Exception as exc:
+			back_to(point, exc)
 			raise
 
 	def db_insert(self, *args, **kwargs):

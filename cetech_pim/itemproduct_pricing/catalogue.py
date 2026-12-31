@@ -251,6 +251,8 @@ def _put_prices(codes, price_list, save_as_you_go=False):
 				try:
 					engine.put_price(code, price_list, row.worked_out)
 					answer["changed"] += 1
+				except frappe.QueryDeadlockError:
+					raise  # The database has undone every savepoint with it (engine.refresh_many).
 				except Exception:
 					frappe.db.rollback(save_point="itemproduct_price")
 					del frappe.local.message_log[messages:]
