@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Search phrases typed for a shop reach it, also without words of its own** (D81 point 24, 31 Dec 2026; found on a walk from a new product to the shop with a real WooCommerce). No field, right, box or switch is new.
+  - **The fault.** The words written first for a product are its main words, so the ten phrases typed beside them stand alone on the shop's record. They could not be sent for checking: the dark button of Step 3 was refused with "Nothing is written for ... yet", Review and publish passed over them without a word, and no shop ever got them.
+  - **Now** they are sent, checked and approved like any words for a shop. The page names them ("Next: Send the search phrases for ... for checking"), and the shop gets them beside the main words. Customers read none of them on the page, so a newer main text asks nobody to read them again.
+  - A shop's short or full description without a title counts as words of its own too: the page said there were none.
+  - Who cannot finish Step 2 because no item group is set reads what is missing and who sets it, in the words of the page.
+  - Code: `services/local_text.py` (`problems_with`, `main_text_changed`), `services/product_path.py`, `services/items.py`, `pim_home_publish.js`. Tests: `test_words_for_shops`, `test_product_path`, `test_local_text`, `test_pim_home_publish.js`.
+
 ## 0.44.0 — 2026-12-31
 
 **Upgrade:** `bench migrate`, two new boxes on PIM Sales Surface and one patch, which works out again the listings of products whose Condition or Lowest age to buy is filled in. **This changes what is sold online:** goods that are not new, or have a lowest age, leave every online shop until its box is ticked. Before the upgrade, list the products with such a detail.

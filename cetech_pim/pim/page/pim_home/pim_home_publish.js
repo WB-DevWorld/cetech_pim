@@ -206,6 +206,11 @@ function publishOutcomeHelp() {
 	return t("How you learn the outcome: My Work lists it under “Sent back to you” when something has to change, with the reason on this page. When it is approved, its state here says Approved.");
 }
 
+// Search phrases alone are sent too: the shop goes on showing the product's main words with them.
+function publishWordsWritten(text) {
+	return Boolean(text.own_words || text.phrases);
+}
+
 // The words written for one shop have their own check (D74), so sending or approving the product does
 // nothing for them. The first set that waits for this person leads: `yours` to approve, else a draft
 // they may send. null where there is none, and while the list is still being read. Words for a shop
@@ -219,7 +224,7 @@ function publishWordsNext(view, yours, wrote) {
 		if (shop.on === false) return;
 		shop.texts.forEach(function (text) {
 			var back = text.stage.key === "sent_back";
-			var open = text.own_words && (back || text.stage.key === "draft") && (text.mine !== false || !(back || wrote));
+			var open = publishWordsWritten(text) && (back || text.stage.key === "draft") && (text.mine !== false || !(back || wrote));
 			if (!found && (yours ? text.yours : data.may_write && open)) found = { shop: shop, text: text };
 		});
 	});
@@ -244,14 +249,22 @@ function publishWordsSendHtml(view, one) {
 				? back.right
 					? t("The words written for {0} ({1}) came back and were changed since. They have their own check, and that shop goes on with what it has until they are approved.", [one.shop.label, one.text.label])
 					: t("The words written for {0} ({1}) came back: “{2}” That shop goes on with what it has until they are approved.", [one.shop.label, one.text.label, back.reason])
-				: t("The words written for {0} ({1}) are still a draft. They have their own check, and that shop goes on with what it has until they are approved.", [one.shop.label, one.text.label])
+				: one.text.own_words
+					? t("The words written for {0} ({1}) are still a draft. They have their own check, and that shop goes on with what it has until they are approved.", [one.shop.label, one.text.label])
+					: t("The search phrases for {0} ({1}) are still a draft. They have their own check, and that shop gets them once they are approved.", [one.shop.label, one.text.label])
 		) +
 		'</p><button type="button" class="pim-btn primary big wide" data-act="' +
 		(refused ? "publish-words" : "publish-words-send") +
 		'" ' +
 		publishWordsWhere(one) +
 		">" +
-		esc(refused ? t("Next: Put the words for {0} right", [one.shop.label]) : t("Next: Send the words for {0} for checking", [one.shop.label])) +
+		esc(
+			refused
+				? t("Next: Put the words for {0} right", [one.shop.label])
+				: one.text.own_words
+					? t("Next: Send the words for {0} for checking", [one.shop.label])
+					: t("Next: Send the search phrases for {0} for checking", [one.shop.label])
+		) +
 		"</button>"
 	);
 }
@@ -460,7 +473,7 @@ function publishWordsAfterHtml(view) {
 			return (
 				shop.on !== false &&
 				shop.texts.some(function (text) {
-					return text.own_words && text.stage.key === "check";
+					return publishWordsWritten(text) && text.stage.key === "check";
 				})
 			);
 		})
@@ -525,9 +538,9 @@ function publishWordsHtml(view) {
 	var rows = [];
 	data.shops.forEach(function (shop) {
 		shop.texts.forEach(function (text) {
-			// Sending is offered where a title is written: the server sends nothing that is empty.
+			// Sending is offered where something is written: the server sends nothing that is empty.
 			var back = text.stage.key === "sent_back" ? text.back : null;
-			var may = data.may_write && text.own_words && (text.stage.key === "draft" || (text.stage.key === "sent_back" && !(back && (back.mine || !back.right))));
+			var may = data.may_write && publishWordsWritten(text) && (text.stage.key === "draft" || (text.stage.key === "sent_back" && !(back && (back.mine || !back.right))));
 			var where = 'data-shop="' + esc(shop.value) + '" data-label="' + esc(shop.label) + '" data-place="' + esc(text.place) + '" data-locale="' + esc(text.locale) + '"';
 			rows.push(
 				'<li class="pim-publish-row"><div><strong>' +

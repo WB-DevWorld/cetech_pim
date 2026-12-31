@@ -964,12 +964,18 @@ def main_text_changed(row):
 	"""Whether approved words stand on a main text that reads differently now (D81 point 18): the one
 	underneath them, or for a translation the catalogue's own. Words that were approved before the
 	second was kept are held to the first alone."""
-	if row.check_state != APPROVED or not _in_use(row):
+	if row.check_state != APPROVED or _only_phrases(row) or not _in_use(row):
 		return False
 	if row.approved_main and row.approved_main != _catalogue_key(row.product_model, row.locale):
 		return True
 	spot = _spot(row.place, row.locale, row.sales_surface)
 	return row.approved_base != _base_key(row.product_model, spot, row.locale)
+
+
+def _only_phrases(row):
+	"""Whether approved words are search phrases and nothing a customer reads: they stand on no text."""
+	copy = json.loads(row.get("approved_copy") or "{}")
+	return bool(copy) and not any(text_present(copy.get(field)) for field in FIELDS)
 
 
 def _in_use(row):
@@ -1128,7 +1134,7 @@ def _moved_on():
 def problems_with(doc, spot):
 	"""Why a text is not ready to be checked, in words that say what to do."""
 	filled = [field for field in FIELDS if text_present(doc.get(field))]
-	if not filled:
+	if not filled and not phrases(doc.get(KEYWORDS)):
 		return [_("Nothing is written for {0} yet. Fill in at least one box.").format(spot.short)]
 	labels = {
 		"title": _("The title"),
@@ -1304,6 +1310,7 @@ def _to_read_again():
 			words.submitted_by,
 			words.approved_base,
 			words.approved_main,
+			words.approved_copy,
 			main.modified.as_("changed_on"),
 		)
 		.distinct()
