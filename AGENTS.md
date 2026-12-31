@@ -2,7 +2,9 @@
 
 Read this, then [`docs/ARCHITECTURE.md`](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/ARCHITECTURE.md) in CETECH-ERPNext. Everything else is found from its [PROJECT_KNOWLEDGE_INDEX.md](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/PROJECT_KNOWLEDGE_INDEX.md). Owner and only approver: Frank.
 
-Before you start: the [guide for agents](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/AI_AGENT_GUIDE.md) and the [lessons](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/LESSONS_LEARNED.md) of all three repositories say what went wrong before and how to avoid it. A new lesson goes there, not here.
+Before you start: the [guide for agents](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/AI_AGENT_GUIDE.md) and the [lessons](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/knowledge/LESSONS_LEARNED.md) of all three repositories say what went wrong before and how to avoid it. A new lesson goes into your pull request under `Learned:`; it is collected from there every day.
+
+Before a design or an answer about the business: [docs/business](https://github.com/WB-DevWorld/CETECH-ERPNext/blob/main/docs/business/README.md) in CETECH-ERPNext. An approved decision wins over newer code. What you build holds for every company and every shop, or says for which it does not.
 
 ## This app owns
 Product knowledge: families, attributes, products, items and CT codes, offers, listings, pictures, documents, videos, text and translations, review and approval, the sealed publication snapshot and its contract, AI write-ups, ERPNext Item identity (only through `services/items.py`, off by default), PIM roles. Product decisions (D1 and up) and the standing rules are in `docs/DECISIONS.md`; a new one takes the next free number. The old progress log is kept as it was in `docs/history/`.
