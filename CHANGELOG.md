@@ -10,6 +10,11 @@
   - A shop's short or full description without a title counts as words of its own too: the page said there were none.
   - Who cannot finish Step 2 because no item group is set reads what is missing and who sets it, in the words of the page.
   - Code: `services/local_text.py` (`problems_with`, `main_text_changed`), `services/product_path.py`, `services/items.py`, `pim_home_publish.js`. Tests: `test_words_for_shops`, `test_product_path`, `test_local_text`, `test_pim_home_publish.js`.
+- **The Google category that is suggested fits the product's name** (31 Dec 2026; found on staging, where Stock Pots was the one suggestion for a drinking bottle).
+  - A kind like "Pots, plates and kitchen tools" holds many sorts of goods. What was chosen for other products of the same kind is offered only where it shares a word with the product's own name.
+  - A category whose own words all stand in the product's name comes first, with "The product's name says so": Water Bottles for a steel water bottle of 1 litre. A person still chooses, as before.
+  - Code: `services/google_chooser.py` (`_of_its_name`, `_named_in`). Test: `test_google_category_rule`.
+- **Step 3's list of markets no longer says "Not written" beside words that are written** (31 Dec 2026). Where a shop has no words of its own for a market, and the product's main words are written in that language, the line says "Shows the product's main words" (`local_text.choices`; `test_words_for_shops`).
 - **Each company has a SKU of its own for each pack it sells** (completes D73, 31 Dec 2026; the owner: "the pim sku is use to differentiate the some items sold by different companies on the same or different storefronts").
   - **Before**, a company had its own code for one unit of an item, and a box of 50 of it went under the same pack code whoever sold it.
   - **Now** the box has a code for each company that sells the item. It is given by itself when the company starts to sell the item or when the pack is added, stands under **Who sells it, and under which code** on the product's page, and never changes. A company that stops selling the item sells no pack of it.

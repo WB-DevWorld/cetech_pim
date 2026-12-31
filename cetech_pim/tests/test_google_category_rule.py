@@ -22,6 +22,7 @@ from cetech_pim.tests.test_google_category_products import (
 HARDWARE = "632"  # At the top of Google's list.
 TOOLS = "1167"  # Has categories below it.
 DRILLS = "1217"  # Has categories below it.
+STOCK_POTS = "663"
 REASON = google.REASONS[0]
 
 
@@ -264,6 +265,19 @@ class TestFindingOne(RuleCase):
 		self.assertEqual([row["id"] for row in rows], [HAMMERS, ANVILS])
 		self.assertIn("Hammers", rows[0]["from"][0])
 		self.assertEqual(rows[1]["examples"], ["Google test other"])
+
+	def test_a_kind_of_many_goods_offers_only_what_the_name_shares_a_word_with(self):
+		self.product("pot", google_category=STOCK_POTS)
+		product = self.product("bottle")
+		ask = lambda name: (  # noqa: E731
+			frappe.db.set_value("PIM Product Model", product.name, "product_name", name),
+			self.as_user(self.editor.name, chooser.suggestions, product.name),
+		)[1]
+		[row] = ask("Google test steel water bottle, 1 litre")
+		self.assertTrue(row["path"].endswith("> Water Bottles"))
+		self.assertEqual(row["from"], ["The product's name says so"])
+		self.assertEqual(ask("Google test asanka"), [])
+		self.assertIn(STOCK_POTS, [row["id"] for row in ask("Google test big pot for soup")])
 
 	def test_the_ai_is_offered_end_categories_only(self):
 		product = self.product("ai")
