@@ -435,6 +435,12 @@ class TestTheShopFirst(WordsCase):
 			],
 		)
 		self.assertEqual(self.shops("hint"), {self.one: "", self.other: ""})
+		# The main words are written in English only: that is what this shop shows until it has its own.
+		said = {(row["place"], row["locale"]): row["stage"]["label"] for row in answer["rows"]}
+		self.assertEqual(said[("", EN)], "Shows the product's main words")
+		self.assertEqual(said[(self.ghana, EN)], "Shows the product's main words")
+		self.assertEqual(said[("", FR)], "Not written")
+		self.assertEqual({row["stage"]["key"] for row in answer["rows"]}, {"none"})
 
 	def test_a_manager_says_where_a_shops_words_start(self):
 		frappe.set_user(self.manager)

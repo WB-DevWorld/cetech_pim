@@ -442,13 +442,20 @@ def choices(product, shop=None):
 		if held:
 			elsewhere[held] = elsewhere.get(held, 0) + 1
 
+	main = primary_locale()
+	has = set(frappe.get_all(CONTENT, filters={"product_model": product}, pluck="locale"))
+
 	def line(place, locale, label, country="", whole=False):
 		row = written.get((place, locale))
+		stage = _stage(row.check_state if row else "none")
+		if shop and not row and base_locale(locale) in has:
+			# "Not written" stood here right after somebody had written the words every shop shows.
+			stage["label"] = _("Shows the product's main words")
 		return {
 			"place": place,
 			"locale": locale,
 			"label": f"{label}, {places.language_name(locale)}",
-			"stage": _stage(row.check_state if row else "none"),
+			"stage": stage,
 			"yours": bool(row and row.check_state == WAITING and _may_approve(row)),
 			# Which country the place is in, and whether it is the country itself, for the shop's start.
 			"country": country,
@@ -456,8 +463,6 @@ def choices(product, shop=None):
 		}
 
 	rows = []
-	main = primary_locale()
-	has = set(frappe.get_all(CONTENT, filters={"product_model": product}, pluck="locale"))
 	for locale in pim_locales():
 		if shop:
 			rows.append(line("", locale, _("Everywhere")))

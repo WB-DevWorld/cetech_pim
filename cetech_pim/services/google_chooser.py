@@ -252,6 +252,8 @@ def suggestions(product):
 	for category in _waiting_from_ai(doc.name):
 		add(category, _("The AI read it from the pictures and documents"))
 	add(google.map_default(doc.primary_category), _("Usual for the category {0}").format(_category(doc)))
+	for category in _of_its_name(doc):
+		add(category, _("The product's name says so"))
 	for category in _of_similar(doc):
 		add(category, _("Chosen for similar products"))
 	names = list(found)[:SUGGESTIONS_SHOWN]
@@ -271,8 +273,27 @@ def _category(doc):
 	return frappe.db.get_value("PIM Category", doc.primary_category, "category_name") or doc.primary_category
 
 
+def _of_its_name(doc):
+	"""The end category all of whose own words stand in the product's name: "Water Bottles" for a steel
+	water bottle of 1 litre. By Google's English names: in French a cable tie would be a wire ("câble")."""
+	words = search_words(cstr(doc.product_name)[:140])
+	said = " ".join(words)
+	rows = [
+		row
+		for row in _scored(words)
+		if row.nothing_else and all(_is(own, said) for own in search_words(row.name_en))
+	]
+	rows.sort(key=lambda row: _place(row, words))
+	return [row.name for row in rows[:1]]
+
+
 def _of_similar(doc):
-	"""What persons confirmed most for products of the same category, else of the same kind."""
+	"""What persons confirmed most for products of the same category, else of the same kind.
+
+	A kind holds many sorts of goods ("Pots, plates and kitchen tools"), so of its products only a
+	category that shares a word with this product's name is offered. Stock Pots stood here for a
+	drinking bottle, as the one suggestion.
+	"""
 	for field in ("primary_category", "product_family"):
 		if not doc.get(field):
 			continue
@@ -287,9 +308,25 @@ def _of_similar(doc):
 			pluck="google_category",
 			limit=500,
 		)
-		if rows:
-			return sorted(set(rows), key=lambda name: (-rows.count(name), name))[:SUGGESTIONS_SHOWN]
+		if not rows:
+			continue
+		most_first = sorted(set(rows), key=lambda name: (-rows.count(name), name))
+		if field == "product_family":
+			most_first = _named_in(doc.product_name, most_first)
+		return most_first[:SUGGESTIONS_SHOWN]
 	return []
+
+
+def _named_in(product_name, categories):
+	"""Those of these categories whose own name shares a word with the product's name."""
+	words = search_words(cstr(product_name)[:140])
+	names = {
+		row.name: f"{plain(row.name_en)} {plain(row.name_fr)}"
+		for row in frappe.get_all(
+			google.DOCTYPE, filters={"name": ("in", categories)}, fields=["name", "name_en", "name_fr"]
+		)
+	}
+	return [name for name in categories if any(_has(word, names.get(name, "")) for word in words)]
 
 
 def _waiting_from_ai(product):
