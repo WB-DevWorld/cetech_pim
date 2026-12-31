@@ -87,6 +87,7 @@ _CODE_COLUMNS = (
 	("PIM SKU", "sku_code"),
 	("PIM Sellable Offer", "store_sku"),
 	("PIM Company SKU", "code"),
+	("PIM Company Pack SKU", "code"),
 )
 
 

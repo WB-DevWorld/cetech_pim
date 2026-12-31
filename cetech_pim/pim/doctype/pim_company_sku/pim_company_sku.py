@@ -4,7 +4,9 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import cint
 
+from cetech_pim.services.company_packs import of_a_company
 from cetech_pim.services.company_skus import refuse_deleting, validate_company_sku
 
 
@@ -26,6 +28,11 @@ class PIMCompanySKU(Document):
 					frappe.ValidationError,
 				)
 			raise
+
+	def on_update(self):
+		# It sells the packs of the item too, those that were added while it did not sell the item as well.
+		if cint(self.enabled):
+			of_a_company(self.sku, self.company)
 
 	def on_trash(self):
 		refuse_deleting(self)

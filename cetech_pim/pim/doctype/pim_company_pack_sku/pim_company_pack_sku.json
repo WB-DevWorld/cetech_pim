@@ -1,0 +1,137 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-31 16:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "code",
+  "sellable_offer",
+  "sku",
+  "company",
+  "enabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "Company SKU of the Pack",
+   "read_only": 1,
+   "unique": 1,
+   "no_copy": 1,
+   "bold": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "in_global_search": 1,
+   "length": 20,
+   "description": "Given by the PIM once this company sells the item and the pack is there. Nobody types it, and it never changes."
+  },
+  {
+   "fieldname": "sellable_offer",
+   "fieldtype": "Link",
+   "label": "Pack",
+   "options": "PIM Sellable Offer",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "The pack, such as a box of 50. How many units it holds stands there."
+  },
+  {
+   "fieldname": "sku",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "PIM SKU",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "The item in the pack.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "The company that sells the pack under this code."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_standard_filter": 1,
+   "description": "Untick it when this company no longer sells this pack. The code is kept and is never given to anything else. Without its item's own company SKU the pack's is not used either."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-31 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "PIM",
+ "name": "PIM Company Pack SKU",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "role": "System Manager",
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Manager",
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Editor",
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Reviewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "role": "PIM Viewer",
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "code",
+ "search_fields": "code,sellable_offer,sku,company",
+ "show_title_field_in_link": 1,
+ "track_changes": 1,
+ "description": "The code one company sells one pack of an item under, beside the pack's own code."
+}

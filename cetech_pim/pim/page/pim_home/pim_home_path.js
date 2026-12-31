@@ -126,7 +126,14 @@ function pathToDo(view, key, facts) {
 		others("basics", /^Choose a category$/);
 		if (p.details.length) add(t("Fill in the details marked as needed"), !needs(p.left, "details").length, "details");
 		// The shop of a new stock item is asked for in the same part, and is a line of its own.
-		if (p.makes_items && !p.versions.length && (p.shop_needed || p.shop_chosen)) add(t("Choose the shop or business that sells it"), p.shop_chosen, "versions");
+		// Its box stands under the versions, so it is asked for once there are some: before that the sizes or
+		// colours come first.
+		var shopLine = p.makes_items && !p.versions.length && (p.shop_needed || p.shop_chosen);
+		var versionsFirst = shopLine && p.differs_by.length && (missingDimensions(p.differs_by, view.chosen).length || !newVersions(p.differs_by, view.chosen, p.versions).length);
+		function addShop() {
+			add(t("Choose the shop or business that sells it"), p.shop_chosen, "versions");
+		}
+		if (shopLine && !versionsFirst) addShop();
 		// What is filled in under the versions is saved by the press that ends the step, so it is not
 		// asked for again before it. The product's own record does not have it yet. Where customers wait
 		// for the stock item it is asked for by itself: that press may be days away.
@@ -134,6 +141,7 @@ function pathToDo(view, key, facts) {
 		var versions = needed("versions");
 		if (versions.length && !filled) others("versions");
 		else add(p.differs_by.length ? t("Add the versions you sell, each with its stock item") : t("Link it to its stock item"), p.versions.length, "versions", filled ? t("saved when you finish") : false);
+		if (versionsFirst) addShop();
 		if (view.packs && view.packs.rows.length) add(t("Give the packed size and weight"), filledPacks(view.packs) >= view.packs.rows.length, "packs", true);
 		if (view.prices && view.prices.rows.length) add(t("Give it its selling price"), !unpriced(view.prices), "prices", true);
 		var owner = null;

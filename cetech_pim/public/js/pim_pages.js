@@ -91,6 +91,13 @@
 			add: "Add a company SKU",
 			keep: ["enabled"],
 		},
+		"PIM Company Pack SKU": {
+			title: "Company SKUs of packs",
+			about: "The code each company sells a pack under, such as a box of 50. The PIM gives it to every company that sells the item in the pack.",
+			empty: "No pack has a company SKU yet",
+			none: "No company SKU of a pack found",
+			keep: ["enabled"],
+		},
 		"PIM Listing": {
 			title: "Listings",
 			about: "One line for each offer in each shop. A listing must be approved before the shop gets it.",

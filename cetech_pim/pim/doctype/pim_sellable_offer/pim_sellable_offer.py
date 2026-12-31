@@ -4,6 +4,7 @@
 import frappe
 from frappe.model.document import Document
 
+from cetech_pim.services import company_packs
 from cetech_pim.services.health import refresh_product
 from cetech_pim.services.lasting_ids import keep_lasting_id
 from cetech_pim.services.offers import assign_offer_code, validate_offer
@@ -27,8 +28,11 @@ class PIMSellableOffer(Document):
 		from cetech_pim.services.items import write_unit
 
 		write_unit(self)
+		# Each company that sells the item has a code of its own for this pack (D73).
+		company_packs.of_a_pack(self)
 
 	def on_trash(self):
+		company_packs.gone_with(self.name)
 		from cetech_pim.services.name_translations import delete_translations_of
 
 		# Its names in other languages go with it.

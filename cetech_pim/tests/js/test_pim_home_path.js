@@ -317,6 +317,14 @@ test("a stock item that is chosen is saved by the press, so it is not asked for 
 	assert.match(foot(making({ shop_chosen: { value: "c1", label: "Shop" } })), /data-act="details-done"/);
 });
 
+test("the shop is asked for once its box is on the page, after the sizes", () => {
+	const size = { attribute: "size", label: "Size", required: true, options: [{ value: "s", label: "Small" }, { value: "l", label: "Large" }] };
+	const kind = { primary_category: "tools", makes_items: true, item_unit: "Nos", shop_needed: true, differs_by: [size], left: [{ part: "versions", text: "Add the versions you sell" }] };
+	const lines = (chosen) => page.pathToDo(view("general", kind, { open: "versions", chosen: chosen }), "general").filter((row) => row.part === "versions").map((row) => row.text);
+	assert.deepEqual(lines({}), ["Add the versions you sell", "Choose the shop or business that sells it"]);
+	assert.deepEqual(lines({ size: [{ value: "s", label: "Small" }] }), ["Choose the shop or business that sells it", "Add the versions you sell"]);
+});
+
 test("once general details are finished, Step 2's dark button is the way on to a shop", () => {
 	const finished = { general: general({ done: done, can_press: false }), path: { at: "words", steps: STEPS, paper_kinds: [] }, primary_category: "tools", versions: [{ sku: "S1", item: "ITEM-1", sold_as: [] }] };
 	const html = page.stagedHtml(view("general", finished));

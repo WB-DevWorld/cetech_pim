@@ -21,6 +21,7 @@ Who may have one given: whoever may add items to a product, for the company that
 (D31); a PIM Manager for any other company. The press General details are done
 (`services/details_done.py`) gives the owner's code for every version of a product.
 
+A pack of several units has a code for each of these companies too (`services/company_packs.py`).
 None of this writes anything in ERPNext, and nothing here says which shop a company sells in:
 that is the store app's, which reads the codes through `cetech_pim.api`.
 """
@@ -29,6 +30,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from cetech_pim.services import company_packs
 from cetech_pim.services.items import owner_for
 from cetech_pim.services.sku_codes import allocate_company_code
 from cetech_pim.services.where_sold import ITEM_OWNER_FIELD, item_owner
@@ -177,25 +179,35 @@ def company_sku(sku, company, make=False):
 
 	With ``make`` the code is given when the company has none for the item yet, under the signed-in
 	person's own rights: whoever may add items to a product for the company that owns the goods, a
-	PIM Manager for any other company. A code that was switched off is given back as it is; whether
+	PIM Manager for any other company. Each pack of the item then has its code for the company too. A code that was switched off is given back as it is; whether
 	the company still sells the item is in `company_skus`.
 	"""
 	if not sku or not company:
 		return None
-	code = frappe.db.get_value(DOCTYPE, {"sku": sku, "company": company}, "code")
-	if code or not make:
-		return code
+	had = frappe.db.get_value(DOCTYPE, {"sku": sku, "company": company}, ["code", "enabled"], as_dict=True)
+	if had:
+		if make and cint(had.enabled):
+			# A pack from before packs had these codes gets its own now.
+			company_packs.of_a_company(sku, company)
+		return had.code
+	if not make:
+		return None
 	return frappe.get_doc({"doctype": DOCTYPE, "sku": sku, "company": company}).insert().code
 
 
-def company_skus(item_code=None, sku=None):
+def company_skus(item_code=None, sku=None, pack=None):
 	"""``{company: code}`` for one item: the company SKU of each company that sells it now.
 
 	The item is named by ``item_code``, its ERPNext Item code, or by ``sku``, the name of its PIM SKU
 	or its PIM code (``PIM-000123``). Empty when the item is not known or no company has a code for
 	it. A company SKU that was switched off is left out. For the store app, which labels the sellers
 	of a product at a shop with these.
+
+	``pack``, the code or the name of a pack (a PIM Sellable Offer of several units), asks for the codes
+	of that pack instead: each company that sells the item has one for each of its packs.
 	"""
+	if pack:
+		return company_packs.codes_of(pack)
 	version = _version(item_code, sku)
 	if not version:
 		return {}
@@ -228,19 +240,23 @@ def _version(item_code=None, sku=None):
 	return found[0] if found else None
 
 
-def company_sku_owner(code):
+def company_sku_owner(code, packs=False):
 	"""Whose a company SKU is: ``{"sku_code", "item_code", "company", "enabled"}``, or None.
 
 	``sku_code`` is the item's PIM code, ``item_code`` its ERPNext Item code, ``company`` the company
 	that sells it under ``code``, and ``enabled`` whether it still does. None for anything that is
 	not a company SKU, an item's own PIM code and a pack's code among them. For the store app, which
 	matches an order line that carries a company SKU to its item and its seller with this.
+
+	With ``packs`` the code may also be a company's SKU for a pack. The answer then has ``pack`` (the
+	pack's own code) and ``quantity`` (the units in it) as well. Without it such a code is answered with
+	None, so that nobody who does not ask for packs takes a box of 50 for one piece.
 	"""
 	if not code:
 		return None
 	row = frappe.db.get_value(DOCTYPE, {"code": code}, ["sku", "company", "enabled"], as_dict=True)
 	if not row:
-		return None
+		return company_packs.owner_of(code) if packs else None
 	version = frappe.db.get_value(VERSION, row.sku, ["sku_code", "erp_item"], as_dict=True)
 	if not version:
 		return None
@@ -256,7 +272,8 @@ def company_sku_owner(code):
 
 
 def for_page(versions, owners):
-	"""The company SKUs of each version, for the product's page: ``{PIM SKU: [{"company", "code", "owner"}]}``.
+	"""The company SKUs of each version, for the product's page: ``{PIM SKU: [{"company", "code", "owner",
+	"packs"}]}``, ``packs`` being ``[{"label", "code"}]``, the same company's codes for its packs.
 
 	``versions`` is what `simple._versions` gave and ``owners`` what `owners_of` gave for them. A
 	version that no company sells is not in the answer, and a code that was switched off is left out.
@@ -264,7 +281,7 @@ def for_page(versions, owners):
 	names = [version["sku"] for version in versions]
 	if not names or not frappe.has_permission(DOCTYPE, "read"):
 		return {}
-	found = {}
+	found, packs = {}, company_packs.for_page(versions)
 	for row in frappe.get_all(
 		DOCTYPE,
 		filters={"sku": ["in", names], "enabled": 1},
@@ -272,7 +289,12 @@ def for_page(versions, owners):
 		order_by="creation asc, name asc",
 	):
 		found.setdefault(row.sku, []).append(
-			{"company": row.company, "code": row.code, "owner": row.company == owners.get(row.sku)}
+			{
+				"company": row.company,
+				"code": row.code,
+				"owner": row.company == owners.get(row.sku),
+				"packs": packs.get(row.sku, {}).get(row.company, []),
+			}
 		)
 	return found
 

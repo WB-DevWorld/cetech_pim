@@ -52,7 +52,12 @@ function sellersHtml(view) {
 				companies.push(row.company);
 				codes[row.company] = {};
 			}
-			codes[row.company][version.sku] = row.code;
+			// Its packs follow, each with the company's own code for it.
+			codes[row.company][version.sku] = [row.code]
+				.concat((row.packs || []).map(function (pack) {
+					return t("{0}: {1}", [pack.label, pack.code]);
+				}))
+				.join(" · ");
 		});
 	});
 	var add = general.can_add_company && p.versions.length > 0;
