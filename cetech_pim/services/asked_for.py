@@ -27,6 +27,8 @@ import frappe
 from frappe import _
 from frappe.utils import cstr
 
+from cetech_pim.services.same_moment import back_to
+
 WAITING = "pim_products_asked_for"
 OF_PRODUCT = "pim_product_asked_for"
 GOODS_HERE = "pim_products_goods_here"
@@ -119,8 +121,8 @@ def started(product, key):
 			frappe.get_attr(method)(product, key)
 		except frappe.ValidationError:
 			raise
-		except Exception:
-			frappe.db.rollback(save_point="pim_added_for")
+		except Exception as exc:
+			back_to("pim_added_for", exc)
 			_log(said, "PIM: a store app could not be told of a product that customers asked for")
 			told = False
 	return told

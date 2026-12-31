@@ -28,6 +28,8 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
+from cetech_pim.services.same_moment import back_to
+
 EXAMPLE_ITEMS = (
 	("EXAMPLE-GLOVE-S", "Example Work Glove S"),
 	("EXAMPLE-GLOVE-M", "Example Work Glove M"),
@@ -122,8 +124,8 @@ def load_examples():
 		_setup(created)
 		_products(created)
 		_pictures(created)
-	except Exception:
-		frappe.db.rollback(save_point="pim_examples_load")
+	except Exception as exc:
+		back_to("pim_examples_load", exc)
 		raise
 	finally:
 		frappe.flags.pim_example_codes = False
@@ -326,7 +328,7 @@ def remove_examples():
 			_remove(row.reference_doctype, row.reference_name, done, removed)
 			frappe.delete_doc(RECORD, row.name, ignore_permissions=True, force=True)
 	except Exception as exc:
-		frappe.db.rollback(save_point="pim_examples_remove")
+		back_to("pim_examples_remove", exc)
 		frappe.clear_messages()
 		frappe.throw(
 			_(

@@ -17,6 +17,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, strip_html
 
+from cetech_pim.services.same_moment import back_to
+
 LISTING = "PIM Listing"
 PRODUCT = "PIM Product Model"
 SETTING = "keep_ready_step"
@@ -41,15 +43,17 @@ def seal(listings):
 
 
 def seal_after_approval(listings):
-	"""`seal`, where a failure of any kind must leave the approval standing."""
+	"""`seal`, where a failure must leave the approval standing. Only a clash with somebody else at the same
+	record does not: the database undoes the approval with it (`same_moment.py`)."""
 	if not listings or separate_step():
 		return []
 	point = "pim_ready_after_approval"
 	frappe.db.savepoint(point)
 	try:
 		return seal(listings)
-	except Exception:
-		frappe.db.rollback(save_point=point)
+	except Exception as exc:
+		# A clash undid the approval too: it goes on to the press, which is then done afresh.
+		back_to(point, exc)
 		frappe.clear_messages()
 		frappe.log_error(title="PIM: an approved product could not be made ready for the shops")
 		return [

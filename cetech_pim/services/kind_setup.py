@@ -23,6 +23,7 @@ from frappe import _
 from frappe.utils import cint, cstr, strip_html
 
 from cetech_pim.services.attributes import SELECT_TYPES
+from cetech_pim.services.same_moment import back_to
 from cetech_pim.services.variants import family_variant_dimensions
 
 FAMILY = "PIM Product Family"
@@ -248,8 +249,8 @@ def set_up_versions(code, product_family):
 						line.required = 0
 		if any(row.state != "choices" for row in plan):
 			family.save()
-	except Exception:
-		frappe.db.rollback(save_point=SAVEPOINT)
+	except Exception as exc:
+		back_to(SAVEPOINT, exc)
 		raise
 	return {"kind": family.family_name, "changed": len(plan)}
 

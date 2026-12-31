@@ -45,6 +45,7 @@ from frappe.utils import cint, cstr, escape_html, format_datetime, get_fullname
 from cetech_pim.services import batches, company_packs, company_skus
 from cetech_pim.services.items import may_make_items, owner_for
 from cetech_pim.services.items import settings as item_settings
+from cetech_pim.services.same_moment import back_to, done_afresh
 from cetech_pim.services.variants import product_variant_dimensions
 
 PRODUCT = "PIM Product Model"
@@ -190,6 +191,7 @@ def _refuse(name, left):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def press(name, versions=None, sold_as=None, item_unit=None):
 	"""General details are done. All of it, or nothing and the list of what is missing.
 
@@ -222,8 +224,8 @@ def press(name, versions=None, sold_as=None, item_unit=None):
 	frappe.db.savepoint(point)
 	try:
 		did, first = _do(doc, rows, sold_as, item_unit)
-	except Exception:
-		frappe.db.rollback(save_point=point)
+	except Exception as exc:
+		back_to(point, exc)
 		raise
 	return {"did": did, "first": first, "product": simple.product(doc.name)}
 

@@ -86,6 +86,7 @@ from cetech_pim.services.offers import SOLD_TO
 from cetech_pim.services.offers import sold_to as offer_sold_to
 from cetech_pim.services.product_kinds import FURTHER_DETAILS, OTHER
 from cetech_pim.services.read_once import one_reading
+from cetech_pim.services.same_moment import done_afresh
 from cetech_pim.services.shop_media import shops
 from cetech_pim.services.variants import product_variant_dimensions
 from cetech_pim.services.version_pictures import choices as picture_versions
@@ -709,6 +710,7 @@ def _choice(value, label, hint=None):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def add_product(
 	product_name,
 	product_family,
@@ -1411,6 +1413,7 @@ def _has_main(name):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def save(name, changes, seen=None):
 	"""Save the boxes the person changed, and give the whole page back as it now stands.
 
@@ -1817,6 +1820,7 @@ def make_main_picture(product_media):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def add_versions(name, versions, sold_as=None, item_unit=None):
 	"""Add the versions of a product, each sold by the one, and offer them where the product already is.
 
@@ -1885,6 +1889,7 @@ def add_versions(name, versions, sold_as=None, item_unit=None):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def change_item(name, sku, erp_item):
 	"""Put another stock item behind a version that was linked to the wrong one (D62)."""
 	_doc, version = _open_version(name, sku)
@@ -1971,6 +1976,7 @@ def tell_item_units(name):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def add_pack(name, label, quantity, pack_unit=None, sold_to=None):
 	"""Also sell every version of the product in a pack, such as a Box of 12.
 
@@ -2014,6 +2020,7 @@ def add_pack(name, label, quantity, pack_unit=None, sold_to=None):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def set_place(name, surface, on):
 	"""Offer the product in a place, or stop offering it there while it is still a draft there."""
 	doc = _readable(name)
@@ -2050,6 +2057,7 @@ def _switch_listing(name, enabled):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def send_for_check(name, group=None, following=None):
 	"""One press: the product and its listings go to the person who checks them.
 
@@ -2084,6 +2092,7 @@ def send_for_check(name, group=None, following=None):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def pass_product(name):
 	"""One press by the person who checks or approves: every step forward they may take, product first."""
 	doc = _readable(name)
@@ -2115,6 +2124,7 @@ def pass_product(name):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def send_back(name, reason, step=None):
 	"""Send the product and its listings back, saying once what has to change.
 
@@ -2141,6 +2151,7 @@ def send_back(name, reason, step=None):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def make_changes(name):
 	"""Open an approved product for changes. It is checked and approved again afterwards."""
 	doc = _readable(name)
@@ -2152,6 +2163,7 @@ def make_changes(name):
 
 
 @frappe.whitelist(methods=["POST"])
+@done_afresh
 def make_ready_for_shops(name):
 	"""Seal the approved listings, which is what the store app takes. It sends nothing itself."""
 	doc = _readable(name)
