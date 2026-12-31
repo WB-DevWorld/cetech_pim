@@ -35,6 +35,7 @@ from cetech_pim.tests.factories import (
 )
 
 DOCTYPE = "PIM Company SKU"
+PACKS = "PIM Company Pack SKU"
 
 
 def company(name, abbr):
@@ -105,12 +106,85 @@ class TestCompanySKUs(PIMTestCase):
 			codes.append(pack.store_sku)
 			for seller in (self.owner, self.shop, self.other):
 				codes.append(company_skus.company_sku(version.name, seller, make=True))
-		self.assertEqual(len(codes), 12 * 5)
+			codes += company_skus.company_skus(pack=pack.name).values()
+		self.assertEqual(len(codes), 12 * 8)
 		self.assertEqual(len(set(codes)), len(codes))
 		self.assertTrue(all(CODE_PATTERN.match(code) for code in codes))
-		# One counter: the numbers are the next sixty, with no gap and none twice.
+		# One counter: the numbers are the next ones, with no gap and none twice.
 		numbers = sorted(code_number(code) for code in codes)
 		self.assertEqual(numbers, list(range(numbers[0], numbers[0] + len(codes))))
+
+	# ---- packs
+
+	def test_each_company_that_sells_an_item_has_a_code_for_each_of_its_packs(self):
+		version = self.version("CSKU-PACK-1")
+		one = company_skus.company_sku(version.name, self.owner, make=True)
+		frappe.set_user(self.editor)
+		# Added by an editor after the company began to sell the item.
+		box = make_offer("CSKU-BOX", version.name, "Box of 50", quantity=50)
+		frappe.set_user("Administrator")
+		[(seller, code)] = company_skus.company_skus(pack=box.store_sku).items()
+		self.assertEqual(seller, self.owner)
+		self.assertNotIn(code, (one, box.store_sku, version.sku_code))
+		self.assertEqual(company_skus.company_skus(pack=box.name), {self.owner: code})
+		# A second company that starts to sell it has a code for the pack that is there already.
+		company_skus.company_sku(version.name, self.shop, make=True)
+		self.assertEqual(list(company_skus.company_skus(pack=box.name)), [self.owner, self.shop])
+		# What reads one unit reads one unit, as before.
+		self.assertEqual(company_skus.company_skus(sku=version.name)[self.owner], one)
+		self.assertEqual(company_skus.company_sku(version.name, self.owner), one)
+		# Saving the pack again, or asking again, gives nothing new.
+		before = _counter()
+		frappe.get_doc("PIM Sellable Offer", box.name).save()
+		company_skus.company_sku(version.name, self.owner, make=True)
+		self.assertEqual(_counter(), before)
+		rows = company_skus.for_page([{"sku": version.name}], {version.name: self.owner})[version.name]
+		self.assertEqual(rows[0]["packs"], [{"label": "Box of 50", "code": code}])
+
+	def test_a_pack_s_code_is_never_taken_for_one_piece(self):
+		version = self.version("CSKU-PACK-2")
+		company_skus.company_sku(version.name, self.owner, make=True)
+		box = make_offer("CSKU-BOX-2", version.name, "Box of 50", quantity=50)
+		code = company_skus.company_skus(pack=box.name)[self.owner]
+		self.assertIsNone(company_skus.company_sku_owner(code), "a store app that does not ask for packs")
+		found = company_skus.company_sku_owner(code, packs=True)
+		self.assertEqual(
+			(found["item_code"], found["company"], found["quantity"], found["pack"], found["enabled"]),
+			("CSKU-PACK-2", self.owner, 50, box.store_sku, True),
+		)
+		one = company_skus.company_sku(version.name, self.owner)
+		self.assertNotIn("quantity", company_skus.company_sku_owner(one, packs=True))
+
+	def test_a_company_that_stops_selling_the_item_sells_no_pack_of_it(self):
+		version = self.version("CSKU-PACK-3")
+		company_skus.company_sku(version.name, self.owner, make=True)
+		first = make_offer("CSKU-BOX-3", version.name, "Box of 50", quantity=50)
+		code = company_skus.company_skus(pack=first.name)[self.owner]
+		record = frappe.get_doc(DOCTYPE, {"sku": version.name, "company": self.owner})
+		record.enabled = 0
+		record.save()
+		self.assertEqual(company_skus.company_skus(pack=first.name), {})
+		# An old order may still carry it.
+		found = company_skus.company_sku_owner(code, packs=True)
+		self.assertEqual((found["item_code"], found["enabled"]), ("CSKU-PACK-3", False))
+		second = make_offer("CSKU-CARTON-3", version.name, "Carton of 500", quantity=500)
+		self.assertEqual(company_skus.company_skus(pack=second.name), {})
+		record.enabled = 1
+		record.save()
+		self.assertEqual(company_skus.company_skus(pack=first.name), {self.owner: code}, "the same code")
+		self.assertEqual(len(company_skus.company_skus(pack=second.name)), 1, "and one for the new pack")
+
+	def test_a_pack_that_is_deleted_takes_its_codes_along_and_nobody_else_deletes_one(self):
+		version = self.version("CSKU-PACK-4")
+		company_skus.company_sku(version.name, self.owner, make=True)
+		box = make_offer("CSKU-BOX-4", version.name, "Box of 50", quantity=50)
+		name = frappe.db.get_value(PACKS, {"sellable_offer": box.name})
+		frappe.set_user(self.manager)
+		with self.assertRaises((frappe.ValidationError, frappe.PermissionError)):
+			frappe.delete_doc(PACKS, name)
+		frappe.set_user("Administrator")
+		frappe.delete_doc("PIM Sellable Offer", box.name)
+		self.assertFalse(frappe.db.exists(PACKS, name))
 
 	def test_a_counter_set_back_steps_over_a_company_s_code(self):
 		version = self.version("CSKU-ITEM-010")

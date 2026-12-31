@@ -2,12 +2,20 @@
 
 ## Unreleased
 
+**Upgrade:** `bench migrate` (one new list, Company SKUs of packs). Nothing is sent to a shop by it, and no code that was given changes. Packs that companies sell already get their codes when somebody presses **Finish general details** on the product again, or from the suite's set-up program for company SKUs.
+
 - **Search phrases typed for a shop reach it, also without words of its own** (D81 point 24, 31 Dec 2026; found on a walk from a new product to the shop with a real WooCommerce). No field, right, box or switch is new.
   - **The fault.** The words written first for a product are its main words, so the ten phrases typed beside them stand alone on the shop's record. They could not be sent for checking: the dark button of Step 3 was refused with "Nothing is written for ... yet", Review and publish passed over them without a word, and no shop ever got them.
   - **Now** they are sent, checked and approved like any words for a shop. The page names them ("Next: Send the search phrases for ... for checking"), and the shop gets them beside the main words. Customers read none of them on the page, so a newer main text asks nobody to read them again.
   - A shop's short or full description without a title counts as words of its own too: the page said there were none.
   - Who cannot finish Step 2 because no item group is set reads what is missing and who sets it, in the words of the page.
   - Code: `services/local_text.py` (`problems_with`, `main_text_changed`), `services/product_path.py`, `services/items.py`, `pim_home_publish.js`. Tests: `test_words_for_shops`, `test_product_path`, `test_local_text`, `test_pim_home_publish.js`.
+- **Each company has a SKU of its own for each pack it sells** (completes D73, 31 Dec 2026; the owner: "the pim sku is use to differentiate the some items sold by different companies on the same or different storefronts").
+  - **Before**, a company had its own code for one unit of an item, and a box of 50 of it went under the same pack code whoever sold it.
+  - **Now** the box has a code for each company that sells the item. It is given by itself when the company starts to sell the item or when the pack is added, stands under **Who sells it, and under which code** on the product's page, and never changes. A company that stops selling the item sells no pack of it.
+  - **Public surface:** `api.company_skus` takes `pack`, and `api.company_sku_owner` takes `packs`. Without them both answer exactly as before; a store app that does not ask for packs is told nothing about a pack's code, so that it never books a box of 50 as one piece.
+  - Code: `services/company_packs.py` (new), PIM Company Pack SKU (new), `services/company_skus.py`, `services/details_done.py`, `services/sku_codes.py`, `install.py`, `pim_home_codes.js`. Tests: `test_company_skus`.
+- **Step 2 asks for the sizes before the shop** (31 Dec 2026; found on the first test day on staging). For a new product with sizes or colours the dark button said "Choose the shop or business that sells it" and led to the sizes, because the shop's box comes after them. It names the versions first now, and the shop once its box is there. Code: `pim_home_path.js`.
 - **The count of search phrases stops naming a goal once it is reached** (31 Dec 2026; found on the same walk). Step 3's list of shops and Review and publish said "11 of 10 search phrases"; they say "11 search phrases" from ten on, and "4 of 10" before. Words only: `shopPhraseCount` in `pim_home_shop.js`.
 
 ## 0.44.0 — 2026-12-31

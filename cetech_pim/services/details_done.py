@@ -42,7 +42,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, escape_html, format_datetime, get_fullname
 
-from cetech_pim.services import batches, company_skus
+from cetech_pim.services import batches, company_packs, company_skus
 from cetech_pim.services.items import may_make_items, owner_for
 from cetech_pim.services.items import settings as item_settings
 from cetech_pim.services.variants import product_variant_dimensions
@@ -276,7 +276,7 @@ def _do(doc, rows, sold_as, item_unit):
 
 def _give_company_skus(name, versions):
 	"""Each version gets the company SKU of the business that owns its goods, where it has none."""
-	given = {}
+	given, packs = {}, 0
 	last = None
 	owners = company_skus.owners_of(name, versions)
 	have = company_skus.have_a_code(versions, owners)
@@ -285,12 +285,19 @@ def _give_company_skus(name, versions):
 		if not owner:
 			_refuse(name, [{"part": OWNER_PART, "text": _("Choose the business that owns the goods")}])
 		if version["sku"] in have:
+			packs += len(company_packs.of_a_company(version["sku"], owner))
 			continue
 		last = company_skus.company_sku(version["sku"], owner, make=True)
 		given[owner] = given.get(owner, 0) + 1
 	if len(versions) == 1 and last:
 		return [_("{0} sells it under the company SKU {1}.").format(next(iter(given)), last)]
-	return [
+	# Packs from before 31 December 2026, or of a company that did not sell the item for a while.
+	said = [
+		_("1 pack got its company SKU.")
+		if packs == 1
+		else _("{0} packs got their company SKUs.").format(packs)
+	]
+	return (said if packs else []) + [
 		_("{0} got its company SKU for 1 version.").format(owner)
 		if many == 1
 		else _("{0} got its company SKU for {1} versions.").format(owner, many)

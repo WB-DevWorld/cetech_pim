@@ -235,7 +235,7 @@ class TestGeneralDetailsAreDone(PIMTestCase):
 		self.assertEqual(general["done"]["by"], "PIM Editor")
 		self.assertEqual(
 			general["company_skus"],
-			{version.name: [{"company": self.owner, "code": given.code, "owner": True}]},
+			{version.name: [{"company": self.owner, "code": given.code, "owner": True, "packs": []}]},
 		)
 		self.assertEqual(general["without_code"], 0)
 		# No Item was made (the switch is off), and no price, no stock.
