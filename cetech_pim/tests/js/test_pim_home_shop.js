@@ -221,7 +221,7 @@ test("the question lists each shop with where its words stand and one button tha
 	// Not prepared yet: the button says it starts.
 	assert.match(html, /<strong>New shop<\/strong><span class="pim-shop-line">Not prepared yet\.<\/span><\/div><button type="button" class="pim-btn" data-act="shop-pick" data-shop="new" data-label="New shop">Prepare New shop<\/button>/);
 	// Texts already there: each with its stage and its search phrases against the number advised.
-	assert.match(html, /<strong>Ghana shop<\/strong><span class="pim-muted">Starts in Ghana, English<\/span><span class="pim-shop-line">Ghana, English: Draft, 4 of 10 search phrases<\/span><span class="pim-shop-line">Ghana, Accra, English: Approved, 12 of 10 search phrases<\/span>/);
+	assert.match(html, /<strong>Ghana shop<\/strong><span class="pim-muted">Starts in Ghana, English<\/span><span class="pim-shop-line">Ghana, English: Draft, 4 of 10 search phrases<\/span><span class="pim-shop-line">Ghana, Accra, English: Approved, 12 search phrases<\/span>/);
 	assert.match(html, /data-shop="gh" data-label="Ghana shop">Carry on with Ghana shop<\/button>/);
 	// Sold there with nothing written for it.
 	assert.match(html, /<strong>Listed shop<\/strong><span class="pim-shop-line">Sold here\. It shows the product&#39;s main words: nothing is written for this shop yet\.<\/span>/);
@@ -333,7 +333,7 @@ test("the product's other texts are listed under the answers, each one press awa
 	assert.match(html, /<div class="pim-shop-others"><span class="pim-label">Also prepared for this product<\/span><ul>/);
 	// The one on the page is not offered again.
 	assert.equal((html.match(/data-act="dest-go"/g) || []).length, 2);
-	assert.match(html, /<li><button type="button" class="pim-btn link" data-act="dest-go" data-shop="gh" data-label="Ghana shop" data-place="ghana-accra" data-locale="en-GH">Ghana shop<\/button> <span class="pim-muted">Ghana, Accra, English: Draft, 11 of 10 search phrases<\/span><\/li>/);
+	assert.match(html, /<li><button type="button" class="pim-btn link" data-act="dest-go" data-shop="gh" data-label="Ghana shop" data-place="ghana-accra" data-locale="en-GH">Ghana shop<\/button> <span class="pim-muted">Ghana, Accra, English: Draft, 11 search phrases<\/span><\/li>/);
 	assert.match(html, /data-shop="tg" data-label="Togo shop" data-place="togo" data-locale="fr">Togo shop<\/button> <span class="pim-muted">Togo, French: Approved, 0 of 10 search phrases<\/span>/);
 });
 

@@ -65,8 +65,13 @@ function shopMarketWords(at) {
 	return (at.where || t("Every country it sells in")) + " · " + at.language;
 }
 
+// How many search phrases there are: against the fewest worth having, until there are that many.
+function shopPhraseCount(count, fewest) {
+	return count < fewest ? t("{0} of {1} search phrases", [count, fewest]) : t("{0} search phrases", [count]);
+}
+
 function shopTextWords(text, fewest) {
-	return t("{0}: {1}, {2} of {3} search phrases", [text.label, text.stage.label, text.phrases, fewest]);
+	return t("{0}: {1}, {2}", [text.label, text.stage.label, shopPhraseCount(text.phrases, fewest)]);
 }
 
 // Whether the boxes shown are the product's main words. They are while nothing is written for

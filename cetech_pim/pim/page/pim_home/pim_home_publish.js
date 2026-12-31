@@ -548,7 +548,7 @@ function publishWordsHtml(view) {
 					"</strong> " +
 					pill(text.stage) +
 					'<p class="pim-muted">' +
-					esc(t("{0} · {1} of {2} search phrases", [text.label, text.phrases, data.fewest])) +
+					esc(text.label + " · " + shopPhraseCount(text.phrases, data.fewest)) +
 					(text.own_words ? "" : " · " + esc(t("no words of its own yet, so it shows the main words"))) +
 					"</p>" +
 					(text.look_again ? '<p class="pim-muted">' + esc(t("Approved before the main text was changed. A PIM Manager reads it again once the product is approved.")) + "</p>" : "") +
