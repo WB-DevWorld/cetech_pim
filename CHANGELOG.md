@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.45.0 — 2026-12-31
+
 **Upgrade:** `bench migrate` (one new list, Company SKUs of packs). Nothing is sent to a shop by it, and no code that was given changes. Packs that companies sell already get their codes when somebody presses **Finish general details** on the product again, or from the suite's set-up program for company SKUs.
 
 - **Search phrases typed for a shop reach it, also without words of its own** (D81 point 24, 31 Dec 2026; found on a walk from a new product to the shop with a real WooCommerce). No field, right, box or switch is new.
