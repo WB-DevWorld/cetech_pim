@@ -8,6 +8,7 @@
   - A shop's short or full description without a title counts as words of its own too: the page said there were none.
   - Who cannot finish Step 2 because no item group is set reads what is missing and who sets it, in the words of the page.
   - Code: `services/local_text.py` (`problems_with`, `main_text_changed`), `services/product_path.py`, `services/items.py`, `pim_home_publish.js`. Tests: `test_words_for_shops`, `test_product_path`, `test_local_text`, `test_pim_home_publish.js`.
+- **The count of search phrases stops naming a goal once it is reached** (31 Dec 2026; found on the same walk). Step 3's list of shops and Review and publish said "11 of 10 search phrases"; they say "11 search phrases" from ten on, and "4 of 10" before. Words only: `shopPhraseCount` in `pim_home_shop.js`.
 
 ## 0.44.0 — 2026-12-31
 
