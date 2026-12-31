@@ -277,7 +277,7 @@ def make_item_for_sku(doc):
 	if not item_group:
 		frappe.throw(
 			_(
-				"No item group is set for this product's family, and none in PIM Settings. A PIM Manager sets ERPNext Item Group on the family, or one for every family in PIM Settings, under ERPNext Items."
+				"Nobody has said yet which item group in ERPNext the new stock item belongs to. A PIM Manager sets ERPNext Item Group on this kind of product (its PIM Family), or one for all kinds in PIM Settings, under ERPNext Items."
 			),
 			frappe.ValidationError,
 		)

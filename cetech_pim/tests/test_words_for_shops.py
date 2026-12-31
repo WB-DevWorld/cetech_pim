@@ -141,6 +141,28 @@ class TestSearchPhrases(WordsCase):
 		self.assertEqual(row["text"], {"title": "Hammer, Accra", "short_description": OSU})
 		self.assertEqual(list(row)[-1], "search_words")
 
+	def test_phrases_alone_are_checked_and_reach_the_shop_beside_the_main_words(self):
+		"""The words written first for a product are its main words. The phrases typed beside them are the
+		shop's, and until now nobody could send them: the page's own button was refused."""
+		self.write(None, shop=self.one, search_words=" , ")
+		with self.assertRaisesRegex(frappe.ValidationError, "Nothing is written for"):
+			local_text.send(self.product, EN, None, self.one)
+		page = self.approved(None, shop=self.one, search_words=TEN)
+		self.assertEqual(page["stage"]["key"], "approved")
+		(row,) = local_text.approved_local_texts(self.product, self.one)
+		self.assertEqual((row["text"], len(row["search_words"]), row["only_here"]), ({}, 10, True))
+		self.assertEqual(local_text.approved_local_texts(self.product, self.other), [])
+		# They stand on no text, so a newer main text asks nobody to read them again.
+		frappe.set_user(self.editor)
+		simple.save(self.product, {"text": {"short_description": "A hammer for roofs and for floors."}})
+		self.assertFalse(local_text.text(self.product, EN, None, self.one)["look_again"])
+		row = self.record(None, shop=self.one)
+		self.assertFalse(local_text.main_text_changed(row))
+		self.approved(None, shop=self.one, title="Hammer for Shop A")
+		self.write(None, shop=self.one, title="Hammer for Shop A")
+		simple.save(self.product, {"text": {"short_description": "A hammer for walls."}})
+		self.assertTrue(local_text.main_text_changed(self.record(None, shop=self.one)))
+
 	def test_at_most_thirty_phrases_of_eighty_characters(self):
 		many = ", ".join(f"hammer number {number}" for number in range(40))
 		self.assertEqual(len(local_text.phrases(many)), 30)

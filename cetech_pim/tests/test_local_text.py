@@ -490,7 +490,7 @@ class TestLocalText(PIMTestCase):
 		self.assertEqual(local_text.send(self.product, EN, self.accra)["stage"]["key"], "check")
 
 	def test_an_empty_text_is_not_sent(self):
-		self.assertIn("at least one box", self.refused(self.accra, search_words="hammer accra"))
+		self.assertIn("at least one box", self.refused(self.accra, search_words=" , "))
 
 	# ---- the picker
 

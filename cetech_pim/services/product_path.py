@@ -283,6 +283,7 @@ def destinations(product):
 	"""
 	from cetech_pim.services import local_text, simple
 	from cetech_pim.services import places as place_rules
+	from cetech_pim.services.content import text_present
 	from cetech_pim.services.where_sold import IN_PERSON_KINDS
 
 	doc = frappe.get_doc("PIM Product Model", product)
@@ -323,7 +324,11 @@ def destinations(product):
 				"label": f"{where}, {place_rules.language_name(row.locale)}",
 				"stage": local_text._stage(row.check_state),
 				"phrases": len(local_text.phrases(row.get(local_text.KEYWORDS))),
-				"own_words": bool(row.title),
+				# Something a customer reads. Search phrases alone go to be checked too, and the shop
+				# shows the main words with them.
+				"own_words": any(
+					text_present(row.get(box)) for box in local_text.BOXES if box != local_text.KEYWORDS
+				),
 				# These words wait for the person who is reading: approving the product did not approve them.
 				"yours": local_text.waits_for_me(row, doc, stale),
 				# Approved, and the main text was changed since (D81 point 18).

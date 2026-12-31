@@ -607,9 +607,13 @@ test("words are offered for checking only where something is written and the per
 	assert.equal(send(view("publish", {}, { shops: shopWords([text()]) })), true);
 	assert.equal(send(view("publish", {}, { shops: shopWords([text({ stage: { key: "sent_back", label: "Sent back", tone: "red" } })]) })), true);
 	// Nothing of its own written: the shop shows the main words, and there is nothing to send.
-	const empty = view("publish", {}, { shops: shopWords([text({ own_words: false })]) });
+	const empty = view("publish", {}, { shops: shopWords([text({ own_words: false, phrases: 0 })]) });
 	assert.equal(send(empty), false);
 	assert.ok(page.publishWordsHtml(empty).includes("no words of its own yet, so it shows the main words"));
+	// Search phrases alone are the shop's too: they are sent, and it goes on showing the main words.
+	const phrases = view("publish", {}, { shops: shopWords([text({ own_words: false, phrases: 10 })]) });
+	assert.equal(send(phrases), true);
+	assert.ok(page.publishWordsHtml(phrases).includes("no words of its own yet, so it shows the main words"));
 	// Already with a checker, or approved: not sent twice.
 	assert.equal(send(view("publish", {}, { shops: shopWords([text({ stage: { key: "check", label: "Being checked", tone: "blue" } })]) })), false);
 	assert.equal(send(view("publish", {}, { shops: shopWords([text({ stage: { key: "approved", label: "Approved", tone: "green" } })]) })), false);
@@ -646,6 +650,12 @@ test("whoever sent the product still finds the words of a shop to send", () => {
 	assert.ok(acts(html).includes("publish-words-send"));
 	assert.ok(html.includes("are still a draft. They have their own check"));
 	assert.ok(!html.includes("There is nothing for you to do until then"));
+	// Search phrases alone are named for what they are.
+	const alone = page.publishActHtml(view("publish", sent, { shops: shopWords([text({ own_words: false, phrases: 10 })]) }));
+	assert.equal(dark(alone), 1);
+	assert.ok(/data-act="publish-words-send"[^>]*>Next: Send the search phrases for Ghana shop for checking</.test(alone));
+	assert.ok(alone.includes("and that shop gets them once they are approved."));
+	assert.equal(page.publishWordsNext(view("publish", sent, { shops: shopWords([text({ own_words: false, phrases: 0 })]) })), null);
 	// Refused once: the next press opens them, because the same press would be refused again.
 	const one = page.publishWordsNext(view("publish", sent, { shops: shopWords([text()]) }));
 	const refused = page.publishActHtml(view("publish", sent, { shops: shopWords([text()]), words_refused: page.publishWordsWhere(one) }));

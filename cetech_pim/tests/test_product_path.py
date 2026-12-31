@@ -506,6 +506,10 @@ class TestShopsToPrepare(PathCase):
 		self.assertEqual(texts[""]["label"], f"Everywhere it sells, {language}")
 		self.assertEqual(texts[""]["phrases"], 1)
 		self.assertFalse(texts[""]["own_words"])
+		# Any box that customers read is a word of its own, not the title alone.
+		local_text.save(self.product, EN, {"short_description": "For this shop's builders."}, None, self.web)
+		again = {row["place"]: row["own_words"] for row in self.shops()[self.web]["texts"]}
+		self.assertEqual(again, {self.ghana: True, "": True})
 		self.assertEqual(self.shops()[self.market]["texts"], [])
 		# A text that is being checked says so.
 		local_text.send(self.product, EN, self.ghana, self.web)

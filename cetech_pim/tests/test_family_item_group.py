@@ -94,7 +94,7 @@ class TestFamilyItemGroup(PIMTestCase):
 		before = frappe.db.count("Item")
 		with self.assertRaises(frappe.ValidationError) as caught:
 			self._take_in(self.cream)
-		self.assertIn("No item group is set for this product's family", str(caught.exception))
+		self.assertIn("which item group in ERPNext the new stock item belongs to", str(caught.exception))
 		self.assertEqual(frappe.db.count("Item"), before)
 
 	def test_a_family_with_a_group_needs_nothing_in_pim_settings(self):
