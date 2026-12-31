@@ -1,10 +1,10 @@
 # CETECH PIM pilot: guide for staff
 
-For the Editor, the Reviewer and the Manager. Version 0.19.0.
+For the Editor, the Reviewer and the Manager. First written for version 0.19.0 of November 2026, for a pilot, and added to with nearly every version since.
 
 ## What this is
 
-The PIM is where a product gets its name, text, pictures, specifications and the ways it is sold, and where that work is checked and approved. It does not hold prices or stock; those stay in ERPNext. Nothing you do here changes the web store. The pilot ends at an approved listing and a plan the Manager can read.
+The PIM is where a product gets its name, text, pictures, specifications and the ways it is sold, and where that work is checked and approved. It does not hold prices or stock; those stay in ERPNext. The PIM itself sends nothing. **An approval can reach a shop**: where a shop's connection in the store app is set to send, an approved product goes there by itself, usually within the hour, and a stop takes it off sale. **Is it in the shop?** on the product's page says how it stands at each shop. So approve only what customers may see.
 
 ## Words
 
@@ -287,7 +287,7 @@ Once, before the first listing can be made: in the menu on the left, under Chann
 3. On the apps screen, open **CETECH Commerce Bridge**. This is the store app; plans for a store are made there, not in the PIM. It opens on an overview. In the menu, **Store plans > Store Profiles**, then **Add PIM WooCommerce Publication Profile**. Choose the External Instance (the store), the Sales Surface and the product. The Language box starts at the catalogue's language. In the Topology box choose Simple for one listing, Variable for several. Then **Add row** once for each listing; only this product's listings are offered. Save. The profile is then called after its product and its sales surface.
 4. **Publication > Capture plan for review.** Read the plan: the name, the choices the customer will get, and the Store SKU of each. Blockers must be zero. On the plan a unit is written out in full, such as 4 Litre, because customers choose from it. Inside the PIM, titles keep the short form, 4 L.
 
-Nothing is sent anywhere by any of these steps.
+Nothing is sent by making a plan. An approved product with its sealed copy does go to a shop whose connection sends approved products by themselves.
 
 Where the Item for an item is not in ERPNext yet, a Manager can have the PIM make it, once PIM Settings has **The PIM Makes ERPNext Items** ticked under ERPNext Items. On a new SKU, leave the ERPNext Item empty, choose the stock unit if it is not the usual one, and save. The Item gets the item's PIM code as its code and goes in the ERPNext item group of the product's family (the box ERPNext Item Group on the family; the Manager picks it there, and only groups with no groups under them are offered). It has no price, cost or stock; those are entered in ERPNext by whoever does that work. An Editor still picks an Item, or asks the Manager.
 

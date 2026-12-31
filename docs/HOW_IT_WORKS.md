@@ -589,7 +589,7 @@ Both use the same states: Draft, Enrichment, Ready for Review, Reviewed, Approve
 | Approve | Reviewed | Approved | PIM Manager, when readiness is Ready and the reviewed revision is still current. A listing also needs a current product approval |
 | Reopen | Approved | Enrichment | PIM Manager |
 
-System Manager is on each action as well. The workflow does not send email. Self-approval is allowed because the separation is the role, not whether the user created the row.
+System Manager is on each action as well. The workflow does not send email. Whoever made a record may review or approve it, if they hold the role and did not send it for review: who *sent it for review* may not, while Different-person approval is on, as it is from the start (see below).
 
 Frappe's `allow_edit` on a workflow state is a Desk lock for one role: PIM Editor in Draft and Enrichment, PIM Reviewer in Ready for Review, PIM Manager in Reviewed and Approved. It does not freeze Localized Content, Product Media, or a Sellable Offer. Those saves advance the affected revision instead. That freshness check is the control that matters.
 
@@ -703,7 +703,8 @@ Each raise added keys and, once, took one away. A snapshot keeps the version it 
 | 1.1 | 0.9.0 | `variant` (the item's label and typed variant values), `identity` (PIM code, store SKU, pack unit), `unit_symbol` and `option_label` on every attribute entry. |
 | 1.2 | 0.10.0 | `option_sort_order` on every Select option. |
 | 1.3 | 0.13.0 | `identity.pack_code` removed; `identity.single_unit` added. A pack's store SKU is a plain code. |
-| 1.4 | not released (lane 5, 28 Nov 2026) | `product.google_product_category`, and the names in the listing's language (see below). |
+| 1.4 | 0.20.0 | `product.google_product_category`, and the names in the listing's language (see below). |
+| 1.5 | 0.21.0 | `logistics.handling` (the logistics profile and the flags for fragile, battery and flammable), the pack's own two flags, `logistics.sku.measurement_source`, `content.search_keyword`. Still the version on 31 December 2026. |
 
 `product.google_product_category` is the product's Google category once a person has confirmed it:
 
