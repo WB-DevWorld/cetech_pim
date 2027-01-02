@@ -59,6 +59,11 @@ def _has(word, text):
 	return re.search(rf"\b{re.escape(word)}", text) is not None
 
 
+def has_all(words, text, whole=False):
+	"""True when each of the words starts a word of the text or, with ``whole``, is one, plural or not."""
+	return all((_is if whole else _has)(word, text) for word in words)
+
+
 def _is(word, text):
 	"""True when the text has the word itself, plural or not, and not only a longer one."""
 	return re.search(rf"\b{re.escape(word)}s?\b", text) is not None

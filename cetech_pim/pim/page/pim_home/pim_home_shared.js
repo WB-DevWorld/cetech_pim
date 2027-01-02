@@ -116,6 +116,40 @@ function input(id, box, value, type, extra) {
 	);
 }
 
+// The rows of a window to choose from. Three are no plain choice: the one that says that there are more,
+// one that is shown with the reason why it cannot be taken, and a ready-made kind that is not in use yet.
+function pickRowsHtml(rows, value) {
+	return rows
+		.map(function (row, index) {
+			if (row.more) return '<p class="pim-muted pim-none">' + esc(row.label) + "</p>";
+			return (
+				'<button role="option" data-index="' +
+				index +
+				'"' +
+				(row.disabled && !row.ready ? " disabled" : "") +
+				' aria-selected="' +
+				(row.value === value) +
+				'"><strong>' +
+				esc(row.label) +
+				"</strong>" +
+				(row.hint ? '<span class="pim-muted">' + esc(row.hint) + "</span>" : "") +
+				"</button>"
+			);
+		})
+		.join("");
+}
+
+// At the foot of the window for a category: the way on when the right one is not there.
+function missingCategoryHtml() {
+	return (
+		'<p class="pim-help pim-sheet-foot">' +
+		(manages()
+			? '<button type="button" class="pim-btn link small" data-missing>' + esc(t("Not here? Add a category")) + "</button>"
+			: esc(t("Not here? Do not take a wrong one.")) + ' <button type="button" class="pim-btn link small" data-missing>' + esc(t("Ask a PIM Manager for it")) + "</button>") +
+		"</p>"
+	);
+}
+
 // Under choices: how one that is missing gets there.
 function missingChoice(attribute, label, p) {
 	if (!p) return "";

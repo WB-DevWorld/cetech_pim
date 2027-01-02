@@ -10,8 +10,9 @@ where a choice such as Yellow was missing, and where they had to guess which kin
 - `plan_versions`, `set_up_versions`: a PIM Manager lets a kind come in the versions an ERPNext
   template has. The attribute and its choices are copied from ERPNext once; ERPNext is only read.
 - `add_choices`: a PIM Manager adds choices to an attribute from where one was missing.
-- `ask_manager`: somebody who may add products and not set up kinds asks for a kind, or for a choice,
-  from where it was missing. A note for each PIM Manager; nothing is set up by it.
+- `add_category`: a PIM Manager adds a category of our shops from where it was missing (D83).
+- `ask_manager`: somebody who may add products and not set up kinds asks for a kind, a category or a
+  choice from where it was missing. A note for each PIM Manager; nothing is set up by it.
 
 Everything is written as ordinary records with the person's own rights and every rule of the forms.
 """
@@ -27,6 +28,7 @@ from cetech_pim.services.same_moment import back_to
 from cetech_pim.services.variants import family_variant_dimensions
 
 FAMILY = "PIM Product Family"
+CATEGORY = "PIM Category"
 ATTRIBUTE = "PIM Attribute"
 OPTION = "PIM Attribute Option"
 SAVEPOINT = "pim_kind_setup"
@@ -391,9 +393,58 @@ def read_choices(attribute):
 	)
 
 
+@frappe.whitelist()
+def category_groups():
+	"""The groups a new category can stand in, by name."""
+	_require_manager()
+	return frappe.get_list(
+		CATEGORY,
+		filters={"is_group": 1, "enabled": 1},
+		fields=["name as value", "category_name as label"],
+		order_by="category_name asc",
+		limit=0,
+	)
+
+
 @frappe.whitelist(methods=["POST"])
-def ask_manager(words, attribute=None):
-	"""Ask the PIM Managers for a kind of product, or for a choice of one detail, that is missing.
+def add_category(category_name, group=None):
+	"""Add a category of our shops, or give back the one of that name: ``{"value", "label", "added"}``.
+
+	A category that a person switched off is not switched on by adding it again: it is said instead."""
+	_require_manager()
+	label = " ".join(strip_html(cstr(category_name)).split())
+	if not label:
+		frappe.throw(_("Write the name of the category first."), frappe.ValidationError)
+	if len(label) > 140:
+		frappe.throw(_("That name is too long. Use at most 140 letters."), frappe.ValidationError)
+	rows = frappe.get_all(
+		CATEGORY, filters={"is_group": 0}, fields=["name", "category_name", "enabled"], limit=0
+	)
+	same = sorted((row for row in rows if key(row.category_name) == key(label)), key=lambda row: -row.enabled)
+	if same and not cint(same[0].enabled):
+		frappe.throw(
+			_("The category {0} is there and switched off. Tick Enabled on it if it is wanted again.").format(
+				same[0].category_name
+			),
+			frappe.ValidationError,
+		)
+	if same:
+		return {"value": same[0].name, "label": same[0].category_name, "added": False}
+	doc = frappe.get_doc(
+		{
+			"doctype": CATEGORY,
+			"category_code": _free_code(CATEGORY, _code(label, "category")),
+			"category_name": label,
+			"parent_pim_category": cstr(group) or None,
+			"enabled": 1,
+		}
+	).insert()
+	return {"value": doc.name, "label": doc.category_name, "added": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def ask_manager(words, attribute=None, category=0):
+	"""Ask the PIM Managers for a kind of product, a category or a choice of one detail that is missing.
 
 	The page said "ask a PIM Manager" and left the person to find out who that is. The note goes under
 	the bell of each of them, says in the person's words what is missing, and opens the place where it
@@ -417,6 +468,9 @@ def ask_manager(words, attribute=None):
 			frappe.throw(_("This detail is not there any more. Reload the page."), frappe.ValidationError)
 		subject = _("{0} asks for a choice of {1}: {2}").format(me, label, words)
 		link = f"/desk/pim-attribute/{attribute}"
+	elif cint(category):
+		subject = _("{0} asks for a category in our shops: {1}").format(me, words)
+		link = "/desk/pim-category"
 	else:
 		subject = _("{0} asks for a kind of product: {1}").format(me, words)
 		link = "/desk/pim-product-family"

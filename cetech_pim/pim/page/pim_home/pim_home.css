@@ -185,6 +185,7 @@
 .pim-options button:hover:not([disabled]), .pim-options button[aria-selected="true"] { background: var(--subtle-fg); }
 .pim-options button[disabled] { opacity: 0.5; }
 .pim-none { padding: 12px; }
+.pim-sheet-foot { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border-color); }
 .pim-wait, .pim-empty { padding: 48px 16px; text-align: center; color: var(--text-muted); }
 .pim-foot { margin-top: var(--pim-gap) !important; }
 .pim-foot a { text-decoration: underline; color: var(--text-muted); display: inline-block; padding: 10px 0; }

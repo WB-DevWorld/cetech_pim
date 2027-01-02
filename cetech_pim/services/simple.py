@@ -47,6 +47,7 @@ from cetech_pim.services import (
 	local_text,
 	not_taken,
 	page_script,
+	pick_lists,
 	picture_copies,
 	places,
 	product_path,
@@ -557,41 +558,24 @@ def choices(kind, search=None, attribute=None, product=None, version=None):
 
 	``product`` is the product the box is on: its shops come first in the list of shops, and the
 	stock items that carry its name come first in the list of stock items, those that name the
-	``version`` in front of them all.
+	``version`` in front of them all. A list that was cut ends with a line that says so (``more``).
 	"""
 	_require_reader()
 	text = cstr(search).strip()[:140]
 	like = f"%{text}%"
 	if kind == "family":
-		rows = frappe.get_list(
-			"PIM Product Family",
-			filters={"enabled": 1, **({"family_name": ["like", like]} if text else {})},
-			fields=["name", "family_name", "description"],
-			order_by="family_name asc",
-			limit=200,
-		)
-		return [_choice(row.name, row.family_name, row.description) for row in rows]
+		return pick_lists.kinds(text)
 	if kind == "category":
-		rows = frappe.get_list(
-			"PIM Category",
-			filters={"enabled": 1, "is_group": 0, **({"category_name": ["like", like]} if text else {})},
-			fields=["name", "category_name", "parent_pim_category"],
-			order_by="category_name asc",
-			limit=CHOICES_SHOWN,
-		)
-		parents = _titles("PIM Category", "category_name", {row.parent_pim_category for row in rows})
-		return [_choice(row.name, row.category_name, parents.get(row.parent_pim_category)) for row in rows]
+		return pick_lists.categories(text)
 	if kind == "brand":
-		return [
-			_choice(name, name)
-			for name in frappe.get_list(
-				"Brand",
-				filters={"name": ["like", like]} if text else {},
-				pluck="name",
-				order_by="name asc",
-				limit=CHOICES_SHOWN,
-			)
-		]
+		names = frappe.get_list(
+			"Brand",
+			filters={"name": ["like", like]} if text else {},
+			pluck="name",
+			order_by="name asc",
+			limit=CHOICES_SHOWN + 1,
+		)
+		return pick_lists.with_more([_choice(name, name) for name in names], CHOICES_SHOWN)
 	if kind == "item":
 		from cetech_pim.services.sku import item_link_query
 
@@ -605,7 +589,7 @@ def choices(kind, search=None, attribute=None, product=None, version=None):
 			)
 			for code, name in rows:
 				(taken if code in used else free).append((code, name))
-			if len(rows) < 200 or len(free) >= CHOICES_SHOWN:
+			if len(rows) < 200 or len(free) > CHOICES_SHOWN:
 				break
 		if not text:
 			likely = _items_of_its_name(product, version)
@@ -615,14 +599,14 @@ def choices(kind, search=None, attribute=None, product=None, version=None):
 			# Someone looking for one item is told why it cannot be chosen.
 			note = _("Already used by another product")
 			choices += [_choice(code, name or code, note) | {"disabled": True} for code, name in taken]
-		return choices[:CHOICES_SHOWN]
+		return pick_lists.with_more(choices, CHOICES_SHOWN)
 	if kind == "shop":
 		return _shop_choices(like if text else None, product)
 	if kind == "unit":
 		from cetech_pim.services.attributes import unit_query
 
-		rows = unit_query("UOM", text, "name", 0, CHOICES_SHOWN, {"attribute": attribute})
-		return [_choice(row[0], row[0]) for row in rows]
+		rows = unit_query("UOM", text, "name", 0, CHOICES_SHOWN + 1, {"attribute": attribute})
+		return pick_lists.with_more([_choice(row[0], row[0]) for row in rows], CHOICES_SHOWN)
 	if kind == "product":
 		rows = frappe.get_list(
 			PRODUCT,
@@ -630,9 +614,11 @@ def choices(kind, search=None, attribute=None, product=None, version=None):
 			or_filters=[["product_name", "like", like], ["brand", "like", like]] if text else None,
 			fields=["name", "product_name", "brand"],
 			order_by="product_name asc",
-			limit=CHOICES_SHOWN,
+			limit=CHOICES_SHOWN + 1,
 		)
-		return [_choice(row.name, row.product_name, row.brand) for row in rows]
+		return pick_lists.with_more(
+			[_choice(row.name, row.product_name, row.brand) for row in rows], CHOICES_SHOWN
+		)
 	frappe.throw(_("There is nothing to choose from here. Reload the page."), frappe.ValidationError)
 
 
@@ -694,7 +680,9 @@ def _shop_choices(like, product=None):
 		owner = owner_for(product)
 	rows = [row for row in rows if not why_not_a_shop(row.name)]
 	rows.sort(key=lambda row: company.get(row.name) != owner)
-	return [_choice(row.name, row.cost_center_name, company.get(row.name)) for row in rows[:CHOICES_SHOWN]]
+	return pick_lists.with_more(
+		[_choice(row.name, row.cost_center_name, company.get(row.name)) for row in rows], CHOICES_SHOWN
+	)
 
 
 def _chosen_shop(doc):
@@ -817,13 +805,14 @@ def category_idea(doc):
 				"why": _("ERPNext has it in the item group {0}.").format(groups[0]),
 			}
 	usual = usual_category(doc.product_family, doc.product_name)
-	if not usual:
-		return None
-	return {
-		"value": usual,
-		"label": _title("PIM Category", "category_name", usual),
-		"why": _("The product's name says so, and approved products of this kind are there."),
-	}
+	if usual:
+		return {
+			"value": usual,
+			"label": _title("PIM Category", "category_name", usual),
+			"why": _("The product's name says so, and approved products of this kind are there."),
+		}
+	said = pick_lists.category_of_its_name(doc)
+	return dict(zip(("value", "label", "why"), said, strict=True)) if said else None
 
 
 def usual_category(product_family, product_name):

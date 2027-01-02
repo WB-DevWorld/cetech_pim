@@ -129,8 +129,16 @@ def _kind(code):
 def search_kinds(text=None):
 	"""Ready-made kinds that fit the words typed, best first. Without words, all of them by name."""
 	_require_manager()
-	words = cstr(text).lower().split()
 	added = set(frappe.get_all("PIM Product Family", pluck="name"))
+	return [
+		{"code": kind["code"], "name": kind["name"], "added": kind["code"] in added}
+		for kind in known_by(text)
+	]
+
+
+def known_by(text=None):
+	"""The ready-made kinds that fit the words typed, best first. Without words, all of them by name."""
+	words = cstr(text).lower().split()
 	found = []
 	for kind in kinds().values():
 		rank = _rank(kind, words)
@@ -141,10 +149,7 @@ def search_kinds(text=None):
 		known = {kind["code"] for _rank_, _name, kind in found}
 		found.extend((3, kinds()[code]["name"], kinds()[code]) for code in by_category if code not in known)
 	found.sort(key=lambda row: row[:2])
-	return [
-		{"code": kind["code"], "name": kind["name"], "added": kind["code"] in added}
-		for _rank_, _name, kind in found
-	]
+	return [kind for _rank_, _name, kind in found]
 
 
 def _rank(kind, words):
@@ -169,6 +174,11 @@ def _kinds_by_google_words(words):
 	paths = [row[0] for row in query.run()]
 	if not paths:
 		return []
+	return list(dict.fromkeys(filter(None, kinds_for_paths(paths).values())))
+
+
+def kinds_for_paths(paths):
+	"""``{path: code}`` of the kind that stands for each of these Google categories, or None."""
 	above = {
 		SEPARATOR.join(path.split(SEPARATOR)[:depth])
 		for path in paths
@@ -177,10 +187,13 @@ def _kinds_by_google_words(words):
 	ids = {
 		row.path: cint(row.google_id)
 		for row in frappe.get_all(
-			"PIM Google Category", filters={"path": ["in", list(above)]}, fields=["path", "google_id"]
+			"PIM Google Category",
+			filters={"path": ["in", list(above) or [""]]},
+			fields=["path", "google_id"],
+			limit=0,
 		)
 	}
-	return list(dict.fromkeys(code for path in paths if (code := kind_for_google_path(path, ids))))
+	return {path: kind_for_google_path(path, ids) for path in paths}
 
 
 @frappe.whitelist()
