@@ -10,6 +10,11 @@
   - **Before**, **Add a company that sells this** listed every company, also for a login that ERPNext limits to one (a User Permission on Company). Choosing another one ended in "Your login may not do this any more", which named neither the company nor the reason.
   - **Now** the list holds only the companies the login may choose, and the window says so: "Your login may choose only these companies. For another one, ask a System Manager." Where none is left to add, it says that too. Nobody may do more or less than before.
   - Code: `services/company_skus.py` (`companies`, `are_limited`, `add_company`), `services/details_done.py`, `pim_home_codes_acts.js`. Tests: `test_company_skus` and `tests/js/test_pim_home_codes.js` (one new each).
+- **The numbers on My Work count what the login may open** (2 Jan 2027; the store app had the same fault, found on staging). No field, right, box or switch is new, and no `bench migrate`.
+  - **Before**, the numbers beside Drafts, Being checked and Approved counted the products of every company, also for a login that ERPNext limits to some (a User Permission on Company). The lists behind them showed only the login's own. Words for a place or a shop were counted with other companies' products too, and the reports Product Review Queue and Catalogue Health named products that did not open.
+  - **Now** each is counted and listed with the limits of whoever looks. A login without such a limit reads what it read before.
+  - **Product Review Queue keeps to the kind of product that is chosen.** With the queue it opens with, All review work, products of every other kind stayed in the list.
+  - Code: `services/simple.py` (`_how_many`), `services/local_text.py` (`_of_my_products`), `pim/report/_queries.py` (`add_own_limits`). Tests: `test_simple_pages` (one new), `test_review`.
 
 ## 0.45.0 — 2026-12-31
 

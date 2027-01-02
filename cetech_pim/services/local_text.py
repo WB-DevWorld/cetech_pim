@@ -1266,8 +1266,19 @@ def waiting_for_me(limit=6):
 		order_by="modified desc",
 		limit=50,
 	)
-	rows += _suggested_for_me(fields)
+	rows = _of_my_products([*rows, *_suggested_for_me(fields)])
 	return rows[:limit], len(rows)
+
+
+def _of_my_products(rows):
+	"""The texts whose product this person may open. A login limited to some companies does not see the
+	products of the others; counted all the same, they left a number that no list showed."""
+	rows = list(rows)
+	names = sorted({row.product_model for row in rows})
+	if not names:
+		return []
+	mine = set(frappe.get_list(PRODUCT, filters={"name": ["in", names]}, pluck="name", limit=0))
+	return [row for row in rows if row.product_model in mine]
 
 
 def _to_check():
@@ -1341,7 +1352,7 @@ def few_phrases_for_me(limit=6):
 	if not _may_write():
 		return [], 0
 	user = frappe.session.user
-	rows = [
+	rows = _of_my_products(
 		row
 		for row in frappe.get_all(
 			DOCTYPE,
@@ -1353,7 +1364,7 @@ def few_phrases_for_me(limit=6):
 		)
 		if any(text_present(row.get(field)) for field in CHECKED)
 		and len(phrases(row.get(KEYWORDS))) < FEWEST_PHRASES
-	]
+	)
 	return rows[:limit], len(rows)
 
 

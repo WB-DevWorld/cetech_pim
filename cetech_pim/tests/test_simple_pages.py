@@ -7,8 +7,11 @@ import re
 from pathlib import Path
 
 import frappe
+from frappe.permissions import add_user_permission
 
-from cetech_pim.services import simple
+from cetech_pim.pim.report.pim_catalogue_health import pim_catalogue_health as catalogue_health
+from cetech_pim.pim.report.pim_product_review_queue import pim_product_review_queue as review_queue
+from cetech_pim.services import local_text, simple
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	ensure_language,
@@ -29,6 +32,7 @@ from cetech_pim.tests.factories import (
 	make_user,
 )
 from cetech_pim.tests.many import copies
+from cetech_pim.tests.test_company_skus import company
 
 
 class TestSimplePages(PIMTestCase):
@@ -380,6 +384,41 @@ class TestSimplePages(PIMTestCase):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			simple.group("check")
+
+	def test_a_login_limited_to_one_company_reads_numbers_of_its_own_products_only(self):
+		"""The same fault as on Orders and Shops, seen on staging: the number counted every company's."""
+		first, second = self.filled("Simple hammer"), self.filled("Simple mallet")
+		mine, another = company("Simple Owner Ltd", "SIOL"), company("Simple Other Ltd", "SIXL")
+		frappe.set_user("Administrator")
+		for name, owner in ((first, mine), (second, another)):
+			frappe.db.set_value("PIM Product Model", name, "owning_business", owner)
+			frappe.get_doc(
+				{
+					"doctype": "PIM Local Text",
+					"product_model": name,
+					"sales_surface": self.shop,
+					"locale": "en-GH",
+					"title": "Hammer of this shop",
+				}
+			).insert()
+		frappe.db.set_value("PIM Local Text", {"sales_surface": self.shop}, "owner", self.editor)
+		before = self.as_(self.editor).home()["counts"]["drafts"]
+		self.assertEqual(local_text.few_phrases_for_me()[1], 2)
+		frappe.set_user("Administrator")
+		add_user_permission("Company", mine, self.editor)
+		self.addCleanup(frappe.cache.hdel, "user_permissions", self.editor)
+		home = self.as_(self.editor).home()
+		listed = [row["name"] for row in simple.products(stage="draft")["rows"]]
+		self.assertIn(first, listed)
+		self.assertNotIn(second, listed)
+		self.assertEqual(home["counts"]["drafts"], len(listed))
+		self.assertLess(home["counts"]["drafts"], before)
+		groups = {group["key"]: group for group in home["groups"]}
+		for key in ("mine", "local_phrases"):
+			self.assertEqual((groups[key]["count"], len(groups[key]["rows"])), (1, 1), key)
+		for report in (catalogue_health, review_queue):
+			shown = {row.name for row in report.execute({})[1]}
+			self.assertEqual((first in shown, second in shown), (True, False), report.__name__)
 
 	def test_a_product_given_to_me_long_ago_stays_on_the_list_behind_a_hundred_done_ones(self):
 		mine = self.as_(self.manager).add_product("Simple rake", "sp_tool")["name"]

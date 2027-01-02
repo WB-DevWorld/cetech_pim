@@ -153,9 +153,9 @@ def home():
 	_require_reader()
 	groups = [make(ROWS_ON_HOME) for make in _groups_of_mine().values()]
 	counts = {
-		"drafts": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Draft", "Enrichment"]]}),
-		"waiting": frappe.db.count(PRODUCT, {"editorial_state": ["in", ["Ready for Review", "Reviewed"]]}),
-		"approved": frappe.db.count(PRODUCT, {"editorial_state": "Approved"}),
+		"drafts": _how_many("Draft", "Enrichment"),
+		"waiting": _how_many("Ready for Review", "Reviewed"),
+		"approved": _how_many("Approved"),
 	}
 	return {
 		# The mark of the page's script now: a browser that runs an older one loads it afresh.
@@ -168,6 +168,18 @@ def home():
 		"groups": [group for group in groups if group and group["count"]],
 		"counts": counts,
 	}
+
+
+def _how_many(*states):
+	"""The products in these states that this person's list shows: a login that is limited to some
+	companies reads only their products, so the number beside a list is counted with the same limits."""
+	found = frappe.get_list(
+		PRODUCT,
+		filters={"editorial_state": ["in", states]},
+		fields=[{"COUNT": "*", "as": "found"}],
+		limit=0,
+	)
+	return cint(found[0].found) if found else 0
 
 
 @frappe.whitelist()

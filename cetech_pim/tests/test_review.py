@@ -630,6 +630,10 @@ class TestPIMReview(PIMTestCase):
 		self.assertIn(listing.name, [row.name for row in listing_rows])
 		self._assert_no_financial_columns(_columns)
 		self._thin("report_issue")
+		# The whole queue keeps to the kind that was chosen: a draft of another kind is not in it.
+		self.assertGreater(len({row.product_family for row in queue({})[1]}), 1)
+		_columns, all_rows = queue({"product_family": model.product_family})
+		self.assertEqual({row.product_family for row in all_rows}, {model.product_family})
 		before_issues = frappe.db.count("PIM Quality Issue")
 		quality_columns, quality_rows = quality({"entity_doctype": "PIM Product Model", "status": "Open"})
 		self.assertTrue(quality_rows)

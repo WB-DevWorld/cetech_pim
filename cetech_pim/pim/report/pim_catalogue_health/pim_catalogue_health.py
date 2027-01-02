@@ -6,7 +6,7 @@
 import frappe
 from frappe import _
 
-from cetech_pim.pim.report._queries import add_equals, require_report
+from cetech_pim.pim.report._queries import add_equals, add_own_limits, require_report
 from cetech_pim.services.google_categories import ANSWERS, answer_sql
 
 
@@ -106,6 +106,7 @@ def execute(filters=None):
 	):
 		add_equals(conditions, values, column, key, filters)
 	_google_condition(conditions, values, filters)
+	add_own_limits(conditions, "PIM Product Model", "product")
 	where = " and ".join(conditions)
 	if where:
 		where = "where " + where
