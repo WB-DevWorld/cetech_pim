@@ -32,6 +32,7 @@ FIELDS = (
 	"further_piece",
 	"import_duty",
 	"customs_fee",
+	"checked_on",
 )
 
 

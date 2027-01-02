@@ -10,7 +10,7 @@ three fees, in the money of the business, and says what is still missing before 
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, getdate
 
 from cetech_pim.itemproduct_pricing import catalogue, engine, fees
 
@@ -33,6 +33,7 @@ def columns():
 		{"fieldname": "item_name", "label": _("Item"), "fieldtype": "Data", "width": 230},
 		{"fieldname": "country", "label": _("Country"), "fieldtype": "Data", "width": 130},
 		{"fieldname": "missing", "label": _("What to Do"), "fieldtype": "Data", "width": 260},
+		{"fieldname": "currency", "label": _("Currency"), "fieldtype": "Data", "width": 90},
 		money("lowest", _("Lowest Price"), "currency"),
 		money("price", _("Price Now"), "currency"),
 		money("delivery", _("Delivery and Shipping"), "fee_currency", 150),
@@ -73,6 +74,11 @@ def _items_of(company, where):
 	]
 
 
+def _duty_may_be_old(fee, changed):
+	"""Duty is an amount that a person worked out from the price, so a price changed since asks for a look."""
+	return bool(changed and fee.checked_on and changed > getdate(fee.checked_on))
+
+
 def rows(filters):
 	if not filters.get("company"):
 		return []
@@ -105,6 +111,15 @@ def rows(filters):
 			fields=["item_code", "price_list", "floor_price"],
 		)
 	}
+	changed = {
+		(row.item_code, row.price_list): getdate(row.changed)
+		for row in frappe.get_all(
+			"Item Price",
+			filters={"price_list": ["in", list(lists)], "selling": 1},
+			fields=["item_code", "price_list", {"MAX": "modified", "as": "changed"}],
+			group_by="item_code, price_list",
+		)
+	}
 	sheet = fees.table_of([item.name for item in items])
 	own_money = engine.company_currency(filters.company)
 	out = []
@@ -122,6 +137,8 @@ def rows(filters):
 				missing.append(_("price below the lowest"))
 			if not fee and country != home:
 				missing.append(_("write its fees"))
+			elif fee and flt(fee.import_duty) and _duty_may_be_old(fee, changed.get((item.name, name))):
+				missing.append(_("check its import duty again, the price changed"))
 			if cint(filters.get("only_missing")) and not missing:
 				continue
 			out.append(

@@ -36,7 +36,12 @@ function itemproduct_pricing_show(frm) {
 				);
 				return;
 			}
-			const money = (v, currency) => format_currency(v, currency);
+			// "$" stands for the dollars of three countries, so an amount abroad says its code.
+			const home = frappe.boot.sysdefaults.currency;
+			const money = (v, currency) =>
+				currency && currency !== home
+					? `${esc(currency)} ${format_number(v, null, 2)}`
+					: format_currency(v, home);
 			const rows = data.floors
 				.map((f) => {
 					const list = f.price_list ? esc(f.price_list) : __("Any sale");

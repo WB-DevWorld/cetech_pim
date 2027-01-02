@@ -289,3 +289,16 @@ class TestPricesForEachCountry(_GhanaCase):
 		policy.enforcement = ""
 		policy.save()
 		self.item_price("AB-12", self.retail, 20).insert()
+
+	def test_a_refused_price_leads_to_the_request_filled_in_before_vat(self):
+		self.rate(10)
+		self.abroad(enforcement=engine.REFUSE)
+		make_item("AB-14", itemproduct_landed_cost=100)
+		with self.assertRaisesRegex(frappe.ValidationError, r"USD 14\.00.*USD 15\.00"):
+			self.item_price("AB-14", self.dollars, 14).insert()
+		floor = self.floors("AB-14")[self.retail]
+		price = self.item_price("AB-14", self.retail, floor.floor_price / 2)
+		with self.assertRaisesRegex(
+			frappe.ValidationError, f"lowest_price={frappe.utils.flt(floor.floor_before_vat / 2, 2)}"
+		):
+			price.insert()

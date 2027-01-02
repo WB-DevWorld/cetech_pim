@@ -32,6 +32,7 @@ the rest of the PIM imports nothing from it, so it can move to an app of its own
 """
 
 import math
+from urllib.parse import urlencode
 
 import frappe
 from frappe import _
@@ -156,8 +157,9 @@ def work_out(cost, margin, policy, vat_rate=0.0, include_vat=False, money=None):
 	)
 
 
-def _money(value):
-	return f"{flt(value):,.2f}"
+def _money(value, currency=None):
+	"""The amount, with the code of a currency abroad before it: $ alone says three of them."""
+	return f"{currency} {flt(value):,.2f}" if currency else f"{flt(value):,.2f}"
 
 
 def _pct(value):
@@ -1013,7 +1015,8 @@ def _skip():
 	return frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch
 
 
-def _report(problems, mode):
+def _report(problems, mode, ask=None):
+	"""ask: the address where a lower price is asked for, already filled in."""
 	if not problems:
 		return
 	message = "<br>".join(problems)
@@ -1021,10 +1024,23 @@ def _report(problems, mode):
 		frappe.throw(
 			message
 			+ "<br>"
-			+ _("Use a price at or above the floor, or ask a Pricing Approver for a Price Floor Exception."),
+			+ _("Use a price at or above the floor, or ask a Pricing Approver for a Price Floor Exception.")
+			+ (
+				f'<br><br><a class="btn btn-default btn-sm" href="{ask}">{_("Ask for this price")}</a>'
+				if ask
+				else ""
+			),
 			title=_("Below the price floor"),
 		)
 	frappe.msgprint(message, title=_("Below the price floor"), indicator="orange")
+
+
+def _asking_for(doc, price):
+	"""The request for a lower price, filled in. price is before VAT, as the request asks for it."""
+	if not frappe.has_permission("Price Floor Exception", "create"):
+		return None
+	asked = {"item_code": doc.item_code, "price_list": doc.price_list, "lowest_price": flt(price, 2)}
+	return "/desk/price-floor-exception/new?" + urlencode(asked)
 
 
 def check_item_price(doc, method=None):
@@ -1081,10 +1097,14 @@ def check_item_price(doc, method=None):
 	_report(
 		[
 			_("{0} on {1}: {2} is below its floor of {3}.").format(
-				doc.item_code, doc.price_list, _money(price), _money(limit)
+				doc.item_code,
+				doc.price_list,
+				_money(price, None if listed is None else floor.currency),
+				_money(limit, None if listed is None else floor.currency),
 			)
 		],
 		mode,
+		_asking_for(doc, before_vat if listed is None else listed) if same_list else None,
 	)
 
 
@@ -1136,7 +1156,10 @@ def check_sales_document(doc, method=None):
 			continue
 		problems[mode].append(
 			_("Row {0}: {1} at {2} before VAT is below its floor of {3} before VAT.").format(
-				line.idx, line.item_code, _money(per_unit if listed is None else listed), _money(limit)
+				line.idx,
+				line.item_code,
+				_money(per_unit) if listed is None else _money(listed, floor.currency),
+				_money(limit) if listed is None else _money(limit, floor.currency),
 			)
 		)
 	_report(problems[WARN], WARN)

@@ -116,3 +116,13 @@ class TestCountryFees(_GhanaCase):
 		)
 		self.assertEqual(row.missing, "Nothing")
 		self.assertEqual(prices_for_each_country.rows(frappe._dict(filters, only_missing=1)), [])
+
+		# The duty was worked out from an older price: somebody looks at it again and saves.
+		sheet = frappe.get_doc("Item Country Fee", {"item_code": "FE-5", "country": "Canada"})
+		sheet.db_set("checked_on", frappe.utils.add_days(nowdate(), -3))
+		row = prices_for_each_country.rows(filters)[0]
+		self.assertEqual(row.missing, "Check its import duty again, the price changed")
+		sheet.reload()
+		sheet.checked_on = nowdate()
+		sheet.save()
+		self.assertEqual(prices_for_each_country.rows(filters)[0].missing, "Nothing")
