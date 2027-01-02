@@ -24,6 +24,12 @@ from cetech_pim.tests.test_erp_items_016 import _owner_field
 
 
 class TestFromItems(PIMTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		# A new field is a change of the table, which commits: before any record of a test is there.
+		_owner_field()
+
 	def setUp(self):
 		super().setUp()
 		ensure_language("en-GH")
@@ -144,7 +150,6 @@ class TestFromItems(PIMTestCase):
 
 	def test_a_login_kept_to_one_company_is_offered_what_it_may_bring_in(self):
 		"""The product takes its owner from the Item, so the list asks what the last press would refuse."""
-		_owner_field()
 		ours, theirs = company("From Items One", "FIO"), company("From Items Two", "FIT")
 		frappe.db.set_value("Item", "FI-HAMMER", items.OWNER_FIELD, theirs)
 		frappe.db.set_value("Item", "FI-PAINT-Red", items.OWNER_FIELD, ours)
