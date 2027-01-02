@@ -9,6 +9,7 @@ that somebody typed or changed, or two codes for one company and one item.
 """
 
 import frappe
+from frappe.permissions import add_user_permission
 
 from cetech_pim import api
 from cetech_pim.services import company_skus
@@ -294,6 +295,31 @@ class TestCompanySKUs(PIMTestCase):
 		shown = answer["product"]["general"]["company_skus"][version.name]
 		self.assertEqual(
 			[(row["company"], row["owner"]) for row in shown], [(self.owner, True), (self.shop, False)]
+		)
+
+	def test_a_login_limited_to_some_companies_is_offered_only_those(self):
+		"""Seen on staging: all ten companies stood in the list, and nine of them ended in a refusal that
+		said the login had lost its role."""
+		version = self.version("CSKU-ITEM-085")
+		self.assertFalse(company_skus.are_limited())
+		frappe.set_user(self.manager)
+		self.assertLessEqual({self.owner, self.shop, self.other}, set(company_skus.companies()))
+		frappe.set_user("Administrator")
+		# A limit that counts for another record only leaves the list as it is.
+		add_user_permission("Company", self.owner, self.manager, applicable_for="PIM Private Paper")
+		frappe.set_user(self.manager)
+		self.assertIn(self.other, company_skus.companies())
+		frappe.set_user("Administrator")
+		for name in (self.owner, self.shop):
+			add_user_permission("Company", name, self.manager)
+		frappe.set_user(self.manager)
+		self.assertEqual(company_skus.companies(), [self.owner, self.shop])
+		with self.assertRaisesRegex(frappe.PermissionError, "limited to other companies"):
+			company_skus.add_company(self.model.name, version.name, self.other)
+		answer = company_skus.add_company(self.model.name, version.name, self.shop)
+		general = answer["product"]["general"]
+		self.assertEqual(
+			(general["companies"], general["companies_limited"]), ([self.owner, self.shop], True)
 		)
 
 	def test_a_reviewer_and_a_viewer_read_the_codes_and_give_none(self):

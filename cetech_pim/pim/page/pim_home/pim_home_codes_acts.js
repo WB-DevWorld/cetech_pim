@@ -159,7 +159,14 @@ Object.assign(acts, {
 			});
 		});
 		if (!free.length) {
-			return frappe.msgprint({ title: t("Add a company that sells this"), message: esc(t("Every company has a company SKU for this product already.")) });
+			return frappe.msgprint({
+				title: t("Add a company that sells this"),
+				message: esc(
+					general.companies_limited
+						? t("Every company that your login may choose sells this product already. For another company, ask a System Manager.")
+						: t("Every company has a company SKU for this product already.")
+				),
+			});
 		}
 		var fields = [
 			{
@@ -168,7 +175,10 @@ Object.assign(acts, {
 				label: t("Company"),
 				options: [""].concat(free),
 				reqd: 1,
-				description: esc(t("It gets company SKUs of its own. The stock item and its code stay as they are.")),
+				description: esc(
+					t("It gets company SKUs of its own. The stock item and its code stay as they are.") +
+						(general.companies_limited ? " " + t("Your login may choose only these companies. For another one, ask a System Manager.") : "")
+				),
 			},
 		];
 		if (versions.length > 1) {
