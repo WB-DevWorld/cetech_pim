@@ -356,6 +356,8 @@ def for_page(doc, versions):
 		"company_skus": company_skus.for_page(versions, owners),
 		"can_add_company": manager,
 		"companies": company_skus.companies() if manager or owner_needed or owner_open else [],
+		# ERPNext limits this login to some companies: the page says so where it offers the list.
+		"companies_limited": company_skus.are_limited() if manager or owner_needed or owner_open else False,
 		"without_code": without,
 		# Goods that expire: advice for whoever presses, never one of the things the press asks
 		# for. Only while PIM Settings has Batches for Goods That Expire ticked (D70).

@@ -303,6 +303,13 @@ test("the page has its two files, and they call only what the server offers for 
 	assert.ok(acts.indexOf('DETAILS + "still_needed"') < acts.indexOf('DETAILS + "press"'));
 });
 
+test("a login limited to some companies reads that there are others, and whom to ask", () => {
+	const acts = fs.readFileSync(path.join(page.files.folder, "pim_home_codes_acts.js"), "utf8");
+	const window = acts.slice(acts.indexOf('"add-company"'));
+	assert.equal(window.match(/companies_limited/g).length, 2, "where none is left to add, and beside the list");
+	assert.match(window, /Your login may choose only these companies\. For another one, ask a System Manager\./);
+});
+
 // ---- the same product twice
 
 const twin = { product: "PIM-PM-00007", item: "", label: "Claw Hammer 16oz", why: "Same name", code: "PIM-000123", kind: "Hand tools" };

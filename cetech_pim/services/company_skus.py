@@ -28,6 +28,7 @@ that is the store app's, which reads the codes through `cetech_pim.api`.
 
 import frappe
 from frappe import _
+from frappe.permissions import get_allowed_docs_for_doctype, get_user_permissions
 from frappe.utils import cint
 
 from cetech_pim.services import company_packs
@@ -36,6 +37,7 @@ from cetech_pim.services.sku_codes import allocate_company_code
 from cetech_pim.services.where_sold import ITEM_OWNER_FIELD, item_owner
 
 DOCTYPE = "PIM Company SKU"
+PRODUCT = "PIM Product Model"
 VERSION = "PIM SKU"
 MANAGER_ROLES = frozenset({"PIM Manager", "System Manager"})
 
@@ -310,8 +312,27 @@ def have_a_code(versions, owners):
 
 
 def companies():
-	"""The names of the companies, for the list a seller or an owner is chosen from."""
-	return frappe.get_all("Company", pluck="name", order_by="name asc", limit=200)
+	"""The names of the companies that this login may choose, for the list of sellers and of owners.
+
+	ERPNext can limit a login to some companies (User Permission). Frappe then refuses each record that
+	names another one, a company SKU and a product with its owner too, so the list leaves those out.
+	"""
+	names = frappe.get_all("Company", pluck="name", order_by="name asc", limit=200)
+	for allowed in _limits():
+		names = [name for name in names if name in allowed]
+	return names
+
+
+def _limits():
+	"""The companies this login is limited to, for each record that names the chosen one. Empty: no limit."""
+	rules = get_user_permissions(frappe.session.user).get("Company") or []
+	found = [get_allowed_docs_for_doctype(rules, doctype) for doctype in (DOCTYPE, PRODUCT)]
+	return [allowed for allowed in found if allowed]
+
+
+def are_limited():
+	"""Whether the list of `companies` leaves some out for this login."""
+	return bool(_limits())
 
 
 @frappe.whitelist(methods=["POST"])
@@ -342,6 +363,13 @@ def add_company(product, sku, company):
 		frappe.throw(_("Choose at least one version that the company sells."), frappe.ValidationError)
 	if not isinstance(company, str) or not frappe.db.exists("Company", company):
 		frappe.throw(_("Choose the company from the list."), frappe.ValidationError)
+	if company not in companies():
+		frappe.throw(
+			_(
+				"Your login is limited to other companies, so it cannot add {0}. Nothing was changed. Ask a System Manager."
+			).format(company),
+			frappe.PermissionError,
+		)
 	codes = [_sells_again(name, company) or company_sku(name, company, make=True) for name in names]
 	return {"code": codes[0], "codes": codes, "product": simple.product(doc.name)}
 

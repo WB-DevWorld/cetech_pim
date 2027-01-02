@@ -6,6 +6,10 @@
   - **Before**, a product without a category was offered the one that most approved products of its kind are in. A kind holds many sorts of goods: for a steel water bottle the page asked "Is it Stock Pots?", and that was the step's main button.
   - **Now** it offers, of the categories that approved products of this kind are in, only one whose own name shares a word with the product's name. Where none does, nothing is offered and the person chooses. The Google category has followed this rule since 0.45.0. The category that ERPNext's item group names is offered as before.
   - Code: `services/simple.py` (`usual_category`), `services/google_chooser.py` (`shares_a_word`). Tests: `test_simple_pages` (one new), `test_staff_trial`, `test_google_category_rule`.
+- **A login limited to some companies is offered only those** (D73, 2 Jan 2027; found on staging). No field, right, box or switch is new, and no `bench migrate`.
+  - **Before**, **Add a company that sells this** listed every company, also for a login that ERPNext limits to one (a User Permission on Company). Choosing another one ended in "Your login may not do this any more", which named neither the company nor the reason.
+  - **Now** the list holds only the companies the login may choose, and the window says so: "Your login may choose only these companies. For another one, ask a System Manager." Where none is left to add, it says that too. Nobody may do more or less than before.
+  - Code: `services/company_skus.py` (`companies`, `are_limited`, `add_company`), `services/details_done.py`, `pim_home_codes_acts.js`. Tests: `test_company_skus` and `tests/js/test_pim_home_codes.js` (one new each).
 
 ## 0.45.0 — 2026-12-31
 
