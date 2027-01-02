@@ -737,7 +737,12 @@ class TestModuleStaysApart(PIMTestCase):
 
 	def test_the_rest_of_the_pim_imports_nothing_of_the_module(self):
 		for path in self.python_files(APP_ROOT, inside=False):
-			if os.path.basename(path) in ("test_itemproduct_pricing.py", "test_prices_from_cost.py"):
+			if os.path.basename(path) in (
+				"test_itemproduct_pricing.py",
+				"test_prices_from_cost.py",
+				"test_prices_for_each_country.py",
+				"test_country_fees.py",
+			):
 				continue
 			for name in self.imports(path):
 				self.assertFalse(name.startswith("cetech_pim.itemproduct_pricing"), f"{path} imports {name}")

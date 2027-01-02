@@ -916,10 +916,11 @@ def tell_about_exception(doc, approved=False):
 		)
 
 
-def allowed_by_exception(item_code, price_list, price_before_vat, day=None):
+def allowed_by_exception(item_code, price_list, price_before_vat, day=None, listed=None):
 	"""True when a submitted, in-date exception allows this price for this Item and price list.
 
-	price_before_vat is in the currency of the business, as documents are checked.
+	price_before_vat is in the currency of the business, as documents are checked. listed: the same price in
+	the currency of a list abroad, when it is known in it: then no rate comes between it and the permission.
 	"""
 	day = getdate(day or nowdate())
 	lists = [price_list, None, ""] if price_list else [None, ""]
@@ -935,12 +936,18 @@ def allowed_by_exception(item_code, price_list, price_before_vat, day=None):
 	):
 		if (row.price_list or None) not in lists:
 			continue
-		lowest = flt(row.lowest_price)
+		price, lowest = flt(price_before_vat), flt(row.lowest_price)
 		if row.price_list:
 			floor = floor_of(item_code, row.price_list)
 			if floor and floor.price_list and flt(floor.exchange_rate):
-				lowest *= flt(floor.exchange_rate)
-		if flt(price_before_vat, 2) >= flt(lowest, 2):
+				if listed is None:
+					lowest *= flt(floor.exchange_rate)
+				else:
+					price = flt(listed)
+			elif floor and rates.of_list(floor.company, row.price_list).foreign:
+				# Written in another currency, and there is no rate any more: it says nothing about cedis.
+				continue
+		if flt(price, 2) >= flt(lowest, 2):
 			return True
 	return False
 
@@ -957,6 +964,7 @@ FLOOR_FIELDS = (
 	"company",
 	"pricing_policy",
 	"exchange_rate",
+	"currency",
 )
 
 
@@ -964,6 +972,15 @@ def mode_of(floor):
 	"""What happens below this floor: as its policy says, else as the settings say (D83)."""
 	own = floor.pricing_policy and frappe.get_cached_value(POLICY, floor.pricing_policy, "enforcement")
 	return own or settings().enforcement
+
+
+def _refused_without_floor(item_code):
+	"""True for stocked goods whose own business refuses prices below the lowest: without one, nobody can tell."""
+	item = frappe.get_cached_doc("Item", item_code)
+	if not cint(item.is_stock_item) or cint(item.has_variants):
+		return False
+	policy = find_policy(item_company(item), item.item_group)
+	return bool(policy) and policy.get("enforcement") == REFUSE
 
 
 def nothing_is_checked():
@@ -1016,6 +1033,13 @@ def check_item_price(doc, method=None):
 		return
 	floor = floor_of(doc.item_code, doc.price_list)
 	if not floor:
+		if _refused_without_floor(doc.item_code):
+			frappe.throw(
+				_("{0} has no lowest price yet. Write its landed cost first, then its price.").format(
+					doc.item_code
+				),
+				title=_("No lowest price"),
+			)
 		return
 	mode = mode_of(floor)
 	if mode == DO_NOTHING:
@@ -1024,22 +1048,35 @@ def check_item_price(doc, method=None):
 	factor = _conversion(doc.item_code, doc.get("uom"), stock_uom)
 	price = flt(doc.price_list_rate) / factor
 	same_list = floor.price_list == doc.price_list
-	if not same_list and rates.of_list(floor.company, doc.price_list).foreign:
-		# The floor of any sale is in the business's currency: dollars are not held against cedis.
-		frappe.msgprint(
-			_(
-				"No lowest price is checked on {0}: it is in another currency, and the pricing policy of {1} does not name it."
-			).format(doc.price_list, floor.company),
-			alert=True,
-		)
-		return
+	if not same_list:
+		money = rates.of_list(floor.company, doc.price_list)
+		if money.foreign:
+			# The floor of any sale is in the business's currency: dollars are not held against cedis.
+			policy = find_policy(floor.company, frappe.get_cached_value("Item", doc.item_code, "item_group"))
+			named = policy and any(row.price_list == doc.price_list for row in policy.price_lists)
+			if named and not money.rate:
+				words = _(
+					"{0} cannot be checked against its lowest price: ERPNext has no rate from {1} to {2}. Add one under Currency Exchange."
+				).format(doc.price_list, money.currency, money.home)
+				if mode == REFUSE:
+					frappe.throw(words, title=_("No exchange rate"))
+				frappe.msgprint(words, alert=True)
+				return
+			frappe.msgprint(
+				_(
+					"No lowest price is checked on {0}: it is in another currency, and the pricing policy of {1} does not name it."
+				).format(doc.price_list, floor.company),
+				alert=True,
+			)
+			return
 	limit = floor.floor_price if same_list else floor.floor_before_vat
 	if flt(price, 2) >= flt(limit, 2):
 		return
 	before_vat = (
 		floor.floor_before_vat * price / floor.floor_price if (same_list and floor.floor_price) else price
 	)
-	if allowed_by_exception(doc.item_code, doc.price_list, before_vat):
+	listed = price if same_list and flt(floor.exchange_rate) else None
+	if allowed_by_exception(doc.item_code, doc.price_list, before_vat, listed=listed):
 		return
 	_report(
 		[
@@ -1076,20 +1113,30 @@ def check_sales_document(doc, method=None):
 						line.idx, line.item_code
 					)
 				)
+			elif _refused_without_floor(line.item_code):
+				problems[REFUSE].append(
+					_("Row {0}: {1} has no lowest price yet. Write its landed cost first.").format(
+						line.idx, line.item_code
+					)
+				)
 			continue
 		mode = mode_of(floor)
 		if mode == DO_NOTHING:
 			continue
 		factor = flt(line.get("conversion_factor")) or 1.0
 		net = flt(line.get("base_net_rate")) or flt(line.get("base_rate"))
-		per_unit = net / factor
-		if flt(per_unit, 2) >= flt(floor.floor_before_vat, 2):
+		per_unit, limit, listed = net / factor, floor.floor_before_vat, None
+		if floor.price_list and flt(floor.exchange_rate) and doc.get("currency") == floor.currency:
+			# The sale is in the list's own currency: a rate that moved since does not come between them.
+			listed = (flt(line.get("net_rate")) or flt(line.get("rate"))) / factor
+			limit = floor.floor_price
+		if flt(per_unit if listed is None else listed, 2) >= flt(limit, 2):
 			continue
-		if allowed_by_exception(line.item_code, price_list, per_unit, day):
+		if allowed_by_exception(line.item_code, price_list, per_unit, day, listed):
 			continue
 		problems[mode].append(
 			_("Row {0}: {1} at {2} before VAT is below its floor of {3} before VAT.").format(
-				line.idx, line.item_code, _money(per_unit), _money(floor.floor_before_vat)
+				line.idx, line.item_code, _money(per_unit if listed is None else listed), _money(limit)
 			)
 		)
 	_report(problems[WARN], WARN)

@@ -244,3 +244,48 @@ class TestPricesForEachCountry(_GhanaCase):
 		self.item_price("AB-9", self.dollars, 20).insert()
 		self.assertTrue(any("No lowest price is checked" in str(m) for m in frappe.get_message_log()))
 		self.assertEqual(flt(self.price("AB-9", self.dollars)), 20)
+
+	def test_a_sale_in_dollars_is_held_against_dollars_whatever_the_rate_does(self):
+		rate = self.rate(10)
+		self.abroad(enforcement=engine.REFUSE)
+		make_item("AB-10", itemproduct_landed_cost=100)
+		sale = self.sale("AB-10", 148, self.dollars)
+		sale.currency = "USD"
+		sale["items"][0].net_rate = 15
+		# The order's own rate is 9.87, the floor stands at 10: 15 dollars are 15 dollars.
+		engine.check_sales_document(sale)
+		sale["items"][0].net_rate = 14.99
+		with self.assertRaises(frappe.ValidationError):
+			engine.check_sales_document(sale)
+		frappe.get_doc("User", "Administrator").add_roles("Pricing Approver")
+		self.ask("AB-10", 14, self.dollars).submit()
+		rate.exchange_rate = 9.5
+		rate.save()
+		self.assertEqual(self.floors("AB-10")[self.dollars].floor_price, 15.79)
+		sale["items"][0].net_rate = 14
+		engine.check_sales_document(sale)
+
+	def test_a_permission_in_dollars_says_nothing_about_cedis_once_the_rate_is_gone(self):
+		rate = self.rate(10)
+		self.abroad(enforcement=engine.REFUSE)
+		make_item("AB-11", itemproduct_landed_cost=100)
+		frappe.get_doc("User", "Administrator").add_roles("Pricing Approver")
+		self.ask("AB-11", 13, self.dollars).submit()
+		self.assertTrue(engine.allowed_by_exception("AB-11", self.dollars, 130))
+		rate.delete()
+		self.assertFalse(engine.allowed_by_exception("AB-11", self.dollars, 130))
+		with self.assertRaisesRegex(frappe.ValidationError, "no rate from USD"):
+			self.item_price("AB-11", self.dollars, 20).insert()
+
+	def test_refuse_has_no_hole_for_goods_without_a_cost(self):
+		policy = self.abroad([self.wholesale], enforcement=engine.REFUSE)
+		make_item("AB-12", is_stock_item=1)
+		with self.assertRaisesRegex(frappe.ValidationError, "landed cost first"):
+			self.item_price("AB-12", self.retail, 20).insert()
+		with self.assertRaisesRegex(frappe.ValidationError, "landed cost first"):
+			engine.check_sales_document(self.sale("AB-12", 20, self.retail))
+		make_item("AB-13", is_stock_item=0)
+		self.item_price("AB-13", self.retail, 20).insert()
+		policy.enforcement = ""
+		policy.save()
+		self.item_price("AB-12", self.retail, 20).insert()
