@@ -804,18 +804,23 @@ def category_idea(doc):
 				"label": groups[0],
 				"why": _("ERPNext has it in the item group {0}.").format(groups[0]),
 			}
-	usual = usual_category(doc.product_family)
+	usual = usual_category(doc.product_family, doc.product_name)
 	if not usual:
 		return None
 	return {
 		"value": usual,
 		"label": _title("PIM Category", "category_name", usual),
-		"why": _("Most approved products of this kind are there."),
+		"why": _("The product's name says so, and approved products of this kind are there."),
 	}
 
 
-def usual_category(product_family):
-	"""The category most approved products of this family are in, when it can still be given; else None."""
+def usual_category(product_family, product_name):
+	"""The category most approved products of this family are in, of those whose own name shares a word
+	with the product's name and that can still be given; else None.
+
+	A kind holds many sorts of goods: "Pots, plates and kitchen tools" offered Stock Pots for a
+	drinking bottle, on the step's main button.
+	"""
 	rows = frappe.get_all(
 		PRODUCT,
 		filters={
@@ -830,8 +835,16 @@ def usual_category(product_family):
 	count = {}
 	for row in rows:
 		count[row.primary_category] = count.get(row.primary_category, 0) + 1
-	for category in sorted(count, key=count.get, reverse=True):
-		if frappe.db.exists("PIM Category", {"name": category, "enabled": 1, "is_group": 0}):
+	names = {
+		row.name: row.category_name
+		for row in frappe.get_all(
+			"PIM Category",
+			filters={"name": ["in", list(count) or [""]], "enabled": 1, "is_group": 0},
+			fields=["name", "category_name"],
+		)
+	}
+	for category in sorted(names, key=count.get, reverse=True):
+		if google_chooser.shares_a_word(product_name, names[category]):
 			return category
 	return None
 

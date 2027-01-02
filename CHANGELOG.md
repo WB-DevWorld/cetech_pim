@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The category a product is offered fits its name** (2 Jan 2027; found on staging). No field, right, box or switch is new, and no `bench migrate`.
+  - **Before**, a product without a category was offered the one that most approved products of its kind are in. A kind holds many sorts of goods: for a steel water bottle the page asked "Is it Stock Pots?", and that was the step's main button.
+  - **Now** it offers, of the categories that approved products of this kind are in, only one whose own name shares a word with the product's name. Where none does, nothing is offered and the person chooses. The Google category has followed this rule since 0.45.0. The category that ERPNext's item group names is offered as before.
+  - Code: `services/simple.py` (`usual_category`), `services/google_chooser.py` (`shares_a_word`). Tests: `test_simple_pages` (one new), `test_staff_trial`, `test_google_category_rule`.
+
 ## 0.45.0 — 2026-12-31
 
 **Upgrade:** `bench migrate` (one new list, Company SKUs of packs). Nothing is sent to a shop by it, and no code that was given changes. Packs that companies sell already get their codes when somebody presses **Finish general details** on the product again, or from the suite's set-up program for company SKUs.

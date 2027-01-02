@@ -340,4 +340,4 @@ class TestOurOwnCategories(RuleCase):
 		doc.product_name = "Another name"
 		doc.save()
 		self.assertEqual(self.doc(product).primary_category, group.name)
-		self.assertIsNone(simple.usual_category(self.family.name))
+		self.assertIsNone(simple.usual_category(self.family.name, "Our tools"))

@@ -119,7 +119,7 @@ test("in Step 2 a part's own question has the dark button while that part is ope
 });
 
 test("the category most products of the kind have is one press, and only while none is chosen", () => {
-	const idea = { value: "tooth-care", label: "Tooth care", why: "Most approved products of this kind are there." };
+	const idea = { value: "tooth-care", label: "Tooth care", why: "The product's name says so, and approved products of this kind are there." };
 	const changes = { general: { done: null, can_press: true }, category_idea: idea, left: [{ part: "basics", text: "Choose a category" }] };
 	assert.match(only(view("general", Object.assign({ primary_category: "" }, changes), { open: "basics" })), /data-act="use-category" data-value="tooth-care"/);
 	// The list of categories stands above it, and nothing is chosen for anybody.
