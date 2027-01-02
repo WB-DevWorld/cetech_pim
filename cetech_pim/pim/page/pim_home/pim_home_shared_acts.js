@@ -59,7 +59,8 @@ function pick(button) {
 			esc(t("Search")) +
 			'" placeholder="' +
 			esc(t("Type to search")) +
-			'"></div><div class="pim-options" role="listbox"></div>';
+			'"></div><div class="pim-options" role="listbox"></div>' +
+			(kind === "category" ? missingCategoryHtml() : "");
 		el.appendChild(sheet);
 		var list = sheet.querySelector(".pim-options");
 		var box = sheet.querySelector("input");
@@ -68,7 +69,7 @@ function pick(button) {
 			sheet.close();
 			sheet.remove();
 			button.focus();
-			resolve(choice);
+			resolve(choice && choice.ready ? readyKind(choice) : choice);
 		}
 		function load() {
 			var mine = ++turn;
@@ -93,20 +94,7 @@ function pick(button) {
 				if (button.dataset.value && (kind === "brand" || kind === "item")) {
 					html += '<button role="option" data-clear>' + esc(kind === "brand" ? t("No brand") : t("None of these")) + "</button>";
 				}
-				rows.forEach(function (row, index) {
-					html +=
-						'<button role="option" data-index="' +
-						index +
-						'"' +
-						(row.disabled ? " disabled" : "") +
-						' aria-selected="' +
-						(row.value === button.dataset.value) +
-						'"><strong>' +
-						esc(row.label) +
-						"</strong>" +
-						(row.hint ? '<span class="pim-muted">' + esc(row.hint) + "</span>" : "") +
-						"</button>";
-				});
+				html += pickRowsHtml(rows, button.dataset.value);
 				list.innerHTML = html || '<p class="pim-muted pim-none">' + esc(t("Nothing found. Try fewer letters.")) + "</p>";
 				list.onclick = function (event) {
 					var hit = event.target.closest("button");
@@ -125,11 +113,127 @@ function pick(button) {
 			finish(null);
 		});
 		sheet.addEventListener("click", function (event) {
-			if (event.target === sheet || event.target.closest("[data-close]")) finish(null);
+			if (event.target === sheet || event.target.closest("[data-close]")) return finish(null);
+			if (!event.target.closest("[data-missing]")) return;
+			var typed = box.value.trim();
+			finish(manages() ? addCategory(typed) : askForCategory(typed));
 		});
 		sheet.showModal();
 		box.focus();
 		load();
+	});
+}
+
+// A kind that ships with the PIM and is not in use here yet (services/pick_lists.py). A PIM Manager adds
+// it in one press and the product gets it; anybody else asks for it. Resolves with the choice, or null.
+function readyKind(choice) {
+	return new Promise(function (resolve) {
+		var mine = manages();
+		var answer = null;
+		var dialog = new frappe.ui.Dialog({
+			title: choice.label,
+			fields: [
+				{
+					fieldtype: "HTML",
+					options:
+						"<p>" +
+						esc(t("This kind comes ready-made with the PIM and is not in use here yet.")) +
+						" " +
+						esc(mine ? t("What it asks for can be changed afterwards under Product Families.") : t("Only a PIM Manager can add it.")) +
+						"</p>",
+				},
+			],
+			primary_action_label: mine ? t("Add this kind and use it") : t("Ask a PIM Manager for it"),
+			primary_action: function () {
+				dialog.disable_primary_action();
+				var sent = mine
+					? call(READY_KINDS + "add_kind", { kind: choice.value }).then(function (made) {
+							answer = { value: made.family, label: made.name };
+							saved(t("Added: {0}", [made.name]));
+						})
+					: call(KINDS + "ask_manager", { words: choice.label }).then(function (asked) {
+							toldManager(asked, t("Come back once it is there. Do not take a wrong one meanwhile."));
+						});
+				sent.then(
+					function () {
+						dialog.hide();
+					},
+					function () {
+						dialog.enable_primary_action();
+					}
+				);
+			},
+		});
+		dialog.onhide = function () {
+			resolve(answer);
+		};
+		dialog.show();
+	});
+}
+
+// A category that is not there, added by a PIM Manager from where it was missing. Resolves with it, so
+// that the product gets it, or with null.
+function addCategory(typed) {
+	return call(KINDS + "category_groups", {}, { type: "GET" }).then(
+		function (groups) {
+			return new Promise(function (resolve) {
+				var choice = null;
+				var dialog = new frappe.ui.Dialog({
+					title: t("Add a category"),
+					fields: [
+						{ fieldtype: "Data", fieldname: "category_name", label: t("Name"), default: typed, description: t("As customers should read it in the shop, for example Laptops.") },
+						{ fieldtype: "Select", fieldname: "group", label: t("Under"), options: [{ value: "", label: t("No group") }].concat(groups), default: "" },
+					],
+					primary_action_label: t("Add and use it"),
+					primary_action: function (values) {
+						dialog.disable_primary_action();
+						call(KINDS + "add_category", { category_name: values.category_name || "", group: values.group || "" }).then(
+							function (answer) {
+								choice = { value: answer.value, label: answer.label };
+								saved(answer.added ? t("Added: {0}", [answer.label]) : t("It was there already"));
+								dialog.hide();
+							},
+							function () {
+								dialog.enable_primary_action();
+							}
+						);
+					},
+				});
+				dialog.onhide = function () {
+					resolve(choice);
+				};
+				dialog.show();
+			});
+		},
+		function () {
+			return null;
+		}
+	);
+}
+
+function askForCategory(typed) {
+	askWords(
+		t("Ask for a category"),
+		t("What are the goods?"),
+		t("Ask"),
+		function (words) {
+			return call(KINDS + "ask_manager", { words: words, category: 1 }).then(function (answer) {
+				toldManager(answer, t("Go on with the rest: the product is kept as it is."));
+			});
+		},
+		typed,
+		t("For example Laptops. It is where customers find the product in our shops.")
+	);
+	return null;
+}
+
+// Who has the note, and nothing more: nobody has answered yet.
+function toldManager(answer, then) {
+	var names = answer.asked.length > 3 ? answer.asked.slice(0, 2).concat(t("{0} others", [answer.asked.length - 2])) : answer.asked;
+	frappe.msgprint({
+		title: t("Asked"),
+		message: esc(t("{0} will find a note under the bell.", [names.join(t(" and "))])) + " " + esc(then),
+		indicator: "blue",
 	});
 }
 

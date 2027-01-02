@@ -178,12 +178,7 @@ Object.assign(acts, {
 			t("Ask"),
 			function (words) {
 				return call(KINDS + "ask_manager", { words: words, attribute: attribute }).then(function (answer) {
-					var names = answer.asked.length > 3 ? answer.asked.slice(0, 2).concat(t("{0} others", [answer.asked.length - 2])) : answer.asked;
-					frappe.msgprint({
-						title: t("Asked"),
-						message: esc(t("{0} will find a note under the bell.", [names.join(t(" and "))])) + " " + esc(attribute ? t("Go on with the rest: the product is kept as it is.") : t("Come back once it is there. What you typed here is not kept.")),
-						indicator: "blue",
-					});
+					toldManager(answer, attribute ? t("Go on with the rest: the product is kept as it is.") : t("Come back once it is there. What you typed here is not kept."));
 				});
 			},
 			undefined,

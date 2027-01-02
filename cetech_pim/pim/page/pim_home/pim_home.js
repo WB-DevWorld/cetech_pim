@@ -55,6 +55,7 @@
 	var DRAWINGS = "cetech_pim.services.size_drawings.";
 	var ITEMS = "cetech_pim.services.from_items.";
 	var KINDS = "cetech_pim.services.kind_setup.";
+	var READY_KINDS = "cetech_pim.services.product_kinds.";
 	var SHOPS = "cetech_pim.services.shop_media.";
 	var GOES_WITH = "cetech_pim.services.goes_with.";
 	var GOOGLE = "cetech_pim.services.google_categories.";
@@ -850,6 +851,8 @@
 		rowStepWords: rowStepWords,
 		rowNext: rowNext,
 		rowHtml: rowHtml,
+		pickRowsHtml: pickRowsHtml,
+		missingCategoryHtml: missingCategoryHtml,
 		leaveWords: leaveWords,
 		missingHtml: missingHtml,
 		listRowsHtml: listRowsHtml,
