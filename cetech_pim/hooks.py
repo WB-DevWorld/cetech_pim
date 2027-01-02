@@ -257,6 +257,10 @@ doc_events = {
 	"Sales Taxes and Charges Template": {
 		"on_update": "cetech_pim.itemproduct_pricing.engine.tax_template_changed"
 	},
+	"Currency Exchange": {
+		"on_update": "cetech_pim.itemproduct_pricing.rates.rate_changed",
+		"after_delete": "cetech_pim.itemproduct_pricing.rates.rate_changed",
+	},
 	"Quotation": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
 	"Sales Order": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
 	"Sales Invoice": {"validate": "cetech_pim.itemproduct_pricing.engine.check_sales_document"},
@@ -295,6 +299,8 @@ scheduler_events = {
 		"30 7 * * *": ["cetech_pim.services.review_notices.daily_summary"],
 	},
 	"daily": [
+		# A rate entered for a coming day begins on that day (D83). No list in another currency, nothing is done.
+		"cetech_pim.itemproduct_pricing.rates.look_again_daily",
 		# Which switches are on, for the report What Is Used (D67).
 		"cetech_pim.services.use_counts.note_switches",
 	],

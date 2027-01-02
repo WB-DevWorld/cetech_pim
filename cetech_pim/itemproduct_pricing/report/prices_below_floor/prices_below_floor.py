@@ -25,9 +25,27 @@ def columns():
 	# The name first and the code last; the name opens the Item (prices_below_floor.js).
 	return [
 		{"fieldname": "item_name", "label": _("Item"), "fieldtype": "Data", "width": 240},
-		{"fieldname": "price", "label": _("Price Now"), "fieldtype": "Currency", "width": 110},
-		{"fieldname": "floor_price", "label": _("Lowest Price"), "fieldtype": "Currency", "width": 110},
-		{"fieldname": "short_by", "label": _("Too Low By"), "fieldtype": "Currency", "width": 110},
+		{
+			"fieldname": "price",
+			"label": _("Price Now"),
+			"fieldtype": "Currency",
+			"options": "currency",
+			"width": 110,
+		},
+		{
+			"fieldname": "floor_price",
+			"label": _("Lowest Price"),
+			"fieldtype": "Currency",
+			"options": "currency",
+			"width": 110,
+		},
+		{
+			"fieldname": "short_by",
+			"label": _("Too Low By"),
+			"fieldtype": "Currency",
+			"options": "currency",
+			"width": 110,
+		},
 		{"fieldname": "note", "label": _("What to Know"), "fieldtype": "Data", "width": 330},
 		{
 			"fieldname": "price_list",
@@ -56,7 +74,7 @@ def _prices(filters):
 	return frappe.get_all(
 		"Item Price",
 		filters=price_filters,
-		fields=["item_code", "price_list", "price_list_rate"],
+		fields=["item_code", "price_list", "price_list_rate", "currency"],
 		order_by="item_code asc, price_list asc",
 	)
 
@@ -89,6 +107,7 @@ def rows(filters):
 					item_code=price.item_code,
 					price_list=price.price_list,
 					price=price.price_list_rate,
+					currency=price.currency,
 					floor_price=floor.floor_price,
 					short_by=flt(floor.floor_price) - flt(price.price_list_rate),
 					company=floor.company,
@@ -104,6 +123,7 @@ def rows(filters):
 					item_code=price.item_code,
 					price_list=price.price_list,
 					price=price.price_list_rate,
+					currency=price.currency,
 					note=_("No lowest price: the Item has no cost, or its business has no pricing policy"),
 				)
 			)

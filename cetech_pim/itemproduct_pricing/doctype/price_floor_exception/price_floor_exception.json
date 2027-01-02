@@ -6,6 +6,7 @@
  "field_order": [
   "item_code",
   "price_list",
+  "currency",
   "lowest_price",
   "column_break_dates",
   "valid_from",
@@ -37,12 +38,21 @@
    "description": "Left empty, the lower price is allowed on every price list."
   },
   {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "options": "Currency",
+   "label": "Currency",
+   "read_only": 1,
+   "description": "The price list's, or the business's when no price list is named."
+  },
+  {
    "fieldname": "lowest_price",
    "fieldtype": "Currency",
    "label": "Lowest Price Allowed, Before VAT",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "Per stock unit, before VAT. Prices at or above this are allowed while the approval lasts."
+   "description": "Per stock unit, before VAT. Prices at or above this are allowed while the approval lasts.",
+   "options": "currency"
   },
   {
    "fieldname": "column_break_dates",
@@ -79,7 +89,8 @@
    "fieldname": "floor_at_request",
    "fieldtype": "Currency",
    "label": "Floor Before VAT When Asked",
-   "read_only": 1
+   "read_only": 1,
+   "options": "currency"
   },
   {
    "fieldname": "approved_by",
@@ -100,7 +111,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-21 18:30:00",
+ "modified": "2027-01-02 03:00:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "Price Floor Exception",

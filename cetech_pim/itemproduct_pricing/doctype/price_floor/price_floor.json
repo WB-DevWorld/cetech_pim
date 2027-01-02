@@ -10,6 +10,9 @@
   "floor_price",
   "floor_before_vat",
   "prices_include_vat",
+  "currency",
+  "exchange_rate",
+  "rate_date",
   "column_break_working",
   "company",
   "pricing_policy",
@@ -58,7 +61,8 @@
    "label": "Floor Price",
    "read_only": 1,
    "in_list_view": 1,
-   "description": "The lowest price for this price list, written the way the list writes its prices (with VAT when the list includes VAT)."
+   "description": "The lowest price for this price list, written the way the list writes its prices (with VAT when the list includes VAT).",
+   "options": "currency"
   },
   {
    "fieldname": "floor_before_vat",
@@ -71,6 +75,27 @@
    "fieldname": "prices_include_vat",
    "fieldtype": "Check",
    "label": "Prices Include VAT",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "options": "Currency",
+   "label": "Currency of the Price List",
+   "read_only": 1
+  },
+  {
+   "fieldname": "exchange_rate",
+   "fieldtype": "Float",
+   "precision": "6",
+   "label": "Exchange Rate Used",
+   "read_only": 1,
+   "description": "Only for a price list in another currency than the business's: how much of the business's currency one unit of the list's currency is worth, from ERPNext's Currency Exchange."
+  },
+  {
+   "fieldname": "rate_date",
+   "fieldtype": "Date",
+   "label": "Day of the Rate",
    "read_only": 1
   },
   {
@@ -149,7 +174,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-25 23:00:00",
+ "modified": "2027-01-02 03:00:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "Price Floor",

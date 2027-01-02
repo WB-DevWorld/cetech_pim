@@ -37,7 +37,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, nowdate
 
-from cetech_pim.itemproduct_pricing import history
+from cetech_pim.itemproduct_pricing import history, rates
 from cetech_pim.itemproduct_pricing.setup import may_see_cost
 
 SETTINGS = "ItemProduct Pricing Settings"
@@ -92,10 +92,13 @@ def price_with_margin(base, margin, basis):
 	return flt(base) * (1 + margin / 100.0)
 
 
-def work_out(cost, margin, policy, vat_rate=0.0, include_vat=False):
+def work_out(cost, margin, policy, vat_rate=0.0, include_vat=False, money=None):
 	"""The floor for one price list: a dict with floor_price, floor_before_vat and the working.
 
 	cost: the landed cost per stock unit. policy: a Pricing Policy (or a dict with its fields).
+	money: for a list in another currency than the business's (D83), ``rates.of_list``: its currency and
+	rate. floor_price is then in the list's currency and everything else stays in the business's, in which
+	documents are checked.
 	"""
 	cost = flt(cost)
 	extra_percent = flt(policy.get("extra_percent"))
@@ -106,8 +109,14 @@ def work_out(cost, margin, policy, vat_rate=0.0, include_vat=False):
 	base = cost + cost * extra_percent / 100.0 + extra_amount
 	net = price_with_margin(base, margin, basis)
 	listed = net * (1 + flt(vat_rate) / 100.0) if include_vat else net
-	floor_price = round_up(listed, step)
-	floor_before_vat = flt(floor_price / (1 + flt(vat_rate) / 100.0), 6) if include_vat else floor_price
+	if money and money.foreign:
+		# No tax of the business's own country stands in such a list (check_currency), and its rounding
+		# steps are amounts of the business's currency: the cent, rounded up.
+		floor_price = round_up(listed / money.rate, 0.01)
+		floor_before_vat = flt(floor_price * money.rate, 6)
+	else:
+		floor_price = round_up(listed, step)
+		floor_before_vat = flt(floor_price / (1 + flt(vat_rate) / 100.0), 6) if include_vat else floor_price
 
 	lines = [_("Landed cost {0}").format(_money(cost))]
 	if extra_percent:
@@ -128,7 +137,13 @@ def work_out(cost, margin, policy, vat_rate=0.0, include_vat=False):
 		lines.append(_("+ {0}% margin on top = {1} before VAT").format(_pct(margin), _money(net)))
 	if include_vat:
 		lines.append(_("+ {0}% VAT, NHIL and GETFund = {1}").format(_pct(vat_rate), _money(listed)))
-	if floor_price != flt(listed, 2):
+	if money and money.foreign:
+		lines.append(
+			_("at {0} = {1} {2}, rounded up").format(
+				rates.in_words(money), money.currency, _money(floor_price)
+			)
+		)
+	elif floor_price != flt(listed, 2):
 		lines.append(_("rounded up to {0}").format(_money(floor_price)))
 	return frappe._dict(
 		floor_price=floor_price,
@@ -136,7 +151,7 @@ def work_out(cost, margin, policy, vat_rate=0.0, include_vat=False):
 		# The parts of the price: cost + extra cost + markup + tax is the price, to the pesewa.
 		extra_cost=flt(base - cost, 6),
 		margin_amount=flt(floor_before_vat - base, 6),
-		vat_amount=flt(floor_price - floor_before_vat, 6),
+		vat_amount=0.0 if money and money.foreign else flt(floor_price - floor_before_vat, 6),
 		working="; ".join(lines),
 	)
 
@@ -349,7 +364,7 @@ def validate_policy(doc):
 		if row.price_list in seen:
 			frappe.throw(_("Price list {0} is named twice.").format(row.price_list))
 		seen.add(row.price_list)
-		check_currency(doc.company, row.price_list)
+		check_currency(doc.company, row.price_list, cint(row.prices_include_vat))
 	if cint(doc.enabled) and any(cint(row.prices_include_vat) for row in doc.get("price_lists") or []):
 		if not vat_rate(doc):
 			frappe.msgprint(
@@ -363,15 +378,22 @@ def validate_policy(doc):
 	doc.policy_title = policy_title(doc)
 
 
-def check_currency(company, price_list):
-	"""Costs are in the company's currency; a list in another one would get a wrong price."""
-	currency = frappe.db.get_value("Price List", price_list, "currency")
-	own = company_currency(company)
-	if currency and own and currency != own:
+def check_currency(company, price_list, include_vat=False):
+	"""A list in another currency needs ERPNext's rate for it, and holds no tax of this business's country."""
+	money = rates.of_list(company, price_list)
+	if not money.foreign:
+		return
+	if include_vat:
 		frappe.throw(
 			_(
-				"The prices of {0} are in {1}, but the costs of {2} are in {3}. Choose a price list in {3}."
-			).format(price_list, currency, company, own)
+				"{0} is in {1}, so the tax of {2} does not belong in its prices. Untick Prices Include VAT for it."
+			).format(price_list, money.currency, company)
+		)
+	if not money.rate:
+		frappe.throw(
+			_(
+				"The prices of {0} are in {1}, but the costs of {2} are in {3}, and ERPNext has no rate for them. Add one under Currency Exchange first: from {1} to {3}, with For Selling ticked."
+			).format(price_list, money.currency, company, money.home)
 		)
 
 
@@ -424,6 +446,7 @@ def floors_for(item):
 		return [], None
 	rate, _own_tax = item_vat_rate(item, policy)
 	rows = []
+	home = company_currency(company)
 	any_sale = work_out(cost, policy.minimum_margin, policy)
 	rows.append(
 		dict(
@@ -432,13 +455,20 @@ def floors_for(item):
 			prices_include_vat=0,
 			margin=policy.minimum_margin,
 			vat_rate=0,
+			currency=home,
+			exchange_rate=0,
+			rate_date=None,
 			**any_sale,
 		)
 	)
 	for line in policy.get("price_lists") or []:
 		margin = policy.wholesale_margin if line.kind == "Wholesale" else policy.retail_margin
 		include = cint(line.prices_include_vat)
-		worked = work_out(cost, margin, policy, rate, include)
+		money = rates.of_list(company, line.price_list)
+		if money.foreign and (not money.rate or include):
+			# Its rate was taken away, or the list got another currency: no floor is better than a wrong one.
+			continue
+		worked = work_out(cost, margin, policy, rate, include, money)
 		rows.append(
 			dict(
 				price_list=line.price_list,
@@ -446,6 +476,9 @@ def floors_for(item):
 				prices_include_vat=include,
 				margin=margin,
 				vat_rate=rate if include else 0,
+				currency=money.currency,
+				exchange_rate=money.rate if money.foreign else 0,
+				rate_date=money.date,
 				**worked,
 			)
 		)
@@ -691,6 +724,9 @@ def item_floors(item_code):
 			"margin_amount",
 			"vat_rate",
 			"vat_amount",
+			"currency",
+			"exchange_rate",
+			"rate_date",
 		],
 		order_by="price_list asc",
 	)
@@ -700,7 +736,7 @@ def item_floors(item_code):
 	return {
 		"floors": rows,
 		"may_set_price": bool(frappe.has_permission("Item Price", "create")),
-		"enforcement": settings().enforcement,
+		"enforcement": mode_of(rows[0]) if rows else settings().enforcement,
 	}
 
 
@@ -783,7 +819,17 @@ def apply_floors_as_prices(item, policy):
 	for row in frappe.get_all(
 		FLOOR,
 		filters={"item_code": item.name, "price_list": ["is", "set"]},
-		fields=["price_list", "floor_price", "prices_include_vat", "vat_rate", "cost_basis"],
+		fields=[
+			"price_list",
+			"floor_price",
+			"prices_include_vat",
+			"vat_rate",
+			"cost_basis",
+			"company",
+			"currency",
+			"exchange_rate",
+			"rate_date",
+		],
 	):
 		if row.cost_basis == costs.WORKED_BACK:
 			continue
@@ -796,7 +842,12 @@ def apply_floors_as_prices(item, policy):
 			now, wanted = flt(record.price_list_rate, 2), flt(row.floor_price, 2)
 			if mode == APPLY_WHERE_NONE or now == wanted or (now > wanted and mode != APPLY_AND_FOLLOW):
 				continue
-		with history.because(_("Worked out from the landed cost, the markup and the tax")):
+		why = _("Worked out from the landed cost, the markup and the tax")
+		if row.exchange_rate:
+			why = _("Worked out from the landed cost and the markup, at {0}").format(
+				rates.in_words_of_floor(row)
+			)
+		with history.because(why):
 			put_price(item.name, row.price_list, row.floor_price, ignore_permissions=True)
 		done.append(row.price_list)
 	return done
@@ -812,7 +863,19 @@ def validate_exception(doc):
 	if getdate(doc.valid_until) < getdate(doc.valid_from):
 		frappe.throw(_("Until must be on or after From."))
 	floor = floor_of(doc.item_code, doc.price_list)
-	doc.floor_at_request = floor.floor_before_vat if floor else 0
+	# A lower price for one list is written in that list's currency, one for every list in the business's.
+	company = floor.company if floor else item_company(frappe.get_cached_doc("Item", doc.item_code))
+	money = rates.of_list(company, doc.price_list) if doc.price_list else None
+	doc.currency = money.currency if money else company_currency(company)
+	if money and money.foreign and not money.rate:
+		frappe.throw(
+			_("ERPNext has no rate from {0} to {1}. Add one under Currency Exchange first.").format(
+				money.currency, money.home
+			)
+		)
+	doc.floor_at_request = 0
+	if floor:
+		doc.floor_at_request = flt(floor.floor_before_vat / (money.rate if money else 1), 2)
 
 
 def approve_exception(doc):
@@ -821,8 +884,43 @@ def approve_exception(doc):
 	doc.approved_by = frappe.session.user
 
 
+def tell_about_exception(doc, approved=False):
+	"""A lower price was asked for: the Pricing Approvers hear of it. It was approved: whoever asked does."""
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	if approved:
+		people = [doc.owner]
+		subject = _("A lower price for {0} was approved. You may save the price now.").format(doc.item_code)
+	else:
+		people = frappe.get_all(
+			"Has Role", filters={"role": "Pricing Approver", "parenttype": "User"}, pluck="parent"
+		)
+		subject = _("{0} asks for a lower price for {1}. Please approve it or not.").format(
+			frappe.utils.get_fullname(doc.owner), doc.item_code
+		)
+	people = frappe.get_all(
+		"User",
+		filters={"name": ["in", list({*people, ""} - {frappe.session.user})], "enabled": 1},
+		pluck="name",
+	)
+	if people:
+		enqueue_create_notification(
+			people,
+			{
+				"type": "Alert",
+				"document_type": doc.doctype,
+				"document_name": doc.name,
+				"subject": subject,
+				"from_user": frappe.session.user,
+			},
+		)
+
+
 def allowed_by_exception(item_code, price_list, price_before_vat, day=None):
-	"""True when a submitted, in-date exception allows this price for this Item and price list."""
+	"""True when a submitted, in-date exception allows this price for this Item and price list.
+
+	price_before_vat is in the currency of the business, as documents are checked.
+	"""
 	day = getdate(day or nowdate())
 	lists = [price_list, None, ""] if price_list else [None, ""]
 	for row in frappe.get_all(
@@ -835,7 +933,14 @@ def allowed_by_exception(item_code, price_list, price_before_vat, day=None):
 		},
 		fields=["price_list", "lowest_price"],
 	):
-		if (row.price_list or None) in lists and flt(price_before_vat, 2) >= flt(row.lowest_price, 2):
+		if (row.price_list or None) not in lists:
+			continue
+		lowest = flt(row.lowest_price)
+		if row.price_list:
+			floor = floor_of(item_code, row.price_list)
+			if floor and floor.price_list and flt(floor.exchange_rate):
+				lowest *= flt(floor.exchange_rate)
+		if flt(price_before_vat, 2) >= flt(lowest, 2):
 			return True
 	return False
 
@@ -844,13 +949,37 @@ def allowed_by_exception(item_code, price_list, price_before_vat, day=None):
 # Checks
 
 
+FLOOR_FIELDS = (
+	"floor_price",
+	"floor_before_vat",
+	"prices_include_vat",
+	"price_list",
+	"company",
+	"pricing_policy",
+	"exchange_rate",
+)
+
+
+def mode_of(floor):
+	"""What happens below this floor: as its policy says, else as the settings say (D83)."""
+	own = floor.pricing_policy and frappe.get_cached_value(POLICY, floor.pricing_policy, "enforcement")
+	return own or settings().enforcement
+
+
+def nothing_is_checked():
+	"""True while neither the settings nor any policy in use asks for a check: then no record is read."""
+	return settings().enforcement == DO_NOTHING and not frappe.db.exists(
+		POLICY, {"enabled": 1, "enforcement": ["in", [WARN, REFUSE]]}
+	)
+
+
 def floor_of(item_code, price_list=None):
 	"""The floor of a price list, falling back to the floor of any sale."""
 	if price_list:
 		row = frappe.db.get_value(
 			FLOOR,
 			{"item_code": item_code, "price_list": price_list},
-			["floor_price", "floor_before_vat", "prices_include_vat", "price_list"],
+			FLOOR_FIELDS,
 			as_dict=True,
 		)
 		if row:
@@ -858,7 +987,7 @@ def floor_of(item_code, price_list=None):
 	return frappe.db.get_value(
 		FLOOR,
 		{"item_code": item_code, "price_list": ["is", "not set"]},
-		["floor_price", "floor_before_vat", "prices_include_vat", "price_list"],
+		FLOOR_FIELDS,
 		as_dict=True,
 	)
 
@@ -883,16 +1012,27 @@ def _report(problems, mode):
 
 def check_item_price(doc, method=None):
 	"""Item Price validate: a selling price below the floor of its price list."""
-	mode = settings().enforcement
-	if mode == DO_NOTHING or _skip() or not cint(doc.get("selling")):
+	if _skip() or not cint(doc.get("selling")) or nothing_is_checked():
 		return
 	floor = floor_of(doc.item_code, doc.price_list)
 	if not floor:
+		return
+	mode = mode_of(floor)
+	if mode == DO_NOTHING:
 		return
 	stock_uom = frappe.db.get_value("Item", doc.item_code, "stock_uom")
 	factor = _conversion(doc.item_code, doc.get("uom"), stock_uom)
 	price = flt(doc.price_list_rate) / factor
 	same_list = floor.price_list == doc.price_list
+	if not same_list and rates.of_list(floor.company, doc.price_list).foreign:
+		# The floor of any sale is in the business's currency: dollars are not held against cedis.
+		frappe.msgprint(
+			_(
+				"No lowest price is checked on {0}: it is in another currency, and the pricing policy of {1} does not name it."
+			).format(doc.price_list, floor.company),
+			alert=True,
+		)
+		return
 	limit = floor.floor_price if same_list else floor.floor_before_vat
 	if flt(price, 2) >= flt(limit, 2):
 		return
@@ -913,8 +1053,7 @@ def check_item_price(doc, method=None):
 
 def check_sales_document(doc, method=None):
 	"""Quotation, Sales Order, Sales Invoice, POS Invoice validate: lines below their floor."""
-	mode = settings().enforcement
-	if mode == DO_NOTHING or _skip() or cint(doc.get("is_return")):
+	if _skip() or cint(doc.get("is_return")) or nothing_is_checked():
 		return
 	if (
 		doc.doctype != "Quotation"
@@ -922,21 +1061,24 @@ def check_sales_document(doc, method=None):
 		and cint(frappe.db.get_value("Customer", doc.customer, "is_internal_customer"))
 	):
 		return
-	refuse_bare = mode == REFUSE and settings().refuse_without_floor
+	refuse_bare = settings().enforcement == REFUSE and settings().refuse_without_floor
 	price_list = doc.get("selling_price_list")
 	day = doc.get("transaction_date") or doc.get("posting_date")
-	problems = []
+	problems = {REFUSE: [], WARN: []}
 	for line in doc.get("items") or []:
 		if cint(line.get("is_free_item")) or not line.get("item_code"):
 			continue
 		floor = floor_of(line.item_code, price_list)
 		if not floor:
 			if refuse_bare and cint(frappe.db.get_value("Item", line.item_code, "is_sales_item")):
-				problems.append(
+				problems[REFUSE].append(
 					_("Row {0}: {1} has no price floor yet. Enter its landed cost first.").format(
 						line.idx, line.item_code
 					)
 				)
+			continue
+		mode = mode_of(floor)
+		if mode == DO_NOTHING:
 			continue
 		factor = flt(line.get("conversion_factor")) or 1.0
 		net = flt(line.get("base_net_rate")) or flt(line.get("base_rate"))
@@ -945,12 +1087,13 @@ def check_sales_document(doc, method=None):
 			continue
 		if allowed_by_exception(line.item_code, price_list, per_unit, day):
 			continue
-		problems.append(
+		problems[mode].append(
 			_("Row {0}: {1} at {2} before VAT is below its floor of {3} before VAT.").format(
 				line.idx, line.item_code, _money(per_unit), _money(floor.floor_before_vat)
 			)
 		)
-	_report(problems, mode)
+	_report(problems[WARN], WARN)
+	_report(problems[REFUSE], REFUSE)
 
 
 def _conversion(item_code, uom, stock_uom):
