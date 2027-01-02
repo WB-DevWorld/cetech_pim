@@ -157,9 +157,10 @@ class TestStaffTrial(PIMTestCase):
 	def test_only_approved_products_say_what_is_usual(self):
 		category = make_category("st_usual", "Trial usual").name
 		model = make_model("st_first", "Trial first", "st_hinge", primary_category=category)
-		self.assertIsNone(simple.usual_category("st_hinge"))
+		self.assertIsNone(simple.usual_category("st_hinge", "Trial second"))
 		frappe.db.set_value("PIM Product Model", model.name, "editorial_state", "Approved")
-		self.assertEqual(simple.usual_category("st_hinge"), category)
+		self.assertEqual(simple.usual_category("st_hinge", "Trial second"), category)
+		self.assertIsNone(simple.usual_category("st_hinge", "Brass hinge"))
 
 	# ---- a wrong stock item
 

@@ -319,14 +319,19 @@ def _of_similar(doc):
 
 def _named_in(product_name, categories):
 	"""Those of these categories whose own name shares a word with the product's name."""
-	words = search_words(cstr(product_name)[:140])
 	names = {
-		row.name: f"{plain(row.name_en)} {plain(row.name_fr)}"
+		row.name: f"{row.name_en} {row.name_fr}"
 		for row in frappe.get_all(
 			google.DOCTYPE, filters={"name": ("in", categories)}, fields=["name", "name_en", "name_fr"]
 		)
 	}
-	return [name for name in categories if any(_has(word, names.get(name, "")) for word in words)]
+	return [name for name in categories if shares_a_word(product_name, names.get(name, ""))]
+
+
+def shares_a_word(product_name, category_name):
+	"""True when a word of the product's name stands in the category's name, plural or not."""
+	said = plain(category_name)
+	return any(_has(word, said) for word in search_words(cstr(product_name)[:140]))
 
 
 def _waiting_from_ai(product):

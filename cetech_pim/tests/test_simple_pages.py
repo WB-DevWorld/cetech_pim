@@ -111,9 +111,24 @@ class TestSimplePages(PIMTestCase):
 
 	def test_the_next_product_of_a_kind_is_offered_the_usual_category(self):
 		frappe.db.set_value("PIM Product Model", self.filled(), "editorial_state", "Approved")
-		page = simple.product(simple.add_product("Simple mallet", "sp_tool")["name"])
+		page = simple.product(simple.add_product("Mallet, a simple tool", "sp_tool")["name"])
 		self.assertEqual(page["primary_category"], "")
 		self.assertEqual(page["category_idea"]["value"], self.category)
+
+	def test_a_kind_of_many_goods_offers_no_category_that_the_name_does_not_say(self):
+		"""Seen on staging: Stock Pots, offered on the main button for a steel water bottle."""
+		pots = make_category("sp_pots", "Stock Pots").name
+		bottles = make_category("sp_bottles", "Water Bottles").name
+		for name, category in (("Big pot", pots), ("Small pot", pots), ("Green bottle", bottles)):
+			frappe.db.set_value(
+				"PIM Product Model",
+				simple.add_product(name, "sp_tool")["name"],
+				{"primary_category": category, "editorial_state": "Approved"},
+			)
+		idea = lambda name: simple.product(simple.add_product(name, "sp_tool")["name"])["category_idea"]  # noqa: E731
+		self.assertEqual(idea("Steel water bottle")["value"], bottles)
+		self.assertEqual(idea("Steel pot with lid")["value"], pots)
+		self.assertIsNone(idea("Steel kettle"))
 
 	def test_plain_text_is_kept_as_paragraphs_and_comes_back_as_typed(self):
 		text = simple.product(self.filled())["text"]
