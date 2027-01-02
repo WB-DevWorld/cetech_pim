@@ -12,3 +12,9 @@ class PriceFloorException(Document):
 
 	def before_submit(self):
 		engine.approve_exception(self)
+
+	def after_insert(self):
+		engine.tell_about_exception(self)
+
+	def on_submit(self):
+		engine.tell_about_exception(self, approved=True)

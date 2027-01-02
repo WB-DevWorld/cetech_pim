@@ -20,6 +20,7 @@
   "tax_template",
   "price_lists",
   "apply_floor",
+  "enforcement",
   "example_section",
   "example",
   "policy_title"
@@ -139,6 +140,13 @@
    "description": "Left empty, as ItemProduct Pricing Settings says. Keep the price at the worked-out price: every time a landed cost, a margin or the tax changes, the price on these lists changes with it, up and down, and goes to the shops like any other price."
   },
   {
+   "fieldname": "enforcement",
+   "fieldtype": "Select",
+   "options": "\nDo nothing\nWarn\nRefuse",
+   "label": "Below the Lowest Price",
+   "description": "Left empty, as ItemProduct Pricing Settings says. Refuse: a price, quotation, order, invoice or till sale below the lowest price is not saved unless a Pricing Approver has allowed a lower one. It counts for the goods of this business only."
+  },
+  {
    "fieldname": "example_section",
    "fieldtype": "Section Break",
    "label": "Example"
@@ -160,7 +168,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-25 23:00:00",
+ "modified": "2027-01-02 03:00:00",
  "modified_by": "Administrator",
  "module": "ItemProduct Pricing",
  "name": "Pricing Policy",

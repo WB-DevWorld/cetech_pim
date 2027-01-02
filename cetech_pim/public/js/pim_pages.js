@@ -57,6 +57,10 @@
 			title: "Selling Prices From Cost",
 			about: "Every item that is sold: its landed cost, the markup, the tax, the price that makes, and the price now. Choose a price list first.",
 		},
+		"Prices for Each Country": {
+			title: "Prices for Each Country",
+			about: "Each product of one business in each country it sells to: the lowest price, the price now, the fees, and what is still missing.",
+		},
 		"Prices Below Floor": {
 			title: "Prices That Are Too Low",
 			about: "Selling prices under the lowest price allowed, and by how much. Press a name to open the item.",
@@ -365,6 +369,13 @@
 			none: "No landed cost found",
 			add: "Add a landed cost",
 			keep: ["cost_basis", "landed_cost", "purchase_price", "exchange_rate", "total_typed", "recoverable_tax"],
+		},
+		"Item Country Fee": {
+			title: "Fees for Each Country",
+			about: "What a customer abroad pays for having a product sent: delivery, import duty and customs fee, each on its own. Without a row for a country, the product is not sold there.",
+			empty: "No fees yet",
+			none: "No fees found",
+			add: "Add the fees for a country",
 		},
 		"Price History": {
 			title: "Price History",

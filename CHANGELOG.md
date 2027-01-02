@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Upgrade:** `bench migrate` (one new record, Item Country Fee, one report, and a few new boxes). No price changes by it, and nothing is checked that was not checked before.
+
+- **Lowest prices for price lists in another currency** (D83, 2 Jan 2027; the owner: "we usually set prices per country"). For a business that sells to several countries from costs in its own currency.
+  - **Before**, a Pricing Policy refused every price list in another currency than the business's.
+  - **Now** such a list gets its lowest price too: cost and markup, at the newest rate of ERPNext's **Currency Exchange** (For Selling, from the list's currency to the business's), rounded up to the cent. Without a rate it is refused, as before, and the message says what to add. The tax of the business's own country cannot be ticked for it.
+  - A new rate works the lowest prices out again, also one that was entered for a coming day. It moves a price only where the policy says that prices follow; the Price History then names the rate and its day.
+  - The Item, **Selling Prices From Cost** and **Prices Below Floor** show each amount in its own currency. No cost is worked back from a price in another currency.
+  - A price on a list in another currency that no policy names is no longer held against the floor of any sale, which compared dollars with cedis. The person is told that nothing is checked there.
+  - A price list in the business's own currency is worked out exactly as before (`test_a_list_in_the_own_currency_is_worked_out_as_before`).
+- **Going below the lowest price, with approval** (D83; the owner: "they should be able to go lower with approva[l]"). A Pricing Policy has a box of its own, **Below the Lowest Price**: Do nothing, Warn or Refuse for the goods of that business; empty, the settings decide, as before. A Price Floor Exception for a list in another currency is written in that currency. The Pricing Approvers get a notice when somebody asks, and whoever asked gets one when it is approved.
+- **Fees for each country** (D84; the owner: "staff will clarify each products delivery , shipping and duty fee and customs fee"). Record **Item Country Fee**: delivery, a further piece, import duty and customs fee, each on its own. They are in no price and no cost, and nothing is sent to a shop yet. The report **Prices for Each Country** shows each product in each country with what is still missing.
+  - Code: `itemproduct_pricing/rates.py`, `fees.py` (new), `engine.py`, `catalogue.py`. Tests: `test_prices_for_each_country`, `test_country_fees`.
+
 ## 0.45.0 — 2026-12-31
 
 **Upgrade:** `bench migrate` (one new list, Company SKUs of packs). Nothing is sent to a shop by it, and no code that was given changes. Packs that companies sell already get their codes when somebody presses **Finish general details** on the product again, or from the suite's set-up program for company SKUs.

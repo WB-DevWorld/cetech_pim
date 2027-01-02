@@ -36,7 +36,12 @@ function itemproduct_pricing_show(frm) {
 				);
 				return;
 			}
-			const money = (v) => format_currency(v);
+			// "$" stands for the dollars of three countries, so an amount abroad says its code.
+			const home = frappe.boot.sysdefaults.currency;
+			const money = (v, currency) =>
+				currency && currency !== home
+					? `${esc(currency)} ${format_number(v, null, 2)}`
+					: format_currency(v, home);
 			const rows = data.floors
 				.map((f) => {
 					const list = f.price_list ? esc(f.price_list) : __("Any sale");
@@ -44,14 +49,14 @@ function itemproduct_pricing_show(frm) {
 					const now =
 						f.current_price === null || f.current_price === undefined
 							? __("no price yet")
-							: money(f.current_price);
+							: money(f.current_price, f.currency);
 					const button =
 						f.price_list && data.may_set_price
 							? `<button class="btn btn-xs btn-default itemproduct-use" data-floor="${esc(
 									f.name
 							  )}">${__("Use as the price")}</button>`
 							: "";
-					return `<tr><td>${list}</td><td><b>${money(f.floor_price)}</b> ${vat}</td><td>${now}</td><td>${button}</td></tr>
+					return `<tr><td>${list}</td><td><b>${money(f.floor_price, f.currency)}</b> ${vat}</td><td>${now}</td><td>${button}</td></tr>
 						<tr><td colspan="4" class="text-muted small">${itemproduct_pricing_parts(f, money)}</td></tr>`;
 				})
 				.join("");
@@ -83,6 +88,13 @@ function itemproduct_pricing_parts(f, money) {
 	let text = parts.join(" + ") + ` = ${money(f.floor_before_vat)} ${__("before tax")}`;
 	if (f.prices_include_vat) {
 		text += ` + ${__("tax")} ${money(f.vat_amount)} (${flt(f.vat_rate, 2)}%) = ${money(f.floor_price)}`;
+	}
+	if (f.exchange_rate) {
+		const day = f.rate_date ? frappe.datetime.str_to_user(f.rate_date) : "";
+		text += ` = ${money(f.floor_price, f.currency)} (${__("rate {0} of {1}", [
+			flt(f.exchange_rate, 6),
+			day,
+		])})`;
 	}
 	return `${text}<br>${__("Cost")}: ${esc(__(f.cost_basis))}`;
 }

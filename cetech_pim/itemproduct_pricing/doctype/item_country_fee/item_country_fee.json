@@ -1,0 +1,243 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "autoname": "hash",
+ "creation": "2027-01-02 03:00:00",
+ "description": "What a customer pays for having one product sent to one country: delivery, import duty and customs fee, each on its own.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item_code",
+  "item_name",
+  "country",
+  "column_break_money",
+  "company",
+  "currency",
+  "fees_section",
+  "delivery",
+  "further_piece",
+  "column_break_border",
+  "import_duty",
+  "customs_fee",
+  "zero_is_right",
+  "known_section",
+  "checked_on",
+  "source_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "options": "Item",
+   "label": "Item",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "A product with sizes or colours: choose the product itself, and the row counts for all of them. A size with other fees gets a row of its own."
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "fetch_from": "item_code.item_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "options": "Country",
+   "label": "Country",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Where the goods are sent. Without a row for a country, the product is not sold there."
+  },
+  {
+   "fieldname": "column_break_money",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "Owning Business",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "options": "Currency",
+   "label": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fees_section",
+   "fieldtype": "Section Break",
+   "label": "What the Customer Pays for Sending It"
+  },
+  {
+   "fieldname": "delivery",
+   "fieldtype": "Currency",
+   "options": "currency",
+   "label": "Delivery and Shipping",
+   "in_list_view": 1,
+   "non_negative": 1,
+   "description": "For the first piece in the parcel."
+  },
+  {
+   "fieldname": "further_piece",
+   "fieldtype": "Currency",
+   "options": "currency",
+   "label": "Delivery for Each Further Piece",
+   "in_list_view": 1,
+   "non_negative": 1,
+   "description": "Leave empty when every piece pays the full amount above. Otherwise the dearest piece in the parcel pays in full and each other one pays this."
+  },
+  {
+   "fieldname": "column_break_border",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "import_duty",
+   "fieldtype": "Currency",
+   "options": "currency",
+   "label": "Import Duty",
+   "in_list_view": 1,
+   "non_negative": 1,
+   "description": "For each piece."
+  },
+  {
+   "fieldname": "customs_fee",
+   "fieldtype": "Currency",
+   "options": "currency",
+   "label": "Customs Fee",
+   "in_list_view": 1,
+   "non_negative": 1,
+   "description": "For each piece: what the courier or the customs agent asks for clearing it."
+  },
+  {
+   "fieldname": "zero_is_right",
+   "fieldtype": "Check",
+   "label": "An Amount of 0 Is Right",
+   "description": "Tick only when you checked it: an empty box could also mean that nobody knows yet."
+  },
+  {
+   "fieldname": "known_section",
+   "fieldtype": "Section Break",
+   "label": "How We Know"
+  },
+  {
+   "fieldname": "checked_on",
+   "fieldtype": "Date",
+   "label": "Checked On",
+   "default": "Today",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "source_note",
+   "fieldtype": "Small Text",
+   "label": "Papers or Person",
+   "description": "For example the courier's price list, or who gave the amounts."
+  }
+ ],
+ "links": [],
+ "modified": "2027-01-02 03:00:00",
+ "modified_by": "Administrator",
+ "module": "ItemProduct Pricing",
+ "name": "Item Country Fee",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "import": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "import": 1
+  },
+  {
+   "role": "Purchase Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "import": 1
+  },
+  {
+   "role": "Sales Manager",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "import": 1
+  },
+  {
+   "role": "Purchase User",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Pricing Approver",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Sales User",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Stock User",
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "search_fields": "item_name,country",
+ "show_title_field_in_link": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "item_name",
+ "track_changes": 1
+}

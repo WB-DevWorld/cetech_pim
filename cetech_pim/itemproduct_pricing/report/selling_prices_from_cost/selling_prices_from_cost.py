@@ -30,12 +30,12 @@ def execute(filters=None):
 
 
 def columns():
-	def money(fieldname, label, width=110):
+	def money(fieldname, label, width=110, currency="currency"):
 		return {
 			"fieldname": fieldname,
 			"label": label,
 			"fieldtype": "Currency",
-			"options": "currency",
+			"options": currency,
 			"width": width,
 		}
 
@@ -45,10 +45,10 @@ def columns():
 		money("price_now", _("Price Now")),
 		money("worked_out", _("Worked-Out Price"), 130),
 		money("difference", _("Up or Down By"), 120),
-		money("landed_cost", _("Landed Cost")),
-		money("markup", _("Markup")),
-		money("before_tax", _("Price Before Tax"), 125),
-		money("tax", _("Tax")),
+		money("landed_cost", _("Landed Cost"), currency="cost_currency"),
+		money("markup", _("Markup"), currency="cost_currency"),
+		money("before_tax", _("Price Before Tax"), 125, "cost_currency"),
+		money("tax", _("Tax"), currency="cost_currency"),
 		{"fieldname": "cost_basis", "label": _("How the Cost Is Known"), "fieldtype": "Data", "width": 170},
 		{"fieldname": "kept", "label": _("Price Is Kept"), "fieldtype": "Check", "width": 100},
 		{"fieldname": "not_ready", "label": _("Also Missing"), "fieldtype": "Data", "width": 190},

@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr, flt, strip_html
 
-from cetech_pim.itemproduct_pricing import costs, engine, history
+from cetech_pim.itemproduct_pricing import costs, engine, history, rates
 from cetech_pim.itemproduct_pricing.setup import may_see_cost
 
 NO_COST = "No cost"
@@ -156,6 +156,8 @@ def look(filters):
 			item_group=item.item_group,
 			company=company,
 			currency=currency,
+			# The cost and its parts stand in the currency of the business, also for a list in another (D83).
+			cost_currency=engine.company_currency(company),
 			price_now=price,
 			kept=cint(item.get(engine.KEEP_PRICE)),
 			not_ready=_not_ready(item, stock),
@@ -301,7 +303,8 @@ def _work_one_back(code, price_list, price):
 		return False
 	policy = engine.find_policy(engine.item_company(item), item.item_group)
 	line = next((row for row in (policy.price_lists if policy else []) if row.price_list == price_list), None)
-	if not line:
+	if not line or rates.of_list(policy.company, price_list).foreign:
+		# A price in another currency moves with its rate, so no cost is read out of it.
 		return False
 	rate, own_tax = engine.item_vat_rate(item, policy)
 	if cint(line.prices_include_vat) and not rate and not own_tax:
