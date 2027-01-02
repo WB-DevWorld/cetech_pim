@@ -46,6 +46,14 @@ function searchTyped(text) {
 		if (gone) gone.remove();
 		return Promise.resolve();
 	}
+	if (view.name === "items") {
+		return call(ITEMS + "waiting", { search: text, item_group: view.group, start: 0 }).then(function (answer) {
+			if (mine !== asked || view !== here) return;
+			keepItems(answer, true);
+			var items = el.querySelector(".pim-item-rows");
+			if (items) items.outerHTML = itemRowsHtml(view);
+		}, said);
+	}
 	return call("products", { search: text, stage: view.stage || "" }).then(function (answer) {
 		if (mine !== asked || view !== here) return;
 		if (view.name === "products") {
@@ -62,13 +70,14 @@ function searchTyped(text) {
 }
 
 var typed = null;
+var ANSWER_WHILE_TYPING = ["home", "products", "items"];
 el.addEventListener("input", function (event) {
 	var box = event.target;
 	if (!box.closest || !box.closest(".pim-search")) return;
-	if (view.name !== "products" && view.name !== "home") return;
+	if (ANSWER_WHILE_TYPING.indexOf(view.name) < 0) return;
 	scope.clearTimeout(typed);
 	typed = scope.setTimeout(function () {
-		if ((view.name === "products" || view.name === "home") && el.contains(box)) searchTyped(box.value.trim());
+		if (ANSWER_WHILE_TYPING.indexOf(view.name) >= 0 && el.contains(box)) searchTyped(box.value.trim());
 	}, 300);
 });
 

@@ -407,7 +407,21 @@ test("stock items are ticked, and what was brought in is said with what is still
 	assert.match(after, /1 draft product started/);
 	assert.match(after, /needs a picture/);
 	assert.match(after, /1 was not started/);
+	// While a person types only the rows are drawn again, with what was ticked before.
+	view.chosen = { "P-1": 1 };
+	assert.match(page.itemRowsHtml(view), /^<div class="pim-item-rows">[^]*data-code="P-1" checked/);
+	assert.ok(page.itemsHtml(view).includes(page.itemRowsHtml(view)));
+	view.chosen = {};
+	// Goods of a company that the login does not cover are said, so that nobody adds them a second time.
+	assert.doesNotMatch(after, /does not cover/);
+	view.others = 2;
+	assert.match(page.itemsHtml(view), /Not in this list: 2 that belong to companies/);
+	view.rows = [];
+	assert.doesNotMatch(page.itemsHtml(view), /Nothing found/);
 	view.groups = [];
+	assert.match(page.itemsHtml(view), /Not in this list: 2/);
+	assert.doesNotMatch(page.itemsHtml(view), /in the PIM already/);
+	view.others = 0;
 	assert.match(page.itemsHtml(view), /in the PIM already/);
 });
 

@@ -176,6 +176,43 @@ function kindOf(chosen) {
 
 // ---- Bringing in ERPNext's stock items ----------------------------------------------------
 
+// Somebody who looks for goods that ERPNext has reads why they are not in the list, and adds them nowhere a second time.
+function otherCompaniesHtml(others) {
+	return (
+		'<p class="pim-muted">' +
+		esc(
+			others === 1
+				? t("Not in this list: 1 that belongs to a company your login does not cover. Do not add it as a new product. Ask somebody whose login covers that company to bring it in.")
+				: t("Not in this list: {0} that belong to companies your login does not cover. Do not add them as new products. Ask somebody whose login covers that company to bring them in.", [others])
+		) +
+		"</p>"
+	);
+}
+
+// The rows alone: they are drawn again while a person types, and the box keeps the focus.
+function itemRowsHtml(view) {
+	var html = '<section class="pim-card" aria-label="' + esc(t("Stock items")) + '">';
+	if (!view.rows.length && !view.others) html += '<p class="pim-muted">' + esc(t("Nothing found. Try another word or another group.")) + "</p>";
+	view.rows.forEach(function (row) {
+		html +=
+			'<label class="pim-row pim-tick"><input type="checkbox" data-act="tick" data-code="' +
+			esc(row.code) +
+			'"' +
+			(view.chosen[row.code] ? " checked" : "") +
+			">" +
+			thumb(row.picture) +
+			'<span class="pim-row-main"><span class="pim-row-name">' +
+			esc(row.name) +
+			'</span><span class="pim-muted">' +
+			esc([row.name === row.code ? "" : row.code, row.brand, view.group ? "" : row.item_group, row.versions ? count(row.versions, "version", "versions") : ""].filter(Boolean).join(" · ")) +
+			"</span></span></label>";
+	});
+	if (view.others) html += otherCompaniesHtml(view.others);
+	html += "</section>";
+	if (view.more) html += '<button class="pim-btn wide" data-act="more-items">' + esc(t("Show more")) + "</button>";
+	return '<div class="pim-item-rows">' + html + "</div>";
+}
+
 function itemsHtml(view) {
 	var chosen = Object.keys(view.chosen).length;
 	var html =
@@ -192,31 +229,19 @@ function itemsHtml(view) {
 		return html + '<button class="pim-btn wide" data-act="more-goods">' + esc(t("Bring in more stock items")) + "</button>";
 	}
 	if (!view.groups.length) {
-		return html + '<div class="pim-card">' + esc(t("Every stock item is in the PIM already.")) + "</div>";
+		return (
+			html +
+			'<div class="pim-card">' +
+			(view.others ? otherCompaniesHtml(view.others) : esc(t("Every stock item is in the PIM already."))) +
+			"</div>"
+		);
 	}
 	html += searchHtml(view.search, t("Find a stock item by name or code"));
 	html += '<div class="pim-field"><label for="pim-item-group">' + esc(t("Item group in ERPNext")) + '</label><select id="pim-item-group" data-act="item-group"><option value="">' + esc(t("All of them")) + "</option>";
 	view.groups.forEach(function (group) {
 		html += '<option value="' + esc(group.name) + '"' + (group.name === view.group ? " selected" : "") + ">" + esc(group.name + " (" + group.items + ")") + "</option>";
 	});
-	html += '</select></div><section class="pim-card" aria-label="' + esc(t("Stock items")) + '">';
-	if (!view.rows.length) html += '<p class="pim-muted">' + esc(t("Nothing found. Try another word or another group.")) + "</p>";
-	view.rows.forEach(function (row) {
-		html +=
-			'<label class="pim-row pim-tick"><input type="checkbox" data-act="tick" data-code="' +
-			esc(row.code) +
-			'"' +
-			(view.chosen[row.code] ? " checked" : "") +
-			">" +
-			thumb(row.picture) +
-			'<span class="pim-row-main"><span class="pim-row-name">' +
-			esc(row.name) +
-			'</span><span class="pim-muted">' +
-			esc([row.name === row.code ? "" : row.code, row.brand, view.group ? "" : row.item_group, row.versions ? count(row.versions, "version", "versions") : ""].filter(Boolean).join(" · ")) +
-			"</span></span></label>";
-	});
-	html += "</section>";
-	if (view.more) html += '<button class="pim-btn wide" data-act="more-items">' + esc(t("Show more")) + "</button>";
+	html += "</select></div>" + itemRowsHtml(view);
 	return (
 		html +
 		'<div class="pim-card pim-bring"><div class="pim-field"><span class="pim-label">' +

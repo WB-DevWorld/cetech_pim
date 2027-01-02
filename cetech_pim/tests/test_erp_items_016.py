@@ -369,6 +369,7 @@ def _owner_field():
 				"label": "Owning business",
 				"fieldtype": "Link",
 				"options": "Company",
+				"ignore_user_permissions": 1,
 			},
 		)
 		frappe.db.commit()

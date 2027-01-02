@@ -786,6 +786,7 @@
 		wordsSheetTitle: wordsSheetTitle,
 		wordsForHtml: wordsForHtml,
 		itemsHtml: itemsHtml,
+		itemRowsHtml: itemRowsHtml,
 		packsHtml: packsHtml,
 		drawingHtml: drawingHtml,
 		whiteHtml: whiteHtml,
