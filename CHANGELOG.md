@@ -16,6 +16,14 @@
   - **Product Review Queue keeps to the kind of product that is chosen.** With the queue it opens with, All review work, products of every other kind stayed in the list.
   - Code: `services/simple.py` (`_how_many`), `services/local_text.py` (`_of_my_products`), `pim/report/_queries.py` (`add_own_limits`). Tests: `test_simple_pages` (one new), `test_review`.
 
+- **Bring in stock items offers what the login can bring in, and answers while a person types** (D39, 2 Jan 2027; found with a login kept to one company). No field, right, box or switch is new, and no `bench migrate`.
+  - **Before**, the list held the stock items of every company, also for a login that ERPNext limits to some (a User Permission on Company). A product takes its owner from the stock item, so bringing in goods of another company was refused at the last press, and the page said nothing but the item's name.
+  - **Now** the list and the numbers beside the item groups hold the login's own goods and goods without an owner. Under the list stands how many were left out and why, so that nobody adds them a second time as new products. A list that was open since before names the company at the press.
+  - **A refusal without words gets some**: "Your login may not do this. Ask a PIM Manager if it should." ERPNext refuses some records without a word, and a row in a list of results then said nothing.
+  - **The search answers while a person types**, as the lists of products do. Here it waited for Enter, and nothing on the page said so. Ticks stay.
+  - For the site: run `erpnext/receipts/receipt_templates.py --apply` of CETECH-ERPNext before the first login is kept to one company. Until then the owner named on a stock item hides it from such a login everywhere, also at the till.
+  - Code: `services/from_items.py` (`_own`, `waiting`, `groups`, `_started`), `services/simple.py` (`_plain`), `pim_home_add.js` (`itemRowsHtml`, `otherCompaniesHtml`), `pim_home_list_acts.js`. Tests: `test_from_items` (two new), `tests/js/test_pim_home.js`.
+
 ## 0.45.0 — 2026-12-31
 
 **Upgrade:** `bench migrate` (one new list, Company SKUs of packs). Nothing is sent to a shop by it, and no code that was given changes. Packs that companies sell already get their codes when somebody presses **Finish general details** on the product again, or from the suite's set-up program for company SKUs.

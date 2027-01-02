@@ -13,7 +13,9 @@ A draft is all it makes. Nothing is sent, approved or listed, and everything a p
 fill in shows as missing on the product's page. Nothing is written to an Item (rule 1): it is only
 read, by its code, name, group, brand, picture, text and variant values, never its cost or price.
 
-An Item that is disabled, or is already the item of a product, is not offered.
+An Item that is disabled, or is already the item of a product, is not offered. Nor is one that belongs
+to a company outside the limit of this login (ERPNext's User Permission on Company): the product takes
+its owner from the Item, and ERPNext would refuse it at the last press. The page says how many those are.
 """
 
 import re
@@ -22,7 +24,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr
 
-from cetech_pim.services import evidence, kind_setup, media, simple
+from cetech_pim.services import company_skus, evidence, kind_setup, media, simple
 from cetech_pim.services.attributes import allowed_units, format_number
 from cetech_pim.services.bulk_items import create_items, offer_name
 from cetech_pim.services.content import plain_text
@@ -48,12 +50,35 @@ WAITING = """
 """
 
 
+def _own():
+	"""The condition for Items whose owner this login may name, its opposite, and the companies.
+
+	Empty where the login has no limit, or the site no owner on its Items. An Item without an owner is
+	offered to everybody, as the product made from it is shown to everybody.
+	"""
+	if not company_skus.are_limited() or not frappe.get_meta("Item").has_field(OWNER_FIELD):
+		return "", "", {}
+	owner = f"coalesce(item.`{OWNER_FIELD}`, '')"
+	return (
+		f" and {owner} in %(own)s",
+		f" and {owner} not in %(own)s",
+		{"own": ["", *company_skus.companies()]},
+	)
+
+
 @frappe.whitelist()
 def waiting(search=None, item_group=None, start=0):
 	"""ERPNext Items that no product has yet, found by code or name, in one item group or in all."""
 	_require_may_add()
 	text = cstr(search).strip()[:140]
-	values = {"like": f"%{text}%", "group": cstr(item_group), "start": max(cint(start), 0), "rows": ROWS + 1}
+	own, not_own, companies = _own()
+	values = {
+		"like": f"%{text}%",
+		"group": cstr(item_group),
+		"start": max(cint(start), 0),
+		"rows": ROWS + 1,
+		**companies,
+	}
 	where = ""
 	if text:
 		where += """ and (item.name like %(like)s or item.item_name like %(like)s
@@ -69,7 +94,7 @@ def waiting(search=None, item_group=None, start=0):
 			max(item.item_group) as item_group,
 			max(item.variant_of is not null and item.variant_of != '') as has_variants,
 			count(*) as items
-		{WAITING} {where}
+		{WAITING} {where} {own}
 		group by coalesce(template.name, item.name)
 		order by item_name asc, code asc
 		limit %(start)s, %(rows)s
@@ -96,7 +121,14 @@ def waiting(search=None, item_group=None, start=0):
 		],
 		"more": len(rows) > ROWS,
 		"most": MOST_PRODUCTS,
+		"others": _how_many(f"{where} {not_own}", values) if not_own else 0,
 	}
+
+
+def _how_many(where, values):
+	return frappe.db.sql(
+		f"select count(distinct coalesce(template.name, item.name)) {WAITING} {where}", values
+	)[0][0]
 
 
 def _versions_waiting(templates):
@@ -114,8 +146,10 @@ def _versions_waiting(templates):
 def groups():
 	"""The item groups that still have such Items, with how many, and the kind of product each suggests."""
 	_require_may_add()
+	own, _not_own, companies = _own()
 	rows = frappe.db.sql(
-		f"select item.item_group as name, count(*) as items {WAITING} group by item.item_group order by name",
+		f"select item.item_group as name, count(*) as items {WAITING} {own} group by item.item_group order by name",
+		companies,
 		as_dict=True,
 	)
 	kinds = kind_setup.kinds_for_groups([row.name for row in rows])
@@ -280,7 +314,14 @@ def _started(goods, product_family):
 		boxes["brand"] = head.brand
 	owners = {row.get(OWNER_FIELD) for row in goods.rows}
 	if len(owners) == 1 and None not in owners and "" not in owners:
-		boxes["owning_business"] = owners.pop()
+		owner = boxes["owning_business"] = owners.pop()
+		if company_skus.are_limited() and owner not in company_skus.companies():
+			frappe.throw(
+				_(
+					"It belongs to {0}, and your login does not cover that company. Ask somebody whose login does to bring it in."
+				).format(owner),
+				frappe.PermissionError,
+			)
 	name = simple.start_product(goods.name, product_family, **boxes)
 	text = plain_text(head.description)
 	if text and text.casefold() != goods.name.casefold() and text.casefold() != cstr(head.name).casefold():

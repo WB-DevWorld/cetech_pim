@@ -7,7 +7,7 @@ import json
 
 import frappe
 
-from cetech_pim.services import from_items, simple
+from cetech_pim.services import from_items, items, simple
 from cetech_pim.tests.base import PIMTestCase
 from cetech_pim.tests.factories import (
 	ensure_language,
@@ -19,9 +19,17 @@ from cetech_pim.tests.factories import (
 	make_option,
 	make_user,
 )
+from cetech_pim.tests.test_company_skus import company
+from cetech_pim.tests.test_erp_items_016 import _owner_field
 
 
 class TestFromItems(PIMTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		# A new field is a change of the table, which commits: before any record of a test is there.
+		_owner_field()
+
 	def setUp(self):
 		super().setUp()
 		ensure_language("en-GH")
@@ -139,6 +147,35 @@ class TestFromItems(PIMTestCase):
 		frappe.set_user(self.editor)
 		self.assertNotIn("FI-HAMMER", self.codes())
 		self.assertEqual(self.make(["FI-HAMMER"], self.plain)["made"], [])
+
+	def test_a_login_kept_to_one_company_is_offered_what_it_may_bring_in(self):
+		"""The product takes its owner from the Item, so the list asks what the last press would refuse."""
+		ours, theirs = company("From Items One", "FIO"), company("From Items Two", "FIT")
+		frappe.db.set_value("Item", "FI-HAMMER", items.OWNER_FIELD, theirs)
+		frappe.db.set_value("Item", "FI-PAINT-Red", items.OWNER_FIELD, ours)
+		group = frappe.db.get_value("Item", "FI-HAMMER", "item_group")
+		frappe.set_user(self.editor)
+		everything = {row["name"]: row["items"] for row in from_items.groups()}[group]
+		self.assertEqual(from_items.waiting(search="FI-HAMMER")["others"], 0)
+
+		frappe.set_user("Administrator")
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": self.editor, "allow": "Company", "for_value": ours}
+		).insert()
+		self.addCleanup(frappe.cache.hdel, "user_permissions", self.editor)
+		frappe.set_user(self.editor)
+		self.assertEqual(set(self.codes()), {"FI-PAINT"}, "their own goods, and goods without an owner")
+		hammer = from_items.waiting(search="FI-HAMMER")
+		self.assertEqual((hammer["rows"], hammer["others"]), ([], 1), "the page says that it is there")
+		self.assertEqual({row["name"]: row["items"] for row in from_items.groups()}[group], everything - 1)
+		# A list that stood open since before: the press says why, in words.
+		late = self.make(["FI-HAMMER"], self.plain)
+		self.assertEqual(late["made"], [])
+		self.assertIn(theirs, late["failed"][0]["message"])
+
+	def test_a_refusal_without_words_gets_some(self):
+		self.assertIn("Your login may not do this", simple._plain(frappe.PermissionError()))
+		self.assertEqual(simple._plain(frappe.PermissionError("<b>Not</b> yours")), "Not yours")
 
 	def test_a_viewer_may_not(self):
 		frappe.set_user(self.viewer)

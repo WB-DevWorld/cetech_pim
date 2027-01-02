@@ -228,10 +228,15 @@ function waitForReading(times) {
 	}, ASK_EVERY);
 }
 
-function tookItems(answer, afresh) {
+function keepItems(answer, afresh) {
 	view.rows = afresh ? answer.rows : view.rows.concat(answer.rows);
 	view.more = answer.more;
 	view.most = answer.most;
+	view.others = answer.others || 0;
+}
+
+function tookItems(answer, afresh) {
+	keepItems(answer, afresh);
 	keepPlace(function () {
 		draw(itemsHtml(view));
 	});

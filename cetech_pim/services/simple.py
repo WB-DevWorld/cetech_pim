@@ -2392,7 +2392,11 @@ def _title(doctype, field, name):
 
 
 def _plain(exc):
-	return " ".join(strip_html(str(exc)).split())
+	words = " ".join(strip_html(str(exc)).split())
+	if not words and isinstance(exc, frappe.PermissionError):
+		# Frappe refuses a record with no words of its own, and a row of a list would say nothing.
+		return _("Your login may not do this. Ask a PIM Manager if it should.")
+	return words
 
 
 def _require_reader():
