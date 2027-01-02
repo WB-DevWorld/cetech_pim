@@ -6,7 +6,7 @@
 import frappe
 from frappe import _
 
-from cetech_pim.pim.report._queries import add_equals, require_report
+from cetech_pim.pim.report._queries import add_equals, add_own_limits, require_report
 
 QUEUES = {
 	"Needs Enrichment": "editorial_state in ('Draft', 'Enrichment')",
@@ -72,8 +72,10 @@ def execute(filters=None):
 	queue = filters.get("queue") or "All review work"
 	if queue not in QUEUES:
 		frappe.throw(_("That review queue does not exist. Choose one from the list."))
-	conditions.append(QUEUES[queue])
+	# In brackets: "All review work" holds an "or", and whatever else is asked for belongs to both halves.
+	conditions.append(f"({QUEUES[queue]})")
 	add_equals(conditions, values, "product_family", "product_family", filters)
+	add_own_limits(conditions, "PIM Product Model", "tabPIM Product Model")
 	where = " and ".join(conditions)
 	data = frappe.db.sql(
 		f"""
